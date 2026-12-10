@@ -101,6 +101,17 @@ void main() {
       expect(e.rules.single.field, 'group');
       expect(e.groupTitle('USA | NEWS'), 'NEWS');
     });
+
+    test('24/7 categories share one group and VOD stays separate', () {
+      final e = PlaylistEdits();
+      expect(e.groupTitle('24/7 | Comedy'), '24/7 Channels');
+      expect(e.groupTitle('24/7 | Ultimate VOD'), '24/7 | Ultimate VOD');
+      expect(e.groupTitle('Local ABC'), 'Local ABC');
+      expect(
+          PlaylistEdits(groupNames: {'24/7 | Comedy': 'Comedy'})
+              .groupTitle('24/7 | Comedy'),
+          'Comedy');
+    });
   });
 
   group('editor page', () {

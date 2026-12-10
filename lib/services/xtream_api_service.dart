@@ -1,5 +1,6 @@
 import '../models/trailer.dart';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -11,6 +12,7 @@ import '../models/xtream_category.dart';
 import '../models/xtream_series.dart';
 import '../models/vod_details.dart';
 import '../l10n/l10n.dart';
+import '../utils/constants.dart';
 import '../utils/provider_year.dart';
 import '../utils/xtream.dart';
 import 'plain_reply.dart';
@@ -211,6 +213,96 @@ class XtreamApiService {
       .where((c) => c.id.isNotEmpty)
       .toList();
 
+  /// One airing from `get_short_epg`. [channelId] is the panel's guide
+  /// channel id (the live stream's `epg_channel_id`), so it lines up with
+  /// [Channel.epgId]. Times are epoch milliseconds.
+  Future<List<XtreamGuideListing>> shortGuide(Iterable<String> streamIds) async {
+    final ids = streamIds.where((id) => id.isNotEmpty).toSet().toList();
+    if (ids.isEmpty) return const [];
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final minStop = now - AppConstants.epgPastRetention.inMilliseconds;
+    final maxStart = now + AppConstants.epgFutureWindow.inMilliseconds;
+    final out = <XtreamGuideListing>[];
+    var next = 0;
+    var failed = 0;
+    Future<void> worker() async {
+      while (true) {
+        final i = next++;
+        if (i >= ids.length) return;
+        try {
+          // Small body: decode here. [_getJson] sends every reply to an
+          // isolate, and one of those per stream is slower than the reply.
+          final response = await PlainReply.get(
+              _apiUri('get_short_epg', {
+                'stream_id': ids[i],
+                'limit': '120',
+              }),
+              _headers,
+              const Duration(seconds: 30));
+          if (response.statusCode != 200) {
+            failed++;
+            continue;
+          }
+          final decoded = jsonDecode(response.body);
+          final raw = decoded is Map ? decoded['epg_listings'] : null;
+          if (raw is! List) continue;
+          for (final item in raw) {
+            if (item is! Map) continue;
+            final listing = _listingFrom(item, minStop: minStop, maxStart: maxStart);
+            if (listing != null) out.add(listing);
+          }
+        } catch (e) {
+          failed++;
+          if (failed <= 3) {
+            debugPrint('Xtream short guide: stream ${ids[i]} failed: $e');
+          }
+        }
+        if (i > 0 && i % 500 == 0) {
+          debugPrint('Xtream short guide: $i of ${ids.length}');
+        }
+      }
+    }
+
+    final workers = ids.length < 6 ? ids.length : 6;
+    await Future.wait([for (var n = 0; n < workers; n++) worker()]);
+    debugPrint('Xtream short guide: ${out.length} programmes for '
+        '${ids.length} stream(s), $failed failed');
+    return out;
+  }
+
+  XtreamGuideListing? _listingFrom(Map item,
+      {required int minStop, required int maxStart}) {
+    final channelId = '${item['channel_id'] ?? ''}'.trim();
+    if (channelId.isEmpty) return null;
+    final start = _epochMs(item['start_timestamp']) ?? _epochMs(item['start']);
+    final stop = _epochMs(item['stop_timestamp']) ?? _epochMs(item['end']);
+    if (start == null || stop == null || stop <= start) return null;
+    if (stop <= minStop || start >= maxStart) return null;
+    final title = _guideText(item['title']);
+    if (title.isEmpty) return null;
+    final description = _guideText(item['description']);
+    return XtreamGuideListing(
+      channelId: channelId,
+      startMs: start,
+      stopMs: stop,
+      title: title,
+      description: description.isEmpty ? null : description,
+    );
+  }
+
+  /// `start_timestamp` is epoch seconds. A few panels send milliseconds,
+  /// or only the `YYYY-MM-DD HH:MM:SS` wall time.
+  int? _epochMs(Object? raw) {
+    final text = '${raw ?? ''}'.trim();
+    if (text.isEmpty) return null;
+    final n = int.tryParse(text);
+    if (n != null && n > 0) {
+      return n < 100000000000 ? n * 1000 : n;
+    }
+    final parsed = DateTime.tryParse(text.replaceFirst(' ', 'T'));
+    return parsed?.toUtc().millisecondsSinceEpoch;
+  }
+
   Future<List<XtreamCategory>> getLiveCategories() =>
       _getList('get_live_categories').then(_toCategories);
 
@@ -227,6 +319,24 @@ class XtreamApiService {
   /// display name used everywhere else, keeping the sidebar's group
   /// filtering ("channels where c.group == selected group title") working
   /// identically to M3U mode.
+  /// [list] is a `get_live_streams` file already on disk. Building the
+  /// channels stays off the UI isolate, same as [getLiveStreams].
+  Future<List<Channel>> liveChannelsFromList(
+      XtreamBulkList list, Map<String, String> categoryNames) {
+    return compute(
+      _liveChannelsFromFile,
+      _LiveFileArgs(
+        path: list.path,
+        charset: list.charset,
+        categoryNames: categoryNames,
+        server: server,
+        username: username,
+        password: password,
+        playlistId: playlistId,
+      ),
+    );
+  }
+
   Future<List<Channel>> getLiveStreams(
       {required Map<String, String> categoryNames}) async {
     final raw = await _getList('get_live_streams');
@@ -602,6 +712,44 @@ class XtreamApiService {
 // with no access to instance state.
 dynamic _decodeJsonBody(String body) => jsonDecode(body);
 
+class _LiveFileArgs {
+  const _LiveFileArgs({
+    required this.path,
+    required this.charset,
+    required this.categoryNames,
+    required this.server,
+    required this.username,
+    required this.password,
+    required this.playlistId,
+  });
+  final String path;
+  final String charset;
+  final Map<String, String> categoryNames;
+  final String server;
+  final String username;
+  final String password;
+  final String playlistId;
+}
+
+List<Channel> _liveChannelsFromFile(_LiveFileArgs args) {
+  final bytes = File(args.path).readAsBytesSync();
+  final encoding = Encoding.getByName(args.charset) ?? utf8;
+  final decoded = jsonDecode(encoding.decode(bytes));
+  if (decoded is! List) return [];
+  final raw = <Map<String, dynamic>>[
+    for (final item in decoded)
+      if (item is Map) item.cast<String, dynamic>(),
+  ];
+  return _buildLiveChannels(_LiveStreamsArgs(
+    raw: raw,
+    categoryNames: args.categoryNames,
+    server: args.server,
+    username: args.username,
+    password: args.password,
+    playlistId: args.playlistId,
+  ));
+}
+
 class _LiveStreamsArgs {
   const _LiveStreamsArgs({
     required this.raw,
@@ -862,6 +1010,47 @@ List<XtreamSeries> _seriesFromList(_SeriesListArgs a) =>
         raw: XtreamBulkList.readEntries(a.path, a.runs, a.charset),
         categoryId: a.categoryId,
         playlistId: a.playlistId));
+
+/// One programme from [XtreamApiService.shortGuide].
+class XtreamGuideListing {
+  const XtreamGuideListing({
+    required this.channelId,
+    required this.startMs,
+    required this.stopMs,
+    required this.title,
+    this.description,
+  });
+
+  final String channelId;
+  final int startMs;
+  final int stopMs;
+  final String title;
+  final String? description;
+}
+
+/// Panel guide text is plain or base64 (often with a UTF-8 superscript
+/// such as "New"). A value that isn't base64 is the text itself.
+final RegExp _base64Text = RegExp(r'^[A-Za-z0-9+/]+={0,2}$');
+
+String _guideText(Object? raw) {
+  final text = '${raw ?? ''}'.trim();
+  if (text.length < 4 || text.contains(' ') || !_base64Text.hasMatch(text)) {
+    return text;
+  }
+  try {
+    var padded = text;
+    final mod = padded.length % 4;
+    if (mod != 0) padded += '=' * (4 - mod);
+    final decoded = utf8.decode(base64.decode(padded)).trim();
+    if (decoded.isEmpty) return text;
+    for (final c in decoded.codeUnits) {
+      if (c < 32 && c != 10 && c != 13 && c != 9) return text;
+    }
+    return decoded;
+  } catch (_) {
+    return text;
+  }
+}
 
 /// A player_api.php request the server answered with [statusCode] (not
 /// 200). Reads like the plain Exception it replaces ("Exception: ...").

@@ -69,6 +69,7 @@ import '../services/dispatcharr.dart';
 import '../widgets/dispatcharr_record.dart';
 import '../services/viewer_profile_service.dart';
 import '../utils/scroll_safety.dart';
+import '../utils/live_group_layout.dart';
 import '../utils/live_group_sort.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
@@ -7861,6 +7862,47 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (_groupsScroll.hasClients) _groupsScroll.jumpTo(0);
   }
 
+  Widget _liveGroupColumnRow(
+    PlaylistManager playlist,
+    M3uGroup group, {
+    required bool collapsed,
+    required bool showCounts,
+    required String? effectiveGroup,
+  }) {
+    return _GroupRow(
+      // Keyed so a moved group keeps its row Element (and focus)
+      // when the list reorders — see _movingGroupKey.
+      key: ValueKey(_groupKey(group.playlistId, group.title)),
+      icon: _groupLockIcon(playlist, group) ?? Icons.grid_view_rounded,
+      label: group.title,
+      count: showCounts &&
+              !playlist.isGroupLockedNow(group.playlistId, group.title)
+          ? playlist.liveGroupCountShown(group.playlistId, group.title)
+          : null,
+      selected: effectiveGroup == group.title,
+      collapsed: collapsed,
+      fontSize: _groupFontSize,
+      isFavorited: playlist.isGroupFavorited(group.playlistId, group.title),
+      isPendingHide:
+          _pendingHideGroups.contains(_groupKey(group.playlistId, group.title)),
+      tint: GroupColor.of(playlist.groupColorOf(group.playlistId, group.title)),
+      liveStyleId:
+          _liveStyleIdOf(playlist.groupColorOf(group.playlistId, group.title)),
+      onTap: () => _ifGroupOpen(
+          playlist,
+          group,
+          () => _onGroupSelected(group.title, playlistId: group.playlistId)),
+      onHighlight: () => _onGroupHighlighted(group.title),
+      onLongPress: () => _showGroupOptions(group.playlistId, group.title),
+      moving: _movingGroupKey == _groupKey(group.playlistId, group.title),
+      onMove: (delta) => _moveGroupStep(group.playlistId, group.title, delta),
+      onMoveDone: _endGroupMove,
+      focusOnBuild:
+          _focusGroupKeyOnBuild == _groupKey(group.playlistId, group.title),
+      onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
+    );
+  }
+
   Widget _buildGroupsColumn(PlaylistManager playlist,
       {required bool collapsed}) {
     // Locked with the PIN: listed with a lock (OK asks the PIN).
@@ -7875,6 +7917,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         ...sort.sorted(
             visible.where((g) => g.playlistId == id), (g) => g.title),
     ];
+    final placed = splitPinnedLiveGroups(groups, (g) => g.title);
     // No "All" row — see _effectiveLiveGroup's doc comment for why an
     // unfiltered dumping-ground was actively confusing to land back in.
     final effectiveGroup = _effectiveLiveGroup(playlist);
@@ -7894,6 +7937,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         rowsAbove: 2 +
             (_showHistoryGroup ? 1 : 0) +
             (_showCatchupGroup ? 1 : 0) +
+            placed.lead.length +
             (_showRecentGroup ? 1 : 0) +
             playlist.userGroups.length,
         currentPlaylistId: currentPlaylistId);
@@ -7990,6 +8034,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                               _onGroupHighlighted(_catchupGroupSentinel),
                         ),
                       ),
+                    ..._groupRowsWithPlaylistDividers(
+                      placed.lead,
+                      playlist,
+                      collapsed: collapsed,
+                      rowBuilder: (group) => _liveGroupColumnRow(
+                        playlist,
+                        group,
+                        collapsed: collapsed,
+                        showCounts: showCounts,
+                        effectiveGroup: effectiveGroup,
+                      ),
+                    ),
                     // Channels the providers added lately (Settings > Tabs).
                     if (_showRecentGroup)
                       HoldToActivate(
@@ -8045,49 +8101,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                       ),
                     if (playlistsRow != null) playlistsRow,
                     ..._groupRowsWithPlaylistDividers(
-                      groups,
+                      placed.rest,
                       playlist,
                       collapsed: collapsed,
-                      rowBuilder: (group) => _GroupRow(
-                        // Keyed so a moved group keeps its row Element (and focus)
-                        // when the list reorders — see _movingGroupKey.
-                        key: ValueKey(_groupKey(group.playlistId, group.title)),
-                        icon: _groupLockIcon(playlist, group) ??
-                            Icons.grid_view_rounded,
-                        label: group.title,
-                        count: showCounts &&
-                                !playlist.isGroupLockedNow(
-                                    group.playlistId, group.title)
-                            ? playlist.liveGroupCountShown(
-                                group.playlistId, group.title)
-                            : null,
-                        selected: effectiveGroup == group.title,
+                      rowBuilder: (group) => _liveGroupColumnRow(
+                        playlist,
+                        group,
                         collapsed: collapsed,
-                        fontSize: _groupFontSize,
-                        isFavorited: playlist.isGroupFavorited(
-                            group.playlistId, group.title),
-                        isPendingHide: _pendingHideGroups
-                            .contains(_groupKey(group.playlistId, group.title)),
-                        tint: GroupColor.of(playlist.groupColorOf(
-                            group.playlistId, group.title)),
-                        liveStyleId: _liveStyleIdOf(playlist.groupColorOf(
-                            group.playlistId, group.title)),
-                        onTap: () => _ifGroupOpen(
-                            playlist,
-                            group,
-                            () => _onGroupSelected(group.title,
-                                playlistId: group.playlistId)),
-                        onHighlight: () => _onGroupHighlighted(group.title),
-                        onLongPress: () =>
-                            _showGroupOptions(group.playlistId, group.title),
-                        moving: _movingGroupKey ==
-                            _groupKey(group.playlistId, group.title),
-                        onMove: (delta) => _moveGroupStep(
-                            group.playlistId, group.title, delta),
-                        onMoveDone: _endGroupMove,
-                        focusOnBuild: _focusGroupKeyOnBuild ==
-                            _groupKey(group.playlistId, group.title),
-                        onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
+                        showCounts: showCounts,
+                        effectiveGroup: effectiveGroup,
                       ),
                     ),
                   ],

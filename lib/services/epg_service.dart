@@ -13,9 +13,11 @@ import 'channel_name_events.dart';
 import 'perf_diagnostics.dart';
 import 'startup_jobs.dart';
 import 'user_activity.dart';
+import '../utils/channel_name_matching.dart';
 import '../utils/constants.dart';
 import 'cloud_catalog.dart';
 import 'epg_database.dart';
+import 'xtream_api_service.dart';
 import 'epg_channel_info.dart';
 import 'playlist_user_agent.dart';
 import 'programme_search.dart';
@@ -27,6 +29,15 @@ import '../utils/title_search.dart';
 /// One playlist's EPG URL plus the channel ids it's allowed to populate
 /// programmes for — see [EpgService.refresh]'s doc comment.
 typedef EpgSource = ({String url, Set<String> knownChannelIds});
+
+/// A live channel that may borrow a show's episode guide (`/output/epg`).
+typedef ShowGuideChannel = ({
+  String server,
+  String playlistId,
+  String rawId,
+  String epgId,
+  String name,
+});
 
 /// A guide update running now ([EpgService.updating]): [guide] = the guide
 /// it's on (1-based; 0 = still waiting for the live lists) of [guides].
@@ -140,6 +151,17 @@ class EpgService extends ChangeNotifier {
   /// skipped (its rows stay) and retried like a failed one; an empty set =
   /// every channel hidden (skipped). Unset (tests) = the sources' own.
   Map<String, Set<String>?> Function()? guideFilters;
+
+  /// Each live stream's own guide (`get_short_epg`). The provider XMLTV
+  /// file leaves a lot of those channel ids empty, and the listings it does
+  /// have are not the schedule the stream itself returns. Unset in tests.
+  Future<List<XtreamGuideListing>> Function()? streamGuideListings;
+
+  /// Live channels that can use a show's episode guide, and where to save
+  /// the link ([PlaylistManager]). Unset in tests.
+  List<ShowGuideChannel> Function()? showGuideChannels;
+  Future<void> Function(Map<String, Map<String, String>> links)?
+      applyShowGuideLinks;
 
   /// How long a guide download may go without a byte arriving or a batch
   /// being stored before it counts as stalled. It used to be 10 minutes
@@ -486,6 +508,14 @@ class EpgService extends ChangeNotifier {
   Timer? _cloudGuideTimer;
   Future<void>? _cloudGuideRun;
 
+  /// `get_short_epg` rows, so a second pass in the same refresh doesn't
+  /// ask the panel again.
+  static const _streamGuideSource = 'xtream://short-epg';
+  DateTime? _streamGuideAt;
+  Future<void>? _streamGuideRun;
+  static const _showGuideSource = 'output://epg';
+  DateTime? _showGuideAt;
+
   /// The interval [startAutoRefresh] was given.
   Duration _autoInterval =
       const Duration(minutes: AppConstants.defaultRefreshIntervalMinutes);
@@ -609,9 +639,17 @@ class EpgService extends ChangeNotifier {
     // copy on the same cadence, including once as soon as refresh starts.
     if (CloudCatalog.instance.isConfigured) {
       _cloudGuideTimer ??= Timer.periodic(const Duration(minutes: 15),
-          (_) => unawaited(pullCloudGuide()));
-      unawaited(pullCloudGuide());
+          (_) => unawaited(_pullCloudThenStreams()));
+      unawaited(_pullCloudThenStreams());
     }
+  }
+
+  /// Catalog guide, then each stream's own listings. The catalog copy is
+  /// the provider file, which is missing the schedule the stream returns.
+  Future<void> _pullCloudThenStreams() async {
+    await pullCloudGuide();
+    await _applyStreamGuide();
+    await _pullShowGuide();
   }
 
   /// A full update that started less than this before a tick, and loaded,
@@ -934,6 +972,10 @@ class EpgService extends ChangeNotifier {
         // without the title index gets both from buildSearchIndexWhenIdle).
         if (await _db.hasTitleIndex()) await _db.rebuildTitleList();
       }
+      // After the file-based guides: a stream's own listings replace the
+      // file for that channel id, including channels the file left empty.
+      await _applyStreamGuide();
+      await _pullShowGuide();
       await _reloadCaches();
     } finally {
       isLoading = false;
@@ -1457,6 +1499,9 @@ class EpgService extends ChangeNotifier {
           if (p.stop.isAfter(from) && p.start.isBefore(to)) p
       ];
 
+  /// Channels that have at least one programme still on the clock.
+  int get channelsWithGuide => _withData.length;
+
   /// Whether [channelId] has any programme that hasn't ended — without
   /// loading its rows.
   bool hasPrograms(String channelId) =>
@@ -1544,8 +1589,15 @@ class EpgService extends ChangeNotifier {
 
   Future<void> _pullCloudGuide() async {
     await init();
-    final guide = await CloudCatalog.instance.fetchGuide();
-    if (guide.unchanged) return;
+    var guide = await CloudCatalog.instance.fetchGuide();
+    if (guide.unchanged) {
+      final stored = await _db.channelIdsFromSource('cloud://catalog');
+      if (stored.isNotEmpty) return;
+      // The server said nothing changed, and this device has no catalog
+      // guide. That stamp was an empty reply. Ask for the body.
+      await CloudCatalog.instance.forgetGuideStamp();
+      guide = await CloudCatalog.instance.fetchGuide(ignoreStamp: true);
+    }
     if (guide.rows.isEmpty) return;
     final sync = _db.startSync('cloud://catalog');
     const batch = 400;
@@ -1561,6 +1613,197 @@ class EpgService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Asks each live stream for its own guide and stores those listings
+  /// under the guide channel id the stream returns. That id is the same
+  /// one the channel already carries, so the row lines up without renaming
+  /// anything. Listings replace whatever the XMLTV file had for that id.
+  Future<void> _applyStreamGuide() {
+    return _streamGuideRun ??= _applyStreamGuideNow()
+        .whenComplete(() => _streamGuideRun = null);
+  }
+
+  Future<void> _applyStreamGuideNow() async {
+    final load = streamGuideListings;
+    if (load == null) return;
+    final at = _streamGuideAt;
+    if (at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 12)) {
+      return;
+    }
+    List<XtreamGuideListing> listings;
+    try {
+      listings = await load();
+    } catch (e) {
+      debugPrint('EpgService: stream guide: $e');
+      return;
+    }
+    if (listings.isEmpty) return;
+    final rows = <EpgRow>[
+      for (final listing in listings)
+        (
+          channelId: normalizeEpgId(listing.channelId),
+          startMs: listing.startMs,
+          stopMs: listing.stopMs,
+          title: listing.title,
+          description: listing.description,
+        ),
+    ];
+    final ids = {for (final row in rows) row.channelId};
+    await _db.deleteChannels(ids);
+    final sync = _db.startSync(_streamGuideSource);
+    const batch = 400;
+    for (var i = 0; i < rows.length; i += batch) {
+      final end = math.min(i + batch, rows.length);
+      final slice = rows.sublist(i, end);
+      await _db.syncBatch(sync, slice);
+      _previewGuideRows(slice);
+    }
+    _streamGuideAt = DateTime.now();
+    await _reloadCaches();
+    notifyListeners();
+    debugPrint('EpgService: stream guide ${rows.length} programmes, '
+        '${ids.length} channels');
+  }
+
+  /// The panel's full guide (`/output/epg`) names episodes ("S7.E3 ·
+  /// Pimemento") on the show's own channel. A 24/7 stream often carries a
+  /// different id, whose rows are only the hourly block or another
+  /// channel that shares it. When the show names match and that guide
+  /// channel is the one with the episodes, the stream uses it.
+  Future<void> _pullShowGuide() async {
+    final channels = showGuideChannels;
+    final apply = applyShowGuideLinks;
+    if (channels == null || apply == null) return;
+    final at = _showGuideAt;
+    if (at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 30)) {
+      return;
+    }
+    final live = channels();
+    if (live.isEmpty) return;
+    final byServer = <String, List<ShowGuideChannel>>{};
+    for (final channel in live) {
+      final server = channel.server.trim().replaceAll(RegExp(r'/+$'), '');
+      if (server.isEmpty) continue;
+      (byServer[server] ??= []).add(channel);
+    }
+    final links = <String, Map<String, String>>{};
+    for (final entry in byServer.entries) {
+      try {
+        final found = await _showGuideFor(entry.key, entry.value);
+        for (final link in found.entries) {
+          (links[link.key] ??= {}).addAll(link.value);
+        }
+      } catch (e) {
+        debugPrint('EpgService: show guide ${entry.key}: $e');
+      }
+    }
+    if (links.isEmpty) return;
+    await apply(links);
+    _showGuideAt = DateTime.now();
+    await _reloadCaches();
+    notifyListeners();
+  }
+
+  Future<Map<String, Map<String, String>>> _showGuideFor(
+      String server, List<ShowGuideChannel> live) async {
+    final liveKeys = <String, List<ShowGuideChannel>>{};
+    for (final channel in live) {
+      final key = _showGuideKey(channel.name);
+      if (key.isEmpty) continue;
+      (liveKeys[key] ??= []).add(channel);
+    }
+    if (liveKeys.isEmpty) return const <String, Map<String, String>>{};
+    final url = '$server/output/epg';
+    final file = File('${Directory.systemTemp.path}/ag-output-epg.xml');
+    final client = http.Client();
+    try {
+      final request = http.Request('GET', Uri.parse(url));
+      final response =
+          await client.send(request).timeout(const Duration(minutes: 3));
+      if (response.statusCode != 200) {
+        await response.stream.drain<void>();
+        throw Exception('HTTP ${response.statusCode}');
+      }
+      final sink = file.openWrite();
+      await response.stream.pipe(sink);
+      final names = await parseXmltvInIsolate(
+        file.openRead(),
+        XmltvParseSetup(
+          knownChannelIds: const {'\u0000'},
+          sourceUrl: url,
+          now: DateTime.now(),
+          noTitle: tr('No Title'),
+        ),
+        onRows: (_) async {},
+      );
+      final wanted = <String>{};
+      final keyOfGuide = <String, String>{};
+      for (final entry in names.channelNames.entries) {
+        final key = _showGuideKey(entry.value);
+        if (!liveKeys.containsKey(key)) continue;
+        wanted.add(entry.key);
+        keyOfGuide[entry.key] = key;
+      }
+      if (wanted.isEmpty) return const <String, Map<String, String>>{};
+      final episodeCounts = <String, int>{};
+      final sync = _db.startSync(_showGuideSource);
+      final result = await parseXmltvInIsolate(
+        file.openRead(),
+        XmltvParseSetup(
+          knownChannelIds: wanted,
+          sourceUrl: _showGuideSource,
+          now: DateTime.now(),
+          noTitle: tr('No Title'),
+        ),
+        onRows: (rows) async {
+          for (final row in rows) {
+            if (_episodeTitle.hasMatch(row.title)) {
+              episodeCounts[row.channelId] = (episodeCounts[row.channelId] ?? 0) + 1;
+            }
+          }
+          await _db.syncBatch(sync, rows);
+          _previewGuideRows(rows);
+        },
+      );
+      await _db.finishSync(sync);
+      for (final entry in names.channelNames.entries) {
+        _channelCatalog.putIfAbsent(entry.key, () => entry.value);
+      }
+      debugPrint('EpgService: show guide ${result.stored} programmes, '
+          '${episodeCounts.length} shows with episodes');
+      final links = <String, Map<String, String>>{};
+      for (final group in liveKeys.entries) {
+        final ids = [
+          for (final guide in keyOfGuide.entries)
+            if (guide.value == group.key) guide.key
+        ];
+        String? best;
+        var bestCount = 0;
+        var tie = false;
+        for (final id in ids) {
+          final count = episodeCounts[id] ?? 0;
+          if (count > bestCount) {
+            best = id;
+            bestCount = count;
+            tie = false;
+          } else if (count == bestCount && count > 0) {
+            tie = true;
+          }
+        }
+        if (tie || best == null || bestCount < 3) continue;
+        for (final channel in group.value) {
+          if (channel.epgId == best) continue;
+          (links[channel.playlistId] ??= {})[channel.rawId] = best;
+        }
+      }
+      return links;
+    } finally {
+      client.close();
+      if (file.existsSync()) file.deleteSync();
+    }
+  }
+
   @override
   void dispose() {
     _refreshTimer?.cancel();
@@ -1573,6 +1816,19 @@ class EpgService extends ChangeNotifier {
     loadingGuide.dispose();
     super.dispose();
   }
+}
+
+final RegExp _episodeTitle = RegExp(r'S\d+\.E\d+');
+final RegExp _showPrefix =
+    RegExp(r'^(?:24\s*/\s*7|cm)\s*:?\s*', caseSensitive: false);
+final RegExp _showSuffix = RegExp(r'\s+(?:fhd|hd)$', caseSensitive: false);
+
+/// Show name with a leading "24/7" or "CM:" and a trailing quality tag
+/// taken off, so "24/7 Brooklyn Nine Nine" and "Brooklyn Nine-Nine" agree.
+String _showGuideKey(String name) {
+  var show = name.trim().replaceFirst(_showPrefix, '');
+  show = show.replaceFirst(_showSuffix, '');
+  return canonicalChannelKey(show);
 }
 
 /// [EpgService._unxz]'s unpacking, file to file (runs on a background

@@ -10,6 +10,85 @@ import '../utils/tv_theme.dart';
 import '../widgets/mode_button.dart';
 import '../l10n/l10n.dart';
 
+Widget _laneProgress(PlaylistManager playlist, EpgService? guide) {
+  Widget row(String label, int count, int percent) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 22,
+            height: 22,
+            child: percent >= 100
+                ? const Icon(Icons.check_circle, color: Colors.white70, size: 22)
+                : const CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              '${_grouped(count)}  $label',
+              style: const TextStyle(
+                  color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+          ),
+          Text(
+            '$percent%',
+            style: const TextStyle(color: Colors.white70, fontSize: 16),
+          ),
+        ],
+      ),
+    );
+  }
+
+  final percent = playlist.catalogPercent;
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const Icon(Icons.cloud_done_outlined, color: Colors.white70, size: 48),
+      const SizedBox(height: 16),
+      Text(
+        tr('Account validated'),
+        style: const TextStyle(
+            color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        '$percent%',
+        style: const TextStyle(
+            color: Colors.white, fontSize: 40, fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        playlist.loadingPhase ?? tr('Pulling your channels'),
+        style: const TextStyle(color: Colors.white70),
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 20),
+      SizedBox(
+        width: 420,
+        child: Column(
+          children: [
+            row(tr('Live Channels'), playlist.liveCount, playlist.livePercent),
+            row(tr('VOD Movies'), playlist.movieCount, playlist.moviePercent),
+            row(tr('VOD TV Shows'), playlist.showCount, playlist.showPercent),
+            if (guide != null)
+              row(
+                tr('Guide'),
+                guide.channelsWithGuide,
+                guide.channelsWithGuide > 0 ? 100 : 0,
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+      SizedBox(
+        width: 420,
+        child: LinearProgressIndicator(value: percent / 100),
+      ),
+    ],
+  );
+}
+
 String _grouped(int n) {
   final s = '$n';
   final b = StringBuffer();
@@ -44,8 +123,14 @@ class CatalogSyncBody extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: ListenableBuilder(
-            listenable: playlist,
+            listenable: Listenable.merge([
+              playlist,
+              guideServiceOf(context),
+            ].whereType<Listenable>()),
             builder: (context, _) {
+              if (playlist.catalogLanes) {
+                return _laneProgress(playlist, guideServiceOf(context));
+              }
               final total = playlist.warmCatalogTotal;
               final done = playlist.warmCatalogDone;
               final hasProgress = total > 0;

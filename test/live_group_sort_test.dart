@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nox_iptv/utils/live_group_layout.dart';
 import 'package:nox_iptv/utils/live_group_sort.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,12 +110,42 @@ void main() {
     expect(LiveGroupSort.provider.sorted(names, (s) => s), names);
   });
 
+  test('local and sports groups sit under catch-up, NFL last', () {
+    final titles = [
+      'News',
+      'NFL Teams Backup',
+      'Local FOX',
+      'Disney+ Events',
+      'NHL',
+      '24/7 Channels',
+      'NFL Backup',
+      '18+ | Nutflix',
+      'NCAA MEN\'s BASKETBALL',
+      '18+ | Adult Time',
+    ];
+    final placed = splitPinnedLiveGroups(titles, (s) => s);
+    expect(placed.lead, [
+      'Local FOX',
+      'NCAA MEN\'s BASKETBALL',
+      'NHL',
+      'Disney+ Events',
+      'NFL Backup',
+      'NFL Teams Backup',
+    ]);
+    expect(placed.rest, [
+      'News',
+      '24/7 Channels',
+      '18+ | Adult Time',
+      '18+ | Nutflix',
+    ]);
+  });
+
   test('sort persists, travels with a transfer, never syncs', () async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
     final prefs = AppPreferences(storage);
-    expect(prefs.liveGroupSort, LiveGroupSort.provider);
+    expect(prefs.liveGroupSort, LiveGroupSort.aToZ);
     prefs.setLiveGroupSort(LiveGroupSort.zToA);
     final reopened = StorageService();
     await reopened.init();

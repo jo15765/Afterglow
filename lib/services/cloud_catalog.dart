@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -175,24 +176,37 @@ class CloudCatalog {
     }
   }
 
+  /// Drops the saved guide stamp so the next pull cannot be answered
+  /// with "unchanged" when this device never stored any programmes.
+  Future<void> forgetGuideStamp() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_guideEtagKey);
+  }
+
   /// The guide window the catalog API is serving now. [unchanged] means the
-  /// copy already stored on this device is still current.
-  Future<({List<EpgRow> rows, bool unchanged})> fetchGuide() async {
+  /// copy already stored on this device is still current. [ignoreStamp]
+  /// asks for the body even when a stamp was saved.
+  Future<({List<EpgRow> rows, bool unchanged})> fetchGuide(
+      {bool ignoreStamp = false}) async {
     if (!isConfigured) return (rows: const <EpgRow>[], unchanged: false);
     try {
       final prefs = await SharedPreferences.getInstance();
       final response = await _get(
         '/api/catalog/epg',
         const {},
-        prefs.getString(_guideEtagKey),
+        ignoreStamp ? null : prefs.getString(_guideEtagKey),
       );
       if (response.notModified) {
         debugPrint('CloudCatalog: guide unchanged');
         return (rows: const <EpgRow>[], unchanged: true);
       }
       final rows = await compute(_guideRows, response.bytes);
-      if (response.etag != null) {
+      // An empty body must not be remembered. The next pull would be told
+      // the guide was unchanged and would never store the programmes.
+      if (rows.isNotEmpty && response.etag != null) {
         await prefs.setString(_guideEtagKey, response.etag!);
+      } else if (rows.isEmpty) {
+        await prefs.remove(_guideEtagKey);
       }
       debugPrint('CloudCatalog: guide ${rows.length}');
       return (rows: rows, unchanged: false);
@@ -245,7 +259,23 @@ class CloudCatalog {
     if (res.bodyBytes.isEmpty) {
       throw Exception('catalog $path was empty');
     }
-    return _CatalogResponse(bytes: res.bodyBytes, etag: res.headers['etag']);
+    return _CatalogResponse(
+        bytes: _plainJson(res.bodyBytes, res.headers['content-encoding']),
+        etag: res.headers['etag']);
+  }
+}
+
+/// The catalog answers in gzip when asked. Dart leaves that body compressed
+/// once Accept-Encoding is set, and a compressed guide was thrown away as
+/// "not JSON", so no programmes were stored.
+List<int> _plainJson(List<int> bytes, String? encoding) {
+  final gzipped = (encoding ?? '').toLowerCase().contains('gzip') ||
+      (bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b);
+  if (!gzipped) return bytes;
+  try {
+    return gzip.decode(bytes);
+  } catch (_) {
+    return bytes;
   }
 }
 

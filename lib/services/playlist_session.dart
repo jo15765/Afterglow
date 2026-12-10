@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:http/http.dart' show ClientException;
 
 import '../models/channel.dart';
@@ -19,6 +20,7 @@ import '../utils/adult_groups.dart';
 import '../utils/catalog_sort.dart';
 import '../utils/channel_name_matching.dart';
 import '../utils/constants.dart';
+import '../utils/live_group_layout.dart';
 import 'catalog_database.dart';
 import 'dispatcharr.dart';
 import 'gone_series.dart';
@@ -121,6 +123,19 @@ class PlaylistSession {
   /// Entries seen in that download (channels, movies, or shows).
   int downloadCount = 0;
 
+  /// Add Playlist, after the account is accepted: live TV, movies, and
+  /// shows download at the same time and each count updates on its own.
+  bool catalogLanes = false;
+  int livePercent = 0;
+  int liveCount = 0;
+  int moviePercent = 0;
+  int movieCount = 0;
+  int showPercent = 0;
+  int showCount = 0;
+
+  int get catalogPercent =>
+      ((livePercent + moviePercent + showPercent) / 3).round().clamp(0, 100);
+
   bool _downloadLive = false;
   DateTime? _downloadNoted;
 
@@ -148,6 +163,75 @@ class PlaylistSession {
     downloadPercent = null;
     downloadCount = 0;
     _downloadNoted = null;
+  }
+
+  final _laneNoted = <String, DateTime>{};
+
+  int _laneNow(String lane) => switch (lane) {
+        'live' => livePercent,
+        'movies' => moviePercent,
+        _ => showPercent,
+      };
+
+  /// 5-point steps. With no file size from the server, the count itself
+  /// walks the bar (each time the number of titles doubles, another 5)
+  /// and holds at 95 until that list is finished.
+  int _stepped(String lane, int? exact, int items) {
+    if (exact != null && exact >= 100) return 100;
+    final fromBytes = exact == null ? 0 : (exact ~/ 5) * 5;
+    var fromCount = 0;
+    var n = items;
+    while (n >= 2 && fromCount < 95) {
+      n ~/= 2;
+      fromCount += 5;
+    }
+    final target = fromBytes > fromCount ? fromBytes : fromCount;
+    final current = _laneNow(lane);
+    final capped = target.clamp(0, 95);
+    return capped < current ? current : capped;
+  }
+
+  void _setLane(String lane, int? percent, int items) {
+    final shown = _stepped(lane, percent, items);
+    switch (lane) {
+      case 'live':
+        livePercent = shown;
+        liveCount = items;
+      case 'movies':
+        moviePercent = shown;
+        movieCount = items;
+      case 'shows':
+        showPercent = shown;
+        showCount = items;
+    }
+  }
+
+  void _noteLane(String lane, int received, int? total, int items) {
+    final percent = (total == null || total <= 0)
+        ? null
+        : (received * 100 ~/ total).clamp(0, 99);
+    final now = DateTime.now();
+    final prev = _laneNoted[lane];
+    final same = switch (lane) {
+      'live' => liveCount == items && livePercent == (percent ?? livePercent),
+      'movies' =>
+        movieCount == items && moviePercent == (percent ?? moviePercent),
+      _ => showCount == items && showPercent == (percent ?? showPercent),
+    };
+    if (same &&
+        prev != null &&
+        now.difference(prev) < const Duration(milliseconds: 400)) {
+      return;
+    }
+    _laneNoted[lane] = now;
+    _setLane(lane, percent, items);
+    onNotify();
+  }
+
+  void _finishLane(String lane, int items) {
+    _laneNoted.remove(lane);
+    _setLane(lane, 100, items);
+    onNotify();
   }
   Map<String, int>? lastLoadSummary;
 
@@ -2052,6 +2136,245 @@ class PlaylistSession {
     }
   }
 
+  /// Sign-in only. A new playlist leaves the form as soon as this
+  /// succeeds and pulls the three catalogs on the next screen.
+  Future<void> connectOnly() async {
+    _listLoading = true;
+    error = null;
+    lastLoadSummary = null;
+    loadingPhase = tr('Connecting to server...');
+    onNotify();
+    try {
+      final api = await _connectWithFallback();
+      xtreamApi = api;
+      _forgetLiveFailures();
+      await _applyLogin(api);
+      loadingPhase = tr('Account validated');
+    } catch (e) {
+      error = e.toString();
+      debugPrint('PlaylistSession[${profile.id}] error: $e');
+    } finally {
+      _listLoading = false;
+      onNotify();
+    }
+  }
+
+  /// Live TV, movies, and shows at once. [liveFromCloud] is the catalog
+  /// API's live list, started with the other two so it does not hold
+  /// them up. When that list arrives, the provider live list is skipped.
+  Future<void> pullThreeCatalogs({Future<bool>? liveFromCloud}) async {
+    final api = xtreamApi;
+    if (api == null) return;
+    catalogLanes = true;
+    livePercent = 0;
+    moviePercent = 0;
+    showPercent = 0;
+    liveCount = 0;
+    movieCount = 0;
+    showCount = 0;
+    loadingPhase = tr('Account validated');
+    _listLoading = true;
+    onNotify();
+    XtreamBulkList? vodList;
+    XtreamBulkList? seriesList;
+    List<XtreamCategory>? vodListed;
+    List<XtreamCategory>? seriesListed;
+    try {
+      await Future.wait([
+        () async {
+          try {
+            final ready = await (liveFromCloud ?? Future<bool>.value(false));
+            if (ready && liveChannels.isNotEmpty) {
+              _finishLane('live', liveChannels.length);
+              return;
+            }
+            await _pullLive(api);
+          } catch (e) {
+            debugPrint('PlaylistSession[${profile.id}] live: $e');
+          }
+        }(),
+        () async {
+          try {
+            final listed = api.getVodCategories();
+            final file = _downloadList(api, 'get_vod_streams', () => false,
+                lane: 'movies');
+            vodListed = await listed;
+            vodList = await file;
+          } catch (e) {
+            debugPrint('PlaylistSession[${profile.id}] movies: $e');
+          }
+        }(),
+        () async {
+          try {
+            final listed = api.getSeriesCategories();
+            final file =
+                _downloadList(api, 'get_series', () => false, lane: 'shows');
+            seriesListed = await listed;
+            seriesList = await file;
+          } catch (e) {
+            debugPrint('PlaylistSession[${profile.id}] shows: $e');
+          }
+        }(),
+      ]);
+      if (vodListed != null) await _commitVodCategories(vodListed!);
+      if (seriesListed != null) await _commitSeriesCategories(seriesListed!);
+      if (moviePercent < 100) _finishLane('movies', movieCount);
+      if (showPercent < 100) _finishLane('shows', showCount);
+      lastLoaded = DateTime.now();
+      _loadViewerScopedState();
+      // Live TV is already in memory. Writing movies and shows is the
+      // pause after every lane reads 100%. Let the home paint first.
+      final vod = vodList;
+      final series = seriesList;
+      vodList = null;
+      seriesList = null;
+      unawaited(_saveCatalogsAfterHome(readyVod: vod, readySeries: series));
+    } finally {
+      catalogLanes = false;
+      _listLoading = false;
+      onNotify();
+    }
+  }
+
+  /// Writes movies and shows after the TV home has had a frame to paint.
+  /// The progress page used to stay on 100% for this whole save.
+  Future<void> _saveCatalogsAfterHome({
+    XtreamBulkList? readyVod,
+    XtreamBulkList? readySeries,
+  }) async {
+    try {
+      for (var i = 0; i < 2; i++) {
+        await Future.any([
+          SchedulerBinding.instance.endOfFrame,
+          Future<void>.delayed(const Duration(milliseconds: 250)),
+        ]);
+      }
+      await _warmCategories(
+        force: false,
+        readyVod: readyVod,
+        readySeries: readySeries,
+        listsReady: true,
+      );
+    } catch (e) {
+      debugPrint('PlaylistSession[${profile.id}] catalog save: $e');
+      await readyVod?.dispose();
+      await readySeries?.dispose();
+    }
+  }
+
+  Future<void> _pullLive(XtreamApiService api) async {
+    final categories = await api.getLiveCategories();
+    final names = {for (final c in categories) c.id: c.name};
+    final list =
+        await _downloadList(api, 'get_live_streams', () => false, lane: 'live');
+    final List<Channel> channels;
+    if (list != null) {
+      try {
+        channels = Channel.withUniqueIds(
+            await api.liveChannelsFromList(list, names));
+      } finally {
+        await list.dispose();
+      }
+    } else {
+      channels = Channel.withUniqueIds(
+          await api.getLiveStreams(categoryNames: names));
+      _finishLane('live', channels.length);
+    }
+    await _commitLive(categories, channels);
+    if (livePercent < 100) _finishLane('live', channels.length);
+  }
+
+  /// Refreshed on every successful connect, not just once at add time.
+  Future<void> _applyLogin(XtreamApiService api) async {
+    // See PlaylistProfile.expiresAt: copyWith cannot clear a stale value.
+    if (api.expiryDate != profile.expiresAt) {
+      profile.expiresAt = api.expiryDate;
+      final updated = storage
+          .getPlaylists()
+          .map((p) => p.id == profile.id ? profile : p)
+          .toList();
+      await storage.setPlaylists(updated);
+    }
+    if (api.maxConnections != profile.maxConnections ||
+        api.unlimitedConnections != profile.unlimitedConnections) {
+      profile.maxConnections = api.maxConnections;
+      profile.unlimitedConnections = api.unlimitedConnections;
+      final updated = storage
+          .getPlaylists()
+          .map((p) => p.id == profile.id ? profile : p)
+          .toList();
+      await storage.setPlaylists(updated);
+    }
+    // Catch-up links are written in the server's clock. Never cleared by
+    // a login that didn't report it.
+    final offset = api.serverTimeOffset?.inMinutes;
+    if (offset != null && offset != profile.serverTimeOffsetMinutes) {
+      profile.serverTimeOffsetMinutes = offset;
+      final updated = storage
+          .getPlaylists()
+          .map((p) => p.id == profile.id ? profile : p)
+          .toList();
+      await storage.setPlaylists(updated);
+    }
+  }
+
+  Future<void> _commitLive(
+      List<XtreamCategory> categories, List<Channel> loadedLive) async {
+    liveCategories = categories;
+    await storage.writeCacheFile(
+      _cacheName(AppConstants.cacheFileLiveCategories),
+      await compute(
+          _encodeJsonList, liveCategories.map((c) => c.toJson()).toList()),
+    );
+    for (final channel in loadedLive) {
+      channel.isFavorite = favoriteIds().contains(channel.id);
+      channel.epgIdOverride = epgIdOverrides[channel.rawId];
+    }
+    liveChannels = loadedLive;
+    _liveStamp = _stampLiveList(liveCategories, loadedLive);
+    liveListFetchedAt = DateTime.now();
+    unawaited(storage.bumpLiveListGen(profile.id));
+    applyEdits();
+    await storage.writeCacheFile(
+      _cacheName(AppConstants.cacheFileLiveChannels),
+      await compute(
+          _encodeJsonList, loadedLive.map((c) => c.toJson()).toList()),
+    );
+  }
+
+  Future<(int, int)> _commitVodCategories(List<XtreamCategory> listed) async {
+    vodCategories = listed;
+    vodCategoryIdByName
+      ..clear()
+      ..addEntries(vodCategories.map((c) => MapEntry(c.name, c.id)));
+    final pruned = await _pruneUnlisted('vod_channels', vodCategories);
+    vodByCategoryName
+        .removeWhere((name, _) => !vodCategoryIdByName.containsKey(name));
+    await storage.writeCacheFile(
+      _cacheName(AppConstants.cacheFileVodCategories),
+      await compute(
+          _encodeJsonList, vodCategories.map((c) => c.toJson()).toList()),
+    );
+    return pruned;
+  }
+
+  Future<(int, int)> _commitSeriesCategories(
+      List<XtreamCategory> listed) async {
+    seriesCategories = listed;
+    seriesCategoryIdByName
+      ..clear()
+      ..addEntries(seriesCategories.map((c) => MapEntry(c.name, c.id)));
+    final pruned = await _pruneUnlisted('series_items', seriesCategories);
+    seriesByCategoryName
+        .removeWhere((name, _) => !seriesCategoryIdByName.containsKey(name));
+    await storage.writeCacheFile(
+      _cacheName(AppConstants.cacheFileSeriesCategories),
+      await compute(
+          _encodeJsonList, seriesCategories.map((c) => c.toJson()).toList()),
+    );
+    return pruned;
+  }
+
   Future<void> loadFromXtream() async {
     _listLoading = true;
     error = null;
@@ -2064,49 +2387,7 @@ class PlaylistSession {
       xtreamApi = api;
       // Connected (an update by hand, say): the live list may be asked now.
       _forgetLiveFailures();
-      // Refreshed on every successful connect, not just once at add time —
-      // a provider extending/changing an account's expiry should show
-      // the current value on the next connect, not whatever it was when
-      // this playlist was first added. See PlaylistProfile.expiresAt's
-      // doc comment for why this can legitimately stay null.
-      if (api.expiryDate != profile.expiresAt) {
-        // Direct field assignment, not copyWith — expiresAt is mutable
-        // for exactly this (like enabled/sortOrder elsewhere on this
-        // class), and copyWith's `expiresAt ?? this.expiresAt` can't
-        // distinguish "not specified" from "a provider stopped
-        // reporting one," so it could never actually clear a stale value.
-        profile.expiresAt = api.expiryDate;
-        final updated = storage
-            .getPlaylists()
-            .map((p) => p.id == profile.id ? profile : p)
-            .toList();
-        await storage.setPlaylists(updated);
-      }
-      // Same reasoning/pattern as expiresAt just above — see
-      // PlaylistProfile.maxConnections' own doc comment for why this is
-      // worth persisting and surfacing to the user at all.
-      if (api.maxConnections != profile.maxConnections ||
-          api.unlimitedConnections != profile.unlimitedConnections) {
-        profile.maxConnections = api.maxConnections;
-        profile.unlimitedConnections = api.unlimitedConnections;
-        final updated = storage
-            .getPlaylists()
-            .map((p) => p.id == profile.id ? profile : p)
-            .toList();
-        await storage.setPlaylists(updated);
-      }
-      // Catch-up links are written in the server's clock; kept so they
-      // work before the next login. Never cleared by a login that didn't
-      // report it.
-      final offset = api.serverTimeOffset?.inMinutes;
-      if (offset != null && offset != profile.serverTimeOffsetMinutes) {
-        profile.serverTimeOffsetMinutes = offset;
-        final updated = storage
-            .getPlaylists()
-            .map((p) => p.id == profile.id ? profile : p)
-            .toList();
-        await storage.setPlaylists(updated);
-      }
+      await _applyLogin(api);
 
       loadingPhase = tr('Loading live TV, movies, and shows...');
       onNotify();
@@ -2132,59 +2413,15 @@ class PlaylistSession {
         }(),
       ]);
 
-      liveCategories = pulledLiveCategories;
+      await _commitLive(pulledLiveCategories, loadedLive);
       final liveCategoryNames = {for (final c in liveCategories) c.id: c.name};
-      await storage.writeCacheFile(
-        _cacheName(AppConstants.cacheFileLiveCategories),
-        await compute(
-            _encodeJsonList, liveCategories.map((c) => c.toJson()).toList()),
-      );
-      for (final channel in loadedLive) {
-        channel.isFavorite = favoriteIds().contains(channel.id);
-        channel.epgIdOverride = epgIdOverrides[channel.rawId];
-      }
-      liveChannels = loadedLive;
-      _liveStamp = _stampLiveList(liveCategories, loadedLive);
-      liveListFetchedAt = DateTime.now();
-      unawaited(storage.bumpLiveListGen(profile.id));
-      applyEdits();
-      await storage.writeCacheFile(
-        _cacheName(AppConstants.cacheFileLiveChannels),
-        await compute(
-            _encodeJsonList, loadedLive.map((c) => c.toJson()).toList()),
-      );
-
-      vodCategories = pulledVodCategories;
-      vodCategoryIdByName
-        ..clear()
-        ..addEntries(vodCategories.map((c) => MapEntry(c.name, c.id)));
-      final prunedVod = await _pruneUnlisted('vod_channels', vodCategories);
-      vodByCategoryName
-          .removeWhere((name, _) => !vodCategoryIdByName.containsKey(name));
-      await storage.writeCacheFile(
-        _cacheName(AppConstants.cacheFileVodCategories),
-        await compute(
-            _encodeJsonList, vodCategories.map((c) => c.toJson()).toList()),
-      );
-
-      seriesCategories = pulledSeriesCategories;
-      seriesCategoryIdByName
-        ..clear()
-        ..addEntries(seriesCategories.map((c) => MapEntry(c.name, c.id)));
-      final prunedSeries =
-          await _pruneUnlisted('series_items', seriesCategories);
+      final prunedVod = await _commitVodCategories(pulledVodCategories);
+      final prunedSeries = await _commitSeriesCategories(pulledSeriesCategories);
       if (prunedVod.$2 + prunedSeries.$2 > 0) {
         debugPrint('CatalogPrune: playlist ${profile.id}: removed '
             '${prunedVod.$1} movies / ${prunedSeries.$1} shows in '
             '${prunedVod.$2 + prunedSeries.$2} unlisted categories');
       }
-      seriesByCategoryName
-          .removeWhere((name, _) => !seriesCategoryIdByName.containsKey(name));
-      await storage.writeCacheFile(
-        _cacheName(AppConstants.cacheFileSeriesCategories),
-        await compute(
-            _encodeJsonList, seriesCategories.map((c) => c.toJson()).toList()),
-      );
 
       lastLoadSummary = {
         'tv': loadedLive.length,
@@ -2667,7 +2904,8 @@ class PlaylistSession {
   /// failed lately), stopped, or it didn't work (an error status, not a
   /// list, empty, timed out). Null = one request per category, as before.
   Future<XtreamBulkList?> _downloadList(
-      XtreamApiService api, String action, bool Function() stopped) async {
+      XtreamApiService api, String action, bool Function() stopped,
+      {String? lane}) async {
     final failed = storage.getXtreamListFailedAt(profile.id);
     if (failed != null && DateTime.now().difference(failed) < _listOffFor) {
       _syncLists += ' $action=off';
@@ -2675,10 +2913,18 @@ class PlaylistSession {
     }
     if (stopped()) return null;
     final watch = Stopwatch()..start();
-    _downloadLive = true;
+    _downloadLive = lane == null;
     try {
       final list = await api.downloadList(action,
-          stop: stopped, detail: _noteDownload);
+          stop: stopped,
+          detail: (received, total, items) {
+            if (lane == null) {
+              _noteDownload(received, total, items);
+            } else {
+              _noteLane(lane, received, total, items);
+            }
+          });
+      if (lane != null) _finishLane(lane, list.entries);
       _noteFetch(null);
       _syncLists += ' $action=${list.entries} in '
           '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s '
@@ -2700,14 +2946,20 @@ class PlaylistSession {
       _syncLists += ' $action=failed(${e.runtimeType})';
       return null;
     } finally {
-      _clearDownloadProgress();
-      loadingPhase = null;
+      if (lane == null) {
+        _clearDownloadProgress();
+        loadingPhase = null;
+      }
       onNotify();
     }
   }
 
   Future<bool> _warmCategories(
-      {required bool force, bool Function()? stop}) async {
+      {required bool force,
+      bool Function()? stop,
+      XtreamBulkList? readyVod,
+      XtreamBulkList? readySeries,
+      bool listsReady = false}) async {
     bool stopped() => stop?.call() ?? false;
     if (isWarmingCatalog) {
       if (!force) return false;
@@ -2761,12 +3013,16 @@ class PlaylistSession {
         // account with 1 connection), the whole list 5.3 s. Anything wrong
         // with a list = one request per category, as before; a category a
         // list doesn't have is asked on its own.
-        final vodList = vodTodo.length >= _listMinCategories
-            ? await _downloadList(api, 'get_vod_streams', stopped)
-            : null;
-        final seriesList = seriesTodo.length >= _listMinCategories
-            ? await _downloadList(api, 'get_series', stopped)
-            : null;
+        final vodList = listsReady
+            ? readyVod
+            : (vodTodo.length >= _listMinCategories
+                ? await _downloadList(api, 'get_vod_streams', stopped)
+                : null);
+        final seriesList = listsReady
+            ? readySeries
+            : (seriesTodo.length >= _listMinCategories
+                ? await _downloadList(api, 'get_series', stopped)
+                : null);
         // A pass that writes a lot goes without Search's indexes.
         await catalogDb.beginBulkWrite();
         try {
@@ -2828,6 +3084,9 @@ class PlaylistSession {
           await seriesList?.dispose();
           await catalogDb.endBulkWrite();
         }
+      } else if (listsReady) {
+        await readyVod?.dispose();
+        await readySeries?.dispose();
       }
       // Not a full sync when the server was down or it was stopped: try
       // again next launch.
@@ -3065,10 +3324,11 @@ class PlaylistSession {
   /// the provider's groups under their shown titles, merged groups at the
   /// first one's place.
   List<M3uGroup> get _providerTvGroups {
-    final groups = _sourceTvGroups;
-    if (!edits.renamesGroups) return groups;
+    // One pass over the category list (about a hundred titles, not the
+    // channels). Titles that show as the same name, including the 24/7
+    // merge, become one row at the first title's place.
     final byTitle = <String, M3uGroup>{};
-    for (final g in groups) {
+    for (final g in _sourceTvGroups) {
       final title = edits.groupTitle(g.title);
       final prev = byTitle[title];
       byTitle[title] = M3uGroup(
@@ -3160,15 +3420,23 @@ class PlaylistSession {
     if (isXtream) {
       switch (category) {
         case 'tv':
-          final list = groupTitle != null
+          final grouped = groupTitle != null
               ? _orderedChannels(groupTitle, _liveChannelsOfGroup(groupTitle))
               : liveChannels
                   .where((c) => !hiddenGroups.contains(liveGroupOf(c)));
-          // Applied even when a specific group was asked for (unlike
-          // hiddenGroups above) — a hidden channel is usually a
-          // duplicate *within* an otherwise-wanted group, so hiding the
-          // whole group isn't the option the user actually wants.
-          return list.where((c) => !isLiveHidden(c.rawId)).toList();
+          final list = grouped.toList();
+          // The merged 24/7 group is the only one reordered here, and only
+          // until someone moves a channel in it by hand. The result is
+          // cached by PlaylistManager.visibleChannels.
+          final savedOrder = groupTitle == null ? null : channelOrder[groupTitle];
+          if (groupTitle == kLive247Channels &&
+              (savedOrder == null || savedOrder.isEmpty) &&
+              list.length > 1) {
+            list.sort((a, b) =>
+                a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+          }
+          list.removeWhere((c) => isLiveHidden(c.rawId));
+          return list;
         case 'vod':
           return _vodRows(groupTitle);
         default:

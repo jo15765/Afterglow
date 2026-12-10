@@ -1308,7 +1308,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         ..idleEventIdsProvider = _playlistManager.idleEventChannelEpgIds
         ..beforeRefresh = _playlistManager.ensureLiveChannelsLoaded
         // Each guide's channel filter, read after the lists loaded.
-        ..guideFilters = _playlistManager.guideFilters;
+        ..guideFilters = _playlistManager.guideFilters
+        ..streamGuideListings = _playlistManager.streamGuideListings
+        ..showGuideChannels = _playlistManager.showGuideChannels
+        ..applyShowGuideLinks = _playlistManager.applyShowGuideLinks;
       // An M3U's own guides (`#EXTM3U url-tvg`), found at a download or the
       // first launch after an update: loaded at once.
       _playlistManager.onGuidesFound =

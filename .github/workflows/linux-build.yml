@@ -15,8 +15,6 @@ on:
         description: Attach the .tar.gz to this release (its tag must be the commit built); empty = artifact only
         type: string
         default: ''
-  push:
-    branches: [main]
 
 jobs:
   build:

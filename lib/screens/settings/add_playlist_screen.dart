@@ -11,14 +11,12 @@ import '../../services/playlist_manager.dart';
 import '../../services/playlist_dns.dart';
 import '../../services/playlist_wireguard.dart';
 import '../../services/xtream_switch.dart';
-import '../../utils/desktop_platform.dart' show isDesktopTarget;
 import '../../utils/smart_add_parser.dart';
 import '../../utils/tv_theme.dart';
 import '../../utils/xtream.dart';
 import '../../services/phone_pairing_service.dart';
 import '../../services/local_playlist_files.dart';
 import '../../services/playlist_file_import.dart';
-import '../../widgets/mode_button.dart';
 import '../../widgets/phone_pair_panel.dart';
 import '../../widgets/playlist_upload_panel.dart';
 import '../../widgets/section_label.dart';
@@ -26,7 +24,6 @@ import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../../widgets/tv_menu_tile.dart';
 import '../catalog_sync_screen.dart';
-import 'group_management_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/refined_finish.dart';
 import '../../utils/reveal_on_screen.dart';
@@ -1119,7 +1116,12 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         await playlist.updatePlaylist(profile);
       }
       await _fileSaved(profile);
-      await playlist.loadPlaylist(playlistId);
+      final freshXtream = !isEditing && profile.isXtream;
+      if (freshXtream) {
+        await playlist.connectPlaylist(playlistId);
+      } else {
+        await playlist.loadPlaylist(playlistId);
+      }
       if (asXtream != null && playlist.error != null) {
         debugPrint('AddPlaylist: Xtream login failed (${playlist.error}), '
             'loading the M3U');
@@ -1169,7 +1171,20 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       }
 
       if (!isEditing && profile.isXtream) {
-        await _promptDownloadScope(playlist, playlistId);
+        if (!mounted) return;
+        // The account is already accepted. This page is the catalog pull:
+        // live TV, movies, and shows at the same time, each with a count.
+        // The guide comes from the catalog with the three lists, not
+        // after they have all been saved.
+        unawaited(epg.pullCloudGuide());
+        final pull = playlist.pullThreeCatalogs(playlistId);
+        await runBehindProgressPage(
+          Navigator.of(context),
+          pull,
+          (_) => Scaffold(
+              backgroundColor: Colors.black,
+              body: CatalogSyncBody(playlist: playlist)),
+        );
       }
 
       if (!mounted) return;
@@ -1243,94 +1258,6 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       }
     }
     return XtreamSwitch.profileFor(m3u);
-  }
-
-  /// Asks "download everything, or choose groups first?" — and, crucially,
-  /// doesn't start the background catalog warm-up until this is settled,
-  /// so a "choose groups" pick actually takes effect on what gets fetched
-  /// instead of racing an already-running fetch-everything pass. Only
-  /// asked for a brand-new Xtream playlist — editing an existing one's
-  /// login already has its hidden-group choices saved from the first time
-  /// around.
-  Future<void> _promptDownloadScope(
-      PlaylistManager playlist, String playlistId) async {
-    final phoneOffered =
-        context.read<AppPreferences>().isTelevision || isDesktopTarget;
-    final choice = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Download content')),
-        content: Text(
-          tr('This provider has a large catalog. Download everything in the background, or choose which groups to include first?'),
-        ),
-        // Plain TextButton/FilledButton left which one has D-pad focus
-        // ambiguous — same fix as everywhere else this was found (the
-        // FilledButton's permanent solid fill looked selected regardless
-        // of actual focus): ModeButton only fills solid on real focus.
-        actions: [
-          ModeButton(
-            label: tr('Choose Groups First'),
-            selected: false,
-            onTap: () => Navigator.of(context).pop('choose'),
-          ),
-          // TV boxes / computers: the same, with the phone's QR code open
-          // (Group Management > Use your phone).
-          if (phoneOffered)
-            ModeButton(
-              label: tr('Choose on your phone'),
-              selected: false,
-              onTap: () => Navigator.of(context).pop('phone'),
-            ),
-          ModeButton(
-              label: tr('Download All'),
-              selected: false,
-              onTap: () => Navigator.of(context).pop('all')),
-        ],
-      ),
-    );
-
-    if ((choice == 'choose' || choice == 'phone') && mounted) {
-      final finished = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-            builder: (_) => GroupManagementScreen(
-                playlistId: playlistId,
-                deferLoading: true,
-                openPhone: choice == 'phone')),
-      );
-      if (finished != true) {
-        // Left without pressing "Done" — physical back, or (what was
-        // actually reported) an accidental pop while navigating between
-        // categories. Silently downloading everything not yet hidden in
-        // that case defeats the entire point of choosing groups first, so
-        // this just stops here instead — the chosen hides are still saved,
-        // and "Update content" (or reopening Group Management) picks up
-        // right where they left off whenever they're ready.
-        return;
-      }
-    }
-
-    // Was `unawaited(playlist.warmAllCategories(playlistId))` — fired the
-    // download invisibly in the background with no indication of progress
-    // or even that anything was happening, confirmed directly as
-    // confusing ("I don't know if I'll get a prompt when it's done... we
-    // don't have the same *freeze* loading page"). Same blocking progress
-    // screen "Update Content"/Clear Cache already use, so every path that
-    // triggers a full catalog load behaves identically — deliberately
-    // still mandatory here for every playlist add, first or not (adding a
-    // second/third playlist while others are already loaded must not let
-    // the user wander off and start playback while this one's still
-    // warming up, competing for memory in the background).
-    if (!mounted) return;
-    final warmFuture = playlist.warmAllCategories(playlistId);
-    // Closes the progress page only, even after Back took it off early.
-    await runBehindProgressPage(
-      Navigator.of(context),
-      warmFuture,
-      (_) => Scaffold(
-          backgroundColor: Colors.black,
-          body: CatalogSyncBody(playlist: playlist)),
-    );
   }
 
   static Widget _scrollIfNarrow(bool narrow, Widget child) => narrow

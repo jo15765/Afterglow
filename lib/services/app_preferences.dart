@@ -476,12 +476,14 @@ class AppPreferences extends ChangeNotifier {
   }
 
   /// Live TV groups column order (filter icon above Favourites): display-only,
-  /// device-only. Moving a group switches back to provider order.
+  /// device-only. Unset starts at A–Z. The sort runs on the group titles
+  /// when the column is built, not on the channel list. Moving a group
+  /// switches back to provider order.
   LiveGroupSort get liveGroupSort =>
       LiveGroupSort.values
           .where((s) => s.name == _storage.getLiveGroupSort())
           .firstOrNull ??
-      LiveGroupSort.provider;
+      LiveGroupSort.aToZ;
 
   void setLiveGroupSort(LiveGroupSort value) {
     _storage.setLiveGroupSort(value.name);

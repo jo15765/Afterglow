@@ -939,6 +939,27 @@ class EpgDatabase {
     return {for (final r in rows) r['channel_id'] as String};
   }
 
+  /// Removes every stored programme for [channelIds], whichever guide
+  /// wrote it. Used when a stream's own listings replace the provider file
+  /// for those channel ids.
+  Future<void> deleteChannels(Set<String> channelIds) async {
+    if (channelIds.isEmpty) return;
+    final db = await _database;
+    final ids = channelIds.toList();
+    final batch = db.batch();
+    const chunk = 400;
+    for (var i = 0; i < ids.length; i += chunk) {
+      final end = i + chunk > ids.length ? ids.length : i + chunk;
+      final part = ids.sublist(i, end);
+      batch.rawDelete(
+          'DELETE FROM programme WHERE channel_id IN '
+          '(${List.filled(part.length, '?').join(',')})',
+          part);
+    }
+    await batch.commit(noResult: true);
+    _invalidateSports();
+  }
+
   /// After a *successful* refresh of [sourceUrl]: drops every row that
   /// source wrote in an earlier refresh but didn't re-send this time
   /// (channel removed from the feed, programme rescheduled). Never touches

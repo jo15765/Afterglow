@@ -1,5 +1,5 @@
 # iPhone build, two ways:
-# - On a push (and by hand): an unsigned VesperTV .ipa as a workflow artifact,
+# - By hand: an unsigned VesperTV .ipa as a workflow artifact,
 #   for sideloading from Windows with Sideloadly (dev-notes/ios.md).
 # - By hand with "testflight" ticked: a signed build uploaded to App Store
 #   Connect for TestFlight. Needs four repository secrets (dev-notes/ios.md,
@@ -21,8 +21,6 @@ on:
         description: Sign and upload to TestFlight
         type: boolean
         default: false
-  push:
-    branches: [main]
 
 jobs:
   build:

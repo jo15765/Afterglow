@@ -47,7 +47,9 @@ Afterglow TV  (local list; screen updates only when the list changed)
 
 Movies and shows are still loaded from the local catalog on each playlist's own interval. The 5-minute check does not re-download them.
 
-The programme guide is a separate pull. The worker reads the provider XMLTV file and stores the window the app can show (2 hours back, 36 hours ahead) in `cloud_epg`, marked `source = xmltv`. It does that on the same 15-minute cycle as the channel list, including when the channel list itself did not change. `GET /api/catalog/epg` returns that window, prefers those XMLTV rows over the older auto-parsed titles, and answers `304` when the body is unchanged. The app asks for it as soon as guide refresh starts, then every 15 minutes, and stores it locally as `cloud://catalog`. A later XMLTV download on the device skips channels that copy already filled. If the catalog request fails or returns nothing, the device XMLTV path is unchanged.
+The programme guide is a separate pull. The worker reads the provider XMLTV file and stores the window the app can show (2 hours back, 36 hours ahead) in `cloud_epg`, marked `source = xmltv`. It does that on the same 15-minute cycle as the channel list, including when the channel list itself did not change. `GET /api/catalog/epg` returns that window, prefers those XMLTV rows over the older auto-parsed titles, and answers `304` when the body is unchanged. The app asks for it as soon as guide refresh starts, then every 15 minutes, and stores it locally as `cloud://catalog`. A gzip body is decoded before it is parsed. A later XMLTV download on the device skips channels that copy already filled.
+
+That catalog copy is often a placeholder (the channel name on a four-hour block). After it, the app asks the playlist for each live stream's short guide (`get_short_epg`) and stores those rows under the guide channel id the stream reports. It then reads the panel's full guide at `/output/epg` (no login). When a live channel's name matches a guide channel that lists episode titles (`S7.E3 · Debbie`), the app points that channel at the episode list. A name match needs the same show after a leading `24/7` or `CM:` and a trailing `HD` or `FHD` are removed, and at least three episode titles, with one winner. A hand-picked guide link is left alone. Channels the full guide does not list as episodes stay on the short guide, which is often an hourly "show 24/7" block.
 
 If the catalog secret is missing, live lists fall back to talking to the playlist server directly, which is the upstream path.
 
@@ -128,11 +130,15 @@ The address and key are saved on the device and are included in **Set up another
 
 These are the edits that are in the tree and not yet pushed. The catalog API and worker changes in the guide item run on the host; they are not files in this repository.
 
-**Programme guide from the catalog.** `CloudCatalog.fetchGuide` calls `GET /api/catalog/epg`. `EpgService.pullCloudGuide` stores those rows and refreshes them every 15 minutes. Empty or failed responses do not wipe the guide already on the device.
+**Programme guide from the stream and the full EPG.** `CloudCatalog.fetchGuide` still calls `GET /api/catalog/epg`, and empty or failed responses do not wipe the guide already on the device. `EpgService` then loads `get_short_epg` for each shown live stream (titles that are base64 are decoded) and replaces the placeholder rows for those channel ids. It downloads `/output/epg` and, when the name match above succeeds, stores that show's programmes and sets an automatic guide link on the live channel. Brooklyn Nine-Nine is the case this was checked against: the favorite's own id only has an hourly block, and the episode clock (`S7.E3 · Pimemento`) is the full guide's show channel.
 
-**Download progress is a count, not a size.** While a playlist list is downloading, Add Playlist and the catalog sync screen show a percent (from bytes received versus the size the server reported) and the number of entries seen so far. They do not show megabytes.
+**Add Playlist progress, then the home screen.** Live TV, movies, and shows download at the same time. Each lane shows a percent that steps by 5, from the bytes received, or from the entry count when the server sends no size, plus the number of entries. The lanes are not megabytes. When all three read 100%, the TV home opens. Saving movies and shows continues after that first paint, so the progress page does not sit on 100% while the catalogs are written.
 
-**TV keyboard stays on the field you opened.** On Android TV the center button is Enter. Opening the keyboard on that press let the same press act as Next, so the keyboard closed and focus moved to the next box. `TvTextFieldGate` now opens the keyboard when the button is released, and ignores the Enter that can still arrive in the moment after it opens.
+**Live TV group order.** With no saved sort, the groups column is A–Z. Every category whose name starts with `24/7`, except one whose name contains `VOD`, is one group named `24/7 Channels`, and that group's channels are A–Z until someone moves a channel by hand. `24/7 | Ultimate VOD` stays its own group. Directly under Catch-up, in order: Local ABC, Local CBS, Local CW & MY, Local FOX, Local IND, Local NBC, Local PBS, NCAA BASEBALL, NCAA MEN's BASKETBALL, NCAAF, NHL, NFHS Network, SEC+ / ACC EXTRA, ESPN+, Disney+ Events, then every group whose name starts with `NFL`. Groups whose name starts with `18+` are last.
+
+**TV keyboard.** On Android TV the center button is Enter. The keyboard opens on that key press, not on the release. The release is left for Android, because consuming it left both the laptop keyboard and the on-screen keyboard unable to type. While the field is open, letter and number keys are inserted into the field. Arrow keys still move the cursor.
+
+**GitHub Actions.** The iOS, Linux, macOS, and test workflows no longer start on push or pull request. Each still runs with `workflow_dispatch`. That change takes effect only after it is pushed.
 
 **Playback packages.** Android playback stays on `video_player_hdr`, now 2.1.0. The copy in `third_party/video_player_hdr` has `kotlin-android` removed from its Gradle file so the Android Gradle Plugin's built-in Kotlin compiles it and the old Kotlin Gradle Plugin warning is gone. Call sites use the 2.1.0 API: `viewType` is a constructor argument, `initialize()` takes no arguments, and `textureId` is `playerId`. Desktop window code imports `package:window_manager/legacy.dart` for `window_manager` 0.7. Direct dependencies that had a newer release were raised with it (`xml` 7.2.0, `cupertino_icons` 2.0.0, `cached_network_image` 4.1.1, `flutter_lints` 6.0.0). The Android build uses Gradle 9.5.0, Android Gradle Plugin 9.3.1, and Kotlin 2.4.20.
 
@@ -141,8 +147,10 @@ These are the edits that are in the tree and not yet pushed. The catalog API and
 | Piece | Path |
 | --- | --- |
 | Catalog client (live list and guide) | `lib/services/cloud_catalog.dart` |
-| Guide pull from the catalog | `lib/services/epg_service.dart` (`pullCloudGuide`) |
-| Download count and percent | `lib/services/playlist_session.dart`, `lib/screens/catalog_sync_screen.dart` |
+| Guide pull (catalog, short EPG, full EPG) | `lib/services/epg_service.dart` |
+| Short EPG client | `lib/services/xtream_api_service.dart` (`shortGuide`) |
+| 24/7 merge and pinned groups | `lib/utils/live_group_layout.dart` |
+| Download lanes and home handoff | `lib/services/playlist_session.dart`, `lib/screens/catalog_sync_screen.dart` |
 | TV text keyboard | `lib/widgets/tv_text_field_gate.dart` |
 | Android player (vendored 2.1.0) | `third_party/video_player_hdr` |
 | Catalog address and device token (not committed) | `lib/services/cloud_catalog_secret.dart` |

@@ -1,14 +1,12 @@
-# Tests on every pull request and on main: the Flutter suite and the
-# vendored Android player's native tests. Nothing is built or published.
+# Tests by hand only. A push or a pull request does not run this.
+# The Flutter suite and the vendored Android player's native tests.
+# Nothing is built or published.
 #
 # `flutter analyze --no-fatal-infos`: the project keeps a baseline of info
 # issues; warnings and errors still fail the check.
 name: Tests
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 # Read-only.

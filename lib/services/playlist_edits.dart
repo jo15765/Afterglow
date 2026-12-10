@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/channel.dart';
 import '../utils/channel_name_matching.dart';
+import '../utils/live_group_layout.dart';
 import 'channel_copy_fallback.dart';
 
 /// One playlist editor rule, re-applied on every content update (see
@@ -213,8 +214,10 @@ class PlaylistEdits {
   /// title mapped to itself keeps the provider's name despite a rule.
   final Map<String, String> groupNames;
 
-  /// The live group title shown for the provider's [title].
-  String groupTitle(String title) => groupNames[title] ?? ruleGroupTitle(title);
+  /// The live group title shown for the provider's [title]. A saved rename
+  /// wins. Otherwise the 24/7 categories (except VOD) share one title.
+  String groupTitle(String title) =>
+      groupNames[title] ?? shownLiveGroupTitle(ruleGroupTitle(title));
 
   /// Whether any live group can show under another title than the
   /// provider's (a rename, a merge or a group rename rule).

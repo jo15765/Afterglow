@@ -11,6 +11,7 @@ import '../models/playlist_profile.dart';
 import '../models/series_details.dart';
 import '../models/vod_details.dart';
 import '../models/xtream_series.dart';
+import '../l10n/l10n.dart';
 import '../utils/adult_groups.dart';
 import '../utils/channel_name_matching.dart';
 import '../utils/constants.dart';
@@ -19,7 +20,7 @@ import '../utils/group_colors.dart';
 import 'catalog_database.dart';
 import 'cloud_catalog.dart';
 import 'gone_series.dart';
-import 'xtream_api_service.dart' show XtreamHttpError;
+import 'xtream_api_service.dart' show XtreamGuideListing, XtreamHttpError;
 import 'content_updates.dart';
 import 'channel_name_events.dart';
 import 'epg_service.dart';
@@ -264,6 +265,14 @@ class PlaylistManager extends ChangeNotifier {
   String? get loadingPhase => _foregroundSession?.loadingPhase;
   int? get downloadPercent => _foregroundSession?.downloadPercent;
   int get downloadCount => _foregroundSession?.downloadCount ?? 0;
+  bool get catalogLanes => _foregroundSession?.catalogLanes ?? false;
+  int get catalogPercent => _foregroundSession?.catalogPercent ?? 0;
+  int get livePercent => _foregroundSession?.livePercent ?? 0;
+  int get liveCount => _foregroundSession?.liveCount ?? 0;
+  int get moviePercent => _foregroundSession?.moviePercent ?? 0;
+  int get movieCount => _foregroundSession?.movieCount ?? 0;
+  int get showPercent => _foregroundSession?.showPercent ?? 0;
+  int get showCount => _foregroundSession?.showCount ?? 0;
   Map<String, int>? get lastLoadSummary => _foregroundSession?.lastLoadSummary;
   bool get isWarmingCatalog => _foregroundSession?.isWarmingCatalog ?? false;
   int get warmCatalogDone => _foregroundSession?.warmCatalogDone ?? 0;
@@ -998,6 +1007,36 @@ class PlaylistManager extends ChangeNotifier {
   /// by both a brand-new playlist's first add and re-saving an existing
   /// one's edited login details. Sets [_foregroundSession] so
   /// `CatalogSyncBody`'s progress fields reflect this specific playlist.
+  /// Sign-in only. The three catalogs start on the next screen.
+  Future<void> connectPlaylist(String playlistId) async {
+    final session = _sessionFor(playlistId);
+    if (session == null) return;
+    _foregroundSession = session;
+    if (session.isXtream) {
+      await session.connectOnly();
+    } else {
+      await loadPlaylist(playlistId);
+    }
+    notifyListeners();
+  }
+
+  /// Live TV, movies, and shows together, after [connectPlaylist].
+  Future<void> pullThreeCatalogs(String playlistId) async {
+    final session = _sessionFor(playlistId);
+    if (session == null || !session.isXtream) return;
+    _foregroundSession = session;
+    session.catalogLanes = true;
+    session.loadingPhase = tr('Account validated');
+    notifyListeners();
+    final liveFromCloud = CloudCatalog.instance.isConfigured
+        ? CloudCatalog.instance.syncLive([session])
+        : null;
+    await session.pullThreeCatalogs(liveFromCloud: liveFromCloud);
+    _invalidateFavoriteCatalog(clear: true);
+    await ensureFavoriteCatalogLoaded();
+    notifyListeners();
+  }
+
   Future<void> loadPlaylist(String playlistId) async {
     final session = _sessionFor(playlistId);
     if (session == null) return;
@@ -2600,6 +2639,76 @@ class PlaylistManager extends ChangeNotifier {
       }
     }
     return out;
+  }
+
+  /// Every shown live stream's own guide (`player_api.php` `get_short_epg`).
+  /// The listing's channel id is the stream's `epg_channel_id`.
+  Future<List<XtreamGuideListing>> streamGuideListings() async {
+    final out = <XtreamGuideListing>[];
+    for (final session in _enabledSessionsSorted) {
+      if (!session.isXtream) continue;
+      final api = session.xtreamApi;
+      if (api == null || session.liveChannels.isEmpty) continue;
+      final hidden = session.hiddenGroups;
+      final ids = <String>[
+        for (final channel in session.liveChannels)
+          if (channel.streamId != null &&
+              channel.streamId!.isNotEmpty &&
+              !hidden.contains(session.liveGroupOf(channel)) &&
+              !session.isLiveHidden(channel.rawId))
+            channel.streamId!,
+      ];
+      if (ids.isEmpty) continue;
+      out.addAll(await api.shortGuide(ids));
+    }
+    return out;
+  }
+
+  /// Live channels that can take a show's episode guide, skipping a guide
+  /// link someone picked by hand.
+  List<ShowGuideChannel> showGuideChannels() {
+    final out = <ShowGuideChannel>[];
+    for (final session in _enabledSessionsSorted) {
+      if (!session.isXtream) continue;
+      final server = session.xtreamApi?.server ?? '';
+      if (server.isEmpty || session.liveChannels.isEmpty) continue;
+      final hidden = session.hiddenGroups;
+      for (final channel in session.liveChannels) {
+        if (hidden.contains(session.liveGroupOf(channel))) continue;
+        if (session.isLiveHidden(channel.rawId)) continue;
+        final linked = session.epgIdOverrides.containsKey(channel.rawId);
+        final automatic =
+            session.autoPairedEpgOverrides.contains(channel.rawId);
+        if (linked && !automatic) continue;
+        out.add((
+          server: server,
+          playlistId: session.profile.id,
+          rawId: channel.rawId,
+          epgId: channel.epgId,
+          name: channel.name,
+        ));
+      }
+    }
+    return out;
+  }
+
+  /// Points those channels at the show guide. A hand-picked link is left
+  /// as it is. An earlier automatic link is replaced when the show moved.
+  Future<void> applyShowGuideLinks(
+      Map<String, Map<String, String>> links) async {
+    for (final entry in links.entries) {
+      final session = _sessionFor(entry.key);
+      if (session == null || entry.value.isEmpty) continue;
+      final updates = <String, String>{};
+      for (final link in entry.value.entries) {
+        final current = session.epgIdOverrides[link.key];
+        final automatic = session.autoPairedEpgOverrides.contains(link.key);
+        if (current != null && !automatic) continue;
+        if (current == link.value) continue;
+        updates[link.key] = link.value;
+      }
+      await session.setEpgIdOverridesBulk(updates);
+    }
   }
 
   /// The guide ids of [playlistId]'s shown live channels; null when its

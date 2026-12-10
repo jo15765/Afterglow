@@ -50,6 +50,12 @@ class _Playlists extends GuidePlaylist {
   }
 
   @override
+  Future<void> connectPlaylist(String playlistId) => loadPlaylist(playlistId);
+
+  @override
+  Future<void> pullThreeCatalogs(String playlistId) async {}
+
+  @override
   Future<void> removePlaylist(String playlistId) async {
     entries.removeWhere((p) => p.id == playlistId);
     notifyListeners();
@@ -145,10 +151,6 @@ void main() {
     expect(added.xtreamUsername, 'amd');
     expect(added.xtreamPassword, 'xc1');
     expect(playlists.loads, [added.id]);
-    // A new Xtream playlist asks what to download, like a manual add.
-    expect(find.text('Download content'), findsOneWidget);
-    await tester.tap(find.text('Download All'));
-    await tester.pumpAndSettle();
     // Back at the first page (here Dispatcharr), naming the new playlist.
     expect(find.text('Playlists on this server: Dispatcharr'), findsOneWidget);
     expect(find.text('Add another playlist from it'), findsOneWidget);

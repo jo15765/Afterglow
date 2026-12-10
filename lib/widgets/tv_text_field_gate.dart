@@ -128,13 +128,14 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     with WidgetsBindingObserver {
   bool _typing = false;
 
-  /// Center/Enter was pressed on this field. The keyboard opens on release:
-  /// opening it on the press lets that same Enter reach the new input
-  /// connection as Next, which closes the keyboard and jumps to the next box.
-  bool _openAfterRelease = false;
+  /// Center/Enter keys that opened the keyboard and have not been released.
+  /// Android attaches the keyboard on the press. Opening it on the release
+  /// shows a keyboard that accepts nothing. The press itself is Enter, so
+  /// the new connection would otherwise take it as Next and leave the field.
+  final Set<LogicalKeyboardKey> _openingKeys = {};
 
-  /// The center button can still deliver one Enter after the keyboard opens.
-  Timer? _swallowEnter;
+  /// After the opening press is released, one late Next can still arrive.
+  DateTime? _holdFocusUntil;
 
   /// The keyboard took screen space while typing (it reports an inset).
   bool _keyboardShown = false;
@@ -172,7 +173,38 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
       return;
     }
     if (!_keyboardShown) return;
+    // The opening Enter moves focus, which hides the keyboard. Focus is
+    // still on this field when the user actually dismisses it.
+    if (!widget.focusNode.hasFocus &&
+        (_openingKeys.isNotEmpty ||
+            (_holdFocusUntil != null &&
+                DateTime.now().isBefore(_holdFocusUntil!)))) {
+      _keyboardShown = false;
+      return;
+    }
+    // A TV keyboard can drop its inset while it is still on screen. Closing
+    // here made the field read-only again, so letter and number keys had
+    // nowhere to go. Arrows and the center button still moved.
+    if (!_isFireOs && !TvTextFieldGate._fullScreenKeyboard) {
+      unawaited(_keepTypingIfKeyboardUp());
+      return;
+    }
+    _endTypingFromInset();
+  }
+
+  Future<void> _keepTypingIfKeyboardUp() async {
+    final shown = await TvTextFieldGate._keyboardShown();
+    if (!mounted || !_typing) return;
+    if (shown == true) {
+      _keyboardShown = false;
+      return;
+    }
+    _endTypingFromInset();
+  }
+
+  void _endTypingFromInset() {
     _keyboardShown = false;
+    if (!_typing) return;
     setState(() => _typing = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_canRecover) return;
@@ -194,6 +226,8 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
       TvTextFieldGate._editors[widget.focusNode] = this;
       _rehide?.cancel();
       _typing = false;
+      _openingKeys.clear();
+      _holdFocusUntil = null;
       _keyboardShown = false;
       widget.focusNode.addListener(_onFocus);
     }
@@ -202,7 +236,6 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   @override
   void dispose() {
     _rehide?.cancel();
-    _swallowEnter?.cancel();
     widget.focusNode.removeListener(_onFocus);
     if (TvTextFieldGate._editors[widget.focusNode] == this) {
       TvTextFieldGate._editors.remove(widget.focusNode);
@@ -283,7 +316,16 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
       _revealWhole();
       return;
     }
-    _openAfterRelease = false;
+    if (_retainFocus) {
+      // The Enter that opened the keyboard is Next for this field. Stay here.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_canRecover || !_retainFocus) return;
+        if (!widget.focusNode.hasFocus) widget.focusNode.requestFocus();
+      });
+      return;
+    }
+    _openingKeys.clear();
+    _holdFocusUntil = null;
     if (!_typing) return;
     _log('typing ended: focus left');
     _keyboardShown = false;
@@ -316,33 +358,129 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
       key == LogicalKeyboardKey.enter ||
       key == LogicalKeyboardKey.numpadEnter;
 
+  /// True while the press that opened the keyboard must not change fields.
+  /// An arrow is the remote leaving on purpose, so that still moves.
+  bool get _retainFocus {
+    if (!_typing) return false;
+    final pressed = HardwareKeyboard.instance.logicalKeysPressed;
+    if (pressed.any(_arrows.containsKey)) return false;
+    if (_openingKeys.isNotEmpty) return true;
+    final until = _holdFocusUntil;
+    return until != null && DateTime.now().isBefore(until);
+  }
+
   void _startTyping() {
     _rehide?.cancel();
     _keyboardShown = (View.maybeOf(context)?.viewInsets.bottom ?? 0) > 0;
     _log('typing');
-    _swallowEnter?.cancel();
-    _swallowEnter = Timer(const Duration(milliseconds: 400), () {
-      _swallowEnter = null;
-    });
+    if (_typing) return;
     setState(() => _typing = true);
+  }
+
+  /// A letter, number, space, or punctuation from this key, or null when the
+  /// key is Enter, an arrow, or a shortcut. The laptop keyboard reports a
+  /// character. The on-screen keyboard often reports only the key name.
+  String? _glyph(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed || keys.isAltPressed || keys.isMetaPressed) {
+      return null;
+    }
+    final raw = event.character;
+    if (raw != null && raw.length == 1) {
+      final code = raw.codeUnitAt(0);
+      if (code >= 32) return raw;
+    }
+    final label = event.logicalKey.keyLabel;
+    if (label.length != 1) return null;
+    final letter = label.toLowerCase() != label.toUpperCase();
+    if (!letter) return label;
+    return keys.isShiftPressed ? label.toUpperCase() : label.toLowerCase();
+  }
+
+  EditableTextState? _field() {
+    EditableTextState? found;
+    void walk(Element element) {
+      if (found != null) return;
+      if (element is StatefulElement && element.state is EditableTextState) {
+        found = element.state as EditableTextState;
+        return;
+      }
+      element.visitChildren(walk);
+    }
+
+    context.visitChildElements(walk);
+    return found;
+  }
+
+  /// Writes one character into the field. Returns false when this key is not
+  /// a character, so Enter can still open the keyboard and arrows still move.
+  bool _putCharacter(KeyEvent event) {
+    final text = _glyph(event);
+    if (text == null) return false;
+    final field = _field();
+    if (field == null) return false;
+    if (!_typing) _startTyping();
+    final value = field.textEditingValue;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    final next = value.text.replaceRange(start, end, text);
+    field.userUpdateTextEditingValue(
+      TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: start + text.length),
+      ),
+      SelectionChangedCause.keyboard,
+    );
+    return true;
+  }
+
+  void _deleteCharacter() {
+    final field = _field();
+    if (field == null) return;
+    final value = field.textEditingValue;
+    final selection = value.selection;
+    if (!selection.isValid || (selection.isCollapsed && selection.start == 0)) {
+      return;
+    }
+    final start = selection.isCollapsed ? selection.start - 1 : selection.start;
+    final end = selection.end;
+    final next = value.text.replaceRange(start, end, '');
+    field.userUpdateTextEditingValue(
+      TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: start),
+      ),
+      SelectionChangedCause.keyboard,
+    );
   }
 
   bool _onKey(KeyEvent event) {
     if (!widget.focusNode.hasFocus) {
-      _openAfterRelease = false;
+      if (event is KeyUpEvent &&
+          _openingKeys.remove(event.logicalKey) &&
+          _openingKeys.isEmpty) {
+        _holdFocusUntil =
+            DateTime.now().add(const Duration(milliseconds: 400));
+      }
       return false;
     }
     if (!_canRecover) return false;
     if (!context.read<AppPreferences>().isTelevision) return false;
     final key = event.logicalKey;
     if (event is KeyUpEvent) {
-      if (!_openAfterRelease || !_isOpenKey(key)) return false;
-      _openAfterRelease = false;
-      if (!_typing) _startTyping();
-      return true;
+      if (!_openingKeys.remove(key)) return false;
+      if (_openingKeys.isEmpty) {
+        _holdFocusUntil = DateTime.now().add(const Duration(milliseconds: 400));
+      }
+      // The release has to reach Android. Consuming it, or calling
+      // TextInput.show from here, leaves the keyboard on screen and
+      // unwilling to accept the laptop keys or the on-screen keys.
+      return false;
     }
     if (event is KeyRepeatEvent) {
-      return _openAfterRelease && _isOpenKey(key);
+      if (_putCharacter(event)) return true;
+      return _openingKeys.contains(key);
     }
     if (event is! KeyDownEvent) return false;
     final ok = key == LogicalKeyboardKey.select ||
@@ -368,26 +506,33 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
         }
         return false;
       }
+      // The center press is also Enter. Until it is finished, it must not
+      // reach the field as Next. Letters are not in this set.
+      if (_isOpenKey(key) &&
+          (_openingKeys.isNotEmpty ||
+              (_holdFocusUntil != null &&
+                  DateTime.now().isBefore(_holdFocusUntil!)))) {
+        _openingKeys.add(key);
+        return true;
+      }
+      if (_putCharacter(event)) return true;
+      if (key == LogicalKeyboardKey.backspace) {
+        _deleteCharacter();
+        return true;
+      }
       // Keyboard dismissed but the field kept focus (Formuler): OK raises
       // it again. Only the remote's own OK key: Fire OS turns Back on its
       // keyboard into a numpadEnter, which must not reopen it.
-      if (!ok) {
-        if (_swallowEnter != null &&
-            (key == LogicalKeyboardKey.enter ||
-                key == LogicalKeyboardKey.numpadEnter)) {
-          _swallowEnter?.cancel();
-          _swallowEnter = null;
-          return true;
-        }
-        return false;
-      }
+      if (!ok) return false;
       SystemChannels.textInput.invokeMethod<void>('TextInput.show');
       return true;
     }
+    if (_putCharacter(event)) return true;
     if (!_isOpenKey(key)) return false;
-    // Wait for the release. The Android TV center button is Enter, and the
-    // keyboard that opens on that press takes the same Enter as Next.
-    _openAfterRelease = true;
+    // On the press, so Android attaches the keyboard to this gesture.
+    // The key is remembered until release so that same Enter is not Next.
+    _openingKeys.add(key);
+    _startTyping();
     return true;
   }
 
