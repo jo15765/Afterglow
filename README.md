@@ -13,7 +13,7 @@ Afterglow TV is a media player for Android TV, Fire TV, phones, and Windows. It 
 From upstream, the app still does all of this:
 
 - **Live TV** from one or more M3U or Xtream Codes playlists, with favourites, hidden groups, catch-up where the provider offers it, recording on Android, and Multiview.
-- **A programme guide** downloaded on the device from XMLTV. That guide is not stored in the catalog database.
+- **A programme guide** from the catalog API when it is configured, with the device XMLTV download filling any channel that copy does not cover.
 - **Movies and shows** from each playlist, on that playlist's own refresh interval, kept in local SQLite.
 - **Media Hub** rows from Jellyfin, Emby, Plex, Silo, and add-on catalogs, plus Trakt and Simkl.
 - **Profiles**, a theme (palette, finish, focus, size, tabs, layout), stars, and hidden groups, each kept per viewer where upstream already did that.
@@ -45,7 +45,9 @@ Afterglow TV  (local list; screen updates only when the list changed)
 6. When the list did change, JSON parsing, channel building, and the fingerprint run off the UI isolate. The new list is shown only if that fingerprint differs from the list already on screen. Favourites are read once for that replace, not once per channel.
 7. Launch does not wait for this download. The last local list is what you see first.
 
-Movies and shows are still loaded from the local catalog on each playlist's own interval. The 5-minute check does not re-download them and does not refresh the full XMLTV guide. The short EPG rows in PostgreSQL are auto-parsed event titles only. The programme guide the app shows is still the XMLTV download on the device.
+Movies and shows are still loaded from the local catalog on each playlist's own interval. The 5-minute check does not re-download them.
+
+The programme guide is a separate pull. The worker reads the provider XMLTV file and stores the window the app can show (2 hours back, 36 hours ahead) in `cloud_epg`, marked `source = xmltv`. It does that on the same 15-minute cycle as the channel list, including when the channel list itself did not change. `GET /api/catalog/epg` returns that window, prefers those XMLTV rows over the older auto-parsed titles, and answers `304` when the body is unchanged. The app asks for it as soon as guide refresh starts, then every 15 minutes, and stores it locally as `cloud://catalog`. A later XMLTV download on the device skips channels that copy already filled. If the catalog request fails or returns nothing, the device XMLTV path is unchanged.
 
 If the catalog secret is missing, live lists fall back to talking to the playlist server directly, which is the upstream path.
 
@@ -122,11 +124,27 @@ The address and key are saved on the device and are included in **Set up another
 - Vesper AI offers None, an OpenAI-compatible server, or Gemini. The Claude / Anthropic provider was removed. A saved Anthropic choice falls back to None.
 - A credential-handling review of the inherited code is in [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
+### 9. Updates since the initial commit
+
+These are the edits that are in the tree and not yet pushed. The catalog API and worker changes in the guide item run on the host; they are not files in this repository.
+
+**Programme guide from the catalog.** `CloudCatalog.fetchGuide` calls `GET /api/catalog/epg`. `EpgService.pullCloudGuide` stores those rows and refreshes them every 15 minutes. Empty or failed responses do not wipe the guide already on the device.
+
+**Download progress is a count, not a size.** While a playlist list is downloading, Add Playlist and the catalog sync screen show a percent (from bytes received versus the size the server reported) and the number of entries seen so far. They do not show megabytes.
+
+**TV keyboard stays on the field you opened.** On Android TV the center button is Enter. Opening the keyboard on that press let the same press act as Next, so the keyboard closed and focus moved to the next box. `TvTextFieldGate` now opens the keyboard when the button is released, and ignores the Enter that can still arrive in the moment after it opens.
+
+**Playback packages.** Android playback stays on `video_player_hdr`, now 2.1.0. The copy in `third_party/video_player_hdr` has `kotlin-android` removed from its Gradle file so the Android Gradle Plugin's built-in Kotlin compiles it and the old Kotlin Gradle Plugin warning is gone. Call sites use the 2.1.0 API: `viewType` is a constructor argument, `initialize()` takes no arguments, and `textureId` is `playerId`. Desktop window code imports `package:window_manager/legacy.dart` for `window_manager` 0.7. Direct dependencies that had a newer release were raised with it (`xml` 7.2.0, `cupertino_icons` 2.0.0, `cached_network_image` 4.1.1, `flutter_lints` 6.0.0). The Android build uses Gradle 9.5.0, Android Gradle Plugin 9.3.1, and Kotlin 2.4.20.
+
 ## Where the new code lives
 
 | Piece | Path |
 | --- | --- |
-| Catalog client | `lib/services/cloud_catalog.dart` |
+| Catalog client (live list and guide) | `lib/services/cloud_catalog.dart` |
+| Guide pull from the catalog | `lib/services/epg_service.dart` (`pullCloudGuide`) |
+| Download count and percent | `lib/services/playlist_session.dart`, `lib/screens/catalog_sync_screen.dart` |
+| TV text keyboard | `lib/widgets/tv_text_field_gate.dart` |
+| Android player (vendored 2.1.0) | `third_party/video_player_hdr` |
 | Catalog address and device token (not committed) | `lib/services/cloud_catalog_secret.dart` |
 | `_Favorites` merge | `lib/services/dispatcharr.dart` (`isDispatcharrFavoritesGroup`) |
 | Live refresh schedule | `lib/main.dart` (`_startBackgroundRefresh`) |

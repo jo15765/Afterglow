@@ -439,6 +439,34 @@ class StorageService {
     );
   }
 
+  /// This launch should open the playlist form. The saved list is kept only
+  /// so a sync does not upload an empty one over the account.
+  bool _launchWithoutPlaylist = false;
+  String? _heldPlaylistForSync;
+
+  /// Drops the saved playlist, the last channel, and the old single-playlist
+  /// login. Cloud sync writes that playlist back at launch (from this
+  /// device's sync file, before the screen is up). [applySyncChanges] ignores
+  /// it for the rest of this run, and [exportForSync] still sends the copy
+  /// from before this clear.
+  Future<void> forgetPlaylistsForLaunch() async {
+    _launchWithoutPlaylist = true;
+    _heldPlaylistForSync ??= _prefs.getString(AppConstants.keyPlaylists);
+    await setPlaylists(<PlaylistProfile>[]);
+    await setMigratedToMultiPlaylist(true);
+    await clearLastChannelId();
+    for (final key in const [
+      AppConstants.keyM3uUrl,
+      AppConstants.keyEpgUrl,
+      AppConstants.keyPlaylistMode,
+      AppConstants.keyXtreamServer,
+      AppConstants.keyXtreamUsername,
+      AppConstants.keyXtreamPassword,
+    ]) {
+      await _prefs.remove(key);
+    }
+  }
+
   bool getMigratedToMultiPlaylist() =>
       _prefs.getBool(AppConstants.keyMigratedToMultiPlaylist) ?? false;
   Future<void> setMigratedToMultiPlaylist(bool value) =>
@@ -2612,8 +2640,9 @@ class StorageService {
         .where((s) => s.toLowerCase() != trimmed.toLowerCase())
         .toList();
     list.insert(0, trimmed);
-    if (list.length > _maxRecentSearches)
+    if (list.length > _maxRecentSearches) {
       list.removeRange(_maxRecentSearches, list.length);
+    }
     return _prefs.setStringList(_vk(AppConstants.keyRecentSearches), list);
   }
 
@@ -2769,6 +2798,8 @@ class StorageService {
       _prefs.getString(_vk(AppConstants.keyLastChannelId));
   Future<void> setLastChannelId(String id) =>
       _prefs.setString(_vk(AppConstants.keyLastChannelId), id);
+  Future<void> clearLastChannelId() =>
+      _prefs.remove(_vk(AppConstants.keyLastChannelId));
 
   /// The viewer suffix goes at the *end*, after [channelId] — not
   /// immediately after the prefix — so every viewer's position/duration key
@@ -3450,6 +3481,14 @@ class StorageService {
   /// (favourites...) still sync, unused elsewhere.
   Map<String, Object?> exportForSync() {
     final out = _exportWhere(_syncable);
+    if (_launchWithoutPlaylist) {
+      final current = _prefs.getString(AppConstants.keyPlaylists);
+      final empty = current == null || current.isEmpty || current == '[]';
+      final held = _heldPlaylistForSync;
+      if (empty && held != null && held.isNotEmpty && held != '[]') {
+        out[AppConstants.keyPlaylists] = {'t': 's', 'v': held};
+      }
+    }
     final playlists = out[AppConstants.keyPlaylists];
     if (playlists is Map && playlists['v'] is String) {
       try {
@@ -3531,6 +3570,11 @@ class StorageService {
     Map<String, Object?> changed,
     Set<String> removed,
   ) async {
+    if (_launchWithoutPlaylist) {
+      changed = Map<String, Object?>.of(changed)
+        ..remove(AppConstants.keyPlaylists);
+      removed = {...removed}..remove(AppConstants.keyPlaylists);
+    }
     (changed, removed) = _keepDeviceOnlyPlaylists(changed, removed);
     final before = getViewerProfiles();
     // All at once: each write updates the in-memory copy at once and Android

@@ -254,7 +254,9 @@ class XtreamApiService {
   /// Update Content's one-request list ([XtreamBulkList]): [action] is
   /// `get_vod_streams` or `get_series`, asked without a category.
   Future<XtreamBulkList> downloadList(String action,
-          {bool Function()? stop, void Function(int bytes)? progress}) =>
+          {bool Function()? stop,
+          void Function(int bytes)? progress,
+          void Function(int received, int? total, int items)? detail}) =>
       XtreamBulkList.download(_apiUri(action),
           name: action,
           // A server whose compressed replies broke (PlainReply) is asked
@@ -263,7 +265,8 @@ class XtreamApiService {
               ? {..._headers, ...PlainReply.identity}
               : _headers,
           stop: stop,
-          progress: progress);
+          progress: progress,
+          detail: detail);
 
   /// A category's movies out of [list], as [getVodStreams] gives them.
   Future<List<Channel>> vodFromList(
@@ -447,8 +450,9 @@ class XtreamApiService {
   }) async {
     final decoded =
         await _getJson('get_series_info', {'series_id': '$seriesId'});
-    if (decoded is! Map<String, dynamic>)
+    if (decoded is! Map<String, dynamic>) {
       return (episodes: <int, List<Channel>>{}, plot: null, details: null);
+    }
 
     final info = decoded['info'];
     final rawPlot = info is Map ? info['plot']?.toString() : null;

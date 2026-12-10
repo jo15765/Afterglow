@@ -229,8 +229,9 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
   /// to resume.
   KeyEventResult _handleGlobalKey(KeyEvent event) {
     if (!_canResume || _textFieldFocused) return KeyEventResult.ignored;
-    if (event.logicalKey != LogicalKeyboardKey.arrowRight)
+    if (event.logicalKey != LogicalKeyboardKey.arrowRight) {
       return KeyEventResult.ignored;
+    }
 
     if (event is KeyDownEvent) {
       _holdTimer?.cancel();

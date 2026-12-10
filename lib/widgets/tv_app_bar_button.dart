@@ -18,7 +18,7 @@ import '../utils/tv_theme.dart';
 class TvAppBarButton extends StatefulWidget {
   const TvAppBarButton.icon({
     super.key,
-    required IconData this.icon,
+    required this.icon,
     required this.onTap,
     this.tooltip,
     this.focusNode,

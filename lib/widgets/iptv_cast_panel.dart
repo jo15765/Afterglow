@@ -91,13 +91,8 @@ class IptvCastPanel extends StatelessWidget {
         }
       }
       if (!context.mounted || storage.viewerGeneration != viewer) return;
-      if (page == null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(tr('No matching title found in your playlists.'))));
-      } else {
-        await Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => page!));
-      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('No matching title found in your playlists.'))));
     } catch (_) {
       if (context.mounted && storage.viewerGeneration == viewer) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(

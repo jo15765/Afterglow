@@ -13,7 +13,7 @@ class FileController extends VideoPlayerHdrController {
         size: Size(1920, 1080));
   }
   @override
-  int get textureId => 55;
+  int get playerId => 55;
   @override
   bool isVideoTrackSupportAvailable() => false;
   @override

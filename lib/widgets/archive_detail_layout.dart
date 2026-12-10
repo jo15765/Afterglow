@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
-import '../services/storage_service.dart';
+import '../services/storage_service.dart';
+
 import 'glass_menu.dart';
 
 /// Stable ids; missing rows keep their place for titles that do have them.

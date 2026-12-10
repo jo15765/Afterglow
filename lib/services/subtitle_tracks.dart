@@ -303,7 +303,7 @@ class SubtitleTracks {
   /// players by (the platform-view player's id).
   static int playerIdOf(VideoPlayerHdrController controller) =>
       // ignore: invalid_use_of_visible_for_testing_member
-      controller.textureId;
+      controller.playerId;
 
   static Future<List<SubtitleTrack>> list(int playerId) async {
     final raw = await _methods

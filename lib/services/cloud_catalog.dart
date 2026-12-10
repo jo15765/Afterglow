@@ -9,6 +9,7 @@ import '../models/catchup.dart';
 import '../models/channel.dart';
 import '../models/xtream_category.dart';
 import 'cloud_catalog_secret.dart';
+import 'epg_database.dart';
 import 'playlist_session.dart';
 
 class _CloudLiveBuilt {
@@ -20,10 +21,12 @@ class _CloudLiveBuilt {
 }
 
 /// Parses a catalog response away from the UI thread. [playlistId] is
-/// paired with the body because [compute] takes one message.
-_CloudLiveBuilt _buildCloudLive(List<String> message) {
-  final playlistId = message[0];
-  final decoded = jsonDecode(message[1]);
+/// paired with the raw bytes because [compute] takes one message. The
+/// bytes stay encoded until this isolate: turning them into a string on
+/// the UI thread copied the whole live list before the parse even started.
+_CloudLiveBuilt _buildCloudLive(List<Object> message) {
+  final playlistId = message[0] as String;
+  final decoded = jsonDecode(utf8.decode(message[1] as List<int>));
   final categories = <XtreamCategory>[];
   final channels = <Channel>[];
   if (decoded is Map) {
@@ -48,6 +51,37 @@ _CloudLiveBuilt _buildCloudLive(List<String> message) {
   final unique = Channel.withUniqueIds(channels);
   return _CloudLiveBuilt(
       categories, unique, _stampCloudLive(categories, unique));
+}
+
+List<EpgRow> _guideRows(List<int> bytes) {
+  final decoded = jsonDecode(utf8.decode(bytes));
+  final rows = <EpgRow>[];
+  if (decoded is Map) {
+    final raw = decoded['programmes'];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final id = '${item['channelId'] ?? ''}'.trim().toLowerCase();
+        final title = '${item['title'] ?? ''}'.trim();
+        final start = int.tryParse('${item['start'] ?? ''}');
+        final stop = int.tryParse('${item['stop'] ?? ''}');
+        if (id.isEmpty || title.isEmpty || start == null || stop == null) {
+          continue;
+        }
+        final description = item['description']?.toString();
+        rows.add((
+          channelId: id,
+          startMs: start,
+          stopMs: stop,
+          title: title,
+          description: (description == null || description.isEmpty)
+              ? null
+              : description,
+        ));
+      }
+    }
+  }
+  return rows;
 }
 
 String _stampCloudLive(List<XtreamCategory> categories, List<Channel> channels) {
@@ -99,6 +133,7 @@ class CloudCatalog {
   static final instance = CloudCatalog._();
 
   static const _etagKey = 'afterglow_catalog_etag';
+  static const _guideEtagKey = 'afterglow_guide_etag';
 
   bool get isConfigured =>
       CloudCatalogSecret.baseUrl.isNotEmpty &&
@@ -123,7 +158,7 @@ class CloudCatalog {
         return true;
       }
       final built = await compute(
-          _buildCloudLive, [session.profile.id, response.body]);
+          _buildCloudLive, [session.profile.id, response.bytes]);
       final applied = await session.replaceLiveList(
         categories: built.categories,
         channels: built.channels,
@@ -137,6 +172,33 @@ class CloudCatalog {
     } catch (e) {
       debugPrint('CloudCatalog: $e');
       return false;
+    }
+  }
+
+  /// The guide window the catalog API is serving now. [unchanged] means the
+  /// copy already stored on this device is still current.
+  Future<({List<EpgRow> rows, bool unchanged})> fetchGuide() async {
+    if (!isConfigured) return (rows: const <EpgRow>[], unchanged: false);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final response = await _get(
+        '/api/catalog/epg',
+        const {},
+        prefs.getString(_guideEtagKey),
+      );
+      if (response.notModified) {
+        debugPrint('CloudCatalog: guide unchanged');
+        return (rows: const <EpgRow>[], unchanged: true);
+      }
+      final rows = await compute(_guideRows, response.bytes);
+      if (response.etag != null) {
+        await prefs.setString(_guideEtagKey, response.etag!);
+      }
+      debugPrint('CloudCatalog: guide ${rows.length}');
+      return (rows: rows, unchanged: false);
+    } catch (e) {
+      debugPrint('CloudCatalog: guide $e');
+      return (rows: const <EpgRow>[], unchanged: false);
     }
   }
 
@@ -154,13 +216,14 @@ class CloudCatalog {
     return sessions.isEmpty ? null : sessions.first;
   }
 
-  Future<_CatalogResponse> _getCatalog(String? etag) async {
+  Future<_CatalogResponse> _getCatalog(String? etag) =>
+      _get('/api/catalog/sync', {'kind': 'live'}, etag);
+
+  Future<_CatalogResponse> _get(
+      String path, Map<String, String> query, String? etag) async {
     final uri = Uri.parse(CloudCatalogSecret.baseUrl).replace(
-      path: '/api/catalog/sync',
-      queryParameters: {
-        'kind': 'live',
-        'email': CloudCatalogSecret.email,
-      },
+      path: path,
+      queryParameters: {'email': CloudCatalogSecret.email, ...query},
     );
     final headers = {
       'Accept': 'application/json',
@@ -177,23 +240,23 @@ class CloudCatalog {
       return _CatalogResponse.notModified(etag);
     }
     if (res.statusCode != 200) {
-      throw Exception('catalog /api/catalog/sync ${res.statusCode}');
+      throw Exception('catalog $path ${res.statusCode}');
     }
-    if (res.body.isEmpty) {
-      throw Exception('catalog /api/catalog/sync was empty');
+    if (res.bodyBytes.isEmpty) {
+      throw Exception('catalog $path was empty');
     }
-    return _CatalogResponse(body: res.body, etag: res.headers['etag']);
+    return _CatalogResponse(bytes: res.bodyBytes, etag: res.headers['etag']);
   }
 }
 
 class _CatalogResponse {
-  _CatalogResponse({required this.body, this.etag}) : notModified = false;
+  _CatalogResponse({required this.bytes, this.etag}) : notModified = false;
 
   _CatalogResponse.notModified(this.etag)
-      : body = '',
+      : bytes = const [],
         notModified = true;
 
-  final String body;
+  final List<int> bytes;
   final String? etag;
   final bool notModified;
 }

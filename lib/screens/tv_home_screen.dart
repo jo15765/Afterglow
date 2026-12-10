@@ -1,3 +1,5 @@
+import 'package:flutter/rendering.dart' show RenderAbstractViewport, ScrollCacheExtent;
+
 import 'music/music_screen.dart';
 import '../services/music/music_catalog.dart';
 import '../services/music/music_player.dart';
@@ -22,7 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:provider/provider.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../models/channel.dart';
 import '../models/epg_program.dart';
@@ -3499,8 +3501,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // card was focused from an earlier visit (possibly a different row
     // entirely), which then dragged the scroll right back to wherever
     // that was.
-    if (mounted)
+    if (mounted) {
       _focusBrowseWhenBuilt(_firstPosterFocusNodeForGroup(playlistId, title));
+    }
     // _categoryRowHeight is an exact value now, not a guess (every row is
     // pinned to it — see that getter's own doc comment for the drift bug
     // this replaced), so the jumpTo above should already land precisely.
@@ -12541,12 +12544,13 @@ class _CurrentProgramLine extends StatelessWidget {
     final epg = context.watch<EpgService>();
     final current = epg.getCurrentProgram(channelId);
     final style = this.style ?? const TextStyle(fontSize: 12);
-    if (current == null)
+    if (current == null) {
       return Text(
           epg.guideLoading ? tr('Loading guide…') : tr('No program data'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: style);
+    }
     return Text(current.title,
         maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
   }

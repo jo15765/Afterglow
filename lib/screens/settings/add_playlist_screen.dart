@@ -47,6 +47,16 @@ void _ensureVisible(BuildContext context) {
 /// "download everything, or choose groups first?" choice for Xtream
 /// accounts, which decides what the catalog warm-up (see [PlaylistManager])
 /// actually fetches.
+String _groupedCount(int n) {
+  final s = '$n';
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
 class AddPlaylistScreen extends StatefulWidget {
   const AddPlaylistScreen(
       {super.key,
@@ -1877,6 +1887,8 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                   if (playlist.isLoading) {
                                     accent =
                                         Theme.of(context).colorScheme.primary;
+                                    final percent = playlist.downloadPercent;
+                                    final count = playlist.downloadCount;
                                     content = Row(
                                       children: [
                                         SizedBox(
@@ -1887,11 +1899,34 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
-                                          child: Text(
-                                            playlist.loadingPhase ??
-                                                tr('Loading...'),
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.bold),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (percent != null)
+                                                Text(
+                                                  '$percent%',
+                                                  style: const TextStyle(
+                                                      fontSize: 22,
+                                                      fontWeight:
+                                                          FontWeight.bold),
+                                                ),
+                                              if (count > 0)
+                                                Text(
+                                                  _groupedCount(count),
+                                                  style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w600),
+                                                ),
+                                              Text(
+                                                playlist.loadingPhase ??
+                                                    tr('Loading...'),
+                                                style: const TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.bold),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],

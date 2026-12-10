@@ -128,6 +128,14 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     with WidgetsBindingObserver {
   bool _typing = false;
 
+  /// Center/Enter was pressed on this field. The keyboard opens on release:
+  /// opening it on the press lets that same Enter reach the new input
+  /// connection as Next, which closes the keyboard and jumps to the next box.
+  bool _openAfterRelease = false;
+
+  /// The center button can still deliver one Enter after the keyboard opens.
+  Timer? _swallowEnter;
+
   /// The keyboard took screen space while typing (it reports an inset).
   bool _keyboardShown = false;
 
@@ -194,6 +202,7 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   @override
   void dispose() {
     _rehide?.cancel();
+    _swallowEnter?.cancel();
     widget.focusNode.removeListener(_onFocus);
     if (TvTextFieldGate._editors[widget.focusNode] == this) {
       TvTextFieldGate._editors.remove(widget.focusNode);
@@ -274,6 +283,7 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
       _revealWhole();
       return;
     }
+    _openAfterRelease = false;
     if (!_typing) return;
     _log('typing ended: focus left');
     _keyboardShown = false;
@@ -300,11 +310,41 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
 
   /// A raw handler, not a `Focus.onKeyEvent`: it runs before anything in
   /// the field's own subtree can claim the key.
+  bool _isOpenKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.select ||
+      key == LogicalKeyboardKey.gameButtonA ||
+      key == LogicalKeyboardKey.enter ||
+      key == LogicalKeyboardKey.numpadEnter;
+
+  void _startTyping() {
+    _rehide?.cancel();
+    _keyboardShown = (View.maybeOf(context)?.viewInsets.bottom ?? 0) > 0;
+    _log('typing');
+    _swallowEnter?.cancel();
+    _swallowEnter = Timer(const Duration(milliseconds: 400), () {
+      _swallowEnter = null;
+    });
+    setState(() => _typing = true);
+  }
+
   bool _onKey(KeyEvent event) {
-    if (event is! KeyDownEvent || !widget.focusNode.hasFocus) return false;
+    if (!widget.focusNode.hasFocus) {
+      _openAfterRelease = false;
+      return false;
+    }
     if (!_canRecover) return false;
     if (!context.read<AppPreferences>().isTelevision) return false;
     final key = event.logicalKey;
+    if (event is KeyUpEvent) {
+      if (!_openAfterRelease || !_isOpenKey(key)) return false;
+      _openAfterRelease = false;
+      if (!_typing) _startTyping();
+      return true;
+    }
+    if (event is KeyRepeatEvent) {
+      return _openAfterRelease && _isOpenKey(key);
+    }
+    if (event is! KeyDownEvent) return false;
     final ok = key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.gameButtonA;
     if (_typing) {
@@ -331,21 +371,23 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
       // Keyboard dismissed but the field kept focus (Formuler): OK raises
       // it again. Only the remote's own OK key: Fire OS turns Back on its
       // keyboard into a numpadEnter, which must not reopen it.
-      if (!ok) return false;
+      if (!ok) {
+        if (_swallowEnter != null &&
+            (key == LogicalKeyboardKey.enter ||
+                key == LogicalKeyboardKey.numpadEnter)) {
+          _swallowEnter?.cancel();
+          _swallowEnter = null;
+          return true;
+        }
+        return false;
+      }
       SystemChannels.textInput.invokeMethod<void>('TextInput.show');
       return true;
     }
-    if (!ok &&
-        key != LogicalKeyboardKey.enter &&
-        key != LogicalKeyboardKey.numpadEnter) {
-      return false;
-    }
-    // readOnly -> false while focused opens the input connection and shows
-    // the keyboard (EditableText.didUpdateWidget).
-    _rehide?.cancel();
-    _keyboardShown = (View.maybeOf(context)?.viewInsets.bottom ?? 0) > 0;
-    _log('typing');
-    setState(() => _typing = true);
+    if (!_isOpenKey(key)) return false;
+    // Wait for the release. The Android TV center button is Enter, and the
+    // keyboard that opens on that press takes the same Enter as Next.
+    _openAfterRelease = true;
     return true;
   }
 

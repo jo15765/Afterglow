@@ -70,8 +70,9 @@ String _normalizeProviderText(String raw) {
 }
 
 bool _isStreamUrl(String u) {
-  if (RegExp(r'[?&](username|user)=', caseSensitive: false).hasMatch(u))
+  if (RegExp(r'[?&](username|user)=', caseSensitive: false).hasMatch(u)) {
     return true;
+  }
   if (RegExp(r'get\.php|player_api\.php|panel_api\.php|xmltv\.php',
           caseSensitive: false)
       .hasMatch(u)) {
@@ -116,14 +117,16 @@ SmartAddResult parseSmartAddText(String raw) {
     '\\b(?:$_usernameLabels)\\b$labelSeparator([^\\s&]+?)$stopLookahead',
     caseSensitive: false,
   ).firstMatch(text);
-  if (userMatch != null)
+  if (userMatch != null) {
     username = _stripTrailingPunctuation(userMatch.group(1)!);
+  }
   final passMatch = RegExp(
     '\\b(?:$_passwordLabels)\\b$labelSeparator([^\\s&]+?)$stopLookahead',
     caseSensitive: false,
   ).firstMatch(text);
-  if (passMatch != null)
+  if (passMatch != null) {
     password = _stripTrailingPunctuation(passMatch.group(1)!);
+  }
 
   final streamUrls = urls.where(_isStreamUrl).toList();
   final plainUrls = urls.where((u) => !_isStreamUrl(u)).toList();

@@ -114,6 +114,41 @@ class PlaylistSession {
   String? error;
   DateTime? lastLoaded;
   String? loadingPhase;
+
+  /// 0–100 while a list is downloading and the server said how big it is.
+  int? downloadPercent;
+
+  /// Entries seen in that download (channels, movies, or shows).
+  int downloadCount = 0;
+
+  bool _downloadLive = false;
+  DateTime? _downloadNoted;
+
+  void _noteDownload(int received, int? total, int items) {
+    if (!_downloadLive) return;
+    final percent = (total == null || total <= 0)
+        ? null
+        : (received * 100 ~/ total).clamp(0, 100);
+    final now = DateTime.now();
+    if (percent == downloadPercent &&
+        items == downloadCount &&
+        _downloadNoted != null &&
+        now.difference(_downloadNoted!) < const Duration(milliseconds: 400)) {
+      return;
+    }
+    _downloadNoted = now;
+    downloadPercent = percent;
+    downloadCount = items;
+    loadingPhase = tr('Downloading playlist...');
+    onNotify();
+  }
+
+  void _clearDownloadProgress() {
+    _downloadLive = false;
+    downloadPercent = null;
+    downloadCount = 0;
+    _downloadNoted = null;
+  }
   Map<String, int>? lastLoadSummary;
 
   /// Background catalog warm-up progress (Xtream mode only) — walks every
@@ -1246,7 +1281,7 @@ class PlaylistSession {
   }
 
   Future<M3uImported> _importM3u(String url, String catalogPath,
-          {void Function(int bytes)? onProgress}) =>
+          {void Function(int received, int? total, int items)? onDetail}) =>
       M3uImport.run(url,
           playlistId: profile.id,
           catalog: catalogDb,
@@ -1254,7 +1289,7 @@ class PlaylistSession {
           favorites: favoriteIds(),
           favoriteSeries: favoriteSeriesIds(),
           epgOverrides: epgIdOverrides,
-          onProgress: onProgress,
+          onDetail: onDetail,
           userAgent: PlaylistUserAgent.of(profile));
 
   /// The copies of the whole list older builds kept (all text / all JSON).
@@ -1316,7 +1351,7 @@ class PlaylistSession {
         note(0);
         try {
           _useM3uImport(await _importM3u(Uri.file(source).toString(), catalog,
-              onProgress: note));
+              onDetail: (received, total, items) => note(received)));
         } finally {
           startupNote.value = null;
         }
@@ -1380,15 +1415,10 @@ class PlaylistSession {
     // server..." for the whole download (a big list takes minutes and
     // looked stuck).
     var received = 0;
-    var shownMb = -1;
-    var downloading = true;
-    void showProgress(int bytes) {
+    _downloadLive = true;
+    void showProgress(int bytes, int? total, int items) {
       received = bytes;
-      final mb = bytes >> 20;
-      if (!downloading || mb == shownMb) return;
-      shownMb = mb;
-      loadingPhase = tr('Downloading playlist... {mb} MB', {'mb': mb});
-      onNotify();
+      _noteDownload(bytes, total, items);
     }
 
     try {
@@ -1401,17 +1431,17 @@ class PlaylistSession {
       try {
         imported = catalog == null
             ? null
-            : await _importM3u(url, catalog, onProgress: showProgress);
+            : await _importM3u(url, catalog, onDetail: showProgress);
         parsed = imported != null
             ? null
             : await M3uParser.fetchAndParseInBackground(url,
                 playlistId: profile.id,
                 favorites: favoriteIds(),
                 epgOverrides: epgIdOverrides,
-                onProgress: showProgress,
+                onDetail: showProgress,
                 userAgent: PlaylistUserAgent.of(profile));
       } finally {
-        downloading = false;
+        _clearDownloadProgress();
       }
 
       final counts = imported != null
@@ -1713,6 +1743,20 @@ class PlaylistSession {
               'damaged (${e.runtimeType}), downloading it again');
           await storage.deleteCacheFile(name);
         }
+      }
+      // A force-close can leave a new group list next to an older channel
+      // file. Those groups then open empty. An empty file does the same.
+      // Throw the file away and download the list that belongs to these
+      // groups.
+      if (read != null &&
+          (read.channels.isEmpty ||
+              (liveCategories.isNotEmpty &&
+                  !read.channels.any((c) => liveCategories.any(
+                      (g) => g.name == c.group))))) {
+        debugPrint('PlaylistSession[${profile.id}]: saved channels do not '
+            'match these groups, downloading them again');
+        await storage.deleteCacheFile(name);
+        read = null;
       }
       if (read != null) {
         loaded = read.channels;
@@ -2064,18 +2108,37 @@ class PlaylistSession {
         await storage.setPlaylists(updated);
       }
 
-      liveCategories = await api.getLiveCategories();
+      loadingPhase = tr('Loading live TV, movies, and shows...');
+      onNotify();
+
+      late final List<XtreamCategory> pulledLiveCategories;
+      late final List<Channel> loadedLive;
+      late final List<XtreamCategory> pulledVodCategories;
+      late final List<XtreamCategory> pulledSeriesCategories;
+      await Future.wait([
+        () async {
+          final categories = await api.getLiveCategories();
+          final names = {for (final c in categories) c.id: c.name};
+          final channels = Channel.withUniqueIds(
+              await api.getLiveStreams(categoryNames: names));
+          pulledLiveCategories = categories;
+          loadedLive = channels;
+        }(),
+        () async {
+          pulledVodCategories = await api.getVodCategories();
+        }(),
+        () async {
+          pulledSeriesCategories = await api.getSeriesCategories();
+        }(),
+      ]);
+
+      liveCategories = pulledLiveCategories;
       final liveCategoryNames = {for (final c in liveCategories) c.id: c.name};
       await storage.writeCacheFile(
         _cacheName(AppConstants.cacheFileLiveCategories),
         await compute(
             _encodeJsonList, liveCategories.map((c) => c.toJson()).toList()),
       );
-
-      loadingPhase = tr('Finding live channels...');
-      onNotify();
-      final loadedLive = Channel.withUniqueIds(
-          await api.getLiveStreams(categoryNames: liveCategoryNames));
       for (final channel in loadedLive) {
         channel.isFavorite = favoriteIds().contains(channel.id);
         channel.epgIdOverride = epgIdOverrides[channel.rawId];
@@ -2090,14 +2153,8 @@ class PlaylistSession {
         await compute(
             _encodeJsonList, loadedLive.map((c) => c.toJson()).toList()),
       );
-      loadingPhase = tr('Finding live channels... ({loadedLive} found)',
-          {'loadedLive': loadedLive.length});
-      onNotify();
-      await Future.delayed(const Duration(milliseconds: 400));
 
-      loadingPhase = tr('Finding movie categories...');
-      onNotify();
-      vodCategories = await api.getVodCategories();
+      vodCategories = pulledVodCategories;
       vodCategoryIdByName
         ..clear()
         ..addEntries(vodCategories.map((c) => MapEntry(c.name, c.id)));
@@ -2109,14 +2166,8 @@ class PlaylistSession {
         await compute(
             _encodeJsonList, vodCategories.map((c) => c.toJson()).toList()),
       );
-      loadingPhase = tr('Finding movies... ({vodCategories} categories found)',
-          {'vodCategories': vodCategories.length});
-      onNotify();
-      await Future.delayed(const Duration(milliseconds: 400));
 
-      loadingPhase = tr('Finding TV show categories...');
-      onNotify();
-      seriesCategories = await api.getSeriesCategories();
+      seriesCategories = pulledSeriesCategories;
       seriesCategoryIdByName
         ..clear()
         ..addEntries(seriesCategories.map((c) => MapEntry(c.name, c.id)));
@@ -2134,11 +2185,6 @@ class PlaylistSession {
         await compute(
             _encodeJsonList, seriesCategories.map((c) => c.toJson()).toList()),
       );
-      loadingPhase = tr(
-          'Finding TV shows... ({seriesCategories} categories found)',
-          {'seriesCategories': seriesCategories.length});
-      onNotify();
-      await Future.delayed(const Duration(milliseconds: 400));
 
       lastLoadSummary = {
         'tv': loadedLive.length,
@@ -2146,10 +2192,14 @@ class PlaylistSession {
         'series': seriesCategories.length,
       };
       lastLoaded = DateTime.now();
+      // liveCategoryNames is kept so a later edit can see the ids that
+      // were paired with this download.
+      debugPrint('PlaylistSession[${profile.id}] loaded live '
+          '${loadedLive.length} (${liveCategoryNames.length} groups), '
+          'movies ${vodCategories.length}, shows ${seriesCategories.length}');
 
       loadingPhase = tr('Playlist added');
       onNotify();
-      await Future.delayed(const Duration(milliseconds: 600));
     } catch (e) {
       error = e.toString();
       debugPrint('PlaylistSession[${profile.id}] error: $e');
@@ -2625,16 +2675,10 @@ class PlaylistSession {
     }
     if (stopped()) return null;
     final watch = Stopwatch()..start();
-    var shownMb = -1;
+    _downloadLive = true;
     try {
-      final list =
-          await api.downloadList(action, stop: stopped, progress: (bytes) {
-        final mb = bytes >> 20;
-        if (mb == shownMb) return;
-        shownMb = mb;
-        loadingPhase = tr('Downloading playlist... {mb} MB', {'mb': mb});
-        onNotify();
-      });
+      final list = await api.downloadList(action,
+          stop: stopped, detail: _noteDownload);
       _noteFetch(null);
       _syncLists += ' $action=${list.entries} in '
           '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s '
@@ -2656,6 +2700,7 @@ class PlaylistSession {
       _syncLists += ' $action=failed(${e.runtimeType})';
       return null;
     } finally {
+      _clearDownloadProgress();
       loadingPhase = null;
       onNotify();
     }
@@ -2970,8 +3015,9 @@ class PlaylistSession {
   List<M3uGroup> get tvGroups {
     final ordered = _ordered('tv', _providerTvGroups);
     // A group named Favorites on this playlist is the app's Favorites
-    // list ([mappedFavoriteChannels]). Dispatcharr is edited on the web;
-    // the playlist login is what brings that group to the device.
+    // list ([mappedFavoriteChannels]). It is whatever the Xtream login
+    // for this playlist was allowed to see. An admin login that can see
+    // every playlist also sees those other playlists' Favorites groups.
     final groups = [
       for (final g in ordered)
         if (!isDispatcharrFavoritesGroup(g.title)) g
@@ -2989,7 +3035,8 @@ class PlaylistSession {
     ];
   }
 
-  /// Live channels in the playlist group named Favorites.
+  /// Live channels in this playlist's Favorites group: the `_Favorites`
+  /// group returned for this playlist's own Xtream username and password.
   List<Channel> get mappedFavoriteChannels {
     if (!isXtream) {
       return [

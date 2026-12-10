@@ -249,9 +249,8 @@ class VideoPlayerPane extends StatelessWidget {
                       // SurfaceView behind Flutter shows through.
                       child: PlaybackService.drawsNativeSurface(controller)
                           ? NativeVideoHole(
-                              // The plugin player id; no public getter.
                               // ignore: invalid_use_of_visible_for_testing_member
-                              playerId: controller.textureId,
+                              playerId: controller.playerId,
                               key: ObjectKey(controller))
                           : VideoPlayerHdr(controller,
                               key: ObjectKey(controller)),

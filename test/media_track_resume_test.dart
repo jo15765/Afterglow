@@ -25,7 +25,7 @@ class _Controller extends VideoPlayerHdrController {
   _Controller() : super.networkUrl(Uri.parse('https://example.com/video'));
   String? picked;
   @override
-  int get textureId => 52;
+  int get playerId => 52;
   @override
   Future<List<VideoAudioTrack>> getAudioTracks() async => [french, english];
   @override

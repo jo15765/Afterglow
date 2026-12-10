@@ -12,7 +12,7 @@ class _Playing extends VideoPlayerHdrController {
         duration: Duration.zero, isInitialized: true, isPlaying: true);
   }
   @override
-  int get textureId => 7;
+  int get playerId => 7;
   @override
   bool isVideoTrackSupportAvailable() => false;
   @override

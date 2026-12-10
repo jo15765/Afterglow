@@ -1,0 +1,51 @@
+group 'com.rubengmlp.video_player_hdr'
+version '1.0-SNAPSHOT'
+
+// video_player_hdr 2.1.0 applied kotlin-android itself. Flutter's current
+// Android Gradle Plugin already includes Kotlin, and it warns (and will
+// later fail) when a plugin applies Kotlin Gradle Plugin again. This file
+// is otherwise the published 2.1.0 Android build.
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.1'
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.rubengmlp.video_player_hdr'
+    compileSdkVersion 36
+
+    defaultConfig {
+        minSdkVersion 24
+        targetSdkVersion 36
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main.java.srcDirs += "src/main/kotlin"
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}

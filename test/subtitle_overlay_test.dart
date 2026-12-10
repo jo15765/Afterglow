@@ -18,7 +18,7 @@ class CaptionController extends VideoPlayerHdrController {
       : super.networkUrl(Uri.parse('https://example.com/live'));
   final int id;
   @override
-  int get textureId => id;
+  int get playerId => id;
 }
 
 void main() {

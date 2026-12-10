@@ -50,8 +50,7 @@ class _FakePlayer extends VideoPlayerHdrController {
   final Size videoSize;
 
   @override
-  Future<void> initialize(
-      {VideoViewType viewType = VideoViewType.textureView}) async {
+  Future<void> initialize() async {
     events.add('start $name');
     value = value.copyWith(isInitialized: true, size: videoSize);
   }
@@ -69,7 +68,7 @@ class _FakePlayer extends VideoPlayerHdrController {
   @override
   Future<void> seekTo(Duration position) async {}
   @override
-  int get textureId => 9;
+  int get playerId => 9;
   @override
   bool isVideoTrackSupportAvailable() => false;
   @override

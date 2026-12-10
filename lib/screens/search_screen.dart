@@ -994,11 +994,12 @@ class _SearchScreenState extends State<SearchScreen> {
   void _recordSearch(String query) {
     if (query.trim().isEmpty) return;
     context.read<StorageService>().addRecentSearch(query).then((_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _recentSearches =
               context.read<StorageService>().getRecentSearches(),
         );
+      }
     });
   }
 

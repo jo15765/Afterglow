@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/catchup.dart';
@@ -109,8 +108,7 @@ class _Platform extends VideoPlayerPlatform {
 class _FakePlayer extends VideoPlayerHdrController {
   _FakePlayer(String url) : super.networkUrl(Uri.parse(url));
   @override
-  Future<void> initialize(
-      {VideoViewType viewType = VideoViewType.textureView}) async {
+  Future<void> initialize() async {
     value = value.copyWith(
         isInitialized: true,
         duration: const Duration(minutes: 30),
@@ -124,7 +122,7 @@ class _FakePlayer extends VideoPlayerHdrController {
   @override
   Future<void> seekTo(Duration position) async {}
   @override
-  int get textureId => 9;
+  int get playerId => 9;
   @override
   bool isVideoTrackSupportAvailable() => false;
   @override

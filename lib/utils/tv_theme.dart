@@ -401,8 +401,9 @@ ButtonStyle _tvButtonStyle(ColorScheme scheme, {bool isIcon = false}) {
       return null;
     }),
     side: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.focused))
+      if (states.contains(WidgetState.focused)) {
         return BorderSide(color: focusBorder, width: 2);
+      }
       return null;
     }),
   );

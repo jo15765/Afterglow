@@ -9,7 +9,7 @@ import 'package:video_player_hdr/video_player_hdr.dart';
 class _Controller extends VideoPlayerHdrController {
   _Controller() : super.networkUrl(Uri.parse('https://example.test/video'));
   @override
-  int get textureId => 37;
+  int get playerId => 37;
 }
 
 Channel _channel(String rawId, {bool transient = false}) => Channel(

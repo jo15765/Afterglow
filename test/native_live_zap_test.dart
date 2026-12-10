@@ -27,7 +27,7 @@ class ZapController extends VideoPlayerHdrController {
   }
   bool disposed = false;
   @override
-  int get textureId => 55;
+  int get playerId => 55;
   @override
   Future<void> dispose() async {
     disposed = true;

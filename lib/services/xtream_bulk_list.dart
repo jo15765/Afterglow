@@ -76,6 +76,7 @@ class XtreamBulkList {
     Map<String, String> headers = const {},
     bool Function()? stop,
     void Function(int bytes)? progress,
+    void Function(int received, int? total, int items)? detail,
     Duration firstByte = const Duration(seconds: 120),
     Duration idle = const Duration(seconds: 60),
     Directory? directory,
@@ -100,13 +101,20 @@ class XtreamBulkList {
         throw XtreamListUnavailable('HTTP ${response.statusCode}');
       }
       final charset = charsetOf(response.headers['content-type']);
+      final total = int.tryParse(response.headers['content-length'] ?? '');
       sink = file.openWrite();
       var size = 0;
+      var separators = 0;
+      var hold = const <int>[];
       await for (final piece in response.stream.timeout(idle)) {
         if (stop?.call() ?? false) throw const XtreamListStopped();
         sink.add(piece);
         size += piece.length;
+        final counted = _countJsonItems(hold, piece);
+        separators += counted.separators;
+        hold = counted.hold;
         progress?.call(size);
+        detail?.call(size, total, separators == 0 ? 0 : separators + 1);
       }
       await sink.close();
       sink = null;
@@ -129,6 +137,29 @@ class XtreamBulkList {
     } finally {
       client.close();
     }
+  }
+
+  /// Top-level objects seen in [piece] (`},{` between them). [hold] is the
+  /// unmatched tail of the previous piece so a marker split across two
+  /// pieces is counted once. Bytes only: decoding each piece into a string
+  /// copied a movie or show list (tens of MB) onto the UI isolate.
+  static ({int separators, List<int> hold}) _countJsonItems(
+      List<int> hold, List<int> piece) {
+    final n = hold.length + piece.length;
+    int at(int i) => i < hold.length ? hold[i] : piece[i - hold.length];
+    var separators = 0;
+    for (var i = 0; i + 2 < n; i++) {
+      if (at(i) == 0x7D && at(i + 1) == 0x2C && at(i + 2) == 0x7D) {
+        separators++;
+        i += 2;
+      }
+    }
+    return (
+      separators: separators,
+      hold: n < 2
+          ? [for (var i = 0; i < n; i++) at(i)]
+          : [at(n - 2), at(n - 1)],
+    );
   }
 
   /// package:http's rule for a response body (see [charset]).

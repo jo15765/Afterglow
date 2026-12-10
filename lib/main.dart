@@ -3,6 +3,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
+// Flutter 3.47 marks this library deprecated in favor of package:material_ui.
+// That package is a separate widget set and does not compile with this app.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -11,7 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import 'services/music/music_car.dart';
 import 'services/music/music_library.dart';
@@ -759,7 +763,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// True while a manual Update Content is on screen. A launch never sets
   /// this: the local catalogs open first, and [BackgroundRefresh] updates
   /// them after the UI is up.
-  bool _syncing = false;
+  final bool _syncing = false;
 
   final _contentRefresh = BackgroundRefresh();
   final _liveListRefresh = BackgroundRefresh();
@@ -782,13 +786,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   bool _syncPromptPending = false;
   Completer<bool>? _syncPromptCompleter;
 
-  Future<bool> _confirmAutoSync() {
-    final completer = Completer<bool>();
-    _syncPromptCompleter = completer;
-    if (mounted) setState(() => _syncPromptPending = true);
-    return completer.future;
-  }
-
   void _respondToSyncPrompt(bool confirmed) {
     if (mounted) setState(() => _syncPromptPending = false);
     _syncPromptCompleter?.complete(confirmed);
@@ -810,13 +807,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// `Navigator` this screen's bootstrap gate runs ahead of doesn't exist
   /// yet at that point.
   WelcomeChoice _welcomeChoice = WelcomeChoice.skip;
-
-  Future<WelcomeChoice> _askNewUser() {
-    final completer = Completer<WelcomeChoice>();
-    _newUserPromptCompleter = completer;
-    if (mounted) setState(() => _newUserPromptPending = true);
-    return completer.future;
-  }
 
   void _respondToNewUserPrompt(WelcomeChoice choice) {
     if (mounted) setState(() => _newUserPromptPending = false);
@@ -1823,7 +1813,21 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // freshness check right below needs isXtream/category state to
       // already be correct, so there's no way to let the UI go up first
       // this time.
+      // Android Studio's Run is a debug build: each start asks for the
+      // playlist again. A release APK keeps the saved login. Cloud sync
+      // has already written the playlist back by this point.
+      if (kDebugMode && !AppPreferences.musicOnly) {
+        await _storage.forgetPlaylistsForLaunch();
+      }
+
       await _playlistManager.init();
+      if (kDebugMode &&
+          !AppPreferences.musicOnly &&
+          _playlistManager.profiles.isNotEmpty) {
+        for (final id in _playlistManager.profiles.map((p) => p.id).toList()) {
+          await _playlistManager.removePlaylist(id);
+        }
+      }
       if (PlaylistDns.supported) {
         // A playlist added or edited: its servers' DNS (Android, Apple TV,
         // iPhone); a playlist removed leaves its WireGuard tunnel.
@@ -1845,10 +1849,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // Not when the app was opened by a scanned Link a device QR: that
       // phone is about to get its playlists from sync (SyncLinks).
       // Music only: V-Musik needs no playlist.
-      if (!AppPreferences.musicOnly &&
+      if (kDebugMode && !AppPreferences.musicOnly) {
+        // Studio testing: the playlist form every launch.
+        _welcomeChoice = WelcomeChoice.addPlaylist;
+      } else if (!AppPreferences.musicOnly &&
           _playlistManager.profiles.isEmpty &&
           !await SyncLinks.instance.hasPending) {
-        _welcomeChoice = await _askNewUser();
+        // A set-top with nothing saved opens the playlist login itself.
+        _welcomeChoice = WelcomeChoice.addPlaylist;
       }
 
       // TiviMate/MyTVOnline3-style: a full catalog sync (every non-hidden
@@ -1870,9 +1878,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // The catalogs already saved in SQLite are what this launch shows.
       // Live groups are checked after the UI is up ([_startBackgroundRefresh]).
       // Nothing here waits on a playlist server.
-      const didSync = false;
-      const syncBehind = false;
-
       // Only relevant on the plain "no sync due today" path — if a sync
       // ran, [runFullCatalogSync] already populated every category via
       // its own warm-up, so there's nothing left to pre-load here.
@@ -1913,11 +1918,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       final catalogDb = _playlistManager.hasCatalogDb;
       if (AppPreferences.musicOnly) {
         // Nothing: Movies / TV Shows never show.
-      } else if (!didSync && catalogDb && fast) {
+      } else if (catalogDb && fast) {
         StartupJobs.preloadBehindUi(
             guide: _epgService.init,
             preload: () => _preloadCatalogs(gentle: true));
-      } else if (!didSync && catalogDb) {
+      } else if (catalogDb) {
         await _preloadCatalogs();
       }
       PerfDiagnostics.mark('preload');
@@ -1939,7 +1944,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // what crashed weak boxes); the catalog already loads behind the UI
       // (StartupQuiet + gentle pre-load), and a cold launch after the box
       // killed the app cost ~3-6 s of splash for nothing.
-      if (!syncBehind && !fast) await _waitForCategoriesToSettle();
+      if (!fast) await _waitForCategoriesToSettle();
 
       // A fixed floor on top of the real work above — on a very small
       // catalog (or M3U mode, which skips the pre-load entirely) that
@@ -2035,12 +2040,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           WidgetsBinding.instance.addPostFrameCallback((_) => _openVesper());
         }
       }));
-      if (didSync) {
-        // The toast needs the real MaterialApp's ScaffoldMessengerKey,
-        // which doesn't exist until the tree above actually builds.
-        WidgetsBinding.instance
-            .addPostFrameCallback((_) => _showToast(tr('Content updated')));
-      }
       final welcome = switch (_welcomeChoice) {
         WelcomeChoice.addPlaylist => const AddPlaylistScreen(),
         WelcomeChoice.fromAnotherDevice => const FromAnotherDeviceScreen(),
@@ -2050,9 +2049,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         // Same reasoning as the toast above — the real Navigator this
         // pushes onto doesn't exist until this build lands.
         _welcomeChoice = WelcomeChoice.skip;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _navigatorKey.currentState
-              ?.push(MaterialPageRoute(builder: (_) => welcome));
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          for (var i = 0; i < 30 && mounted; i++) {
+            final nav = _navigatorKey.currentState;
+            if (nav != null) {
+              await nav.push(MaterialPageRoute(builder: (_) => welcome));
+              return;
+            }
+            await WidgetsBinding.instance.endOfFrame;
+          }
         });
       }
       // Profile selection waits for the application's first frame above. Any
@@ -2789,6 +2794,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             debugShowCheckedModeBanner: false,
             locale: L10n.locale,
             supportedLocales: L10n.supportedLocales,
+            // ignore: deprecated_member_use
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
             theme: _appTheme(prefs.palette, prefs.isTelevision),
             // Play on TV's "pick a profile first" shows here too.
@@ -2845,6 +2851,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           // follow the app language, not the device's (see L10n).
           locale: L10n.locale,
           supportedLocales: L10n.supportedLocales,
+          // ignore: deprecated_member_use
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           // Renders above the Navigator's own output rather than inside
           // it, so the hold-Right-to-resume gesture and reminder text

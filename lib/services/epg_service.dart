@@ -14,6 +14,7 @@ import 'perf_diagnostics.dart';
 import 'startup_jobs.dart';
 import 'user_activity.dart';
 import '../utils/constants.dart';
+import 'cloud_catalog.dart';
 import 'epg_database.dart';
 import 'epg_channel_info.dart';
 import 'playlist_user_agent.dart';
@@ -479,6 +480,12 @@ class EpgService extends ChangeNotifier {
 
   Timer? _refreshTimer;
 
+  /// Guide rows last loaded from the catalog API. Later XMLTV downloads
+  /// leave these channels alone.
+  Set<String> _cloudGuideChannels = {};
+  Timer? _cloudGuideTimer;
+  Future<void>? _cloudGuideRun;
+
   /// The interval [startAutoRefresh] was given.
   Duration _autoInterval =
       const Duration(minutes: AppConstants.defaultRefreshIntervalMinutes);
@@ -598,6 +605,13 @@ class EpgService extends ChangeNotifier {
       _refreshTimer =
           Timer.periodic(interval, (_) => unawaited(autoRefreshTick()));
     });
+    // The catalog worker refreshes the guide every 15 minutes. Pull that
+    // copy on the same cadence, including once as soon as refresh starts.
+    if (CloudCatalog.instance.isConfigured) {
+      _cloudGuideTimer ??= Timer.periodic(const Duration(minutes: 15),
+          (_) => unawaited(pullCloudGuide()));
+      unawaited(pullCloudGuide());
+    }
   }
 
   /// A full update that started less than this before a tick, and loaded,
@@ -635,6 +649,8 @@ class EpgService extends ChangeNotifier {
   void stopAutoRefresh() {
     _refreshTimer?.cancel();
     _refreshTimer = null;
+    _cloudGuideTimer?.cancel();
+    _cloudGuideTimer = null;
     _retryTimer?.cancel();
     _retryTimer = null;
   }
@@ -651,6 +667,10 @@ class EpgService extends ChangeNotifier {
   /// the failed guides alone are downloaded again on that schedule.
   Timer? _retryTimer;
   int _failedRefreshes = 0;
+
+  /// Guides asked before their live list was in memory. A few short tries,
+  /// then the normal failure backoff.
+  int _notReadyTries = 0;
 
   /// The guides (URLs) the pending retry downloads again.
   Set<String> _retryUrls = const {};
@@ -839,8 +859,10 @@ class EpgService extends ChangeNotifier {
       // The filters as they are now that the live lists loaded ([sources]
       // were built when the update was asked for).
       final fresh = _currentFilters();
-      final covered = <String>{};
+      await pullCloudGuide();
+      final covered = <String>{..._cloudGuideChannels};
       final failed = <String>{};
+      final notReady = <String>{};
       final started = DateTime.now();
       var loaded = 0;
       // "2 of 5" on the guide's cue: the guides this update downloads.
@@ -859,12 +881,12 @@ class EpgService extends ChangeNotifier {
         if (fresh != null && fresh.containsKey(url)) {
           final shown = fresh[url];
           if (shown == null) {
-            // Its playlist's live list didn't load (refused, offline):
-            // unfiltered, the guide would fill every hidden channel too.
-            debugPrint('EpgService: guide ${_hostOf(url)} skipped: its '
-                "playlist's channels are not loaded");
-            covered.addAll(await _filledBy(url));
-            failed.add(url);
+            // The live list is not in memory yet. Trying again in a few
+            // seconds, not the long failure backoff: a brand-new playlist
+            // used to wait a quarter hour with an empty guide.
+            debugPrint('EpgService: guide ${_hostOf(url)} waiting: its '
+                "playlist's channels are not loaded yet");
+            notReady.add(url);
             continue;
           }
           if (shown.isEmpty) {
@@ -885,7 +907,18 @@ class EpgService extends ChangeNotifier {
       }
       debugPrint('EpgService: update took ${_secondsSince(started)} s: '
           '$loaded guide(s) loaded, ${failed.length} failed');
-      if (countsAsUpdate) _scheduleRetry(failed, of: merged.length);
+      if (notReady.isNotEmpty && _notReadyTries < 8) {
+        _notReadyTries++;
+        _retryTimer?.cancel();
+        _retryTimer = Timer(const Duration(seconds: 8), () {
+          if (!isLoading) unawaited(refreshAll());
+        });
+      } else {
+        if (notReady.isEmpty) _notReadyTries = 0;
+        if (countsAsUpdate) {
+          _scheduleRetry({...failed, ...notReady}, of: merged.length);
+        }
+      }
       if (anySucceeded) {
         final now = DateTime.now();
         await _db.deleteEndedBefore(
@@ -912,6 +945,7 @@ class EpgService extends ChangeNotifier {
       }
       if (cue) updating.value = null;
       _syncLoadingGuide();
+      _guidePreviewNotify?.cancel();
       notifyListeners();
     }
   }
@@ -1002,6 +1036,7 @@ class EpgService extends ChangeNotifier {
         }
         await _db.syncBatch(sync, rows);
         lastProgress = DateTime.now();
+        _previewGuideRows(rows);
       }
 
       final bytes = await _autoDecompress(stallGuard(streamedResponse.stream,
@@ -1044,6 +1079,28 @@ class EpgService extends ChangeNotifier {
     } finally {
       client.close();
     }
+  }
+
+  Timer? _guidePreviewNotify;
+
+  /// Adds this batch's programmes that fall in the next few hours. The
+  /// screen reads that slice from memory. Re-reading it from the database
+  /// on every batch took 7–20 seconds on a set-top and stalled the picture.
+  void _previewGuideRows(List<EpgRow> rows) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final until = now + _soonAhead.inMilliseconds;
+    var changed = false;
+    for (final row in rows) {
+      if (row.stopMs <= now || row.startMs >= until) continue;
+      (_soonRows[row.channelId] ??= <EpgRow>[]).add(row);
+      _soonDone.remove(row.channelId);
+      _withData.add(row.channelId);
+      changed = true;
+    }
+    if (!changed) return;
+    _sliceReady = true;
+    if (_guidePreviewNotify?.isActive ?? false) return;
+    _guidePreviewNotify = Timer(const Duration(seconds: 2), notifyListeners);
   }
 
   /// The channels each guide stored programmes for in its last refresh
@@ -1477,10 +1534,39 @@ class EpgService extends ChangeNotifier {
     }
   }
 
+  /// The catalog API's guide, stored under its own source so a later
+  /// provider XMLTV file only fills channels this copy does not cover.
+  Future<void> pullCloudGuide() {
+    if (!CloudCatalog.instance.isConfigured) return Future.value();
+    return _cloudGuideRun ??= _pullCloudGuide()
+        .whenComplete(() => _cloudGuideRun = null);
+  }
+
+  Future<void> _pullCloudGuide() async {
+    await init();
+    final guide = await CloudCatalog.instance.fetchGuide();
+    if (guide.unchanged) return;
+    if (guide.rows.isEmpty) return;
+    final sync = _db.startSync('cloud://catalog');
+    const batch = 400;
+    for (var i = 0; i < guide.rows.length; i += batch) {
+      final end = math.min(i + batch, guide.rows.length);
+      final slice = guide.rows.sublist(i, end);
+      await _db.syncBatch(sync, slice);
+      _previewGuideRows(slice);
+    }
+    await _db.finishSync(sync);
+    _cloudGuideChannels = {for (final row in guide.rows) row.channelId};
+    await _reloadCaches();
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _cloudGuideTimer?.cancel();
     _retryTimer?.cancel();
+    _guidePreviewNotify?.cancel();
     _soonTimer?.cancel();
     guideRowsLoaded.dispose();
     updating.dispose();

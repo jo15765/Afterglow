@@ -2194,6 +2194,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       httpHeaders: PlaylistDns.instance.streamHeaders(channel),
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
       allowEncodedAudio: false,
+      viewType: VideoViewType.textureView,
     );
     // Send log: how long a screen takes to show (AMD, 2026-11-17: slower
     // than a channel change; it held 4 s of video before starting).
@@ -2210,7 +2211,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             overlay: _pip && !_portrait && index != 0);
         _tileControllers[newController] = true;
       }
-      await newController.initialize(viewType: VideoViewType.textureView);
+      await newController.initialize();
       if (!mounted) {
         unawaited(newController.dispose());
         return;

@@ -1038,7 +1038,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final ep = 'arc_ep_${source.key}_';
       final episodes = {
         for (final v in meta.videos) '$ep${v.id}',
-        if (entry.episode case final v?) '$ep${v.id}',
+        if (entry.episode case final ArchiveVideo v) '$ep${v.id}',
       };
       var at = played.indexWhere((c) =>
           c.rawId == vod ||
@@ -1054,7 +1054,7 @@ class _HomeScreenState extends State<HomeScreen> {
         item: _HomeItem(
           key: 'hub:${source.key}:${meta.id}',
           removeFromHistory: () async {
-            if (notice != null) await alerts?.dismiss(showKey);
+            await alerts?.dismiss(showKey);
             await archive.removeFromHistory(source, meta);
           },
           title: meta.name,
@@ -1063,11 +1063,7 @@ class _HomeScreenState extends State<HomeScreen> {
               : entry.episodeLabel.isNotEmpty
                   ? entry.episodeLabel
                   : source.name,
-          tag: notice != null
-              ? tr('NEW')
-              : series
-                  ? airsFor(showKey)
-                  : null,
+          tag: tr('NEW'),
           tagHighlight: notice != null,
           imageUrl: meta.backgroundUrl ?? meta.posterUrl,
           backdropUrl: meta.backgroundUrl,

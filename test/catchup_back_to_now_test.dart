@@ -40,8 +40,7 @@ class FakePlayer extends VideoPlayerHdrController {
   Duration? seekedTo;
 
   @override
-  Future<void> initialize(
-      {VideoViewType viewType = VideoViewType.textureView}) async {
+  Future<void> initialize() async {
     value = value.copyWith(
         isInitialized: true,
         duration: const Duration(minutes: 30),
@@ -61,7 +60,7 @@ class FakePlayer extends VideoPlayerHdrController {
   }
 
   @override
-  int get textureId => 7;
+  int get playerId => 7;
 
   @override
   bool isVideoTrackSupportAvailable() => false;
@@ -89,10 +88,9 @@ class SlowHlsPlayer extends FakePlayer {
   SlowHlsPlayer(super.url, super.log);
 
   @override
-  Future<void> initialize(
-      {VideoViewType viewType = VideoViewType.textureView}) async {
+  Future<void> initialize() async {
     if (url.endsWith('.m3u8')) await Completer<void>().future;
-    await super.initialize(viewType: viewType);
+    await super.initialize();
   }
 }
 

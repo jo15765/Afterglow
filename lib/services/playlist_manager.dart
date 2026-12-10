@@ -262,6 +262,8 @@ class PlaylistManager extends ChangeNotifier {
   String? get error => _foregroundSession?.error;
   DateTime? get lastLoaded => _foregroundSession?.lastLoaded;
   String? get loadingPhase => _foregroundSession?.loadingPhase;
+  int? get downloadPercent => _foregroundSession?.downloadPercent;
+  int get downloadCount => _foregroundSession?.downloadCount ?? 0;
   Map<String, int>? get lastLoadSummary => _foregroundSession?.lastLoadSummary;
   bool get isWarmingCatalog => _foregroundSession?.isWarmingCatalog ?? false;
   int get warmCatalogDone => _foregroundSession?.warmCatalogDone ?? 0;
@@ -2347,8 +2349,9 @@ class PlaylistManager extends ChangeNotifier {
       : hiddenLiveChannels();
 
   List<XtreamSeries> visibleSeries({String? playlistId, String? categoryName}) {
-    if (playlistId != null)
+    if (playlistId != null) {
       return _sessionFor(playlistId)?.visibleSeries(categoryName) ?? const [];
+    }
     return _enabledSessionsSorted
         .expand((s) => s.visibleSeries(categoryName))
         .toList();
@@ -4759,9 +4762,10 @@ class PlaylistManager extends ChangeNotifier {
   Future<SeriesEpisodesResult> loadSeriesEpisodes(XtreamSeries series,
       {bool plotOnly = false}) {
     final session = _sessionFor(series.playlistId);
-    if (session == null)
+    if (session == null) {
       return Future.value(
           (episodes: <int, List<Channel>>{}, plot: null, details: null));
+    }
     return session.loadSeriesEpisodes(series, plotOnly: plotOnly).then(
         (result) {
       // get_series_info's fanart — the hero/carousel backdrop for this

@@ -10,6 +10,35 @@ import '../models/stream_drm.dart';
 import '../l10n/l10n.dart';
 import 'playlist_dns.dart';
 
+/// `#EXTINF` markers in [piece]. [hold] is the unmatched tail of the
+/// previous piece. Counts the bytes, so the download does not copy each
+/// chunk into a second string on top of the line parser.
+({int count, List<int> hold}) _countExtinf(List<int> hold, List<int> piece) {
+  const marker = <int>[0x23, 0x45, 0x58, 0x54, 0x49, 0x4E, 0x46];
+  final n = hold.length + piece.length;
+  int at(int i) => i < hold.length ? hold[i] : piece[i - hold.length];
+  var count = 0;
+  for (var i = 0; i + marker.length <= n; i++) {
+    var match = true;
+    for (var j = 0; j < marker.length; j++) {
+      if (at(i + j) != marker[j]) {
+        match = false;
+        break;
+      }
+    }
+    if (!match) continue;
+    count++;
+    i += marker.length - 1;
+  }
+  final keep = marker.length - 1;
+  return (
+    count: count,
+    hold: n <= keep
+        ? [for (var i = 0; i < n; i++) at(i)]
+        : [for (var i = n - keep; i < n; i++) at(i)],
+  );
+}
+
 /// Parses M3U / M3U8 playlists into [Channel] objects.
 ///
 /// Supports the common extended attributes (`tvg-id`, `tvg-logo`,
@@ -319,12 +348,23 @@ class M3uParser {
       Set<String> favorites = const {},
       Map<String, String> epgOverrides = const {},
       void Function(int bytes)? onProgress,
+      void Function(int received, int? total, int items)? onDetail,
       String? userAgent}) async {
     // The playlist's DNS / WireGuard tunnel for the isolate's download (its
     // tunnel's engine starts here; one that can't fails the load).
     final route = await PlaylistDns.instance.routeFor(playlistId);
     final progress = ReceivePort();
-    progress.listen((bytes) => onProgress?.call(bytes as int));
+    progress.listen((message) {
+      if (message is List && message.length >= 3) {
+        final received = message[0] as int;
+        final total = message[1] as int;
+        final items = message[2] as int;
+        onProgress?.call(received);
+        onDetail?.call(received, total < 0 ? null : total, items);
+      } else if (message is int) {
+        onProgress?.call(message);
+      }
+    });
     try {
       return await _runInIsolate(url, playlistId, saveTo, progress.sendPort,
           favorites, epgOverrides, route, userAgent);
@@ -379,7 +419,8 @@ class M3uParser {
             playlistId: playlistId,
             saveTo: saveTo,
             userAgent: userAgent,
-            onBytes: progress.send,
+            onDetail: (received, total, items) =>
+                progress.send(<int>[received, total ?? -1, items]),
             onGuides: (urls) => guides = urls,
             onPlayerApi: (path) => playerApi = (path: path)));
         for (final c in channels) {
@@ -430,16 +471,20 @@ class M3uParser {
       String? saveTo,
       String? userAgent,
       void Function(int bytes)? onBytes,
+      void Function(int received, int? total, int items)? onDetail,
       Duration stall = stallLimit,
       Future<void>? Function(Channel entry)? onEntry,
       void Function(List<String> urls)? onGuides,
       void Function(String? path)? onPlayerApi}) async {
     final part = saveTo == null ? null : File('$saveTo.part');
     final sink = part?.openWrite();
+    int? downloadTotal;
     Future<List<Channel>> parse(Stream<List<int>> bytes,
         {String? headerPath}) async {
       final state = _ParseState(playlistId: playlistId, keep: onEntry == null);
       var received = 0;
+      var items = 0;
+      var markerTail = const <int>[];
       final sinceReport = Stopwatch()..start();
       final lines = bytes
           .timeout(stall, onTimeout: (events) {
@@ -449,9 +494,16 @@ class M3uParser {
           .map((chunk) {
             sink?.add(chunk);
             received += chunk.length;
-            if (onBytes != null && sinceReport.elapsedMilliseconds >= 1000) {
+            if (onDetail != null) {
+              final counted = _countExtinf(markerTail, chunk);
+              items += counted.count;
+              markerTail = counted.hold;
+            }
+            if ((onBytes != null || onDetail != null) &&
+                sinceReport.elapsedMilliseconds >= 1000) {
               sinceReport.reset();
-              onBytes(received);
+              onBytes?.call(received);
+              onDetail?.call(received, downloadTotal, items);
             }
             return chunk;
           })
@@ -485,6 +537,8 @@ class M3uParser {
       if (streamedResponse.statusCode != 200) {
         throw M3uHttpError(Uri.parse(url).host, streamedResponse.statusCode);
       }
+      downloadTotal =
+          int.tryParse(streamedResponse.headers['content-length'] ?? '');
       return await parse(streamedResponse.stream,
           headerPath: streamedResponse.headers['x-tuliprox-player-api-path']);
     } catch (_) {

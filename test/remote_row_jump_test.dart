@@ -88,8 +88,7 @@ class _Platform extends VideoPlayerPlatform {
 class _FakePlayer extends VideoPlayerHdrController {
   _FakePlayer(String url) : super.networkUrl(Uri.parse(url));
   @override
-  Future<void> initialize(
-      {VideoViewType viewType = VideoViewType.textureView}) async {
+  Future<void> initialize() async {
     value = value.copyWith(
         isInitialized: true,
         duration: Duration.zero,
@@ -103,7 +102,7 @@ class _FakePlayer extends VideoPlayerHdrController {
   @override
   Future<void> seekTo(Duration position) async {}
   @override
-  int get textureId => 9;
+  int get playerId => 9;
   @override
   bool isVideoTrackSupportAvailable() => false;
   @override

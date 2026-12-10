@@ -10,6 +10,16 @@ import '../utils/tv_theme.dart';
 import '../widgets/mode_button.dart';
 import '../l10n/l10n.dart';
 
+String _grouped(int n) {
+  final s = '$n';
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
 /// The actual progress UI for a full catalog sync — phase text + a
 /// progress bar off [PlaylistManager]'s existing warm-up counters.
 /// Extracted from [CatalogSyncScreen] so the exact same content can be
@@ -39,8 +49,20 @@ class CatalogSyncBody extends StatelessWidget {
               final total = playlist.warmCatalogTotal;
               final done = playlist.warmCatalogDone;
               final hasProgress = total > 0;
-              final fraction =
-                  hasProgress ? (done / total).clamp(0.0, 1.0) : null;
+              final fileCount = playlist.downloadCount;
+              final countingFile = fileCount > 0 && !hasProgress;
+              final percent = countingFile
+                  ? playlist.downloadPercent
+                  : (hasProgress
+                      ? (done * 100 / total).round()
+                      : playlist.downloadPercent);
+              final count = countingFile
+                  ? fileCount
+                  : (hasProgress ? done : fileCount);
+              final of = countingFile ? null : (hasProgress ? total : null);
+              final fraction = percent == null
+                  ? (hasProgress ? (done / total).clamp(0.0, 1.0) : null)
+                  : (percent / 100).clamp(0.0, 1.0);
               final phase = playlist.loadingPhase ??
                   (hasProgress
                       ? tr('Loading movies & TV shows...')
@@ -51,14 +73,35 @@ class CatalogSyncBody extends StatelessWidget {
                   const Icon(Icons.cloud_sync_outlined,
                       color: Colors.white70, size: 48),
                   const SizedBox(height: 24),
+                  if (percent != null) ...[
+                    Text(
+                      '$percent%',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 40,
+                          fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                  if (count > 0)
+                    Text(
+                      of == null
+                          ? _grouped(count)
+                          : '${_grouped(count)} / ${_grouped(of)}',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  const SizedBox(height: 12),
                   Text(
                     tr('Updating Content'),
                     style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
+                        color: Colors.white70,
+                        fontSize: 16,
                         fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Text(
                     phase,
                     style: const TextStyle(color: Colors.white70),
@@ -69,15 +112,6 @@ class CatalogSyncBody extends StatelessWidget {
                     width: 260,
                     child: LinearProgressIndicator(value: fraction),
                   ),
-                  if (hasProgress) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      tr('{done} / {total} categories',
-                          {'done': done, 'total': total}),
-                      style:
-                          const TextStyle(color: Colors.white38, fontSize: 12),
-                    ),
-                  ],
                   if (footer != null) ...[
                     const SizedBox(height: 32),
                     Text(

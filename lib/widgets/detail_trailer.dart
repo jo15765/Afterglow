@@ -436,8 +436,9 @@ class TrailerVideoState extends State<TrailerVideo> {
             // YouTube's HD trailers come as an HLS playlist.
             formatHint:
                 widget.uri.path.endsWith('.m3u8') ? VideoFormat.hls : null,
-            videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
-        await controller.initialize(viewType: VideoViewType.textureView);
+            videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+            viewType: VideoViewType.textureView);
+        await controller.initialize();
         if (_closed != null) return;
         await controller.setVolume(1);
         if (_closed != null) return;

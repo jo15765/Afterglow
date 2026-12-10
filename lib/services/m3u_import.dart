@@ -31,6 +31,7 @@ class M3uImport {
       Set<String> favoriteSeries = const {},
       Map<String, String> epgOverrides = const {},
       void Function(int bytes)? onProgress,
+      void Function(int received, int? total, int items)? onDetail,
       String? userAgent}) async {
     // Opened (and upgraded) here first: the isolate only joins it.
     await catalog.ping();
@@ -52,7 +53,17 @@ class M3uImport {
       mark: DateTime.now().microsecondsSinceEpoch,
     );
     final progress = ReceivePort();
-    progress.listen((bytes) => onProgress?.call(bytes as int));
+    progress.listen((message) {
+      if (message is List && message.length >= 3) {
+        final received = message[0] as int;
+        final total = message[1] as int;
+        final items = message[2] as int;
+        onProgress?.call(received);
+        onDetail?.call(received, total < 0 ? null : total, items);
+      } else if (message is int) {
+        onProgress?.call(message);
+      }
+    });
     // A big import goes without Search's indexes: a first one, or a
     // playlist with many movies and shows (a live-only list rewrites none).
     final bulk = !await File(catalogPath).exists() ||
@@ -120,7 +131,8 @@ class M3uImport {
       await M3uParser.fetchAndParse(job.url,
           playlistId: job.playlistId,
           userAgent: job.userAgent,
-          onBytes: progress.send,
+          onDetail: (received, total, items) =>
+              progress.send(<int>[received, total ?? -1, items]),
           onEntry: store.add,
           onGuides: (urls) => guides = urls,
           onPlayerApi: (path) => playerApi = (path: path));

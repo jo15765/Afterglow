@@ -1014,12 +1014,13 @@ class PlaybackService extends ChangeNotifier {
           : null,
     );
     controller = newController;
+    _viewTypeFor(newController);
     _watchRestartLoop(newController, channel);
     switching = false;
     playingSince = DateTime.now();
 
     initFuture = newController
-        .initialize(viewType: _viewTypeFor(newController))
+        .initialize()
         .then((_) async {
       PerfDiagnostics.mark('videoInit');
       if (controller != newController) return;
@@ -2292,7 +2293,8 @@ class PlaybackService extends ChangeNotifier {
       if (liveUrl != url) debugPrint('StreamFormat: HLS (playlist setting)');
       // The native response waits for READY; it never creates a new player.
       // ignore: invalid_use_of_visible_for_testing_member
-      final textureId = c.textureId;
+      // ignore: invalid_use_of_visible_for_testing_member
+      final textureId = c.playerId;
       // The playlist's WireGuard tunnel / DNS choice go with the zap (the
       // channel has no headers of its own here): without them the new
       // stream went direct (alpha 1195 review, W1).
@@ -2510,8 +2512,8 @@ class PlaybackService extends ChangeNotifier {
     final newController = createController(url,
         httpHeaders: PlaylistDns.instance.streamHeaders(channel));
     try {
-      final future =
-          newController.initialize(viewType: _viewTypeFor(newController));
+      _viewTypeFor(newController);
+      final future = newController.initialize();
       initFuture = future;
       await future;
       if (currentChannel?.id != channel.id) {
@@ -2647,8 +2649,8 @@ class PlaybackService extends ChangeNotifier {
       final retryController = streamController(retryUrl,
           httpHeaders: PlaylistDns.instance.streamHeaders(channel));
       try {
-        final future =
-            retryController.initialize(viewType: _viewTypeFor(retryController));
+        _viewTypeFor(retryController);
+        final future = retryController.initialize();
         initFuture = future;
         await future;
         await VodBuffering.configure(retryController, channel);
@@ -3149,7 +3151,12 @@ VideoPlayerHdrController streamController(
   VideoPlayerOptions? videoPlayerOptions,
   Map<String, String> httpHeaders = const {},
   bool allowEncodedAudio = true,
+  VideoViewType? viewType,
 }) {
+  final shown = viewType ??
+      (PlaybackService.textureVideo
+          ? VideoViewType.textureView
+          : VideoViewType.platformView);
   // On a TV box another app taking audio focus (launcher previews, voice
   // assistant, CEC) made ExoPlayer pause silently: a frozen picture with
   // the buffer full and no error (Xiaomi MIBOX4, LOG-V5ET8S:
@@ -3183,7 +3190,8 @@ VideoPlayerHdrController streamController(
   if (url.startsWith('/')) {
     return VideoPlayerHdrController.file(File(url),
         closedCaptionFile: closedCaptionFile,
-        videoPlayerOptions: videoPlayerOptions);
+        videoPlayerOptions: videoPlayerOptions,
+        viewType: shown);
   }
   // Stream format HLS (Playlist Manager): the account's .ts as .m3u8.
   final link = LiveStreamFormat.urlFor(url);
@@ -3191,12 +3199,14 @@ VideoPlayerHdrController streamController(
   if (uri.scheme == 'file') {
     return VideoPlayerHdrController.file(File.fromUri(uri),
         closedCaptionFile: closedCaptionFile,
-        videoPlayerOptions: videoPlayerOptions);
+        videoPlayerOptions: videoPlayerOptions,
+        viewType: shown);
   }
   if (uri.scheme == 'content' && Platform.isAndroid) {
     return VideoPlayerHdrController.contentUri(uri,
         closedCaptionFile: closedCaptionFile,
-        videoPlayerOptions: videoPlayerOptions);
+        videoPlayerOptions: videoPlayerOptions,
+        viewType: shown);
   }
   final hls = _streamUsesHls(link) || link != url;
   if (link != url) debugPrint('StreamFormat: HLS (playlist setting)');
@@ -3206,6 +3216,7 @@ VideoPlayerHdrController streamController(
     httpHeaders: httpHeaders,
     closedCaptionFile: closedCaptionFile,
     videoPlayerOptions: videoPlayerOptions,
+    viewType: shown,
   );
 }
 
