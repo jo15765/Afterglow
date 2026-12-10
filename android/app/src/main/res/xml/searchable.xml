@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Interface > Search from the TV home screen: the TV launcher's search asks
+     LauncherSearchProvider.kt for VesperTV's channels, movies and shows (Android TV's global
+     search). The authority and label come from build.gradle.kts (resValue): the alpha build has
+     its own. A picked result opens MainActivity with the result's own vespertv://launcher/find
+     link (SUGGEST_COLUMN_INTENT_DATA). -->
+<searchable xmlns:android="http://schemas.android.com/apk/res/android"
+    android:label="@string/vesper_search_label"
+    android:hint="@string/vesper_search_label"
+    android:searchSuggestAuthority="@string/vesper_search_authority"
+    android:searchSuggestIntentAction="android.intent.action.VIEW"
+    android:searchSuggestSelection=" ?"
+    android:searchSuggestThreshold="2"
+    android:includeInGlobalSearch="true"
+    android:queryAfterZeroResults="true" />

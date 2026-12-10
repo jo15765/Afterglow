@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>VesperTV · Add playlist</title>
+<!--
+  The phone side of Add Playlist > "From my phone". One file, two homes:
+  - served by the TV itself over home Wi-Fi (http://<tv-ip>:<port>/p/<token>):
+    the form posts JSON straight back to the TV;
+  - served by the relay (https://<relay>/p#<id>.<key>): the form encrypts with
+    AES-GCM in the browser (WebCrypto) using the key from the URL fragment —
+    which browsers never send to a server — and uploads only ciphertext.
+  A trailing ".link" in the fragment (Wi-Fi: "#link") swaps the playlist form
+  for one long-link box (Settings > Archive sources: paste a manifest URL);
+  it sends {"mode":"link","link":…} the same two ways. A trailing ".server"
+  ("#server") shows a Jellyfin / Emby sign-in instead and sends
+  {"mode":"server","server":…,"username":…,"password":…}.
+  (The relay's deployed copy predates both; the app only offers them over
+  Wi-Fi until it's redeployed.)
+  Keep it dependency-free: no CDN, no fonts, nothing that phones home.
+-->
+<style>
+  :root { --bg:#0b0b0d; --card:#17171b; --line:#2c2c33; --text:#f4f1ea; --muted:#a49f95; --gold:#e3b34c; --err:#ff7f84; --ok:#6fd08c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:480px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:8px 0 4px; }
+  h1 span { color:var(--gold); }
+  p.lead { color:var(--muted); margin:0 0 20px; }
+  .tabs { display:flex; gap:8px; margin-bottom:16px; }
+  .tabs button { flex:1; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; }
+  .tabs button[aria-pressed="true"] { background:var(--gold); border-color:var(--gold); color:#1a1408; }
+  label { display:block; font-size:14px; color:var(--muted); margin:14px 0 6px; }
+  textarea { width:100%; min-height:120px; padding:13px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; word-break:break-all; resize:vertical; }
+  textarea:focus { outline:2px solid var(--gold); border-color:transparent; }
+  input { width:100%; padding:13px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; }
+  input:focus { outline:2px solid var(--gold); border-color:transparent; }
+  .hint { font-size:13px; color:var(--muted); margin-top:6px; }
+  button.send { width:100%; margin-top:24px; padding:15px; border:0; border-radius:12px; background:var(--gold); color:#1a1408; font:inherit; font-weight:700; font-size:17px; }
+  button.send:disabled { opacity:.6; }
+  .msg { margin-top:16px; padding:14px; border-radius:12px; background:var(--card); border-left:4px solid var(--gold); display:none; }
+  .msg.err { border-color:var(--err); }
+  .msg.ok { border-color:var(--ok); }
+  .done { text-align:center; padding:48px 8px; display:none; }
+  .done .big { font-size:48px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="form-view">
+    <h1>Add a playlist to <span>VesperTV</span></h1>
+    <p class="lead">Type your details here and they'll appear on your TV.</p>
+
+    <div class="tabs" role="group" aria-label="Playlist type">
+      <button type="button" id="tab-xtream" aria-pressed="true">Xtream Codes</button>
+      <button type="button" id="tab-m3u" aria-pressed="false">M3U URL</button>
+    </div>
+
+    <form id="form" autocomplete="off" novalidate>
+      <label for="name">Playlist name</label>
+      <input id="name" name="name" maxlength="80" placeholder="e.g. My Provider">
+
+      <div id="xtream-fields">
+        <label for="server">Server URL</label>
+        <input id="server" name="server" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="500" placeholder="http://host:port">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocapitalize="off" spellcheck="false" maxlength="200">
+        <label for="password">Password</label>
+        <input id="password" name="password" autocapitalize="off" spellcheck="false" maxlength="200">
+      </div>
+
+      <div id="m3u-fields" hidden>
+        <label for="m3u">M3U playlist URL</label>
+        <input id="m3u" name="m3u" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="2000" placeholder="http://…/get.php?…">
+      </div>
+
+      <label for="epg">EPG (XMLTV) URL <span style="opacity:.7">— optional</span></label>
+      <input id="epg" name="epg" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="2000">
+      <div class="hint">Leave blank unless your provider gave you a separate guide link.</div>
+
+      <button class="send" id="send" type="submit">Send to TV</button>
+      <div class="msg" id="msg"></div>
+    </form>
+  </section>
+
+  <section id="link-view" hidden>
+    <h1>Send a link to <span>VesperTV</span></h1>
+    <p class="lead">Paste the long link here and it will appear on your TV.</p>
+    <form id="link-form" autocomplete="off" novalidate>
+      <label for="link">Link</label>
+      <textarea id="link" name="link" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="4000" placeholder="https://…/manifest.json"></textarea>
+      <input type="file" id="link-file" accept=".conf,.txt,text/plain" hidden>
+      <button class="send" id="link-send" type="submit">Send to TV</button>
+      <div class="msg" id="link-msg"></div>
+    </form>
+  </section>
+
+  <section id="server-view" hidden>
+    <h1>Sign in to your server on <span>VesperTV</span></h1>
+    <p class="lead">Your Jellyfin or Emby details go straight to your TV.</p>
+    <form id="server-form" autocomplete="off" novalidate>
+      <label for="ms-server">Server address</label>
+      <input id="ms-server" name="server" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="500" placeholder="http://192.168.1.10:8096">
+      <label for="ms-username">User name</label>
+      <input id="ms-username" name="username" autocapitalize="off" spellcheck="false" maxlength="200">
+      <label for="ms-password">Password</label>
+      <input id="ms-password" name="password" type="password" autocapitalize="off" spellcheck="false" maxlength="200">
+      <div class="hint">Leave the password blank if your account has none.</div>
+      <div id="ms-key-row" hidden>
+        <label for="ms-key">Or your API key</label>
+        <input id="ms-key" name="key" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="Instead of the user name and password">
+      </div>
+      <button class="send" id="server-send" type="submit">Send to TV</button>
+      <div class="msg" id="server-msg"></div>
+    </form>
+  </section>
+
+  <section id="smb-view" hidden>
+    <h1>Network folder for <span>VesperTV</span></h1>
+    <p class="lead">Where recordings and downloads go: a shared folder on a computer or NAS. The details go straight to your TV.</p>
+    <form id="smb-form" autocomplete="off" novalidate>
+      <label for="smb-share">Shared folder</label>
+      <input id="smb-share" name="server" autocapitalize="off" spellcheck="false" maxlength="500" placeholder="\\192.168.1.20\Media">
+      <div class="hint">\\computer\folder, or 192.168.1.20/Media.</div>
+      <label for="smb-folder">Folder inside it (made if missing)</label>
+      <input id="smb-folder" name="name" autocapitalize="off" spellcheck="false" maxlength="80" value="VesperTV">
+      <label for="smb-username">User name</label>
+      <input id="smb-username" name="username" autocapitalize="off" spellcheck="false" maxlength="200">
+      <label for="smb-password">Password</label>
+      <input id="smb-password" name="password" type="password" autocapitalize="off" spellcheck="false" maxlength="200">
+      <div class="hint">Leave both blank for a guest share.</div>
+      <button class="send" id="smb-send" type="submit">Send to TV</button>
+      <div class="msg" id="smb-msg"></div>
+    </form>
+  </section>
+
+  <section id="photo-view" hidden>
+    <h1>Add a profile photo to <span>VesperTV</span></h1>
+    <p class="lead">Choose a photo. A square preview is resized on this phone and sent only over your Wi-Fi.</p>
+    <form id="photo-form">
+      <input id="photo-file" type="file" accept="image/*" required>
+      <canvas id="photo-preview" width="512" height="512" style="max-width:100%;height:auto" hidden></canvas>
+      <button class="send" id="photo-send" type="submit" disabled>Send to TV</button>
+      <div class="msg" id="photo-msg"></div>
+    </form>
+  </section>
+  <section class="done" id="done-view">
+    <div class="big">✓</div>
+    <h1>Sent to your TV</h1>
+    <p class="lead" id="done-hint">Check the details there, then press <b>Add Playlist</b>. You can close this page.</p>
+  </section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var mode = "xtream";
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Relay mode when the URL carries "#<sessionId>.<key>"; otherwise the TV
+  // served this page itself and expects a plain POST back to the same path.
+  var frag = (location.hash || "").replace(/^#/, "");
+  var parts = frag.split(".");
+  // "link" kind: "#<id>.<key>.link" (relay) or "#link" (Wi-Fi); "server"
+  // kind the same with "server".
+  var linkKind = parts[parts.length - 1] === "link";
+  var serverKind = parts[parts.length - 1] === "server";
+  // "dispatcharr" (Settings > Dispatcharr): the server form, worded for it;
+  // still sends {"mode":"server"}.
+  var dispatcharrKind = parts[parts.length - 1] === "dispatcharr";
+  if (dispatcharrKind) serverKind = true;
+  // "tuliprox" (Settings > Tuliprox): the server form for a Web UI login.
+  var tuliproxKind = parts[parts.length - 1] === "tuliprox";
+  if (tuliproxKind) serverKind = true;
+  var photoKind = parts[parts.length - 1] === "photo";
+  // "wallpaper" (Home wallpaper): the photo form, a 16:9 picture at 1920x1080.
+  var wallKind = parts[parts.length - 1] === "wallpaper";
+  if (wallKind) photoKind = true;
+  // "smb" (Settings > Recordings > Network folder): Wi-Fi only.
+  var smbKind = parts[parts.length - 1] === "smb";
+  // "key" (TMDB API key) and "poster" (Custom posters pattern): the link
+  // box, worded for them; both still send {"mode":"link"}.
+  var keyKind = parts[parts.length - 1] === "key";
+  var posterKind = parts[parts.length - 1] === "poster";
+  // "badges" (Stream badges): a badge pack address, Save like "poster".
+  var badgeKind = parts[parts.length - 1] === "badges";
+  if (badgeKind) posterKind = true;
+  // "styles" (Your live styles): a link to a style file or the style text
+  // itself; sends {"mode":"styles"} with the text as it is.
+  var stylesKind = parts[parts.length - 1] === "styles";
+  // "wireguard" (Settings > WireGuard): a wg-quick file's text, pasted or
+  // picked; sends {"mode":"wireguard"}. Wi-Fi only: it holds a private key.
+  var wgKind = parts[parts.length - 1] === "wireguard";
+  if (keyKind || posterKind || stylesKind || wgKind) linkKind = true;
+  if (linkKind || serverKind || photoKind || smbKind) parts.pop();
+  var relay = parts.length === 2 && parts[0].length >= 16 && parts[1].length >= 40;
+  if (photoKind) {
+    relay = false;
+    $("form-view").hidden = true;
+    $("photo-view").hidden = false;
+    document.title = "VesperTV · Profile photo";
+    if (wallKind) {
+      $("photo-view").querySelector("h1").innerHTML = "Add a Home wallpaper to <span>VesperTV</span>";
+      $("photo-view").querySelector(".lead").textContent = "Choose a picture. It is cropped to the TV's shape, resized on this phone and sent only over your Wi-Fi.";
+      $("photo-preview").width = 1920; $("photo-preview").height = 1080;
+      document.title = "VesperTV · Home wallpaper";
+    }
+  }
+  var photoData = null, photoGeneration = 0;
+  $("photo-file").onchange = function () {
+    var generation = ++photoGeneration;
+    photoData = null; $("photo-send").disabled = true;
+    var file = this.files[0];
+    if (!file || file.type.indexOf("image/") !== 0) { show("Choose an image.", "err"); return; }
+    var url = URL.createObjectURL(file), image = new Image();
+    image.onload = function () {
+      URL.revokeObjectURL(url);
+      if (generation !== photoGeneration) return;
+      var canvas = $("photo-preview"), cw = canvas.width, ch = canvas.height;
+      var nw = image.naturalWidth, nh = image.naturalHeight;
+      // Centre crop to the canvas shape (square photo, 16:9 wallpaper).
+      var sw = nw, sh = nh;
+      if (nw * ch > nh * cw) sw = nh * cw / ch; else sh = nw * ch / cw;
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = "black"; ctx.fillRect(0, 0, cw, ch);
+      ctx.drawImage(image, (nw-sw)/2, (nh-sh)/2, sw, sh, 0, 0, cw, ch);
+      // The TV takes at most 2 MB: lower the quality until it fits.
+      var q = 0.85;
+      photoData = canvas.toDataURL("image/jpeg", q).split(",")[1];
+      while (photoData.length > 2700000 && q > 0.4) { q -= 0.15; photoData = canvas.toDataURL("image/jpeg", q).split(",")[1]; }
+      canvas.hidden = false; $("photo-send").disabled = false;
+    };
+    image.onerror = function () { URL.revokeObjectURL(url); show("Could not read this photo. Try JPEG or PNG.", "err"); };
+    image.src = url;
+  };
+  if (linkKind) {
+    $("form-view").hidden = true;
+    $("link-view").hidden = false;
+    document.title = "VesperTV · Send a link";
+    if (keyKind) {
+      $("link-view").querySelector("h1").innerHTML = "Send a key to <span>VesperTV</span>";
+      $("link-view").querySelector(".lead").textContent = "Paste your API key here and it will appear on your TV.";
+      $("link-view").querySelector("label").textContent = "Key";
+      $("link").placeholder = "";
+      $("link").setAttribute("inputmode", "text");
+      document.title = "VesperTV · Send a key";
+    }
+    if (posterKind) $("link").placeholder = badgeKind ? "https://…/badges.json" : "https://…/{imdb_id}…";
+    if (stylesKind) {
+      $("link-view").querySelector("h1").innerHTML = "Send a live style to <span>VesperTV</span>";
+      $("link-view").querySelector(".lead").innerHTML = "Paste a link to your style file, or the style itself (its JSON text). How to make one: <a href=\"https://vespertv.app/styles/make.html\" target=\"_blank\" rel=\"noopener\">vespertv.app/styles/make</a>";
+      $("link-view").querySelector("label").textContent = "Link or style";
+      $("link").placeholder = "https://…/my-styles.json  or  { \"id\": \"pumpkins\", … }";
+      $("link").setAttribute("inputmode", "text");
+      $("link").setAttribute("maxlength", "200000");
+      $("link").style.minHeight = "220px";
+      document.title = "VesperTV · Live style";
+    }
+    if (wgKind) {
+      relay = false;
+      $("link-view").querySelector("h1").innerHTML = "Send a WireGuard tunnel to <span>VesperTV</span>";
+      $("link-view").querySelector(".lead").textContent = "Paste the WireGuard file's text (the .conf from your VPN provider or your own server), or pick the file. It goes straight to the TV over your Wi-Fi.";
+      $("link-view").querySelector("label").textContent = "WireGuard file";
+      $("link").placeholder = "[Interface]  PrivateKey = …  Address = …  [Peer]  PublicKey = …  Endpoint = …";
+      $("link").setAttribute("inputmode", "text");
+      $("link").setAttribute("maxlength", "32000");
+      $("link").style.minHeight = "220px";
+      $("link-file").hidden = false;
+      $("link-file").onchange = function () {
+        var file = this.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () { $("link").value = String(reader.result || ""); };
+        reader.onerror = function () { show("Could not read this file.", "err"); };
+        reader.readAsText(file);
+      };
+      document.title = "VesperTV · WireGuard";
+    }
+  }
+  if (serverKind) {
+    $("form-view").hidden = true;
+    $("server-view").hidden = false;
+    document.title = "VesperTV · Sign in to your server";
+    if (dispatcharrKind) {
+      $("server-view").querySelector("h1").innerHTML = "Sign in to Dispatcharr on <span>VesperTV</span>";
+      $("server-view").querySelector(".lead").textContent = "Your Dispatcharr details go straight to your TV. VesperTV keeps your API key, not the password.";
+      $("ms-server").placeholder = "http://192.168.1.10:9191";
+      $("server-view").querySelector(".hint").hidden = true;
+      $("ms-key-row").hidden = false;
+      document.title = "VesperTV · Dispatcharr";
+    }
+    if (tuliproxKind) {
+      $("server-view").querySelector("h1").innerHTML = "Sign in to Tuliprox on <span>VesperTV</span>";
+      $("server-view").querySelector(".lead").textContent = "Your Tuliprox Web UI login goes straight to your TV. VesperTV keeps a sign-in token, not the password.";
+      $("server-view").querySelector("label[for=ms-server]").textContent = "Web UI address";
+      $("ms-server").placeholder = "https://tv.example.com/admin";
+      $("server-view").querySelector(".hint").hidden = true;
+      document.title = "VesperTV · Tuliprox";
+    }
+  }
+  if (smbKind) {
+    relay = false;
+    $("form-view").hidden = true;
+    $("smb-view").hidden = false;
+    document.title = "VesperTV · Network folder";
+  }
+
+  function setMode(m) {
+    mode = m;
+    $("tab-xtream").setAttribute("aria-pressed", String(m === "xtream"));
+    $("tab-m3u").setAttribute("aria-pressed", String(m === "m3u"));
+    $("xtream-fields").hidden = m !== "xtream";
+    $("m3u-fields").hidden = m !== "m3u";
+  }
+  $("tab-xtream").onclick = function () { setMode("xtream"); };
+  $("tab-m3u").onclick = function () { setMode("m3u"); };
+
+  function show(text, kind) {
+    var el = $(photoKind ? "photo-msg" : smbKind ? "smb-msg" : linkKind ? "link-msg" : serverKind ? "server-msg" : "msg");
+    el.textContent = text;
+    el.className = "msg " + (kind || "");
+    el.style.display = "block";
+  }
+
+  function b64urlToBytes(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function bytesToB64(bytes) {
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function collect() {
+    var v = function (id) { return $(id).value.trim(); };
+    var data = { v: 1, mode: mode, name: v("name"), epg: v("epg") };
+    if (mode === "xtream") {
+      data.server = v("server"); data.username = v("username"); data.password = v("password");
+      if (!data.server || !data.username || !data.password) return "Fill in the server, username and password.";
+    } else {
+      data.m3u = v("m3u");
+      if (!data.m3u) return "Fill in the M3U URL.";
+    }
+    return data;
+  }
+
+  async function sendRelay(json) {
+    if (!window.crypto || !crypto.subtle) throw new Error("This browser can't encrypt. Try Chrome or Safari.");
+    var key = await crypto.subtle.importKey("raw", b64urlToBytes(parts[1]), "AES-GCM", false, ["encrypt"]);
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, new TextEncoder().encode(json)));
+    var res = await fetch("/api/s/" + encodeURIComponent(parts[0]), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ iv: bytesToB64(iv), ct: bytesToB64(ct) }),
+      referrerPolicy: "no-referrer",
+    });
+    if (res.status === 409) throw new Error("Already sent. Look at your TV.");
+    if (!res.ok) throw new Error("Couldn't reach the server (" + res.status + "). Try again.");
+  }
+
+  async function sendLocal(json) {
+    var res = await fetch(location.pathname, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: json,
+    });
+    if (res.status === 410) throw new Error("This code expired. Open \"From my phone\" again on the TV.");
+    if (!res.ok) throw new Error("The TV didn't accept it (" + res.status + "). Try again.");
+  }
+
+  function collectLink() {
+    if (wgKind) {
+      var conf = $("link").value.trim();
+      if (!conf) return "Paste the file or pick it first.";
+      return { v: 1, mode: "wireguard", link: conf };
+    }
+    if (stylesKind) {
+      var text = $("link").value.trim();
+      if (!text) return "Paste the link or the style first.";
+      return { v: 1, mode: "styles", link: text };
+    }
+    var link = $("link").value.replace(/\s+/g, "");
+    if (!link) return keyKind ? "Paste the key first." : "Paste the link first.";
+    return { v: 1, mode: "link", link: link };
+  }
+
+  function collectServer() {
+    var v = function (id) { return $(id).value.trim(); };
+    var data = { v: 1, mode: "server", server: v("ms-server"), username: v("ms-username"), password: $("ms-password").value };
+    if (dispatcharrKind) {
+      data.key = v("ms-key").replace(/\s+/g, "");
+      if (!data.server || (!data.username && !data.key)) return "Fill in the server address, then your user name or your API key.";
+      return data;
+    }
+    if (!data.server || !data.username) return "Fill in the server address and user name.";
+    return data;
+  }
+
+  function collectSmb() {
+    var v = function (id) { return $(id).value.trim(); };
+    var data = { v: 1, mode: "smb", server: v("smb-share"), name: v("smb-folder"), username: v("smb-username"), password: $("smb-password").value };
+    if (!data.server) return "Fill in the shared folder.";
+    return data;
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    var data = photoKind ? (photoData ? {mode:"photo", mime:"image/jpeg", photo:photoData} : "Choose a photo first.") : smbKind ? collectSmb() : linkKind ? collectLink() : serverKind ? collectServer() : collect();
+    if (typeof data === "string") { show(data, "err"); return; }
+    var btn = $(photoKind ? "photo-send" : smbKind ? "smb-send" : linkKind ? "link-send" : serverKind ? "server-send" : "send");
+    btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      var json = JSON.stringify(data);
+      if (relay) await sendRelay(json); else await sendLocal(json);
+      $("form-view").hidden = true;
+      $("link-view").hidden = true;
+      $("server-view").hidden = true;
+      $("smb-view").hidden = true;
+      $("photo-view").hidden = true;
+      if (photoKind) $("done-hint").textContent = wallKind ? "Your wallpaper is on the TV. You can close this page." : "Your photo is on the TV. You can close this page.";
+      if (linkKind) $("done-hint").textContent = stylesKind || wgKind
+        ? "Check it there, then press Import. You can close this page."
+        : keyKind || posterKind
+        ? "Check it there, then press Save. You can close this page."
+        : "Check it there, then press Add. You can close this page.";
+      if (serverKind) $("done-hint").textContent = "Check the details there, then press Connect. You can close this page.";
+      if (smbKind) $("done-hint").textContent = "Check the details there, then press Save and use it. You can close this page.";
+      $("done-view").style.display = "block";
+    } catch (err) {
+      show(err && err.message ? err.message : "Something went wrong. Try again.", "err");
+      btn.disabled = false; btn.textContent = "Send to TV";
+    }
+  }
+  $("form").addEventListener("submit", submit);
+  $("link-form").addEventListener("submit", submit);
+  $("server-form").addEventListener("submit", submit);
+  $("smb-form").addEventListener("submit", submit);
+  $("photo-form").addEventListener("submit", submit);
+})();
+</script>
+</body>
+</html>

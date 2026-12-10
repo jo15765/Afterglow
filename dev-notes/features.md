@@ -1,0 +1,1738 @@
+# Features worth knowing (behaviour that is easy to break)
+
+Read before changing guide/Multiview/profiles/palettes/backup-server logic.
+
+## 12. Features worth knowing
+- **Group Management search (2026-10-21):** TV/Movies/TV Shows have independent, session-only
+  prefix searches (`group_management_screen.dart`). Case-insensitive, narrows on each character;
+  whitespace around the query and leading whitespace in group titles are ignored. Keeps provider
+  order and includes hidden groups. Search resets list scroll to the top; Clear restores all groups.
+  While filtered, Show results / Hide results applies only to matching titles; unfiltered buttons
+  retain Show All / Hide All. Search fields use TvTextFieldGate; submit focuses Show results or
+  Clear search for no matches. Number-key tab shortcuts are inactive while search has focus, so
+  numeric group prefixes can be entered. Existing deferred initial-download behavior is preserved.
+- **Add Playlist > File (2026-12-05, `work/local-file`, Discord "upload local playlist files from
+  phone or cloud"; owner: "will not work with Sync"):** a playlist from an M3U file instead of a link.
+  The file is copied into the app at pick time (`imported_playlists/<micros>-<name as picked>`,
+  `LocalPlaylistFiles.newCopy` / `pickedNameOf`) and saved as mode `m3u` with `m3uUrl` = the copy and
+  `PlaylistProfile.localFile` true (JSON `localFile`, written only when true). Update Content = a
+  normal M3U load of the copy; picking again (Playlist Manager > Choose the file again = Edit login on
+  File) replaces it and deletes the old copy (`_fileSaved`). Pickers (`services/playlist_file_import
+  .dart`): Android = `LocalImportStore.pickFile` (ACTION_OPEN_DOCUMENT `*/*`, request 4715; 4714 is the
+  external player) + streamed `copyImportFile` with `maxBytes` (`TOO_LARGE`), `NO_PICKER` on boxes
+  without one; iPhone / Mac / Windows / Linux = file_selector `openFile` (groups: Playlists + All files,
+  so Apple never filters; Flatpak through the portal); Apple TV = none (`canPick`). TV boxes and Apple TV
+  (and any Android device that said NO_PICKER) also get the phone upload: `PlaylistUploadPanel` +
+  `PlaylistUploadServer` (own same-Wi-Fi server, not the pairing one: `GET/POST /u/<token>`, raw body
+  streamed to disk, `X-File-Name`, 200 MB cap, 30 s idle timeout, 413/422/409/404/410 answers,
+  `assets/pair/upload.html` with a progress bar; never through the relay, so on a VPN (`deviceOnVpn`)
+  the panel says to turn it off while sending). Every file gets the light
+  check `PlaylistFileImport.problemOf` (an `#EXTINF` in the first 4 MB before any `#EXT-X-`; HLS /
+  web page / empty refused) instead of Import from storage's full parse on the UI isolate. Sync: see
+  dev-notes/cloud-sync.md (left out of the export, merged back on every write). Copies no playlist uses,
+  older than a day, are pruned when a new file comes in (`pruneUnused`). A missing copy (Apple TV may
+  empty Caches) loads with "The playlist file is no longer on this device…" (`M3uParser.friendlyError`).
+  Tests: playlist_file_test, playlist_upload_server_test, sync_local_playlists_test,
+  add_playlist_file_test.
+- **Search: one result per movie / show + "Choose a source" (2026-11-28, `work/search-sources`,
+  Discord request):** a provider's copies of one title ("4K: X (2026)", "4KDV: X (2026)", "X (2026)")
+  are one result in Search's Movies / TV Shows rows (`SearchScreen._buildTitleRow` / `_buildSeriesRow`).
+  `services/search_title_groups.dart`: `groupSearchTitles` groups by `searchTitleKey` (`searchTitleParts`
+  = `cleanDisplayTitle` + a " - 2026" year, folded by `TitleSearch.key`: case / accents / punctuation)
+  and year ("(2026)" / "[2026]" / " - 2026", else the catalog's release year); different years stay
+  apart, and so does a copy without a year when the others have different years. Language-tagged
+  copies ("EN - X", "FR - X") group too (the row shows the full name). `titleQualityOf` = the tag:
+  4K DV > 4K HDR > 4K > HDR > FHD > HD > SD > none (DV / DoVi / Dolby Vision, 4K / UHD / 2160p,
+  HDR / HDR10(+), FHD / 1080p / Full HD, HD / 720p, SD / 480p / 576p; HD / SD / DV in capitals only).
+  `cleanDisplayTitle` also drops "HD:", "SD:", "1080p:", "H265:", "DOLBY VISION:" prefixes and a
+  trailing "Dolby Vision" now (title pages show the same clean title). Card with 2+ copies: clean title
+  + year, "N sources", best tag; OK / tap = `showSearchSourceMenu` (`widgets/search_source_menu.dart`,
+  `showGlassMenu` + `TvDialogOption`, first row focused): gold tag, playlist name (only when the
+  copies span playlists, else "IPTV"), the provider's full name; the copy in `PlaybackService
+  .recentlyPlayed` (episodes by `seriesId`) first, then best picture. One copy = the card and OK as
+  before. Grouping runs only on the shown results (DB search max 200 per row), cached per result
+  list (`_grouped`); Live TV and Media Hub results are never grouped. Tests: search_title_groups_test,
+  search_source_menu_test.
+- **Timeline guide** (Settings > Theme > Live TV guide = `guideViewMode` 'live'|'timeline'):
+  `_TimelineGuide*` in tv_home_screen.dart. Left/Right step 30-minute slots (`moveHorizontal`),
+  Up/Down keep the time column (live "now" for a currently-airing block), entering from groups and
+  returning from fullscreen restore focus at the current time, long blocks keep a sticky label, rows
+  with no EPG show a placeholder, hold-Select opens a favourite/hide menu. "Live" = compact
+  now/next list with details below.
+- **Select = preview, Select again = fullscreen (1.0.9+246):** on the Timeline guide and the plain
+  Live list (remote, touch, mouse alike) `TvHomeScreen._previewOrOpenChannel` plays the channel
+  in the corner preview box; pressing the *now-playing* channel again goes fullscreen. Owner's
+  request (changing channel meant fullscreen + back). Deliberately **not** a timed double-press
+  (would delay every press ~300 ms, remotes misread timing); a quick double press still works
+  as two presses. `_previewChannelId/_previewFuture` make a fast second press await the first
+  `play()` (black-screen race). The plain list hands the playing row `_currentChannelFocusNode`,
+  so focus is re-requested after the swap. Windows: `DesktopMiniPlayer.play()` starts the stream
+  in the holder (reuses its `Player`, own completed→reopen), fullscreen = `take()` + push
+  `DesktopPlayerScreen(existingPlayer:)` — no restart. History dialog / Continue Watching still
+  go straight to fullscreen (`_selectChannel`).
+- **Full-screen video behind the guide (1.0.10, Android only):** Settings > Theme, shown when
+  the guide is Timeline (`guideFullVideo`, key `vesper_guide_full_video`, off by default).
+  `TvHomeScreen._fullVideo` (TV tab, landscape, not Windows — playing or not): the video is one
+  `Positioned.fill` layer behind the whole screen and the corner box is left **empty** (never two
+  views of the same controller — the filter bar skips its box too). Guide = 3 rows at the bottom
+  (SafeArea bottom 4), `_fullVideoScrim` (same wrapper always, only the colour changes, so columns
+  never remount), lighter "now" blocks (`translucent`), tabs/groups columns hidden completely at
+  depth > their own (`_collapsible` width 0, child laid out at >= 56 px and clipped), description =
+  small card pinned top-right (`_buildFullVideoNowCard`, pending-resume channel when idle).
+- **Fullscreen side panel (1.0.10, Android):** Left in `PlayerScreen` (live, no bar focused) opens
+  `PlayerSidePanel` — Last channels / My Teams (today's games of followed teams) / Live now (live
+  games of active leagues). Left no longer exits: **Back only** (PopScope closes the panel first).
+  Explicit key dispatch from one Focus (Left/Right tabs, Up/Down rows, OK plays the channel or the
+  game's best match). `savedSportsLeagues()` is shared with the Sports tab; one static
+  `SportsChannelMatcher` per session.
+- **Sports Trak: Game stats in the player and the game menu (2026-12-05, `work/game-stats`; Kal-el23, Discord: "a
+  Game Stats option to the bottom menu while watching a game ... and the game options menu in Sports Trak ...
+  possibly have them displayed in full screen"):** `services/playing_game.dart` (`PlayingGame`): the game Sports Trak
+  finds on a live channel + that game's sources, each channel's last lookup kept (found or not, 16 channels);
+  `changes` ticks only when a channel's game appears, changes or goes. The side panel's This game records into it
+  (it was the panel's private `_lastPlaying`) and opens on it. `PlayingGame.find` = the panel's matching for the
+  nearby games only (`PlayingGame.nearby`: live, or starting within 30 min); no matcher when none is near, nothing
+  with Sports Trak off. The players look the channel up 3 s after it starts (a zap moves it on) and again when the
+  bar / options row opens (a phone or computer: the controls appear) if the last lookup is a minute old: no timer of
+  their own. **Game stats** (id `game_stats`, after Sources, reorderable; `opt:game_stats` in Remote arrows): Android
+  TV's options row (`PlayerScreen` leading options), the phone pill's More (`PlayerControls.onGameStats`), Apple TV's
+  options row, the iPhone pill's More and the computers' bar (`DesktopPlayerScreen`); live only (not catch-up),
+  Sports Trak on, a game known. It opens `showFullScreenGameStats` (sports_live_list_screen.dart):
+  `SportsGameDetailsDialog(fullScreen: true, overStream: true)` = see-through, 3 % / 4 % margins (computers: centred,
+  at most 1280 wide), a narrow phone keeps its layout, the side panel's layouts unchanged; full screen also takes the
+  game again from the scores feed on each 30 s load (score line, clock; a pre-game too). Watch on = that channel
+  (`_zapTo` / `_switchTo`), another source becomes the game's pick, as in the panel; Hide scores = Sports Trak's
+  setting. Sports Trak's hold menu on a game (`_GameDialog`: cards, guide rows, See all, live list, My Teams,
+  Standings): **Game stats** right above Play here (the list opens scrolled to its focused row, so a row at the top
+  was out of sight on a 960x540 TV), centred stats, Watch on = the menu's watch. Tests: test/game_stats_test.dart.
+- **Movies/TV Shows tab stops a background live channel (1.0.10, Android):**
+  `_parkLiveChannel` stops it and makes it the pending-resume channel, so the pill + hold-Right
+  restart it. Windows not done (its pill only resumes a running session).
+- **Player controls:** a primary row plus a secondary row revealed by pressing Down again (a chevron
+  hints it exists); every icon button has a text label; top row shows quality (HD/FHD/4K), FPS and
+  audio-channel (e.g. 5.1) badges. "Multiview" button opens Multiview with this channel preloaded.
+- **Multiview:** 2 stacked screens or 4 (2x2), toggled by the "2 screens / 4 screens" button in
+  the top bar (Up from the top row; remembered in `vesper_multiview_quad`). On entry a popup
+  explains one-connection-per-screen, with "Don't show this again" (`vesper_multiview_hide_tips`).
+  Select = move audio (volume only), hold Select = Full screen / Reload / Change channel / Remove.
+  Keeps the screen awake. Channel picker: group list + search + the current programme under each
+  channel; Right from a group lands on the first channel (not the search field — Fire OS keyboard).
+  **Presets (2026-11-28, owner: "save preset for multiview on all platform - up to 5 presets"):**
+  header **Presets** (Android `MultiviewScreen`, computers / iPhone / Apple TV `DesktopMultiviewScreen`,
+  same menu: `widgets/multiview_presets_menu.dart` `showMultiviewPresets`). A preset
+  (`services/multiview_presets.dart`, `MultiviewPreset`) = channel ids + names (live only), equal screens
+  (closed up) or 1 + 3 (the four places, null = empty), the screen with the sound. OK opens one: channels
+  already playing keep their player (moved, no reconnect), the others close before the new ones open one at
+  a time; ids missing = found by name, else left out ("N of this preset's channels weren't found"). Hold
+  (`HoldToActivate`: remote repeats, mouse hold, touch long-press) = Rename… / Replace with these screens /
+  Delete. 5 max: Save asks which one to replace. Opening Multiview empty (no channel, no handover) with
+  presets shows the menu first. Stored per viewer in `vesper_multiview_presets` (JSON object
+  `{"presets": [...]}`), live-sync key, ids remapped by sync (`_SyncPlaylistRemap._json`). Portrait phone:
+  first 2 channels, equal screens. Log `MultiviewPresets:`. test/multiview_presets_test.dart.
+  **Picture-in-picture (2026-11-30, .r.o.m.a.n. on Discord: "a PiP mode with up to 3 PiP's on the right overlaying
+  a full screen"):** third layout after Equal / 1 + 3 (header button cycles them; computers: the Layout menu),
+  remembered in `vesper_multiview_pip` (device key, like `vesper_multiview_main`), saved in presets (`pip`, left out
+  of the JSON when false so older apps read equal / 1 + 3). Geometry `multiviewSlotRects(pip: [...])` (shared):
+  cell 0 = the whole area, the listed small cells (1-3, those with a channel or being picked) on the right edge,
+  ~24 % wide, 16:9, bottom first; no empty boxes over the picture, so **Add screen** (header / screen menu,
+  `_addPipScreen`) shows the place only while the picker is open. Same 4 places as 1 + 3 (`_bigLayout`): Swap mode,
+  Move to the big screen, hold OK = swap / full screen; removing the big one moves the first small one up. The
+  D-pad finds small screens by no direction (they sit inside the big one's rect): `_pipKey` (both screens) =
+  Right / Down from the big one -> the bottom small one, Up / Down among them, Left -> the big one, Up past the
+  top -> header. Paint order: cell 0 first. Android native tiles: SurfaceViews have no order among themselves,
+  so a small screen's hole reports `overlay` and `MultiviewTiles.restack` puts its SurfaceView in the media
+  overlay layer (`setZOrderMediaOverlay`; the surface is made again: INVISIBLE 32 ms -> VISIBLE, ExoPlayer
+  re-attaches on surfaceCreated). A swap restacks the two players that changed role (a short blink). Logs
+  `Multiview: layout ...`, `DesktopMultiview: layout ...`, native `tile N over the other tiles`. Tests:
+  multiview_layout_test, multiview_presets_test, desktop_multiview_test, desktop_multiview_remote_test.
+  **Full-screen bar (2026-11-29):** a screen in full screen, Down = its bar (Pause / Play, skip by the Skip step,
+  Audio track, Subtitles, Stream sources, Reload, Exit full screen; `widgets/multiview_bar_button.dart`). Android
+  `MultiviewScreen` also arms Live pause & rewind on a live screen (`LiveTimeshift.arm(tile: true)`); computers /
+  iPhone / Apple TV (`DesktopMultiviewScreen`) skip files only (mpv has no live copy). Computers / iPhone get full
+  screen from the screen's hover bar (button next to Reload): mouse move / tap = the bar, double-click / Esc = back.
+- **Settings > General** (`general_settings_screen.dart`): Android-only "Resume last channel at
+  startup" (default on, `vesper_resume_last_channel_at_startup`) and "Show the Multiview tip"; on
+  every platform a **History** section: "Clear search & channel history" (recent searches + live
+  channels in History) and "Clear Movies & TV Shows history" (VOD/episode entries in the recently-
+  played file + the active viewer's saved positions/durations). Active viewer only. Home
+  for future small switches (candidates: start-on tab, picture fit, audio language, 12/24 h, confirm
+  on exit). Channel up/down in the player is deliberately not done yet — owner wants a better
+  scheme adapted to this app first.
+- **Welcome prompt:** brand-new users (no playlists) get "Hey beautiful Human, Welcome to
+  VesperTV" with Add Playlist / Skip for now.
+- **Hide individual live channels** (per playlist, `hiddenChannels`), unhide in
+  Settings > Playlist Manager > Hidden Channels. Group hiding is separate. Hold Select on a movie/
+  TV group offers **Expand catalog** (full-screen poster grid), Favourite, Hide.
+- **Movies/TV Shows:** hero + poster rows; hero description fetched after a 400 ms dwell and cached
+  in `PlaylistManager` (shared with the detail screens).
+- **Backup servers:** connect tries last-working → main → backups (one pass); live stream *open*
+  failures retry other servers. Mid-stream drops do not fail over. Sticks to last-working server.
+- **Palettes:** duo-tone `primary`/`secondary`; optional `highlight` is wordmark/swatch decoration
+  only. `isMinimal` (Platinum) = flat black with translucent-white glass focus;
+  `trueBlack` (Dark / Gold) = hand-built scheme; `vivid` (Neon Green, Aqua, Red, Blue)
+  keeps the raw accent as `primary` with black text on solid accent fills rather
+  than seeding it into a pastel. Red uses vermilion F45145 / crimson C52C42;
+  Blue uses royal blue 4C8DFF / cobalt 2563EB. Blue replaces Habs; old `habs`
+  and `green_orange` ids resolve to `blue` when read, leaving viewer storage and
+  imported backups untouched. Red is separate from the existing Rosé palette.
+- **Viewer profiles** (`ViewerProfile`, `ViewerProfileService`): several viewers sharing one
+- **Profile cards/photos and copying Main:** see `dev-notes/profile-cards-photos.md` for
+  the new create/edit flow, LAN-only avatar upload, storage/backup and copy-key table.
+  device's playlists, each with their own favorites/hidden-groups/watch-history. Main's data lives
+  under every *existing* unsuffixed storage key, completely unchanged — never add a step that
+  rewrites Main's keys on upgrade; a second-or-later viewer's keys get `__vp_<id>` appended by
+  `StorageService._vk`/`_vkp` instead (position/duration keys keep the suffix at the very end, not
+  after the prefix, so `clearCache()`'s `startsWith` sweep still catches every viewer's). A
+  restricted ("kid") viewer uses a *shown-groups allowlist* (`keyShownGroups`), not the blocklist
+  every other viewer uses — see `PlaylistSession._loadViewerScopedState`'s doc comment for why a
+  new category must default to hidden for them, not visible. Since 2026-11-23 that set is
+  `_KidsHiddenGroups` (playlist_session.dart): hidden = not on the allowlist, *whether or not the
+  playlist lists the group*. The old "listed groups minus allowed" let a kid's global search find
+  movies left in the catalog under a renamed / dropped category, Uncategorized channels, editor
+  renames and every group before the list loaded (Discord report; `test/kids_search_test.dart`).
+  Allowed = an allowlist title or its editor name; own groups / NUL move titles pass (the manager
+  only gives them for a channel from an allowed group). **Adult-named groups (2026-11-24, LOG-GT8TZG):**
+  `utils/adult_groups.dart` `isAdultGroupName` (XXX, ADULT, PORN, 18+, +18, any case; the same words
+  What's New skips in SQL) = always hidden on a kids profile, even on its allowlist (Show All, an
+  allowlist from before, Vesper AI `allow_groups`, the editor name of such a group). A parent had
+  pressed Show All and hidden only the TV tab's adult group; the adult movies sat in their own Movies /
+  TV Shows groups. Showing one never saves it (`_applyGroupHiddenChange`), the allowed count leaves
+  them out, the Groups page shows a padlock + "Always hidden on a Kids profile" (tap = why). Regular
+  profiles are unchanged. Media Hub on a kids profile: every source
+  is off until turned on for that profile (`ArchiveService.isKidsProfile`: no saved per-profile
+  Enabled = off; a source added while it is in use is turned on for it), and the Media Hub's own
+  Sources / Servers buttons ask the PIN (`ArchiveScreen._openWithPin`).
+  **Which profiles get a Media Hub source (owner, 2026-11-24, `work/source-profiles`):** people sharing
+  a box want their own add-ons / Stremio account. The sources list stays shared (`vesper_archive_sources`);
+  each profile's Enabled lives in its `vesper_archive_source_prefs` (per viewer). `widgets/source_profiles.dart`:
+  a **Profiles** row (only with 2+ profiles) on Add a source (link field) and Import from Stremio (the
+  "For" choice, default = every regular profile + the kids profile in use) and in a source's options (its
+  current profiles, `ArchiveService.profilesWith`). The picker: Only this profile / Every profile / one tick per
+  profile; ticking a kids profile asks the PIN unless a kids profile is in use. `setSourceProfiles` /
+  `_forProfiles` write EVERY profile's Enabled (`StorageService.get/setArchiveSourcePrefsJson(viewerId:)`)
+  and set the shared `enabled` to "every regular profile has it", so a profile made later gets only those.
+  Prefs are written before a new source is saved (no profile sees it come and go); the kids "added here = on
+  here" rule no longer overrides an explicit choice (`putIfAbsent`). An add-on already added by another
+  profile is turned on for the chosen profiles (or the one in use) instead of "Already added"
+  (`addSourceProfiles`, `AddonImportResult.nowOn`; Stremio's list ticks the ones off for this profile:
+  `hasSourceOn`). Media servers / Trakt / Simkl: options > Profiles after connecting. Remove is still for
+  everyone. Tests: source_profiles_test, source_profiles_picker_test.
+  **Playlists per profile (owner, 2026-12-01, `work/playlist-profiles`):** "I enabled two playlist on my main
+  profile and they got enabled on my wife's profile": Settings > Playlists > Playlist enabled was the household
+  `PlaylistProfile.enabled`. Now each viewer has an OFF list (`vesper_playlists_off` + `_vk`,
+  `StorageService.get/setPlaylistsOff(viewerId:)`, synced, ids remapped in `matchSyncPlaylists`, applied live via
+  `applyActiveViewer`). Shown for a viewer = `enabled` AND not on their list (`PlaylistManager._shown`,
+  `isPlaylistEnabled`, `shownProfiles`); `enabled` stays "some profile uses it" = loaded, updated, guides read /
+  paired, Update Content (`_loadedSessionsSorted`, `isPlaylistLoaded`). The switch = `setPlaylistShown` (the profile
+  in use; on for a playlist off for everyone = on for this profile only, the others get it on their list; off on the
+  last profile = `enabled` false and every list cleared, as the one switch did) + a **Profiles** row under it
+  (`SourceProfilesRow`, 2+ profiles: `playlistViewers` / `setPlaylistProfiles`). Hidden for the viewer: TV tab +
+  guide (in `liveViewSignature`), Movies / TV Shows, Search, Favourites, catch-up, name events, Media Hub IPTV
+  copies, cast panel, expiry notice, Sports Trak preferred playlist, Vesper tools; playing one of its channels is
+  refused (`PlaybackService.play`, "This playlist is off for this profile ..."; mpv: `openDesktopStream` refuses a
+  playlist on the viewer's own list via `desktopPlaylistOff` = `isPlaylistOffForViewer`, set in main.dart: Top Shelf,
+  Recall, anything holding a Channel). Recall leaves them out (`PlaybackService.recentLiveChannels`; mpv's run list
+  `_DesktopLiveHistory` starts again on a profile switch: it was one list for the whole run). A new profile's list = every regular profile's list together
+  (`copyMainToViewer`: a playlist kept for one person stays theirs). Kids allowlist unchanged on top. Household:
+  Playlist Priority, channel linking, playlist editor, EPG settings. Tests: playlist_profiles_test (9).
+  **Tabs + Minimalist per profile (owner, 2026-11-25, `work/profile-tabs`):** his wife's profile turned
+  Minimalist on, hid Movies / TV Shows and showed the Media Hub, and his profile had it all too: Settings >
+  Interface > Tabs (Home, Live TV, Movies, TV Shows, What's New, Sports Trak, Media Hub, Recordings, Multiview)
+  and Minimalist (+ its "before" snapshot) were bare device keys. Now `_vk` like the palette;
+  `reloadPaletteForViewer` reloads them on a switch. `_migrateViewerTabs` copies the old device value once to
+  every existing profile (marker `vesper_viewer_tabs_migrated`), so nobody's tabs change with the update; a
+  profile made later starts with every tab. With 2+ profiles Minimalist leaves the device's own settings alone
+  (Launch with profiles selector, Open on, Keep groups open): its hidden tabs already send that viewer's start to
+  TV (`effectiveStartSection`). Still device-wide: Sports Trak off, Hide the catch-up group.
+  test/profile_tabs_test.dart. `CatalogDatabase`'s own `is_favorite`
+  column stopped being the favorite source of truth — `PlaylistManager` injects a live callback
+  (`isVodFavorite`/`isSeriesFavorite`) instead; only write that column while Main is active.
+  `ViewerProfileService.requireUnlock` is the single PIN choke point for *opening Settings at all*
+  from a restricted profile; any direct, non-Settings control that can un-hide something (the TV
+  live-channel long-press menu's "Unhide") needs its own `requireUnlock` check. A profile switch
+  (`switchTo`) stops playback *before* flipping the active viewer id, then calls
+  `PlaylistManager.applyActiveViewer`/`PlaybackService.reloadForViewer`; it only shows because
+  `main.dart` wraps the home screen in `Consumer<ViewerProfileService>` keyed by the active viewer's
+  id, which remounts the home screen from scratch.
+
+- **Add Playlist > "From phone"** (test build +216, uncommitted): the TV shows a QR code; the phone
+  fills `assets/pair/pair.html` and the details land in the M3U/Xtream fields (nothing is saved
+  until the user presses Add Playlist). `PhonePairingSession` (`lib/services/phone_pairing_service.dart`),
+  UI `widgets/phone_pair_panel.dart`. **Wi-Fi path (default):** a one-session `HttpServer` on the
+  TV's private IPv4, random port, 8-char token URL `http://<ip>:<port>/p/<token>`; deliver the
+  result only *after* the HTTP response is closed (closing the server force-drops the connection —
+  the phone showed a failure for a send that worked). **Relay path** (button "Phone not on this
+  Wi-Fi?"): QR = `kPairRelayBase/p#<sessionId>.<key>`; the phone AES-GCM-encrypts in WebCrypto
+  (needs HTTPS), PUTs ciphertext; the TV polls every 2 s only while that code is shown and decrypts
+  with `cryptography`. Relay server = `tools/pair_relay/` (stdlib Python, memory-only, no logs), live at
+  `https://pair.vespertv.app` since 2026-10-13 (own nginx block + cert; see that folder's README).
+  An HTTPS page can't call the TV's plain-HTTP LAN address (mixed content), so the two paths need
+  two codes — no automatic fallback. The panel hides the Status pane and the resume pill.
+- **Resume pill switch:** Settings > General > "Show the 'Hold > to resume' reminder"
+  (`vesper_show_resume_pill`, device-wide, default on) → `LiveResumeHint.pillEnabled`; screens hide
+  it temporarily with `LiveResumeHint.hideWhileMounted()` (Sports, the phone-pairing panel). Both
+  pills check `LiveResumeHint.pillAllowed`. Hold-Right still resumes when hidden.
+- **Languages (English + French 1.0.4+227; Spanish + Italian added 2026-10-14, +236, unreleased):** es.dart/it.dart mirror fr.dart's 588 keys (check with a key/placeholder diff); `{s}` plural strings are rephrased in es/it (canal/canales, giorno/giorni don't take an 's'); `trSports` has per-language words/ordinals (`_sportsLanguages`); `trPlural` treats 0 as singular only in French. `lib/l10n/l10n.dart` — English text in
+  the code is the key: `tr('Settings')`, placeholders `tr('Season {season}', {'season': n})`,
+  `trPlural(n, one, other)` (French treats 0 as singular), `trSports()` pattern-translates ESPN's
+  English statuses/standing lines ("Final/OT" → "Fin/Prol.", "Top 5th" → "Haut 5e").
+  `lib/l10n/fr.dart` (`kFr`) holds the French; a missing key falls back to English. Not gen-l10n
+  on purpose: many strings live in services/dialogs without a BuildContext. Setting: Settings >
+  General > Language (Automatic / English / Français), device-wide key `vesper_language`, applied in
+  `main()` before `runApp` (splash is translated too). Changing it pops to home, and main.dart keys
+  home on `viewerId|L10n.code` so the whole UI remounts. `Intl.defaultLocale` follows it (dates via
+  `DateFormat.MMMEd()`/`jm()` are locale-aware; French gets 24 h). `flutter_localizations` (needed
+  `intl` ^0.20) translates Flutter's own widgets. **Rules:** wrap every new user-visible string in
+  `tr()` and add its French to `fr.dart` (same placeholders); never `tr()` a string that is also an
+  id in logic (tab ids 'TV'/'Movies'/…, group 'All'/'Favorites', standings column labels, palette
+  labels) — translate those at the display site (`Text(tr(tab))`). Québec French, short forms on
+  narrow TV labels (MAJ, PJ/V/D/DP, NIP). Data from providers/ESPN (channel, team, league names)
+  stays as-is.
+- **European Portuguese (2026-11-26):** `lib/l10n/pt.dart` (`kPt`) by Ricardo Simões (GitHub PR #19, Portugal; 
+  informal "tu", Portugal's terms: ecrã, ligação, fornecedor, comando, Fontes, Diferido), started from es.dart on 11-24; the 76
+  strings added after that were filled in by Maintainer in his style (marked block at the end of the file, for his review).
+  Wired like Ukrainian: `l10n.dart` (import, `Locale('pt')`, `_dictionaries`, `_ptOrdinal` `2.º`, Sports words), Settings +
+  Vesper AI language pickers (`Português (Portugal)`), `VoiceInput.language` `pt-PT`. A Brazilian device (`pt`) gets it too.
+  test/l10n_portuguese_test.dart (coverage vs French, placeholders, UI + scores).
+- **Polish (2026-11-12, unreleased):** `lib/l10n/pl.dart` (`kPl`, machine-authored, not native-reviewed) mirrors the 2,466 keys of the other
+  dictionaries; `test/l10n_polish_test.dart` checks key coverage, placeholders and plurals. Wired in `l10n.dart` (locale, `_dictionaries`,
+  `_plOrdinal`, `_sportsLanguages['pl']`), the General-settings picker (`settings_catalog.dart` `languages`), the Vesper AI `language` setting
+  and `VoiceInput.language` (`pl-PL`). **Plurals:** Polish has three forms (1 / 2-4 / 5+), so `trPlural` looks up `"$other#few"` in `kPl` for
+  2-4 (22-24 ... but not 12-14); the plain `other` key is the 5+ form. Most count strings are written as `"Groups: {n}"` to dodge declension, and
+  the English `{s}` plural marker is dropped (the Polish test ignores `{s}` after a letter). **Not Polish:** the built-in voice commands
+  (`vesper_commands.dart` understands EN/FR/ES/IT/DE/EL only, so the example commands stay English in the texts) and the Media Hub stream-language
+  list (`stream_languages.dart`, `archive_playback_settings.dart`). README / site still say six languages: update them when it ships.
+- **Phone mode (1.0.6+232, 2026-10-14):** one APK for everything — no separate phone build
+  (same `applicationId`, one updater asset, one Downloader code). `TvHomeScreen` adapts:
+  portrait + width < 600 (`_compact`) shows one column at a time via an `IndexedStack`
+  (`_phonePage` 0 tabs / 1 groups / 2 content, keeps scroll positions), a "← title" header, Back
+  walks 2→1→0 then asks to exit; tab tap → groups, group tap → content; starts (and lands after
+  rotating to portrait) on the content page. Live region in portrait = 16:9 video on top, list or
+  Timeline below. Landscape phone = the TV layout; on touch/mouse (`!isTelevision`) picking a group
+  moves focus into the content so the tabs/groups collapse, and tapping a collapsed strip expands
+  it (`_collapsible`, wrappers always present so the column never remounts). Layout "auto" now
+  always uses `TvHomeScreen`; only Layout = "Phone" still shows the old `HomeScreen` (to delete).
+  Add Playlist stacks its 3 panes in one scroll page when width < 600; My Teams stacks list over
+  details; Standings keeps every column and scrolls sideways on touch (TV still drops columns —
+  a remote can't scroll sideways). Tested on the owner's Xiaomi (`2509FPN0BC`, 1200x2608 @480dpi,
+  adb serial `4ec647bc`). Ideas not done: narrower Timeline channel column in portrait, hide the
+  resume pill when the preview already plays that channel, other Sports screens in portrait,
+  delete `HomeScreen`.
+- **Transfer to another device (1.0.8+240, 2026-10-14):** Settings (last row) > Transfer to another
+  device > Send / Receive. No account, no VPS: the sender runs a one-time HTTP server
+  (`TransferSendSession`, ports 47821-47825, 10 min, one use) on its LAN IPv4. Code = 9 digits:
+  last octet of the sender's IPv4 (3) + a 6-digit secret; the receiver assumes its own first three
+  octets. **Two-router homes** (owner: PC on TP-Link 192.168.1.x, Formuler on Helix 10.0.0.x) break
+  that assumption → after "Couldn't find the other device" the receiver offers "Type the address
+  instead" (keypad gets a dot key; the sender shows "This device: <ip>"). Crypto: receiver sends an
+  X25519 public key + HMAC(code); sender checks it (5 wrong → session ends), replies with its key +
+  HMAC + AES-GCM payload keyed by HKDF(X25519 shared secret, code). Payload =
+  `StorageService.exportForTransfer()` (every SharedPreferences key, type-tagged) minus device-only
+  keys (`_transferSkipExact`/`_transferSkipPrefixes`: layout mode, legacy enabled flag, PIN lockout,
+  EPG/What's New caches, full-sync timestamps). Receiving: clearCache + EPG + catalog DB wiped,
+  `importForTransfer` replaces every transferable key, then `exit(0)` (services hold old state;
+  a fresh start is the clean reload). Real-world size: ~0.8 MB for the owner's setup (channel links
+  + hidden groups across several playlists). Tested: unit tests (round trip, wrong code, lockout) +
+  Formuler → PC send. The **receive UI on a real box and the replace step on a real device are not
+  yet tested** — watch for reports.
+- **Transfer over the internet (1.0.14+271, 2026-10-16; relay deployed to the VPS 2026-10-16, backup in
+  `/root/backup-pair-20261016-084326`, live round trip passed):** Transfer > Send
+  is now the internet path (the Wi-Fi one is a "Both devices on the same Wi-Fi?" tile at the
+  bottom of that screen — kept so transfers work without our relay) → pick 1 h / 24 h / 7 days → the setup (same export) is gzipped,
+  AES-GCM-encrypted and PUT to the relay's **vault** (`tools/pair_relay/relay.py`, `/api/v/<id>`,
+  on disk in `/var/lib/pair-relay`, ≤7 days, 8 MB/blob, 2 GB total, pruned every 5 min). Code =
+  16 digits → PBKDF2 (60k) → HKDF → blob id + write token (relay keeps its SHA-256) + AES key, so
+  the relay can't read it or find its code. Receive takes 9 (Wi-Fi) or 16 (internet) digits and
+  picks the path by length; the download works any number of times until expiry. The sender keeps
+  `{code, expires}` in `vesper_cloud_transfer` (device-only, excluded from transfers) to show it
+  again with Done / Upload again (deletes the old one) / Delete now. `lib/services/cloud_transfer.dart`,
+  test `test/cloud_transfer_test.dart` (runs relay.py locally). **Cloud sync later** reuses the
+  vault as is: linked devices share a random master secret (`VaultKeys.fromMaster`), re-upload on
+  change with a refreshed long TTL (raise `VAULT_MAX_TTL`), envelope `kind` = 'sync'.
+- **1.0.15 (+284, 2026-10-16) — favourites per tab, playlist labels, phone touches:**
+  - **No Favorites tab any more** (`_tabs` = TV / Movies / TV Shows). Movies/TV Shows group column:
+    What's New, **Favourites**, All, groups. Favourites (`_showFavorites`, same lifecycle as
+    `_showWhatsNew`) shows starred titles (one row per playlist, "Favourites · name", pseudo-group
+    title `__favorites__` so it reuses the row key / first-poster node machinery) then only the
+    favourited groups (" · playlist" suffix when mixed). TV's Favourites entry =
+    `PlaylistManager.favoriteLiveChannelsWithGroups` (starred + every channel of a favourited live
+    group, per playlist). Owner rejected "pin favourited groups to the top of the list" — keep
+    favourites behind the one entry.
+  - **Playlist labels** with 2+ playlists: Search result cards (`PosterCard.sourceLabel`), TV
+    Favourites live list (`_PlaylistDividerRow` inside the first row's item, so row indexes stay),
+    Timeline guide (gold tag inside the channel cell, `_playlistTagFor`, never an extra row).
+  - **12/24 h clock** (Settings > General, `TimeFormat` in `lib/utils/time_format.dart`, device-wide,
+    default 24 h); every time display goes through `TimeFormat.hm/dateTime/dayTime`.
+  - **Splash greeting bank** (`lib/utils/splash_greeting.dart`): 15 compliments (owner: positive
+    reinforcement, not jokes), cycled one per cold start, index in `vesper_splash_greeting`
+    (device-only). Add one = one line + fr/es/it.
+  - **Phone:** search icon in the phone header bar; tapping the video in `PlayerScreen` toggles both
+    bars on any touch device (`_touch` = `!isTelevision` — `_isTvLayout` is true for a phone held
+    sideways, that hid the top bar); hidden top bar ignores taps; **rotate** button in the top bar
+    (`_toggleRotation`, forces landscape/portrait without the system lock, released on leaving). Owner
+    wants it in the top bar, not floating. Browse posters on Android touch: tap = preview in the hero,
+    tap again / double tap = open (`PosterCard.tapToPreview`, Windows already did this).
+
+- **Subtitles & add-ons (1.0.18+309, 2026-10-18; Windows since +336 — `widgets/desktop_subtitles.dart`:
+  media_kit tracks + add-on files loaded as data, `Video` draws them, same per-series memory via
+  `SubtitleTracks.seriesChoiceFor`):**
+  - **Embedded tracks:** the vendored plugin's `SubtitleBridge.java` (see NOTES.md §9) lists text
+    tracks (PGS/VobSub/DVB image subs skipped) and selects one; cues arrive on an EventChannel and
+    `widgets/subtitle_overlay.dart` draws them over `PlayerScreen` (bottom 48, tags stripped). Text
+    tracks start **disabled** on every player (Multiview, live). Dart side: `services/subtitle_tracks.dart`
+    (`SubtitleTracks`, `languageName`). The player id is the controller's `textureId`
+    (`SubtitleTracks.playerIdOf`, the one place with the visible-for-testing ignore).
+  - **Online (add-ons):** `services/addon_service.dart` — Stremio protocol, **subtitles resource only**
+    (stream add-ons, debrid ones included, go in Media Hub sources instead). Settings > Add-ons (`screens/settings/addons_screen.dart`,
+    hidden on Windows) lists the official OpenSubtitles v3 add-on **off** by default; users can add any
+    subtitle add-on by manifest link (hold OK = remove). Title → IMDb id via Cinemeta search
+    (keyless; Xtream movies `xt_vod_` + episodes `xt_ep_` only; episode = `tt:season:episode` from the
+    `S{n}E{n}` name prefix, series name/year from `channel.group`). Downloaded SRT/VTT goes through
+    `controller.setClosedCaptionFile` (`SubtitleTracks.useExternal`); the overlay then draws
+    `value.caption`. Results sorted app language, English, rest.
+  - **Memory:** last 3 online languages (`addOnlineSubtitleLang`) shown in the Subtitles list as
+    one-press "Online" entries. A choice made during an episode is saved per series
+    (`SubtitleTracks.rememberForSeries`, key `playlistId::group`) and reapplied on every later episode
+    by the overlay (`applyForSeries`: same language + label for embedded, first add-on match for
+    online); Off forgets it. Movies never auto-apply (owner).
+  - **Subtitle sync (2026-12-05, Discord suggestion, `work/sub-sync`):** the player's Subtitle sync tile
+    (id `subtitle_sync`, after Audio sync; phones: the pill's Audio & subtitles page; computers: Subtitles >
+    Subtitle sync, also on every platform's Subtitles menu) opens `widgets/subtitle_delay_adjuster.dart` (Audio
+    sync's dialog: Left/Right 0.1 s, a hold 0.2 then 0.5 s, +/- and Reset for touch, ±10 s). Positive =
+    subtitles later. **Kept per title** (owner): `services/subtitle_delay.dart` `SubtitleDelay.keyOf` = the
+    series key (`SubtitleTracks.seriesKeyOf`) for episodes, `title:<id>` for a movie, `live:<id>` for a live
+    channel (its `cu_` catch-up maps to it); anything else starts at 0, 0 forgets the title. JSON
+    `vesper_subtitle_delays` per viewer, last 300 titles, in memory once per profile (the bar asks on every
+    rebuild), saved 600 ms after the last change or when the dialog closes; device-only like the audio delay
+    (`_transferOnlySkipPrefixes`: not transferred or synced, a backup keeps it). The tile shows while picked
+    subtitles are on (`SubtitleTracks.trackOn` from `select`, or `externalFor`) or the title has a delay;
+    `opt:subtitle_sync` for the remote's arrows. **Android:** `PlaybackService` checks on every notify whether
+    the title or controller changed and sends the title's delay to the vendored `SubtitleDelay.java` (a
+    `ForwardingRenderer` around the stock `TextRenderer`, which is final: every position it gets is the
+    playback position minus the delay; one static value for every player, like `AudioDelay`; NOTES.md §9) and
+    to the controller for a downloaded file (`SubtitleDelay.applyToCaptions`: video_player_hdr looks the
+    caption up at position + offset, so the offset is the negative delay, its doc comment says the opposite;
+    set twice because `setCaptionOffset` looks up with the old offset). The audio delay shifts the clock both
+    follow, so they add up. A change while playing: earlier = the renderer catches up at once (cues inside
+    the jump are skipped); later = a cue on screen that now starts after the position is taken off and shown
+    again when the position gets there (cues already over are not shown again); CEA-608 captions keep their
+    text. Live: earlier only as far as the stream is buffered. Multiview tiles: 0 (no button there).
+    **mpv (Apple TV, iPhone, computers):** `openDesktopStream` sets `sub-delay` to the title's delay on every
+    open (mpv keeps the option between files), `desktopSubtitleDelayChanged` (a `SubtitleDelay` listener,
+    main.dart) reaches every tracked player showing that title. AetherEngine has no subtitle delay yet (tile
+    and menu item hidden there): the apple session's.
+  - Audio: no "audio add-ons" exist (the protocol has catalog/meta/stream/subtitles only); other-language
+    audio has to be in the provider's file — the Audio track picker shows it (verified on a
+    French/English MobLand file).
+- **Player bar (1.0.18):** one row — title left, buttons centred (capped at 60 % width, scale down,
+  `VisualDensity.compact`), badges + time right; VOD seek bar above it is 24 px. The old
+  chevron-revealed second row is gone (`showMore`/`onToggleMore` now only mean "fullscreen caller").
+  Down opens the bar **with Play/Pause focused** (`PlayerScreen._focusBottomBar`, `playFocusNode`).
+  Picker sheets (audio, subtitles, online results, Recall) use `TvMenuTile` (ListTile showed a pastel
+  focus fill on TV). OK with no bar focused on a live channel toggles the CH+/- info card (4 s,
+  45 % black).
+
+
+## Next episode air date (Codex, unreleased)
+
+The shared series detail header (IPTV and Media Hub, narrow and wide) shows the earliest known
+upcoming episode as `Next episode: SxxEyy · date`, or a date alone when numbering is missing.
+`NextEpisodeAirDate` is non-focusable; queue order, Play/Resume, watched marks and season controls
+are unchanged. A future airing is schedule information, not a promise of a playable stream.
+
+`EpisodeAirDateService` prefers the episode air dates already in `SeriesDetails`. Without a usable
+future date, a known TMDB series id can use the user-configured TMDB key and `/tv/{id}`
+`next_episode_to_air`; a known IMDb id can use the existing Cinemeta `/meta/series/{id}.json` videos.
+No name search, guessing, embedded key, provider URL/credential forwarding or watch-state request.
+Missing identities, dates or metadata failures hide the line without blocking playback.
+
+Calendar-only dates include today because their airing time is unknown; ISO timestamps compare
+instants and display their local calendar date. Invalid dates/placeholders are dropped. The cache
+is bounded to 128 identities, six hours positive / ten minutes empty, reselects the next episode
+as time passes, and shares in-flight requests. Late responses cannot replace another show.
+EN/FR/ES/IT/EL text; dates follow the selected UI language.
+
+Reference schemas: https://developer.themoviedb.org/reference/tv-series-details and
+https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/api/responses/meta.md
+Fixtures and widget checks: `test/episode_air_date_test.dart`. Real-device check pending;
+IPTV without future metadata needs a known TMDB id plus the existing user TMDB key.
+
+
+## Media Hub movie resume source (Codex, 2026-10-23; unreleased)
+
+- `archive_playback.dart` records the selected movie stream through
+  `ArchiveResumeSource`. Resume with an unfinished saved position reuses that
+  choice from the freshly fetched stream list instead of reopening the picker.
+- Match the same add-on and exact URL fingerprint first, then a unique full
+  name/title fingerprint (allows refreshed signed Debrid/TorBox links). Never
+  guess from quality alone or choose a different file silently.
+- Resume probes the fresh selection with a one-byte range GET, following redirects
+  once and passing the resulting URL to either platform's player. Missing,
+  ambiguous or unreachable selection falls back to available choices; an HTTP
+  failure is excluded. A sole alternative plays, multiple alternatives use the
+  existing picker, none uses the existing no-playable-stream message.
+- Store hashes only, never signed URLs, source manifest credentials or file labels.
+  Keys contain the same channel id as progress and use the viewer suffix, so Media
+  Hub transfer exclusion and viewer deletion also cover them.
+- Original selections from older builds were not saved: choose once after this
+  change. Play from beginning / completed titles keep normal source selection.
+  Movie progress ids and episode/auto-next behavior are unchanged.
+- HTTP reachability cannot promise codec support or detect every provider's
+  successful-HTTP placeholder clip. Existing player/ArchiveReadyWatch handles
+  errors/clips after startup. No real-account/native playback verified here.
+
+
+## Per-profile theme colours (Codex, 2026-10-24; unreleased)
+
+- `StorageService.getPaletteId`/`setPaletteId` use the viewer suffix. Main keeps
+  the original `nox_palette_id` key unchanged; other viewers have independent keys.
+- `StorageService.init` snapshots the old shared palette into existing non-Main
+  profiles once, preserving explicit profile palettes. The migration marker travels
+  with backup/transfer; importing an old backup removes it and migrates next launch.
+- New profiles start with the normal default (Platinum), including when copying
+  Main's lists/history. A missing viewer palette never falls back to Main's colour.
+- `ViewerProfileService.switchTo` invokes its `onViewerChanged` callback after
+  saving the active id and reloading playback, before announcing the switch.
+  main.dart wires `AppPreferences.reloadPaletteForViewer` to rebuild the app theme.
+  Device settings and avatar colours are unchanged; no playlist/network reload.
+
+## Cinemeta catalog visibility (Codex, 2026-10-24; unreleased)
+
+Settings > Media Hub sources > **Show Cinemeta catalog**, on by default. Off
+hides the automatic Popular / New / Featured rows attached to stream-only
+Cinemeta sources, their genre choices and catalog search results. Custom
+catalogs, tracker lists, Favourites and Recently watched remain available;
+stream-only add-ons stay enabled to play IMDb titles from catalog/list add-ons.
+Cinemeta metadata (posters, movie details, episode lists) remains available.
+The setting is shared like Media Hub sources, persists across restarts and
+travels with Media Hub data in backup/transfer. Toggling clears current search
+and genre filters and applies immediately; enabling refreshes catalog rows.
+Regression: `test/archive_cinemeta_catalog_test.dart`. Not built or box-tested.
+
+## Wide cards (2026-11-08, Maintainer, `work/wide-cards`)
+Settings > Interface > Tabs > **Wide cards** (`AppPreferences.wideCards`, key `vesper_wide_cards`, device
+look, off by default; AI settings key `wide_cards`). TV home Movies / TV Shows rows (category, Continue
+Watching, watch list, favourites) become 16:9 cards 1.1x taller than posters (`_wideBrowseCards`,
+`_browseScale` in tv_home_screen.dart; portrait phones keep posters). `PosterCard.wideStyle`: the
+backdrop (`anyBackdropUrl`), else the poster on the left over a 24 px decode of itself (soft blur, no
+filter) + dim. Visible cards without one ask `WideArtQueue` (utils/wide_art_queue.dart: after 450 ms on
+screen, 2 at a time, newest first, cancelled when scrolled away, a miss never re-asked per session):
+movies = `getHeroVodDescription` (get_vod_info, backdrop saved to the catalog DB), shows =
+`getHeroSeriesDescription` (most panels already send it in get_series). M3U movies: poster style only.
+The Expand catalog grid follows it too (`GroupCatalogScreen._wide`, sizes `PosterCard.wideStyle*`).
+Not yet wide: Media Hub rows (fixed stride math + its own focused wide card), Search.
+
+## Data pool overlay (2026-11-29, Maintainer, `work/stats-overlay`)
+Owner, after davidbenWered's provider sent a 6 Mbit/s episode at 4.5 (LOG-8JJQCQ): "a download speed and data
+overlay so users can see how much they are actually downloading. Also the stream data request and what the provider
+is giving ... tick some parts of the data pool to keep as an overlay ... 4 corners and ... transparency ... similar to
+a RTSS overlay". Settings > Advanced > **Data pool overlay** (folding section): on/off, Overlay corner (4), Overlay
+transparency (0 / 25 / 50 / 75 / 100 % of the black background; 100 = text with a shadow), one toggle per line
+(`utils/data_overlay_options.dart`: download, need, data, buffer ticked by default; video, audio, dropped, reconnects
+(Android only)). Device keys `vesper_data_overlay*`: transfers / backups keep them, sync never (each box its own).
+- `services/stream_meter.dart` (`StreamMeter`, pure Dart, tested): Download speed = bytes over the last 5 s; Data used
+  = Android's network byte counter since the player opened / mpv's `cache-speed` added up (gaps > 3 s not counted);
+  Stream needs = the file's average (movie / episode with size + duration), else **measured** = bits per second of
+  stream that arrived (played while playing + what the buffer gained, last minute, 10 s minimum, buffer drops left
+  out: works for live MPEG-TS, which declares nothing), else the declared bitrate (HLS BANDWIDTH). mpv: `video-bitrate`
+  + `audio-bitrate` (its own packet measure) when there is no file average.
+- `StreamReading.slow` (Download speed in amber): the 30 s average under 90 % of Stream needs after 20 s of samples,
+  never while a movie / episode rests on a full buffer (StatsBridge `loading` false / mpv `demuxer-cache-idle`; not live: HLS waits between segments), which also
+  appends "buffer full". Read-ahead connections show as "· N connections".
+- `widgets/data_pool_overlay.dart`: `DataPoolOverlayPanel` (Table of label / value, tabular figures, 12 px on phones,
+  14 elsewhere), `AndroidDataPoolOverlay` (StatsBridge `getStats` once a second; new keys `loading`, `bitrate`,
+  `codecs`, `audioMime`, `audioCodecs`, `audioChannels`, `audioBitrate`), `DesktopDataPoolOverlay` (only the mpv
+  properties the ticked lines need). `DataPoolOverlay.positioned` = an AnimatedPositioned the players place under
+  their bars: Android `PlayerScreen._dataOverlayTop/_dataOverlayBottom` (under the touch top bar, under the clock in a
+  top-right corner, above the measured bar / options row `_optionsRowKey`), `DesktopPlayerScreen._dataOverlay` (same
+  lift as the Data pool card). Not in PiP or the guide preview; Multiview has its own switch (Stream info, below).
+Same day, owner: "only have it shown when it's On in the settings. Also add a size % alongside the transparency":
+**Overlay size** (75 / 100 / 125 / 150 / 200 %, `vesper_data_overlay_size`, scales text + padding) and a player
+**Hide overlay / Show overlay** button shown only while the Settings switch is on (`vesper_data_overlay_shown`, device,
+default shown, never synced; `AppPreferences.dataOverlayVisible` = switch && shown && a line ticked): Android options row
+tile `data_overlay` (so `opt:data_overlay` for Remote buttons), the phone pill's More (`PlayerControls.onToggleDataOverlay`),
+computers' bar button + **O** key, Apple TV options tile, iPhone pill More. The button never changes the Settings switch, so
+it doesn't disappear when used.
+Tests: test/stream_meter_test.dart (24), player_touch_layout_test (+1). Not box-tested.
+**Rebuffers** (GitHub #32, ajama-1984, 2026-12-02; owner: "You can implement issue #32"): the times the picture
+stopped to buffer on this channel / file and their total time ("2 · 3.4 s"; 01:15 past a minute), counted for the
+whole session (not only while the overlay or card is open), on the overlay (id `rebuffers`, ticked by default, under
+Buffered) and both Stream info cards. Rules on both players: from the stream's first real playback (never its first
+load / the Live buffer fill), never a seek's wait or 2 s after it, never while paused (a pause during a stall stops
+its time); counted when the stall starts, its time includes a stall still going on.
+- Android: vendored `VideoPlayer.sessionStalls` / `sessionStallMs()` (the `stallCounter` listener: STATE_READY arms
+  the session; BUFFERING with playWhenReady and no seek within 2 s = one; `onPlayWhenReadyChanged(false)` ends the
+  time), reset by a native zap (`replaceNativeStream` keeps the player); StatsBridge `rebuffers` / `rebufferMs`. A new
+  player (most channel changes, each catch-up request) starts at 0 by itself. The Send-log `stalls` / `lastStallMs`
+  are unchanged (they run on across zaps).
+- Computers / iPhone / Apple TV: `services/rebuffer_count.dart`: `RebufferCount` (pure rules, tested) fed by
+  `MpvRebuffers` (kept per player with `RebufferCount.attach`; the overlay and cards read `RebufferCount.of(player)`,
+  any player object, so another engine attaches its own count): mpv `core-idle` (no = playing: arms the session), `seeking`,
+  `paused-for-cache` (the underrun itself) through `NativePlayer.observeProperty`, media_kit `stream.playing` for
+  pauses. media_kit's `buffering` is not used: it also goes on at every file start and with `core-idle` while seeking.
+  `openDesktopStream` calls `MpvRebuffers.begin(player, channel.id)`: another channel = 0; the same one (recovery
+  reopen, a catch-up jump) carries on.
+Tests: VideoPlayerTest `rebuffersCountStallsAfterTheFirstReadyWithoutSeekWaits`, test/rebuffer_count_test.dart (8).
+Not box-tested.
+**Multiview: Stream info on every screen** (AMD, Discord #suggestions "Option for stream info when using multiview", Planned;
+owner 2026-12-06: "This is for a data pool / stream info on a multiview screen"): the overlay's ticked lines on each Multiview
+screen, with that screen's own player's numbers. Its own switch, separate from the full-screen player's: `vesper_data_overlay_multiview`
+(`AppPreferences.dataOverlayMultiview`, device-only like the other overlay keys, in `_syncSkipExact`, off), turned on / off by
+Multiview's header button **Stream info** (gold while on; Android + Apple TV headers, computers' header row; not on a portrait
+phone's header), each screen's OK menu **Show stream info / Hide stream info** (Android, Apple TV, phones' tap menu) and
+Settings > Advanced > Data pool overlay > **Stream info in Multiview** (the corner / transparency / size / lines rows show when
+either switch is on). Same lines, corner, transparency and size as the overlay.
+- `widgets/data_pool_overlay.dart` `MultiviewStreamInfo`: the box in the overlay's corner of one screen, text size from the
+  screen's height (`fontSizeFor`: height / 24 in half steps, 9-14, then the Overlay size %), shrunk to fit (`FittedBox`
+  scaleDown inside the room left), 6 px from the edges, under the name bar at the top (28 px), above the sound badge bottom
+  right (34 px), above a full screen's bar while it shows (`barLift` 96). `DataPoolOverlayPanel.fontSize` (null = the
+  player's 12 / 14) passed through `AndroidDataPoolOverlay` / `DesktopDataPoolOverlay`.
+- Android `MultiviewScreen._streamInfo` (an `AndroidDataPoolOverlay` per playing, initialized screen: StatsBridge
+  `getStats` once a second per screen, besides the 10 s Send-log poll) -> `MultiviewCellTile.info`; computers / iPhone /
+  Apple TV `DesktopMultiviewScreen._streamInfo` (`DesktopDataPoolOverlay` per screen's mpv player) -> the Apple TV tile, the
+  computers' grid cell and full tile. `MultiviewCellTile` now always wraps the picture in one Stack (picture first): a badge
+  or the box coming and going never re-parents the video view. Settings read in build (`watchMultiviewInfo`: `select`
+  asserts inside the grid's LayoutBuilder). Log `Multiview: stream info on|off` / `DesktopMultiview: ...`.
+- `MultiviewHeaderStrip` (Android, Apple TV and the computers' / iPhone's headers): the buttons and the sound hint (computers:
+  or Swap mode's pill) scroll as one strip when the bar is too narrow (the test font overflowed it by 50 px at 1280 wide with
+  Stream info added; a portrait iPhone overflowed even before; a button past the edge stayed focusable unseen); the remote's
+  focus scrolls a button into view, the hint goes last.
+- 4 strings x 8 languages; remote.html (Multiview rows + Data pool overlay row) + guide.json. test/multiview_stream_info_test.dart
+  (10: box size / place, the picture kept, Android Multiview menu on / off with the screen's player polled, Settings rows,
+  Apple TV / computers header button, portrait iPhone and narrow TV headers). Not box-tested; mpv side only in widget tests (no player there).
+
+## Radio screen (2026-12-02, Maintainer, `work/radio-screen`)
+Owner: "a *radio screen saver* for when people just listen to radio channels without image. Right now it's just the
+previous video that just freezes" (chose it over dimming the UI). Android's native-surface zap keeps one player and
+surface, and mpv's texture keeps its last frame, so a stream with sound and no video track left the channel before's
+last picture up.
+
+- **Detection** (`services/radio_detect.dart`): Android = a StatsBridge sample with an audio format and no video format
+  (`mime` / `height` absent; a video format without a size still counts as a picture); mpv = `current-tracks/video/id`
+  empty + `audio-params/channel-count` > 0, skipped while `vid=no` (the Apple TV plane turns the picture off during a TV
+  mode switch). `RadioWatch`: 3 readings a second apart turn it on, one with a picture turns it off. Only polled while
+  playing and the ticker is on.
+- **Where:** Android `RadioLayer` in `VideoPlayerPane`'s Stack over the picture (`fullScreen: true` from PlayerScreen
+  outside picture-in-picture; previews compact); names `PlaybackService.liveChannel`, no guide lines in catch-up.
+  Computers / iPhone / Apple TV `DesktopRadioLayer` inside `PlaneVideo` (full = `fit != null`), channel from
+  `desktopChannelOf(player)` (an Expando set by `openDesktopStream`). Multiview tiles unchanged.
+- **Screen** (`widgets/radio_screen.dart`, `RadioScreen`): black, logo (`memCacheWidth` only, radio icon fallback), name,
+  Now / Next from the guide, 5 level bars (4 fps, not the real sound: neither player hands the app audio samples) and the
+  clock. Full screen: drifts to a new place every 30 s (6 s glide), dims to 15 % after 2 min without a key / tap / mouse
+  (a HardwareKeyboard handler that returns false + a global pointer route: keys still reach the player). IgnorePointer +
+  ExcludeFocus. Previews / under 640 px wide: logo, name, "Radio".
+- Send log: `Radio: "<name>" plays without a picture: radio screen` / `... shows a picture again`.
+- 1 string ("Radio") x 8 languages; remote.html "A radio channel" + guide.json. test/radio_screen_test.dart (10).
+## Connection check (2026-12-02, Maintainer, `work/connection-check`)
+Critical (#suggestions "Track connections": "when there are multiple playlists, if the total connections are already in use
+for the provider and you attempt to open a new one, drop down to a different provider"). Owner: "I don't want to slow 90% of
+the users experience for one request" -> "Build ... behind a toggle in playback - call it: connection check / and add a
+description. Also ... show active connections for a server with 5 and if 2 people are active on it".
+
+- **Settings > Playback > Live TV > Connection check** (`vesper_connection_check`, device-only, in `_syncSkipExact`, off).
+  Off = `ConnectionCheck.pick` returns at once: nothing asked, nothing looked up.
+- **Why ask first:** a refusal was already covered (the open fails -> backup servers -> "Switch to another copy", cross-playlist
+  on by default). Many panels instead cut the OLDEST stream, so the other TV dies while the new channel plays: only asking
+  before opening helps there.
+- **`services/connection_check.dart`:** only for a live channel (not catch-up / trailers: `transientPlayback`), on an Xtream
+  account with a known limit (`ConnectionAccount.limited`: `PlaylistManager.connectionAccountOf`, key = server host + user
+  name, so two playlists on one login share it), not behind Tuliprox / Dispatcharr (`serverInMiddle`: their counts aren't
+  the provider's), and only when another account has a copy (`PlaylistManager.failoverCandidatesFor(crossPlaylist: true)`).
+  Asks `XtreamApiService.connectionStatus` (`user_info.active_cons` / `max_connections`, every device on the account), 0.8 s
+  cap (no answer = opens as usual), answer kept 15 s. Room = max - others - this device's other streams, where others =
+  active - this device's streams at the answer (`myStreams`: Android `RecordingService.streamsInUse`, mpv
+  `desktopStreamsByPlaylist`) and the stream this open replaces is free (`replacingPlaylist`: the check runs while it still
+  plays). Full = the first copy on an account with room; else an unlimited one (not asked); else an M3U / in-the-middle copy
+  as a last resort; else opens as usual. The channel keeps id / name / guide (`copyWith(url, httpHeaders)`); TopNotice
+  "{full} is full ({active} of {max} in use): playing from {other}".
+- **Hooks:** Android `PlaybackService._playChannel` (after the recording question, before teardown) and
+  `MultiviewScreen._assign`; computers / iPhone / Apple TV `openDesktopStream` (main, mini player, Multiview, recovery).
+- **Playlist Manager:** "In use now: 2 of 5" / "3 (no limit)" under Max connections (`ConnectionCheck.inUse`, asked when
+  the page opens, shares the 15 s answer; orange when full; nothing when the provider doesn't answer).
+- Send log: `ConnectionCheck: <playlist> N of M in use: room for "<channel>" (X ms)` / `...: "<channel>" plays from
+  <playlist> (<copy>, X ms)` / `<playlist> didn't answer in X ms: "<channel>" opens as usual`.
+- **Playlist selector badge** (owner: "a green number when there is free connections and a red number when it's maxed
+  out"): the groups column's Jump to playlist menu shows `ConnectionBadge` at each row's end (`RollDownMenuItem.trailing`):
+  "2/5" green, "5/5" red, "3/∞" green with no limit; asked when the menu opens (`inUse`, 15 s answers), filled in when the
+  provider answers (the menu never waits), nothing for M3U / no answer. Works whether Connection check is on or off.
+- **Multiview's channel picker** (owner: "a cue in multiview ... when adding a channel ... beside the playlist name ... the
+  same kind of 1/4 cue in small"): each channel row's right side = `ConnectionSourceTag` (the playlist's name with 2+
+  playlists shown, then `ConnectionBadge(small: true)`), Android `_ChannelPickerScreen` before the resolution tag and
+  computers / iPhone / Apple TV `_ChannelPickerDialog`. `ConnectionCheck.inUse` shares one request per account
+  (`_asking`): every row of one account = one player_api call, then the 15 s answer.
+  **2026-12-03 (owner, Apple TV 1144: "I don't see the connection check in multiview"):** those two lists are only
+  Search and add. OK on an empty screen / Change channel / Add screen open the guide-style picker
+  (`SportsModeLivePanel`) on both Multiviews: its channel rows now carry the same tag (`showConnections: true`, Sports
+  Trak's panel has none).
+  Same day (owner: "the same playlist option/jump from the main guide so a user can skip to the next playlist to add a
+  channel there"): with 2+ playlists that picker's groups column has a **Playlists** row under Favourites; OK = "Jump to
+  playlist" (`showRollDownMenu`, groups count + `ConnectionBadge` per playlist in Multiview), the pick puts the cursor on
+  that playlist's first group. Sports Trak's panel gets the jump too, without the badges. No Hide / Show there.
+- **This device's own streams are counted now** (2026-12-03, same test: Blcktv "3/3" red in the Playlists menu after
+  leaving Multiview, only the preview playing): `inUse` = the others' streams from the provider's last answer + this
+  device's streams at the moment (`_counted`, as `_room` already did for `pick`), so a stream this device closed within
+  the 15 s stops counting. On mpv a stopped player kept counting until its dispose (`_streamAccounts`):
+  `forgetDesktopStream` drops it when the full-screen player stops for Multiview, when Multiview's screens stop on Back,
+  and when a stream is refused (DRM / playlist off). Send log per answer: `ConnectionCheck: <playlist> answered N of M
+  in use (this device: K: Blcktv x1)`; a provider still counting closed streams shows there as N > K + the others.
+- 8 strings x 8 languages; remote.html row + guide.json. Tests: connection_check_test (12), connection_badge_test (5).
+  Not box-tested.
+## Search: Row / List per category (2026-12-02, Maintainer, `work/search-lists`)
+Owner: "I'd like to improve our global search too. Especially channels. A single row isn't great. Maybe add the options to view
+each categories as List and for channel show the EPG similar to the Live view guide"; chose a switch per category, Live TV as
+a list by default.
+
+- **Each heading** (Live TV, Movies, TV Shows, the Media Hub's two) has a count and a **Row / List** switch
+  (`SearchViewSwitch`, widgets/search_list_tiles.dart); remembered per viewer in `vesper_search_views` (`live:list,movies:row`,
+  `StorageService.getSearchViews`); every category opens as a row (1140 had `live` = list; owner on 1140: "for channels row
+  should be default actually otherwise you can't see any other content").
+- **List lines** (`SearchListTile`): channels = `SearchChannelTile` (logo, name, playlist, now + progress bar, Next HH:MM title:
+  the Live view's line, `EpgService.getCurrentProgram` / `getNextProgram`); movies / shows / Media Hub = `SearchTitleTile`
+  (poster, title, rating · quality · N sources). OK opens, hold OK = the card's hold action (`HoldToActivate`), at most 150 per
+  list (`_listMax`, then "Showing 150 of N: type more to narrow it down").
+- **One flat lazy list** (`_buildResultRows`): each category's heading, then its card row or its lines, so a long list costs
+  only the lines on screen (cache extent 600 px keeps the next line built for Down).
+- **Remote** (`_moveRowFocus` / `_enterZone`): in a list Up / Down walk its lines; Up past the first = its switch, Down past
+  the last = the next category; arriving from below lands on a list's last line. Up from a card row = its switch (owner on
+  1140: Movies' / TV Shows' switches out of reach), Left on a line / at a card row's start = the switch too
+  (`_keepInRow(atStart:)`); on the switch OK flips, Down = the first result, Up = the category above. The search field shows a
+  gold ring while the remote is on it on TV (`focusedBorder` while read-only: Up "landed nowhere" on 1140). Lines scroll
+  with `Scrollable.ensureVisible` jumps (keepVisibleAtEnd / AtStart by direction; the first line shows the heading).
+- 3 strings x 8 languages; remote.html "Search channels" row + guide.json. Tests: test/search_lists_test.dart (4);
+  global_title_search_test + search_source_menu_test pinned to the row view (written for the cards). Not box-tested.
+## External player: per stream + automatic (2026-12-03, Maintainer, `work/external-player`)
+Discord: a NordVPN user (ESPN blocks VPN servers, so Sports Trak failed) wanted VesperTV left out of the VPN (split
+tunnelling) while the video still goes through it in another player app. Owner: "easier job for us to allow external
+player than maintaining our own", then "per stream (channel movie etc) - open in external player ... either *launch all
+streams* (through a setting that says so) in external player or only selected one. When this is on. The player menu option
+bar has a: external player button". Android only (everything is hidden elsewhere: `ExternalPlayer.onAndroid`).
+
+- **Settings > Playback > Player:** **Player app** (always on Android): Ask each time (Android's chooser) or one of the apps
+  Android lists for a video link (`vesper_external_player_app` = package, '' = Ask each time chosen, missing = never set:
+  "Not set", works as Ask each time; `_label` = its name). **Open in the external player automatically**: Off (default,
+  only the streams the viewer picks) / Live TV / Movies & episodes / Everything (`vesper_external_player_mode`). Device-only:
+  the `vesper_external_player` prefix is in `_transferOnlySkipPrefixes` (never transferred or synced, a backup keeps it).
+  The app list is asked each time a Settings screen opens (`_RecordingVolumes.initState` -> `ExternalPlayer.loadApps`).
+- **One decision** (`services/external_player.dart`): `ExternalPlayer.kindOf` (live = `isLive`, Media Hub Live TV, catch-up
+  `cu_`; else movie / episode; null = always here: trailers `transientPlayback`, recordings `rec_`, DRM
+  `StreamDrm.headerKey`, files `/`, `file:`, `content:`, VesperTV's loopback links such as usenet sessions, no link).
+  Automatic: `shouldHandle(channel, mode, android:)` / `wants`; per stream: `canOpen` (Android + `kindOf`). `handOff(channel,
+  {force, from})`: true = the other app took it, false = VesperTV's player as before; `force` = the viewer's pick (mode
+  ignored, every other check kept), `from` = start there (the player tile).
+- **handOff:** Media Hub Live TV link resolved (`resolveLive`); Kotlin `check` (picked app still installed and takes this
+  link, else APP_GONE / CANT_OPEN / NO_APP: TopNotice "... Playing in VesperTV." and the caller plays it here, nothing
+  stopped); the recording question (`PlaybackService.confirmOpen`); the preview / mini player stops (`playback.stop()`: one
+  provider connection, a movie's place saved); start = `from`, else the saved place for movies / episodes (not a Trakt /
+  Simkl fraction) or the preview's position for catch-up; the recorder's tee link when that channel records (`openUrlFor`);
+  `LiveStreamFormat.urlFor`. Completes when the other app closes: History / Continue Watching (`recordWatched`), last channel
+  for live, and for movies / episodes position + duration (a 0 never wipes; MX's `playback_completion` = the end), Tuliprox
+  VOD progress, Trakt / Simkl start + stop (80 % = watched).
+- **Kotlin** `ExternalPlayerBridge.kt` (channel `vespertv/external_player`, request 4714): `apps` (queryIntentActivities
+  VIEW + `video/*` on http / https samples, VesperTV left out), `check`, `open` (ACTION_VIEW, a picked app launched by its
+  activity: MX Player only returns a result for http(s) links then; Ask each time = `Intent.createChooser` +
+  EXTRA_EXCLUDE_COMPONENTS for VesperTV's own on API 24+). Extras: `title`, `headers` String[] k, v... (MX; the playlist's
+  headers + VesperTV's User-Agent when it has none), `position` Int ms (MX / Just Player read an Int, VLC getLong then
+  getInt), `return_result`. Results: MX / Just Player `position` / `duration` (Int) + `end_by`. `onResume` with a hand-off
+  still open = back without a result. Sources in the file's header. Manifest `<queries>`: VIEW + `video/*` (alone, http, https).
+- **VLC (owner's Homatics, VLC 3.7.2, APKs 1156-1161):** through its link handler (StartActivity, for a result) VLC
+  relaunched its player twice and closed it ("the app flashed but VLC doesn't play it"); its VideoPlayerActivity is singleTask
+  + finishOnTaskLaunch, and opened for a result it landed in a new task beside VLC's own (VLC already open): VLC's
+  PLAY_FROM_VIDEOGRID then opened a second player there and both stopped. Now (`ExternalPlayerBridge.vlcPlayer`, `open`)
+  VideoPlayerActivity directly, NEW_TASK + CLEAR_TASK, `startActivity` (no result: Android cancels a new task's result
+  anyway), `position` as a Long; owner-confirmed on 1158 (channel + movie). VLC kept no resume point for the stream either,
+  so **`VlcProgressWatch.kt`** (1161) connects to VLC's PlaybackService as a MediaBrowser (vlc-android `onGetRoot` answers
+  every caller once VLC may read storage: All files access / media permission) 2.5 s after the launch, follows its media
+  session (title = the `title` sent or the first title shown, `METADATA_KEY_DURATION`, PLAYING / PAUSED / BUFFERING time +
+  rate; STOPPED at 0 never counts) and `onResume` answers `{position, duration}` = MX's result shape for `_afterPlay`. Log
+  `VesperExternalPlayer: VLC session followed` / `VLC stopped at N s of M s`; owner-confirmed on 1161 (UglyDolls, "Resume
+  · 71 min left" = 1077 s of 5246 s). VLC refusing the connection = `vlc: refused` in the answer -> Dart TopNotice once
+  (`keyExternalPlayerVlcTold`, device-only by the `vesper_external_player` prefix; never for live) "VesperTV couldn't see
+  where VLC stopped ... allow VLC's storage access"; Settings > Player app's help adds the VLC sentence (storage access +
+  passthrough) while VLC is the chosen app (`ExternalPlayer.vlcPackage`). No sound in VLC on the Homatics (its own decoder,
+  `too low audio sample frequency (0)`): VLC Settings > Audio > Digital audio output (passthrough) on (owner).
+- **Movie page "Play in external player"** (1162, owner's photo: "remove this cast button (since we have it by scrolling
+  down too) and change it for Play in external player"): `MovieDetailScreen` drops Cast (the names stay in the header line,
+  TMDB portraits below: Down from the buttons; Up from them = Play), and on Android with a Player app set up
+  (`ExternalPlayer.showsPlayerButton`, the player tile's rule) shows Play in external player = `openInExternalPlayer` (from
+  the saved place). Shows (SeriesDetailScreen) and Media Hub pages keep their Cast. iptv_cast_portraits_test: movies reach
+  the portraits with Down (+1 test for the button).
+- **Continue Watching holds** (1159, owner: "The contour watching row also don't have a Hold key"): TV home Movies / TV
+  Shows row = `_holdMovie` / `_holdSeries(resume: episode)` (title menu + Open in external player for what OK resumes);
+  Home's row `_HomeItem.resume` -> the hold menu's external row (not on a NEW-episode card). Media Hub's own Continue
+  Watching cards: not (they resume a remembered stream through `openArchiveContinuation`).
+- **Per stream, "Open in external player"** (`screens/external_player_open.dart`: `externalPlayerOption` row +
+  `openInExternalPlayer` = `handOff(force)`, else VesperTV's full-screen player): TV home channel hold menu (live list +
+  Timeline guide, `_showChannelOptions`), Home's card hold menu (`_rowMenu`, channel cards, not games), movie poster holds
+  (`showTitleHoldMenu(external:)` -> `TitleHoldAction.external`: TV home Movies, Expand catalog `GroupCatalogScreen`,
+  Search), provider episodes (`SeriesDetailScreen._holdEpisode`: on Android a menu Mark as watched / Open in external player
+  instead of the direct toggle). Not offered: show
+  posters (no single stream), Search's channel hold (a direct
+  favourite toggle).
+- **Media Hub** (1163, owner: "Media hub doesn't offer the external player anywhere but through the option bar"): no link
+  exists before a stream is picked, so `playArchiveTitle(external: true)` picks it as Play does (resume pick / Largest file /
+  Auto-play / the list) and calls `handOff(force: true)` (the app can't open it = VesperTV's player + notice). Entry points
+  (Android + `ExternalPlayer.inUse`): the title page's **Play in external player** in the Cast button's place
+  (`ArchiveDetailScreen`; the names line + Cast and credits below stay), a film card's hold menu (`holdHubTitleMenu` ->
+  `showTitleHoldMenu(external:)`), a show page episode's hold menu (`SeriesDetailScreen.playEpisodeExternally`, set by
+  `openArchiveSeries`: one episode, no Up Next). test/hub_episode_external_test.dart (2).
+- **Player tile "External player"** (`PlayerScreen` options row, id `external_player`, trailing after Search; reorderable):
+  shown when `ExternalPlayer.showsPlayerButton` = Android + `inUse` (a Player app chosen, Ask each time included, or the
+  automatic mode not Off) + `kindOf(stream) != null`. `_openExternalPlayer`: position (movies / episodes / catch-up), stop,
+  close the page, `handOff(force, from:)`; the app can't open it = the player opens again. Remote arrows: `opt:external_player`
+  "Open in external player" in `PlayerArrow.actions`, offered on Android only (`PlayerArrow.offered`).
+- **Automatic hooks** (Android branch, before `playback.play` / the push): TV home `_selectChannel`, `_previewOrOpenChannel`,
+  `_previewOrOpenCatchup`, `_openPreviewFullScreen`; phone Home `_playChannel`; Search `_openChannel`;
+  MovieDetailScreen `_play`; SeriesDetailScreen `_play`; `playArchiveTitle`; ArchiveLiveTvScreen `_play`; SportsScreen
+  `_play`; `openLauncherCard` (live cards); remote buttons' Full screen; LiveResumeHint; Vesper AI `playChannel` (not
+  awaited). Startup "Resume last channel in full screen" with Live TV automatic: no early play / cover, the pill instead
+  (`ExternalPlayer.takesLiveTv`, main.dart): VesperTV never opens another app by itself.
+- **Not covered / stays here:** the guide preview, Home mini player, Multiview, Sports Trak's preview, trailers,
+  recordings / downloads, DRM, usenet; inside the other app no Live pause, catch-up controls, Sources, Up Next (one title
+  per hand-off), recording, Data pool, Silo heartbeats; VLC and Just Player don't take headers from an intent (VLC sends
+  its own User-Agent); computers / iPhone / Apple TV (media_kit) unchanged.
+- 13 strings x 8 languages; remote.html "Watch in VLC, MX Player or another player app" + guide.json.
+  test/external_player_test.dart (26). Not box-tested.
+- **Grid for movies / shows / Media Hub** (2026-12-03, `work/search-grid`; owner on Apple TV 1144 via the apple session: "for
+  VOD and tv shows (media hub included) users would prefer a grid type instead of list. And use either the normal poster or
+  16:9 if it's on for them"): their second view is a poster grid (switch **Row / Grid**, `SearchViewSwitch.grid`; Live TV
+  keeps Row / List; the saved value stays `list`). `_ResultRow.columns` = cards a line (`_gridColumns`: page width - 20 over
+  card width + 12), `_gridLines` = one lazy entry per line; cards = `PosterCard` (`_titleCard(grid: true)`, the hub's own),
+  16:9 `wideStyle` with Settings > Wide cards (not a portrait phone; backdrop from the title / get_vod_info / series info).
+  Remote: Up / Down a line (`_moveRowFocus` steps `columns`; Down onto a shorter last line = its last card; Up past the
+  first line = the switch), Right / Left explicit and wrapping to the next / previous line, Left on the first card = the
+  switch; arriving from below = the last line's first card. Capped at 150 like the lists. 1 string ("Grid") x 8 languages.
+  Tests: search_lists_test (+3). Not box-tested.
+
+## Dispatcharr DVR: Record on the server (2026-12-03, Maintainer, `work/dispatcharr-dvr`)
+The viewer's Dispatcharr (Settings > Dispatcharr) records a channel of its playlist even with the device off, like
+Tuliprox's "Record on the server": hold menu + player Channel schedule rows (Record on the server, Record every episode on
+the server = a Dispatcharr series rule, every airing / new only; Record weekly on the server = a Dispatcharr recurring
+rule for 1 / 3 / 6 months, set on the server's clock with package:timezone and ended early when the server's and the
+device's summer time dates differ), Recordings > On the Dispatcharr server (play, stop, cancel, delete, stop a series or
+weekly rule), a ready / stopped early / failed notice for every recording this device saw recording (looks every 150 s
+only while on screen and something records or starts within 10 min). Only accounts with Dispatcharr DVR Access = Manage (admins)
+see the record rows; View (the users' default) / None get one line saying recording needs DVR Access: Manage (menus and
+Recordings), View lists and plays. Shared Dart: Android, Apple TV, iPhone, computers (Recordings shows there once
+`DispatcharrDvr.serverDvr` is on). Details, endpoints, permissions, gaps: dev-notes/dispatcharr.md (last section). 19
+strings x 8 languages; remote.html Recordings row + guide.json.
+## Guide updates: Every hour + the Updating cue (2026-12-03, Maintainer, `work/epg-hourly-cue`)
+Users: "Have a 1h interval option" and "Have a visual cue that it's still loading". Owner: TiviMate shows no programmes
+while it refreshes, "but that would cost the loss of the current EPG": the current guide stays on screen, a light cue says
+it's updating.
+
+- **Every hour** (Settings > Playlists & sources > TV guide (EPG) > General > Auto-refresh interval, "1 hour"): `AppConstants.refreshIntervalOptions`
+  starts with `hourlyRefreshMinutes` (60); 12 h stays the default. Picked = helper text under the field (more of the box; 3 h
+  or more on a slow box). An old install's stored 60 (the 15-120 min choices before the guide database) stays 12 h:
+  `StorageService.getRefreshInterval` takes 60 only with `vesper_refresh_hourly` (set by `setRefreshInterval(60)`, removed by
+  any other choice). Owner ("Apply all three", 2026-12-03): **closed, the guide updates every 3 h at most**
+  (`ContentDue.guideInterval`, `minGuideMinutes` 180; the app's own timer stays hourly while it runs); the help text says so.
+- **No stacked updates:** the timer's ticks go through `EpgService.autoRefreshTick`: skipped while an update runs, and when a
+  full update STARTED less than `minAutoGap` (3/4 of the interval: 45 min for hourly) ago and loaded (`_lastUpdateStart` <=
+  `lastUpdated`). From the start, not the end, so a 20-min hourly update still runs every hour; a failed one doesn't count
+  (its guides keep `_scheduleRetry`'s 15/30/60/120 min, the next tick tries everything). Log `EpgService: auto-update skipped:
+  ...`.
+- **The cue** (`widgets/guide_updating_cue.dart`, `GuideUpdatingCue`): "Updating TV guide…" ("... 2 of 5" with several guides)
+  in a small black pill, accent border + a static sync icon. Timeline guide: the right end of the hours line (beside the past
+  view's Now chip); Live list view: over the video's top left, beside the list. It listens to `EpgService.updating`
+  (`ValueNotifier<GuideUpdateProgress?>`, `(guide, guides)`, 0 = waiting for the live lists, null = no update) only, inside
+  its own RepaintBoundary: a step to the next guide repaints the pill alone, never the rows or the TV screen. **No spinner**
+  on purpose: an indeterminate spinner draws a frame every vsync for the whole update (minutes on the Homatics, §10 frame
+  cost). **Full updates only** (owner): automatic, Update EPG Now, the first load, a playlist's new guides (`loadAdded`), free
+  guides added in Settings (`loadGuides`), the closed-app update in the app; never the quiet retry of failed guides
+  (`_retryFailed` -> `_runRefresh(cue: false)`: `isLoading` true, `updating` / `loadingGuide` untouched).
+- **"Loading guide…"** (`noGuideDataLabel`) instead of "No program data available" while `EpgService.guideLoading`
+  (`loadingGuide`, a ValueNotifier: `updating != null` or the first update due) = a full update runs, or the first one is due (`startAutoRefresh` with no update stored, until a run ends or no playlist has a guide): a
+  whole empty Timeline row, its holes (`_holeBlock`), a catch-up row's live rest, the description panels (`_GuideNowPanel`,
+  `_ProgramDetails`) and the Live list's "No program data" line; and (owner) the player's Channel schedule
+  (`ChannelSchedulePanel`), info card (`LiveChannelInfoCard`), live info bar (`LiveInfoBar`), guide line (`EpgGuide`) on both
+  players (DesktopPlayerScreen uses the same widgets) and Search's channel lines (`SearchChannelTile`) through
+  `NoGuideDataText` / a ValueListenableBuilder on `loadingGuide`: only that text / line rebuilds when an update starts or ends. Was `isLoading || lastUpdated == null` on whole empty rows
+  only ("Loading EPG…"): it stayed "Loading" for good after a failed first update or with no guide at all. The rows already
+  rebuilt when `isLoading` flips (`_RowInputs.epgLoading`), so no new rebuilds.
+- Shared Dart: every platform (TvHomeScreen is the UI on TV boxes, phones, computers, iPhone, Apple TV). Not changed: Sports
+  Trak's "No program data".
+- 4 strings x 8 languages; remote.html "How often the guide updates" + guide.json. Tests: epg_hourly_update_test (9),
+  guide_updating_cue_test (3), no_guide_data_text_test (3), content_updates_test (+1).
+
+## Frosted tab bar (2026-12-03, Maintainer, `work/phone-frosted-pill`)
+Owner (a screenshot of a music app on an iPhone, its bottom tab bar and mini player pill frosted but see-through): "I
+like how this app's home bar is frosted but see through. I think we should add something like that to both our phone
+platforms as an option in appearance." Settings > Appearance > Look > **Frosted tab bar** (`AppPreferences.frostedTabBar`,
+per viewer `vesper_frosted_tab_bar`, off; AI settings key `frosted_tab_bar`, `phoneOnly`).
+- **Phones only:** `FrostedTabBar.device` (widgets/phone_pill_bar.dart) = not `isTelevision`, not `isDesktopTarget`, not
+  `isAppleTv` (Android phone, iPhone); the Settings row also needs `shortestSide < 600` (a tablet's layout has no pill).
+  `FrostedTabBar.on(prefs)` gates the look at run time too (a synced value does nothing on a TV / computer).
+- **Which pills:** the TV home's portrait-phone tab bar (`_buildPhoneTabBar`, `_frostedPill = _compact && on`) and the
+  Media Hub's phone pill (`_buildPhonePill`, `_phoneLayout && on`). Not the player's pill (`PlayerPill`): it always sits
+  over full-screen video (Android's platform view / native surface, which a Flutter blur can't see; mpv's texture on
+  iPhone, where the blur would run again on every video frame for the whole film), and its bar hides anyway. Not the
+  "Hold > to resume" chip (a solid chip, not a pill). No mini player sits above the phone tab bar (Home mini player is
+  off on phones).
+- **The glass:** `PhonePillShell(frosted: true)`: `RepaintBoundary` > `ClipRRect` (radius 34) > `BackdropFilter`
+  (`ImageFilter.blur` sigma 24, `enabled: GlassBlur.backdrop`) > dark tint 45 % -> 60 % (`0x732B3039` -> `0x990D0F13`) +
+  the sheen + a thin light rim all round (`_GlassRimPainter(frosted:)`), no drop shadow. Nothing animates; off = the old
+  shell exactly.
+- **The page runs under it:** `PhonePillLayout` (a `CustomMultiChildLayout`) lays the pill out first, then the page:
+  off = the page above the pill (the old Column), on = the whole height with `_UnderPillConstraints` carrying the pill's
+  height to a `LayoutBuilder` that sets the page's MediaQuery bottom padding to it (Scaffold `extendBody`'s way, same
+  frame) and `PhonePillInset`. Same widgets both ways: switching never remounts the page (scroll places kept). Lists with
+  no padding pick the MediaQuery up (groups, live list, Movies / TV Shows rows); lists with their own add
+  `PhonePillInset.of` (Home's page scroll and Media Hub's rows: 40 + inset; the Timeline guide: a trailing
+  `SliverToBoxAdapter` in both the labels' and the grid's lists + the grid's height). `_uiText` re-provides the
+  screen's own MediaQuery (State context), so it puts the inset back. The TV home's SafeArea turns `bottom` off and its
+  16 px bottom minimum moves to the pill (`PhonePillBar.bottomMinimum`, `_safeMinimum`); the Media Hub's SafeArea too
+  (the pill's own SafeArea keeps the home indicator): the pill doesn't move when it's switched.
+- 2 strings x 8 languages; remote.html "See-through tab bar on a phone" + guide.json. Tests:
+  test/phone_frosted_tab_bar_test.dart (13: the row on phones only + off, the layout, Media Hub, TV home, Home),
+  vesper_settings_tool_test (+1). Not run on a phone: blur cost and look on a real Android phone / iPhone unchecked.
+
+## V-Musik (music from YouTube Music, 2026-12-04)
+
+Its own tab (Android + computers, never Apple): Home (quick picks from this profile's plays, Listen again, Your
+stations, Forgotten favourites, YouTube Music's own shelves, mood chips), New (new releases + charts), Radio,
+Library (Liked songs, History, playlists, saved albums / playlists / artists, Import from Spotify), Search. Now
+playing with timed lyrics (LRCLIB), Up next, Sound (same loudness, keep playing similar songs, stop the music)
+and Info. Android plays in its own media session (MusicService.kt: notification, lock screen, headset buttons).
+Music stops the live channel; a channel pauses the music. Everything else: dev-notes/v-musik.md.
+
+**V-Musik server (2026-12-06):** V-Musik settings > V-Musik server on a box or computer shares its V-Musik with
+VesperTV on an iPhone, iPad or Apple TV: they add it in Media Hub as a Jellyfin server (address + profile name + the
+password the box shows) and get the V-Musik tab, fed by the box (Tailscale for away from home; lock screen / AirPods /
+car controls on Apple). Android keeps the box awake while it's on and warns about standby energy modes. Never YouTube
+on Apple. dev-notes/vmusik-server.md.
+
+
+## Live TV extras from Nuvio One's list (2026-12-04, Maintainer, `work/live-tv-extras`)
+Owner, after the Nuvio One review ("5. We already have Hold right - full screen. 6. ... watch match ... 7-10 we can
+add"): items 1-4 + 7 + 8 here; DNS (9), highlights (10), WireGuard and V-Musik wait for his answers (12 questions,
+recommendations in HANDOFF 2026-12-04).
+- **Sleep timer** (`services/sleep_timer.dart`, `widgets/sleep_timer_picker.dart`): player options row tile
+  **Sleep** (Android `PlayerControls` 'sleep' before 'buffer'; Apple TV / mpv `DesktopPlayerScreen` options row).
+  15 / 30 / 45 / 60 / 90 / 120 minutes or End of this programme (the guide's programme on now), Timer off.
+  App-wide singleton: the tile counts down through channel changes; a minute before the end main.dart shows
+  **Still watching?** (`SleepTimerPrompt`: Keep watching = +30 min, focused; Stop now; no answer = it closes and
+  playback stops: `_sleepNow` pops to the first route, then `PlaybackService.stop` / `DesktopMiniPlayer.clear`).
+  iPhone: the pill's More page; computers: a bedtime button on the bar (amber while it runs; `_pickSleepTimer`).
+- **Guide times** (Settings > TV guide (EPG) > a playlist > Guide times, `_GuideTimes`): a time button per guide
+  (its own link and More guides), -12 h to +12 h in half hours; stored per guide link (`vesper_guide_shifts`,
+  `getGuideShifts` / `setGuideShift`, 0 removes it), applied while the XMLTV is read (`XmltvParseSetup
+  .shiftMinutes`), the guide loads again at once. A guide shared by two playlists shares it.
+- **Each live channel keeps its audio track** (`AudioTrackPreferences.keyOf` = `live:<channel.id>`, at most 300
+  live entries, the last picked kept; `hasOwnChoice`): a channel never changed keeps Settings > Audio language.
+  mpv: `DesktopPlayerScreen._applySeriesSubtitles` applies it for live when the channel has its own choice.
+- **Timeline Left on now: tap = groups, hold = earlier programmes** (Zeek, Discord: "Hate pressing the left
+  button on the guide and it takes me to a previous program"): `_handleTimelineLeft` / `_startLeftPress` (350 ms,
+  KeyUp handler; a key repeat while waiting = hold) when `_TimelineGuideState.focusOnNow` (the programme on now,
+  or the now slot of a row without one; false on a day picked in Go to a day). Elsewhere Left steps as before.
+  Tests that walked into the past from now hold Left (catchup_guide_test `holdLeft`, guide_whole_rows_test).
+- **Clean-up presets in the playlist editor** (`utils/name_cleanup_presets.dart`, editor `#addPreset`): ordinary
+  regex rules: country tags from channel / group names (only the tags this playlist uses, most used first while
+  the rule fits `EditRule`'s 300 characters: `countryTagsIn` via `GroupRegions.keyOf`), quality tags (HD, FHD,
+  UHD, 4K, HEVC, H.265, HDR10+, 50/60 FPS, raised letters; never inside a word), 24/7, decorations. Added once
+  (a second add skips rules already there).
+- **Groups locked with the PIN** (Nuvio One: "PIN on any group or category"): hold OK on a Live TV group or a
+  Movies / TV Shows category > Lock with PIN (the parental PIN; the first lock sets one up) / Lock again now /
+  Remove the PIN lock. `PlaylistSession.groupLocks` (`vesper_group_locks_<playlistId>`, household, synced,
+  remapped by `matchSyncPlaylists`, kept by `keepSyncListWhenMissing`; removing the last saves `[]`), live groups
+  stored by their provider titles (a rename keeps the lock). `hiddenGroups` = the saved hidden set + `lockedNow`
+  under every title the TV shows (`_HiddenAndLocked`): every list / search / row / count that leaves hidden groups
+  out leaves locked ones out; **save paths use `savedHiddenGroups`** (editor server + tool, renames, merges, Group
+  Management via `savedHideState`), so a lock never becomes a hide. The groups columns list them anyway
+  (`listsLockedGroup`) with a padlock, no count; OK = PIN (`_ifGroupOpen`), the list / guide shows
+  `_LockedGroupNotice` meanwhile; asked by name (`visibleChannels(groupTitle:)`, `visibleSeries`) they are empty.
+  A channel moved / copied out of a locked group stays locked (`_myGroupOf`, `_placedVisible`); an Xtream episode (its group is the show's name) through its show's TV Shows category (`_lockedShows`, read from the catalog). Opened groups lock
+  again on the profile-lock clock (main.dart `_relockIfDue`: Settings > Lock profiles again), on a profile switch
+  (`applyActiveViewer`) or Lock again now; a locked channel playing then stops. Both players refuse a locked
+  channel (`PlaybackService.play`, `desktopChannelLocked`); History / Recall / Continue Watching leave them out
+  (`recentlyPlayed`, `recentLiveChannels`); the launcher rows never show a channel under a lock, even opened
+  (`isChannelUnderLock`). Own groups can't be locked yet.
+Apple session review (2026-12-04, fixed): mpv applies a live channel's own audio pick on every open (`desktopLiveAudio`
+hook at the end of openDesktopStream: the guide preview taken over by full screen never reopened); `_stopLockedChannel`
+reads `DesktopPlayerControl.current` (full screen empties the mini player's channel); mpv Recall (`recentExcluding`) leaves
+locked channels out; `_openMedia` says why a locked channel won't open (TopNotice + `_tvError`, no recovery);
+`TimelineLeft: tap|hold (... after N ms)` Send-log line. **Apple TV box-test list** (next Apple build): Sleep with 1 min
+left -> Menu (= Keep watching); Timeline Left swipe vs click vs hold (the touch surface may send key up only at lift);
+audio pick -> back to the guide -> full screen again; lock a group -> PIN pad with the Siri Remote -> leave longer than
+Lock profiles again while full screen plays.
+Tests: sleep_timer_test (8), live_audio_memory_test (3), guide_shift_and_presets_test (7), editor_presets.test.mjs,
+catchup_guide_test (+3), group_locks_test (8), group_locks_tv_test (1). editor_group_move.test.mjs fails one test on
+main too ("moved to Picks (my group)": the page no longer says it), not from this branch.
+
+## Sports Trak highlights (2026-12-04, Maintainer, `work/sports-highlights`)
+Owner, from the Nuvio One list: "10. we can add" + "Sports highlight yes for all your recommended" (ESPN's country lists
+ignored, out of App Store builds). A finished ESPN-backed game (`GameHighlights.offered`: post, not TheSportsDB / CFL /
+tennis / cricket, `!kAppStoreBinary`) has **Highlights**: first in its hold menu (`_GameDialog`, autofocus) and a chip in
+the stats window (`SportsGameDetailsDialog`, only once videos were found, never over the player).
+- **ESPN**: the game summary's `videos` (`parseEspnSummary` -> `SportsGameSummary.videos`, `espnHighlight`): HLS link
+  first, else HD / plain MP4; `geoRestrictions` not applied (the owner's NHL clips came from Canada although listed out).
+- **NHL** (`api-web.nhle.com/v1/score/{date}`, one answer per day): `condensedGame` / `threeMinRecap` + every goal's
+  `highlightClip` (French `...Fr` ids when the app is in French). They are Brightcove ids (account 6415718365001): the
+  link is asked for when a video plays (`GameHighlights.resolve`: edge.api.brightcove.com playback with the policy key
+  read from NHL's own web player script, `D3UCGynRWU_default/index.min.js`; a refused key is read again once). Links are
+  signed: never kept. No key is embedded in the app.
+- **MLB** (`statsapi.mlb.com`): schedule by day -> `gamePk` (teams by name, start within 6 h: doubleheaders), then
+  `game/{pk}/content`: Extended Highlights = condensed game, Daily Recap = recap (`media.epgAlternate`), every clip
+  (`hlsCloud` first, then `mp4Avc` / `highBit`).
+- The leagues' day = UTC - 5 h (and UTC's day as a fallback): every North American start and the Europe / Asia series.
+- Order (`mergeHighlights`): condensed, recaps, plays; the league's before ESPN's in each; one copy of each link. Kept 10
+  minutes per game (the leagues add videos for hours).
+- Playing (`widgets/game_highlights_sheet.dart`): every video's link at once when one is picked (`highlightChannels`),
+  one-off channels (`arc_vod_hl_` raw ids: no playlist, `transientPlayback` = no History / resume / Trakt) in an Up Next
+  queue. Android: `PlaybackService._watchOneOffQueueEnd` starts the next one at the real end (Up Next's 30 s-early would
+  skip a 30 s clip; Up Next off = one at a time); Back stops the highlight. Computers / iPhone / Apple TV: the mini player
+  is cleared, `DesktopPlayerScreen(queue:)`, `_checkUpNext` skips one-off videos, `_onEpisodeEnded` advances at the end.
+Tests: game_highlights_test (9, fixtures from the real answers in test/fixtures/highlights), game_highlights_sheet_test (2).
+Not tried on a box or an Apple TV.
+Review fixes (alpha 1195 review part 2, made by the apple session, 2026-12-04): a lookup where a source failed (NHL / MLB
+threw, ESPN's summary null) isn't kept the 10 minutes (`_load` says whether it was complete); NHL's player script (the
+Brightcove key) is read once for videos resolved together (`_nhlKeyLoading`); `mlbGamePk` no longer matches any team
+when a short name is empty. game_highlights_test +3.
+
+## A playlist's DNS (2026-12-04, Maintainer, `work/dns-choice`)
+Owner, from the Nuvio One list: "9 we can add" (recommendations taken: per playlist, this device only; System asks
+Cloudflare / Google when the provider's name isn't found). Settings > Playlist Manager > a playlist > **DNS** (Android,
+Apple TV, iPhone):
+System / Cloudflare (1.1.1.1) / Google (8.8.8.8). `vesper_playlist_dns` (playlist id -> cloudflare / google; System not
+stored), in `_transferOnlySkipPrefixes`: a backup keeps it, transfer and sync don't.
+- **Dart (lists, guides, logos on the provider's host)**: `PlaylistDnsOverrides` (main.dart on Android + the closed-app
+  update engine, `installPlaylistDns`) gives every HttpClient a `connectionFactory` (`PlaylistDns.connect`): a playlist's
+  host (servers + backups, M3U link, guides, and each stream host played) by its DNS; any other host exactly as the SDK
+  (`Socket.startConnect` / `SecureSocket.startConnect`). DNS over HTTPS JSON straight to 1.1.1.1 / 8.8.8.8 (no lookup for
+  them), the other service when one fails (Android 7-8 don't trust Cloudflare's certificate), A records, kept for the TTL
+  (1 min - 1 h). The TLS certificate is checked against the provider's name (`SecureSocket.secure(raw, host:)`).
+  System: the system's lookup first; not found = Cloudflare / Google, and that host is remembered for the run.
+- **Streams (Android players)**: `PlaylistDns.streamHeaders(channel)` adds the reserved header `X-VesperTV-DNS`
+  (cloudflare / google, or `auto` for a host the system didn't find) at every controller creation (PlaybackService's
+  three, Multiview's). The vendored player (`StreamDns.java`) takes it out and builds the stream on
+  `OkHttpDataSource` (media3-datasource-okhttp 1.9.2 + okhttp-dnsoverhttps 4.12.0) with DnsOverHttps (cloudflare-dns.com
+  / dns.google reached by their own IPs) chained (`auto` = system, Cloudflare, Google); same agent, headers, 8 s connect,
+  30 s read, redirects incl. http<->https. Without the header nothing changes (DefaultHttpDataSource).
+- **Apple TV / iPhone (apple session, 2026-12-05; owner: "Do one and two completely", two = the DNS choice on Apple):**
+  `PlaylistDns.supported` = Android + `Platform.isIOS` (Apple TV's VM says iOS too): main.dart installs the overrides
+  there (lists, guides, logos, the M3U isolates' `routeFor` as on Android) and the Playlist Manager row shows. Streams:
+  mpv and AetherEngine look names up themselves (FFmpeg / getaddrinfo), so `openDesktopStream` (every mpv / AetherEngine
+  open: full screen, mini player, Multiview, catch-up, recovery) asks `PlaylistDnsRelay.urlFor`: a stream of a playlist
+  whose `streamChoiceFor` isn't null (cloudflare / google / `auto`) opens on
+  `http://127.0.0.1:<port>/dns/<token>/<session>/<link base64url>/<file name>` (file name last: players that guess the
+  format from the address still can). The relay fetches it with one HttpClient per playlist whose connectionFactory is
+  `PlaylistDns.connectAs` (every host of that stream by the playlist's DNS, `auto` = system then DoH, as StreamDns.java),
+  the player's request headers forwarded (User-Agent, Range, Referer...), the channel's headers filling in the rest,
+  never the app's `X-VesperTV-*`; `identity` asked. An answer starting with `#EXTM3U` is read whole and rewritten
+  (`rewritePlaylist`: variant / segment lines, `URI="..."` of keys, maps, media and I-frame playlists, resolved against
+  the redirect's final URL; `skd://` / `data:` kept); anything else streams through (status, headers, ranges, HEAD).
+  The player leaving cancels the upstream response: a one-connection account is free for the next channel at once.
+  Server = NetworkShare's pattern (loopback only, token in every path, a server that stopped answering after the
+  background is replaced). Media Hub titles, recordings / downloads (`downloaded`) and Android never use it.
+  `StreamOpenCheck` keeps the provider's own link. Checked on the PC: FFmpeg 9.1 (mpv's engine) decoded a TS stream, HLS and
+  AES-128 HLS through the relay with the provider reachable only by the fake DoH name (every playlist, key and segment
+  request arrived as `blocked-provider.test` with FFmpeg's User-Agent). Not run on an Apple TV / iPhone yet.
+- Not yet: recordings (`RecorderService.kt` uses HttpURLConnection), computers (`PlaylistDns.supported` leaves them out;
+  the relay would work there too).
+Tests: playlist_dns_test (5: a local server reached as `blocked-provider.test` through the factory, the System fallback,
+headers, order, DoH JSON), native StreamDnsTest (5), playlist_dns_relay_test (10: TS bytes + ranges + HEAD, headers,
+HLS variants / keys / maps / segments on another host, redirect to another host, the player leaving frees the provider,
+wrong token / session, what never goes through it, System after a miss = `auto`, the rewrite).
+
+**In Add Playlist too (2026-12-08, `work/add-playlist-dns`)**, owner: "add the DNS option when adding a playlist":
+the same field (`widgets/playlist_dns_field.dart`) under the guide address (and above the WireGuard tunnel), not for File.
+Saved and the profile's hosts noted before the first request (Xtream login check, M3U download, guide); a failed add
+clears it; Edit login shows and keeps it. A short link whose redirect leads to another server is looked up by the
+system for that login check (the M3U download that follows uses the playlist's DNS for every host). Also: the app notes
+a playlist added or edited while running on Apple TV / iPhone now (it only did on Android, so a DNS choice waited for
+a restart there), and the remote reaches the pickers with Down from the guide field (WireGuard's was jumped over).
+
+## Logos only (2026-12-04, Maintainer, `work/hub-wide-ready`)
+Owner: "Can we add a option to hide channel names keeping the logos only", then "narrower and logo is the way. Build it".
+Settings > Appearance > Live TV > **Logos only** (`AppPreferences.guideLogosOnly`, per viewer `vesper_guide_logos_only`,
+off; in Copy from another profile's Home & guide set; AI settings key `guide_logos_only`). Shared Dart: every platform's TV
+home (Android TV, phones in landscape, computers, Apple TV, iPhone).
+- **Timeline:** `_ChannelLabel` shows the number (when the guide shows numbers) and the logo in `logoOnlyBox` (two thirds of
+  the row's height, twice as wide: 84 x 42 on a 64 px row; wide logos show big, a square one fills the height), left
+  aligned, no name. `_TimelineGuideState._channelColumnWidth` = `_ChannelLabel.logosOnlyColumnWidth` (row padding + number
+  + logo: 136 px with numbers on a normal row, 100 without, never under the search + Catch-up day buttons' 108; was 264).
+  The 4K tag, recording dot, playlist tag, Move and Select marks stay (the logo's slot shrinks for the marks).
+- **Live list:** `_buildLiveRow`: the logo box twice as wide (80 x 40), the programme line in the name's place (row label
+  style, bold when focused, `_CurrentProgramLine.style`), no subtitle. Column widths unchanged.
+- **No logo, or one that doesn't load:** the name, as before in the live list; in the Timeline in the logo's place on two
+  lines (`GuideChannelName`, also the logo's `errorWidget`).
+- Settings hides "Long channel names on two lines" while it's on. Not in Multiview's picker, Search or Sports Trak (their
+  own lists).
+- 2 strings x 8 languages (in the main maps, not the `k..Streams` ones); remote.html "How the list and guide look" +
+  guide.json. test/guide_logos_only_test.dart (3).
+
+Centred (2026-12-07, Discord "Center Channel Logo in Guide"): the logo sits in the middle of its box and of the
+room after the number, in the Timeline and the live list (it was left-aligned). The name fallback stays left.
+
+## Channel name width (2026-12-04, Maintainer, `work/hub-wide-ready`)
+Discord #suggestions "Allow increase width of live TV channel names when using timeline guide" (owner tagged it Planned;
+his photo: "EPL | Chelsea vs Liverpool | Dec 5 @ 1..." cut with Long channel names on two lines already on). Settings >
+Appearance > Live TV > **Channel name width** (Timeline only, hidden with Logos only): Normal / Wide / Wider
+(`AppPreferences.guideNameWidth`, per viewer `vesper_guide_name_width`, 'normal'; Home & guide copy set; AI settings key
+`guide_name_width`). `guideColumnWidth` (tv_home_screen.dart): the Timeline's `_channelColumnWidth` x1.3 / x1.6 (264 ->
+343 / 422 on a TV), never more than 45 % of the screen width (a phone's 160 px column stays ~176 on a 390 px screen),
+never narrower than normal; Logos only's narrow column wins. 4 strings x 8 languages; remote.html "How the list and guide
+look" + guide.json. test/guide_logos_only_test.dart (+4).
+
+## Release notes: the update popup scrolls + Settings > Release notes (2026-12-04, Maintainer, `work/hub-wide-ready`)
+Discord #suggestions "Scrollable change log on update available view" (owner tagged it Planned; his photo of the 1170 popup:
+five bullets cut at two lines, the last one drawn under the stacked buttons) + "a change log page within settings".
+- `widgets/release_notes_view.dart`: `ReleaseNotesText` draws a release's Markdown (`##` / whole-line bold headings in the
+  accent colour, bullets and numbered "What to test" items hanging, indented Try / Check lines, `**bold**` kept, links and
+  backticks dropped; `parse` + `spans`). `ScrollingNotes`: a focus stop while its text is longer than the box (or always:
+  `alwaysFocusable`), Up / Down jump 60 % of the box (`jumpTo`), Down past the end = `onDownAtEnd` or the focus moves on, Up
+  at the top lets it move on, a held key stops at the ends; scrollbar while it overflows, accent ring while focused.
+- **Update popup** (`UpdatePromptDialog`): the whole notes, not 5 highlights (`highlights()` removed); Update keeps the
+  first focus, Up from the buttons = the notes, Down past their end = Update; TV hint "Up: read all the notes" (its room kept
+  while the notes have the remote, so the box doesn't jump). The three buttons on one row from 600 px wide (a ModeButton
+  takes the whole width, so the dialog's button bar always stacked them), stacked on phones; content up to 640 wide.
+- **Check for Updates**: the notes in a `ScrollingNotes` box (40 % of the screen high) under Download & Install (were cut at
+  12 lines; `plainReleaseNotes` + its test removed).
+- **Settings > Backup & devices > Release notes** (`screens/settings/release_notes_screen.dart`, not on App Store builds
+  like Check for Updates): `AppUpdateService.releaseHistory` (`/releases?per_page=40`, one request per open, drafts never,
+  pre-releases only on the Test builds channel, sorted by version: `releaseNotesFrom`), rows "Version X" / "Test build X" +
+  date + Installed; OK = `ReleaseNoteScreen` (the notes, the remote scrolls at once).
+- 6 strings x 8 languages; remote.html "Release notes" row + guide.json. test/release_notes_test.dart (5).
+
+## WireGuard per playlist (2026-12-04, Maintainer, `work/dns-choice`)
+Owner, from the Nuvio One list: "Wired guard. Per playlist. Your recommended. Import on each device. Leave it out." (my
+recommendations taken: per playlist incl. its login and guides, ask before playing without it, no sync, not on Apple).
+Then "install the tool chain on the pc" (Go 1.27.4 in `C:/src/go`, checksum checked, PATH untouched).
+- **Engine** (`android/wireguard`, README there): VesperTV's Go program, wireguard-go + its gVisor netstack in user space:
+  no VPN permission, no other app's traffic. One process per tunnel, started by `WireGuardEngine.kt` (`vespertv/wireguard`:
+  available / start / stop / stopAll; log lines and "ended" back to Dart). Built by the `buildWireGuardEngine` Gradle task
+  for arm64 (pure Go), armeabi-v7a and x86_64 (NDK clang); ~10 MB each. Licenses in `assets/wireguard-licenses`.
+- **Tunnels** (`lib/services/playlist_wireguard.dart`): `WgQuickConfig.parse` (wg-quick files as VPN providers hand them
+  out: comments, several AllowedIPs lines, DNS search domains dropped, IPv6 endpoints; reasons for what's missing),
+  `vesper_wireguard_tunnels` (id, name, the file) + `vesper_wireguard_playlists` (playlist -> tunnel): in
+  `_transferSkipPrefixes` = never synced, transferred or in a backup file (private keys). On Android both live in
+  `no_backup/wireguard.json`, not the prefs (owner, 2026-12-05: "Keep keys out of backups"): the app allows Android's own
+  backup, which takes `FlutterSharedPreferences.xml` (Auto Backup to the Google account, the copy to a new phone), and
+  `no_backup` (`getNoBackupFilesDir`, beside path_provider's support folder) is always left out. `StorageService
+  .loadWireGuard` runs before `PlaylistWireGuard.attach` (main.dart; the closed-app update engine with `migrate: false`,
+  which only reads old prefs); older alpha installs move theirs out of the prefs at the next start; writes = temp file +
+  rename, one at a time. Elsewhere (tests, no engine) the prefs keep them. test/wireguard_no_backup_test.dart. Shared tunnels: one engine for
+  every playlist using it. The endpoint name is looked up by the app (system, then Cloudflare DoH): Go finds no DNS
+  settings on Android.
+- **Dart connections**: `PlaylistDns.connect` (every HttpClient, Android): a tunneled playlist's host (servers, M3U, guides,
+  stream hosts played; addresses too now) -> `PlaylistWireGuard.relayPort` (engine `/forward`, kept per host) ->
+  `Socket.connect(127.0.0.1, relay)` (+ `SecureSocket.secure(host:)`: the certificate still checked against the name).
+  Never direct: a tunnel that can't start fails the connection. Loopback hosts never go through it (the engine's own
+  control port, a recording's local copy). The closed-app updater's engine has no tunnel: those playlists fail there and
+  update once the app is open. **Background isolates** don't share `HttpOverrides.global`: the M3U list downloads in one
+  (`M3uImport.run` on devices, `M3uParser.fetchAndParseInBackground` without a cache folder), so `PlaylistDns.routeFor`
+  hands each the playlist's route (DNS choice + its
+  tunnel's running engine) and `installRoute` puts the same hook there; every host that isolate reaches is that
+  playlist's (a redirect too). Found on the emulator: the first M3U load went direct ("Failed host lookup"). This also
+  gives M3U lists the DNS choice, which they didn't have.
+- **Streams**: `PlaylistDns.streamHeaders` -> header `X-VesperTV-Tunnel: <control port> <token>` (`0 down` when the engine
+  isn't running: the stream fails). The vendored `StreamTunnel.java` takes it out; OkHttp with a `Dns` that keeps names as
+  names (127.0.0.1 tagged with the host) and a `SocketFactory` whose sockets ask the engine for their host's relay port: so
+  redirects, segments on other hosts, read-ahead connections and DRM licences go through it too. `no_dns` = the device
+  looks the name up and the tunnel carries the connection.
+- **Before playing** (main.dart `_confirmTunnel` after the recording question; Multiview's `_assign`):
+  `prepareToPlay` -> `health` (a handshake in the last 3 min or up to 8 s for the first, then `/check` of the channel's
+  host:port through the tunnel; a good answer kept a minute). Down = **Play without WireGuard?** (`showWireGuardDownDialog`,
+  Cancel focused); yes = that tunnel's streams go direct until it answers again (this run).
+- **UI**: Settings > Playlists & sources > **WireGuard** (`WireGuardScreen`: the file typed / pasted / a link / Pick a file on
+  phones / **From phone** = `PairingKind.wireguard`, Wi-Fi only, `assets/pair/pair.html` with a .conf picker; tunnels with
+  Test / Rename / Remove), Playlist Manager > a playlist > **WireGuard** (No tunnel / a tunnel + WireGuard tunnels…), Add
+  Playlist's three forms (once a tunnel exists: assigned before the first request, the M3U-as-Xtream probe included).
+- Outside the tunnel on purpose (owner, 2026-12-05: "Yes those stays out of tunneling"): recordings (RecorderService.kt
+  connects directly), downloads and the external player. Not yet: computers / Apple.
+**Checked end to end** on the Android TV emulator (alpha 1195) with `android/wireguard/testpeer` running in the emulator:
+file imported by its link, engine + handshake (2 s), the M3U list, the guide and the stream all through the tunnel (the
+peer's log shows each request from 10.13.13.2, names answered by its DNS), the channel plays in the preview. A transfer
+into the app keeps its tunnels (WireGuard keys aren't transferable, so the import never removes them).
+Tests: playlist_wireguard_test (12: files, endpoints, reasons, storage never exported, Dart connections by name and by
+address through a fake engine, the player header's three states, the ask + Play without memory, server not reached,
+removing), native StreamTunnelTest (7, fake engine + provider on loopback), Go engine_test (5, two devices in memory).
+The Dart tests found a self-waiting future in the engine start (`whenComplete(() => map.remove(...))` returns that very future).
+**Review fixes (alpha 1195 review by the android session, made by the apple session, 2026-12-04):** (W1) a native-surface
+channel zap (`PlaybackService._reuseNativeLive` -> `NativeVideoSurface.replaceLive`) now carries the playlist's routing
+headers (`streamHeaders`; Java puts them in the asset's map, `HttpVideoAsset` takes them out): zaps went direct before,
+only the first channel used the tunnel / DNS choice. (W2) `health` clears `goodUntil` at the start of every check, so a
+good answer from before the server died can't override Play without WireGuard. (W7) a health check that gets no
+handshake stops the engine: the next try starts it again and looks the server's name up again (dynamic DNS). (W8)
+`keepPlaylists` leaves an assignment made this run alone until its playlist shows up once (`_pending`: Add Playlist
+assigns before `addPlaylist`, and the manager notifies meanwhile). (W3) `PlaylistDns._hosts` keeps every playlist per
+host; a tunneled one decides, then one with its own DNS choice (owner kept it, 2026-12-05: "W3 as you said"). The other side, chosen on purpose (never
+direct for a tunneled playlist): a playlist without a tunnel on the same server has its Dart requests (login, lists,
+guides) go through that tunnel too, and fail while it is down; its streams still go their own way (the channel's
+playlist id). (W4) System: a host goes to Cloudflare / Google first only
+when DoH found a name the system didn't, for 10 min (`_systemMissed` until); a lookup nobody answered (no network yet) is
+asked again next time. (W5) the lookups run inside the connection's socket future (`_lookingUp`), so HttpClient's
+`connectionTimeout` and cancel cover them. (W6) `relayPort`'s `no_dns` lookup prefers IPv4. (W9) StreamTunnel's relay
+cache key includes the token. Part 2 of the review: (W10) `prepareToPlay` shares one health check (`_check`) and one
+Play without WireGuard? question (`_asking`) per tunnel, and asks nothing for a play already left (`wanted`: main.dart
+passes the play's number, `PlaybackService.playGeneration`; Multiview `mounted`); (W11) once the viewer chose to play
+without it, plays don't wait: the tunnel is checked again behind them (`_recheckBehind`, at most every 30 s) and the
+next play goes through it once it answers. Tests: playlist_wireguard_test (+6), playlist_dns_test (+3). W1 read on both
+sides, not run on a device.
+
+## Playlist User agent (2026-12-07, Maintainer, `work/playlist-user-agent`)
+Discord suggestion "Custom useragent support" (MattTheTekie): "Some channels require users to set their useragent's to
+not get ads or even to play in some instances"; owner: build it. Settings > Playlist Manager > a playlist > **User
+agent** (every platform; under DNS / WireGuard): Default / TiviMate / IPTV Smarters Pro / VLC / Kodi / Custom (typed in
+a dialog: `_UserAgentDialog`, a `TvTextFieldGate` field, its submit goes to Save, never pops). The line under the menu
+shows the string sent. Not in Add Playlist (no advanced spot there); Edit login keeps the choice.
+- **Stored on the playlist**: `PlaylistProfile.userAgentPreset` (a `UserAgentPreset` name, `custom`, or null = Default)
+  + `userAgentCustom`; JSON keys only when set. It describes the provider, so it travels: sync (the playlists key is
+  one JSON string; `matchSyncPlaylists` keeps unknown fields), Transfer, backups, `XtreamSwitch` (`copyWith`). An older
+  build ignores the keys (and drops them when it saves the list); a preset name this build doesn't know is kept and acts
+  as Default. Presets are stored by name, so a later build can move a preset to a newer version string.
+- **Presets** (`UserAgentPreset`, sources checked 2026-12-07): TiviMate `TiviMate/5.3.3 (Android 12)` (5.3.3 = latest,
+  APKMirror 2026-06-23; format from real captures on whatmyuseragent.com/apps/mobile-app-tivimate and Dispatcharr's
+  preset `TiviMate/5.1.6 (Android 12)` in core/fixtures/initial_data.json); IPTV Smarters Pro `IPTVSmartersPlayer` (its
+  stream requests in a Tuliprox server log, github.com/euzu/tuliprox/issues/17; forums also quote `IPTVSmartersPro`,
+  never seen in a capture: Custom); VLC `VLC/3.0.24 LibVLC/3.0.24` (libVLC's default, vlc 3.0.x `src/libvlc.c`, 3.0.24 =
+  current on videolan.org); Kodi = a real Kodi 21.2 capture on a Fire TV Cube (whatmyuseragent.com/device/amazon/
+  fire-tv-cube-gen-3; format `CSysInfo::GetUserAgent`, xbmc/utils/SystemInfo.cpp).
+- **`PlaylistUserAgent`** (services/playlist_user_agent.dart): order **a channel's own (M3U `#EXTVLCOPT:http-user-agent`,
+  `#EXTHTTP`) > the playlist's > the app's default**. Registry by playlist id (+ server hosts for guides), filled by
+  `StorageService.getPlaylists` / `setPlaylists` (every read and write of the list, any isolate that reads it);
+  `channelHeaders(channel)` = the channel's headers + the playlist's agent when they name none (any case);
+  `withAgent(headers, default)`; `forUrl(url)` = the playlist on that host.
+- **Where it's sent**: M3U download + header guides + `M3uImport` (`userAgent` passed into the isolates); Xtream
+  player_api.php (`XtreamApiService._headers`, read per request; `XtreamBulkList`; the Connection check's status call);
+  `XtreamSwitch` (short link + login); the provider's own guide (`EpgService._refreshOne` by host: xmltv.php, url-tvg on
+  its server; free guides and other hosts keep the default). Android streams: `PlaylistDns.streamHeaders` (every
+  controller: first play, reload, backup servers, Multiview tiles), native zaps (`NativeVideoSurface.replaceLive` sends
+  the header's agent as `userAgent`), the unreadable-stream sniff; the vendored `HttpVideoAsset.takeUserAgent` makes a
+  User-Agent header the stream's agent and takes it out of the headers (OkHttp through StreamDns / StreamTunnel sent it
+  twice; DefaultHttpDataSource let the zap's default replace it). mpv / AetherEngine / iPhone PiP: `openDesktopStream`
+  puts the headers on the Media (FFmpeg's `http-header-fields` User-Agent beats mpv's `user-agent`), `StreamOpenCheck`,
+  `PlaylistDnsRelay` sessions. Recordings: live ones keep the channel's own agent (`RecordingEntry.headers`), the
+  schedule sends `userAgent` (RecorderService.kt); downloads get it in their headers (Downloader.kt, DesktopRecorder).
+  Catch-up keeps the playlist id + the channel's own agent (`CatchupSession.channelFor`). Copies from another playlist
+  (Connection check, copy fallback, mpv recovery) carry their own playlist's agent. MX Player gets it in its headers
+  (VLC / Just Player take none from an intent). Speed test's provider part, `StreamProbe` (editor stream test,
+  Multiview), Media Hub's IPTV copies, Dispatcharr's stream warm-up.
+- **Left as they are**: Tuliprox's and Dispatcharr's own APIs (`User-Agent: VesperTV`: the app's own integrations, not
+  the provider's lists or streams), channel logos (image cache), free guides.
+- Send log: `User agent: "<playlist>" = <preset or custom> · <string>` in the device lines (one per playlist with a
+  choice). 5 strings x 8 languages. remote.html row + guide.json. Tests: test/playlist_user_agent_test.dart (20),
+  playlist_manager_screen_test (+1), native VideoAssetTest (+2).
+
+## Favourites drawer + Favourites tab (2026-12-05, Maintainer, `work/favourites`)
+Discord (Thefibertek, Shield): "Press the right button and it open Favorites group" (TiviMate: a box of favourite
+channels over the video, what's on, no guide). Owner: "add a favorites drawer that would open on a live stream so a user
+can quickly navigate their favorites list", "all those arrows / buttons will have the option" (defaults unchanged), and
+"add a toggle to put movies and tv shows favorites to the main tab along that feature" (he chose Movies + TV Shows only;
+favourite channels stay in Live TV and the drawer).
+- **Drawer:** a Favourites tab in the player's side panel (`widgets/player_side_panel.dart`, `_PanelTab.favourites`,
+  after Last channels) + the arrow choice `favourites` (`PlayerArrow.actions`, after Side drawer) that opens the panel on
+  it (`startOnFavourites`). Details and rules: dev-notes/remote-buttons.md "Favourites drawer". Android `PlayerScreen` and
+  Apple TV `DesktopPlayerScreen` (Siri Remote arrows); computers get the tab in the panel (Left / the edge tab), phones
+  too (swipe right), no arrow remap there.
+- **Tab:** Settings > Appearance > Tabs > **Favourites** (`AppPreferences.showFavouritesTab`, per viewer
+  `vesper_show_favourites_tab`, off; AI settings key `favourites_tab`). Tab id `AppPreferences.favouritesTab` =
+  'Favourites tab' (never 'Favorites', a group id; label `tr('Favourites')` via `_tabLabel`). `isTabHidden` hides it
+  while off or with Movies and TV Shows both hidden (nothing to show; the switch row goes too); never the fallback tab.
+  In `TvHomeScreen._tabs` after TV Shows, so the tabs column, the top pill and the phone pill list it before Media Hub;
+  Sports Mode's rail too (`TvHomeScreen(initialTab: favouritesTab)`).
+- **A browse tab** (`_isBrowseTab`, not `_hasWhatsNew`): the Movies / TV Shows machinery as is (parks the live channel,
+  groups rail = `_col1Scope`, hero + rows = `_col2Scope`, `_browseRowKeys` / `_moveBrowseRowFocus`, `_handleBrowseLeft`,
+  top pill Up / Down, Back content -> rail -> tabs, phone pages 1 / 2). Rail (`_buildFavouritesRail`): Movies and TV
+  Shows (a hidden tab's entry goes), jumping to that kind's first row; none of that kind = a "No favourites yet." snack.
+  Rows (`_buildFavouritesBrowse`): `favoriteMovies`, then `hasCatalogDb ? favoriteSeries : favoriteShowChannels` (the TV
+  Shows tab's choice), through `_buildFavoritesBrowseRows` (now with `rowTitle` / `label`: pseudo groups
+  `__favourite_movies__` / `__favourite_shows__`, "Movies · playlist" when 2+ playlists, one A-Z row with Mix playlists).
+  Starred titles only, not favourite groups. OK = `_openMovie` / `_openSeries` with the row as group, so Back from the
+  page lands on that row (`_FavoriteCardExtras.row`); hold OK = `_holdMovie` / `_holdSeries` (Remove from Favourites
+  first). Rebuilds on every PlaylistManager notify like the other browse tabs (not the TV tab's liveViewSignature), so
+  a removed star leaves at once; `ensureFavoriteCatalogLoaded` each build (cached). Known: the hero keeps the removed
+  title until the next move (the Movies tab's Favourites view does the same).
+- 2 strings x 8 languages; remote.html rows "Favourites drawer" (Full screen) and "A Favourites tab for movies and shows"
+  (Movies & Shows) + guide.json. Tests: tv_favourites_tab_test (10), player_side_panel_favourites_test (8),
+  player_arrow_remap_test (+2), remote_buttons_test (+1), profile_tabs_test (+1), vesper_settings_tool_test (+1).
+## Expand catalog: Year (2026-12-05, Maintainer, `work/year-filter`)
+Discord suggestion (owner): "when in a movie category ie crime, add a separate year selection so you can choose which year
+ie 1980 etc and then choose the drop down with rating and a-z order"; owner chose **years and decades**. Movies and TV Shows
+alike (`GroupCatalogScreen` serves both).
+- **Two buttons at the top right:** Sort and Year, glass chips (`GlassFilterChip`, widgets/glass_filter_chip.dart, moved out
+  of Media Hub's Expand collection with `GlassMenuChoice`) opening glass menus (`showGlassMenu` + `GlassMenuDialog` +
+  `TvDialogOption`; the choice in use checked and focused). Sort was a Material `PopupMenuButton`: same six orders, still
+  saved per tab (`vesper_catalog_sort_vod|series`). Beside the title a chip reads "Sort  ·  A to Z" (label capped at 220 px,
+  then "…": Portuguese's "Classificação (da mais alta à mais baixa)" is ~300 px). A phone (< 600 px wide) has no room
+  there: the chips get their own row under the title (AppBar `bottom`, scrollable, Media Hub's layout) and show the choice
+  alone ("A to Z", "1980s", capped at 150 px), like the old Sort button, so both fit on a 360 px screen.
+- **Year menu** (`_pickYear`): All years, then section Decade (every decade with a title), section Year (every year with
+  one), newest first, each with its count (`catalogYearChoices`, utils/catalog_year_filter.dart). No year anywhere: "These
+  titles carry nothing to filter by.". Picking the one in use changes nothing; All years clears; a kept choice the group no
+  longer has gives All years the focus. The choice (`CatalogYearFilter`: a decade or a year) is applied before the Sort
+  (`keepCatalogYear`, then `sortCatalogChannels` / `sortCatalogSeries`) and kept per group (`playlistId|category|title`)
+  for the app run in a static map (`_lastYear`, like Media Hub's `_GridChoice`), not saved. The "{n} titles" count, the
+  first spotlight title (`_spotFirst`) and the empty text ("No titles match these filters.") follow it; the grid jumps
+  back to the top.
+- **A title's year:** the year in the provider's name first (`searchTitleYear` in search_title_groups.dart = Search's
+  `searchTitleParts` year: "(1984)" / "[1984]" anywhere, else " - 1984" / " | 1984" at the end; "Blade Runner 2049" has
+  none), with a cheap path (a bracketed year needs no title cleanup, a name without any 19xx / 20xx number has none);
+  else the TMDB `releaseDate` (only with a TMDB key, once looked up; the TMDB sort's enrichment fills more while it runs,
+  the grid picks them up on its next rebuild). Titles with neither are hidden while a year is chosen. Names are read once
+  per load (`_nameYears`) and lazily: at the first Year menu, or at load when a kept choice needs them (3,000 mixed names
+  ~14 ms on the PC, a few times that on a box). The spotlight's year follows the same rule (was TMDB only).
+- **Remote** (`_onHeaderKey`, `_rowWrap`, explicit per NOTES.md §10): Left / Right walk Back, Sort, Year; Down from any of
+  them = the grid's first title (the grid jumps to the top; a card not built yet takes the focus when the jump builds it:
+  Flutter defers `requestFocus` on a detached node); Up from the grid's top row = Sort (default traversal went to Back from
+  the left columns).
+- 2 strings x 8 languages ('Year', 'All years'; reused 'Sort', 'Decade', '{n}s', 'No titles match these filters.', 'These
+  titles carry nothing to filter by.'); remote.html Expand catalog row + guide.json. Tests: test/catalog_year_filter_test.dart
+  (5), test/group_catalog_year_test.dart (7: menu + Sort + remote, kept choice + empty text, TV Shows, scrolled grid, long
+  Portuguese labels on a TV and a phone, no years). Shared Dart: Android, Apple TV, iPhone and computers get the same
+  screen (Siri Remote = arrows + select). Not box-tested.
+**Highlights page** (2026-12-05, apple session on this branch; owner: "Rather than having to hold on a past game and
+select highlights ... go in highlights. Select a league and see the highlights, filter by times, day or teams or team
+and time/date"): Sports Trak's tools row has **Highlights** after My Teams (`!kAppStoreBinary`), opening
+`SportsHighlightsScreen` (screens/sports_highlights_screen.dart). League chips = the viewer's Sports Trak leagues with
+highlights (`GameHighlights.leagueOffered`, split out of `offered`; none = every such league), the filtered league first.
+Day (`HighlightDays`): Last 3 days (default) / Last 7 days / Today / Yesterday / one day back to 13 days; with a team also
+Last 30 days and This season (`teamOnly`: a whole league is read one scoreboard per day, so at most 7 days). Team: All
+teams, then My Teams, then A to Z (the league's table, else the teams in the list); team leagues only. Games:
+`findHighlightGames`: a team = its season schedule (`teamSchedule`, one request, any length), a league = each day's
+`gamesForDay`; finished + `offered` + inside the days, newest first; null (= "Some scores could not be loaded") when the
+schedule / every scoreboard failed. Rows: when + status, both teams, score (Hide scores: "at" / "vs", no status), and
+once the remote rests 350 ms on a game the number of videos (`GameHighlights.forGame`, one game at a time: an MLB game
+is two requests). OK = `showGameHighlights` (the game's list, plays as before), hold OK = Sports Trak's game menu
+(`onMenu: _openGame`). D-pad: zones league chips / Day + Team / games, Up / Down dispatched (NOTES.md §10), Left / Right
+held on a game; the remote goes to the newest game once the list loads unless it already moved. Phones: two-line rows,
+chips scroll sideways. 12 strings x 8 languages; remote.html "Highlights by league, day and team" + guide.json.
+test/sports_highlights_screen_test.dart (10). Not tried on a box.
+
+## The TV launcher's search finds VesperTV's titles (2026-12-07, Maintainer, `work/launcher-search`)
+Owner: "android launcher can search through vesper content". Settings > Appearance > Tabs > **Search from the TV home
+screen** (Android TV boxes only, **on by default**, device-only `vesper_launcher_search`, in `_syncSkipExact` like the
+launcher rows). Which launchers can ask an app at all (researched 2026-12-07):
+- **Android TV home (classic launcher) + the Google app for Android TV (Katniss): yes.** System search queries every
+  installed app whose searchable has `includeInGlobalSearch` (developer.android.com/training/tv/discovery/searchable);
+  sideloaded apps work (SmartTube, Kodi-style apps reported); the viewer can untick apps under Settings > Google
+  Assistant > Searchable apps. No allowlist found. Results come as a row per app.
+- **Google TV (Chromecast, onn, Google TV Streamer): no.** Search is Google's cloud catalog (Media Actions feed, partners
+  only; Jellyfin lost its results moving to Google TV). Engage SDK = Continue Watching / recommendations, allowlisted.
+- **Projectivy: no search of its own** (spocky, miproja1 #82 / #34): its search opens the box's system search, so on a
+  classic Android TV box Katniss still asks us (not tested).
+- **Fire TV: no** (Amazon's catalog, Universal Search and Browse, partner programme).
+- **Phones: not built.** Pixel Launcher's search shows app shortcuts (ShortcutManager, 15 at most: not a catalog);
+  AppSearch documents from a third-party app aren't shown by any launcher found; Samsung Finder may read a searchable
+  provider (unclear, untested). Possible later: favourite channels as app shortcuts.
+
+**How (Android):** `res/xml/searchable.xml` on MainActivity (SEARCH filter + `android.app.searchable`), authority from
+`build.gradle.kts` `resValue` (`<applicationId>.search`, so the alpha has its own; `buildFeatures.resValues`).
+`LauncherSearchProvider.kt` answers `search_suggest_query` from disk, never by starting the UI (the launcher asks with
+the app in the background or not running): Dart's index in `files/launcher_search/` (`LauncherSearch`,
+lib/services/launcher_search.dart) + the catalog database for movies / shows (its own connection, read-write + WAL like
+`CatalogDatabase` (a read-only or non-WAL connection would change / fail on the journal mode), SELECT only, no collators).
+Files: `scope.json` (version 1, on, live / movies / shows / hub, catalog path, shown playlists, per playlist the hidden
+groups, groups with a PIN lock (opened or not: the launcher is used after VesperTV is left), a kids profile's allowlist
+(adult names out), `adultGroupWords`, the result labels in the app's language), `live.tsv` (the viewer's
+`visibleChannels('tv')` minus locked / adult groups and adult names, one per folded name, 60k max), `hub.tsv` +
+`hub_items.json` (Media Hub titles of the movie / show rows loaded in this run, never a source under Other or a custom
+type, 1500 max; none on a kids profile; a run that never opened Media Hub keeps the earlier run's titles whose source is
+still on and not under Other, `keptHubTitles`). Lines: `" " + fold \t id \t title \t image \t year`; folding = TitleSearch's
+(`SearchFold` in LauncherSearchIndex.kt mirrors it, same test cases). Written ~45 s after start and 3 s after each trip to
+the background, live lines only when `liveViewSignature` (+ viewer, Live TV tab) changed, each file through a temp + rename.
+Movies / shows: `search_name LIKE` per word on the shown playlists, prefix first, 300 rows, then the scope, ranked like
+Search, one per title + year, 12 per kind, 30 in all (rank, then live / movie / show / Media Hub). Pictures only plain
+public links (`safeImage`). Year / length are "required" columns: a title without a year gets this year there (never in
+the text), length 0. Only the system search app (GLOBAL_SEARCH), adb's shell and the app itself get answers; other apps
+on the box get nothing. Logcat tag `VesperSearch`: counts and ms, never the text.
+
+**Opening:** a result's link is `vespertv://launcher/find?t=live|vod|series&id=` or `t=hub&k=`; "search in VesperTV"
+(ACTION_SEARCH) becomes `find?q=`. `LauncherChannels.kt onIntent` keeps it as the pending link (so startup's resume stays
+out of its way), Dart's `LauncherChannels.openPending` -> `LauncherSearch.resolve`: looked up again for the viewer in use
+(`PlaylistManager.launcherMovie` / `launcherShow`: playlist shown, not hidden, no lock, not adult; a live channel among
+`visibleChannels`, not under a lock; Media Hub: its source still on and not Other) -> `openLauncherCard` (channel plays,
+movie / show page, Media Hub page; `q` = Search with the text). Gone = nothing opens (log `Launcher: search result ...`).
+Send log: `LauncherSearch: on, [kids profile, ]live N, movies N, shows N, Media Hub N (P playlists)` (movies / shows =
+the catalog's category counts through the scope, counted again only when the scope or `writeGeneration` changed) or
+`LauncherSearch: off`.
+Apple: nothing built. iPhone / Mac: Core Spotlight (`CSSearchableIndex` items + a `NSUserActivity` continuation) could
+put titles in Spotlight; Apple TV: its search is the TV app's catalog (Apple's video partner programme), Core Spotlight on
+tvOS not confirmed. 2 strings x 8 languages; remote.html row + guide.json.
+Tests: test/launcher_search_test.dart (12), LauncherSearchIndexTest (Kotlin, 11).
+**Emulator (Android TV 16, APK 1229):** index `live 7, movies 8, shows 2, Media Hub 10` with the demo playlists;
+`adb shell content query --uri content://com.nox.nox_iptv.search/search_suggest_query/<text>` answers in 1-16 ms, also
+with the app force-stopped (no activity started); a live result played full screen, a movie / show / Media Hub result
+opened its page (cold and warm), ACTION_SEARCH opened Search with the text, a stale id opened nothing. The emulator image
+has no Google app for Android TV (Katniss), so its launcher's Search sends ASSIST (an app chooser) and no launcher results
+could be seen: **the real launcher row needs a real Android TV box** (Homatics: check Settings > Google Assistant >
+Searchable apps lists VesperTV). Phone emulator: no index (not a TV), provider empty, app fine.
+## Play on TV (2026-12-07, Maintainer, `work/play-on-tv`)
+Owner: "Play on TV option from a phone. Using same wifi or maybe with syncd devices (since now our sync see devices
+name/Id)" -> both: the same Wi-Fi first, the sync relay when the TV isn't on that network. Discord suggestion '"Play
+on Tv" button on Phone'. A phone (Android or iPhone) picks something, Play on TV, a TV by name; VesperTV open on that
+TV plays it.
+
+**Code.** `lib/services/play_on_tv/`: `play_on_tv_protocol.dart` (wire format, sealing, keys: no Flutter),
+`play_on_tv_receiver.dart` (TV: UDP discovery answers, HTTP server, relay long-poll, trust rules),
+`play_on_tv_sender.dart` (phone: discovery, TV list, Wi-Fi then relay), `play_on_tv_resolve.dart` (finds the item in
+the TV's own playlists), `play_on_tv_items.dart` (what the phone sends for a channel / movie / episode / show / Media
+Hub title; `noteHub` remembers Media Hub titles played this run, called from `playArchiveTitle`), `play_on_tv.dart`
+(app singleton: storage, sync, lifecycle). TV side in the app: `lib/screens/play_on_tv/play_on_tv_host.dart`. Phone UI:
+`lib/widgets/play_on_tv_sheet.dart` (`showPlayOnTvSheet`, `playOnTvOption`). Relay: `tools/pair_relay/play_link.py`.
+
+**Who listens.** TV boxes (`DeviceTypeService.television`), Apple TV and computers (`PlayOnTv.canReceive`), while
+VesperTV is in front (`AppLifecycleListener` onHide / onShow in main.dart stops / starts everything). Settings > Backup
+& devices > Play on TV: on by default on TVs, off on computers (a listening app brings up the firewall question
+there); Forget allowed phones. Phones never listen (`canSend`). Idle cost: one relay long-poll (50 s) when the sync is
+on VesperTV's relay; no timers, no busy loop.
+
+**Discovery (Wi-Fi).** No mDNS / Bonjour (a new plugin would need tvOS halves, and iOS needs Apple's multicast
+entitlement for raw multicast / broadcast). A phone sends a small UDP probe (`{"vtv":"play?"}`) to port 47631 by
+broadcast and to every address of its own /24 networks (an iPhone's broadcast fails without the entitlement; the
+unicast sweep only needs the Local Network permission, NSLocalNetworkUsageDescription already in the plists). TVs answer
+only private / loopback addresses, at most 20 answers a second: id, name, kind, HTTP port, and a sync tag (HMAC of the
+TV's id with a key of its sync: a phone of the same sync recognises it, nobody else learns anything). The TV's HTTP
+server takes port 47632 when free (else any), so the address in its sync label stays right. Its sealed
+`SyncDeviceLabel` carries `r` (Play on TV id), `h` / `p` (LAN address and port) while it listens
+(`CloudSyncService.playOnTvLabel`, `refreshPlayOnTvLabel` sends it at once): a synced phone tries that address even
+when the probe got no answer (another subnet), then the relay.
+
+**Messages.** `PlayOnTvItem`: kind (live / movie / episode / show / hub), name, the phone's playlist as a hash of its
+provider account (`syncPlaylistAccount` in sync_merge.dart, the same identity `matchSyncPlaylists` uses: ids differ per
+device) + its id + name, the raw id, group, Xtream show id, show name, season / episode; Media Hub: a hash of the
+source's add-on address (an address can hold a debrid key), a trimmed meta preview, the video id. Never a stream URL:
+the TV plays from its own playlists or says it doesn't have it. `PlayOnTvMessage` adds a random id, the sender's name
+and kind, and the position (a movie / episode goes on at the same point: the TV writes it as its last position before
+playing, both players resume from it). Answers: playing / pin / missing / refused / busy / failed (+ offline /
+unreachable on the phone).
+
+**Trust.** Same sync: AES-256-GCM with keys every device of the sync derives from its secret (HKDF, `vesper-play-v1`,
+never the snapshot's own key). Not on the TV's sync: X25519 (the `cryptography` package, pure Dart): each device has a
+seed kept on the device (`play_on_tv_dev_identity`, never transferred / synced / backed up), the phone seals with the
+shared key; the TV asks once on screen "Allow <phone> to play on this TV?" (Allow focused = OK; Don't allow, Back or a
+minute = no) and remembers the phone's public key (`play_on_tv_dev_allowed`, 20 at most). A no blocks that key 10
+minutes; one question at a time, 5 per 10 minutes at most. Over the Wi-Fi every message is bound to a one-time
+challenge from `GET /vtv-play/hello` (60 s, single use, sealed with the TV's id in the AAD), so a copy can't play
+again; the TV's HTTP server only answers private addresses, 60 requests a minute per address. Through the relay the
+AAD binds the message to the TV's place and the answer to the message id; the TV also drops ids it already took.
+
+**Relay** (`play_link.py`, memory only, routes under `/api/sync/<id>/` so nginx's sync location covers them):
+`GET .../play` (the TV's long-poll, 50 s), `POST .../play/<slot>` (a phone of the sync; waits for the answer: 30 s for
+the TV to take it, then 25 s), `POST .../play/reply`. relay.py checks the sync's token and that the caller's
+X-Sync-Device is a live place on that sync; the target must be a live place (409 no-device) and polling now (409
+offline). 16 KB bodies, 120 messages an hour per sync, the per-IP sync budget, 400 TVs held at once (503 + Retry-After:
+the TV waits 60 s), 200 waiting phones. A poll never writes the sync's meta. Devices on this sync's list gets
+`"play": true` for a place polling now ("Through Sync" on the phone). Only for syncs kept on VesperTV's relay: a sync on
+a Tuliprox / Dispatcharr has Wi-Fi only. Tests: `tools/pair_relay/test_play_link.py` (8) + a Play on TV step in
+`smoke_sync.py`.
+
+**On the TV** (`PlayOnTvHost`): live / movie through `AppVesperHost.playChannel` (the AI `play` tool's path: media_kit
+on Apple TV / computers, the external player when set), an episode with its show's queue like the show page (Next
+episode), a show opens its page, Media Hub through `AppVesperHub.play` (stream picker / Auto-play as on its page).
+Found only among what the active viewer sees (`shownProfiles`, hidden groups / channels: `visibleCatalogMovie`,
+`visibleCatalogShow`). A channel in a group locked with the PIN: the TV answers `pin` at once and shows the PIN pad;
+the right PIN opens its groups for the run (`PlaylistManager.openLocksOf`) and plays. TopNotice "From <phone>: <title>",
+or "<phone> sent <title>: not on this TV".
+
+**On the phone.** Hold menus: TV home's live channel menu, movie / show posters (`showTitleHoldMenu` `playOnTv:`:
+TV home, Search, Expand catalog, Media Hub `holdHubTitleMenu`), Home's row menu (a Continue Watching card goes on where
+it was left), episodes on a show's page (hold now opens a small menu on phones: Play on TV / Mark as watched), movie
+pages (IPTV + Media Hub: a Play on TV button), the player's More (Android `PlayerControls.onPlayOnTv`, iPhone
+`DesktopPlayerScreen` pill): sends with the position and pauses the phone once the TV plays. The sheet lists the
+Wi-Fi's TVs and the sync's TVs / computers merged by id (Same Wi-Fi / Through Sync / Not open now), sends, and shows
+the answer as a snackbar; a phone not on the TV's sync sees "Press OK on <TV> to allow this phone" after 1.5 s.
+
+**Send log** `PlayOnTv:` lines: listening / stopped, no relay path (why, once), TVs found (Wi-Fi / sync / open), the
+path used and the answer, a new phone asked / allowed. No names of content, addresses, keys or ids.
+
+**Apple.** Shared Dart: iPhone sends (its player's More + the menus), Apple TV receives. Native change: only the
+NSLocalNetworkUsageDescription text in ios / tvos / macos Info.plist (no NSBonjourServices: no Bonjour). The tvOS
+receiver binds a UDP socket and an HTTP server (dart:io), like the existing Wi-Fi transfer: check on the tvOS CI build
+and the Game Room Apple TV.
+
+**Tests:** play_on_tv_protocol_test (8: format, sealing, keys, pairing, label, local addresses), play_on_tv_resolve_test
+(6: other playlist ids, name fallback, catalog ids, episodes by number, shows), play_on_tv_lan_test (5: discovery over
+loopback, unsynced phone refused until allowed, synced phone at once, a copied message refused, the relay path both
+ways with a fake relay).
+
+### Multiview: 9 screens (2026-12-07, `work/mv-nine`)
+FK (Discord, "Option for stream info when using multiview" thread) showed another app with 9 screens; the owner doubted
+more than 4 could play, so it is opt-in and says its limits. Layout button: Equal -> 1 + 3 -> Picture-in-picture ->
+**9 screens** -> Equal (`vesper_multiview_nine`, device-level like the others). Shared: `multiviewSlotRects(nine:)` =
+fixed 3x3 of 16:9 places (the list is always `multiviewMaxScreens` = 9 long), `nineGridMove` (arrows by place; Up from
+the top row = header), `showNineScreensNotice` (9 decoders / 9 connections / 720p-1080p / weak boxes, "Don't show this
+again" = `vesper_multiview_nine_tip_hidden`), presets `nine` (up to 9, no gaps; older apps open the first 4 as equal),
+`MultiviewTileError` / `isDecoderShortageError`. Android: all 9 cells allocated, `_cellCount` = 4 outside 9 screens;
+Enlarge off (hold = full screen); leaving 9 screens keeps the first 4 (the one with the sound among them) and closes the
+rest; `_nineCopy` plays a copy already measured at 360-720p (no stream test, which costs a connection; the overload
+path's `_lighterCopy` still tests later). **Out of decoders:** media3 tries every decoder for the format (hardware, then
+software with decoder fallback on); when none starts, `ERROR_CODE_DECODER_INIT_FAILED` (`DecoderInitializationException`);
+the vendored listener retries in place 3 times, then reports it. That screen now shows its message on the tile (channel
+kept: OK > Reload / Change channel / Remove), its player is disposed (decoder + connection freed), the others play on;
+same for any error a screen gives up on (`_watchTileError`), and a screen that fails to open (was a snackbar). Many boxes
+will rather fall back to a software decoder and stutter (frame saver / lighter copy then). Not checked on a real box.
+
+**Computers, Apple TV, iPhone (`DesktopMultiviewScreen`, 2026-12-07, `work/mv-nine-apple`):** `DesktopMultiviewLayout.nine`.
+Places = `desktopNineScreens`: 9 on a computer, **6 on Apple TV / iPhone / iPad** (each screen is its own mpv player:
+32 MiB read-ahead, decoder frames, a texture; tvOS / iOS end an app over its memory limit and VideoToolbox plays about
+four 1080p60 at full speed, past that mpv decodes on the CPU). Not measured: raise it after a device test. Send log says
+which (`desktopNineScreensWhy`). The header still says "9 screens" there. Apple TV (remote): Android's round (Equal ->
+1 + 3 -> PiP -> 9 screens -> Equal; the remote stays on the button), `_nineKey` = `nineGridMove`, Up from the top row =
+header, hold OK = full screen (no Enlarge), Add screen up to the places, the notice when picked, leaving keeps the first
+4 (`_fitFour`, snackbar). Computers / iPhone (mouse): Layout menu > 9 screens = every place of the grid shown
+(`_buildNineGrid`). Presets: a 9-screen preset opens its first 6 on Apple (logged). `_nineCopy` = Android's (measured
+360-720p copy; mpv records sizes); a Stream sources pick stays as picked. Not done on mpv: the per-screen decoder error
+tile (mpv falls back to software decoding instead of failing; `DesktopLiveRecovery` handles stream errors). Tests:
+desktop_multiview_test (+2, + opening case), desktop_multiview_remote_test (+1, round test extended). Not run on a
+device: no Apple TV / iPhone / Mac run, Swift untouched.
+## Playback speed (2026-12-07, Maintainer, `work/playback-speed`)
+Jfrsn (Discord): "Don't want to sit through a 3 hour nfl game". 0.75 / 1 / 1.25 / 1.5 / 2 / 3x for what isn't live
+(`Channel.isLive` false: movies, episodes, recordings, downloads, network folder, server DVR, catch-up, trailers and
+highlights). Options-row tile `speed` (also the phone pill's More and remote arrow `opt:speed`), `showSpeedPicker`
+(widgets/speed_picker.dart), a GoldTag beside the badges while not 1x. Sound keeps its pitch (media3 Sonic).
+- **Rules** (services/playback_speed.dart, `PlaybackSpeed`, shared with the other players): one speed in memory, tied to
+  what it was picked for. `playing(channel, queue:)` on every start: same show (xt_ep_ / arc_ep_ series key, or both in
+  the Up Next queue) or same catch-up channel keeps it, anything else is 1x. `closed()` (player closed) keeps a show's,
+  drops the rest. `reset()` on a profile switch. Live (the Live pause copy too) is always 1x; Multiview never asks.
+- **Android:** `PlaybackService.setSpeed` / `speed`; a new player gets the speed before `play()`. While not 1x, every 5 s:
+  a player that reports 1x (Surround passthrough: encoded sound can't change speed) goes back to 1x with a top notice;
+  dropped frames are logged once a minute (`Speed:`).
+- **Computers / iPhone / Apple TV** (`work/playback-speed-apple`): `DesktopPlayerScreen` = tile `speed` on Apple TV's
+  options row (+ `opt:speed`), the iPhone pill's More, a computer bar button, the tag beside the badges; the catch-up
+  programme playing is what the speed belongs to (`_speedChannel`). `desktop_stream_setup.dart`: only the full-screen
+  player follows `PlaybackSpeed` (`followPlaybackSpeed` on each of its players; the guide's preview, Multiview and
+  trailers stay 1x; a hand-off to the preview = `stopFollowingPlaybackSpeed`, back to 1x). Every `openDesktopStream`
+  asks `playing()` for the title (before a Connection check copy) and sets `Player.setRate` (mpv `speed`, pitch kept by
+  mpv's scaletempo; AetherEngine's rate, its bridge's `rate` call): mpv before the file opens (it keeps `speed` between
+  files, so a live channel after a 2x film was fast), live = 1x always; after `MpvLiveCushion.opened` a picked speed is
+  written again (the cushion's `start` puts 1x back when Gradual had slowed the previous live channel; it only touches
+  live after that). AetherEngine: the rate after the load, a picked one always sent (whether the engine keeps it across
+  loads isn't known), and never to a paused engine (AVPlayer's `rate` starts a player; unknown for the engine): a
+  `play: false` open or a pick while paused is held and sent at its first play (`sendRateWhenPlaying`, a newer rate
+  takes over a held one); an open that plays (`play: true`) sends it at once (`startsPlaying`: waiting for `playing`
+  let a live channel after a 2x film run fast for an instant). No passthrough notice there (Android only). test/desktop_playback_speed_test.dart (10, 6 with a fake engine whose rate change starts it). Not run
+  on a device: mpv's 3x on an Apple TV, AetherEngine's rate (Swift: `engine.setRate`, only compiled on CI).
+- test/playback_speed_test.dart.
+**V-Musik (2026-12-07, `work/vmusik-play-on-tv`; Android phone -> Android TV / computer).** Owner: "Adding this to
+vMusik would be nice too, lots easier for people to search on their phone". Kind `music` (`PlayOnTvMusic`: type song /
+queue / list / album / playlist / mix, title, browse id + params, `MusicTrack.toJson` songs, index; never a sound's
+address, covers' addresses do travel). Phone: a song's hold menu, album / playlist / artist pages (their buttons and the
+artist photo's row), Liked / History / own playlists (the songs travel), Now playing's More (`sendMusicQueueToTv`: queue
++ position asked at send time, phone pauses once the TV plays). `PlayOnTvMusic.fit`: 12 KB of songs at most (the relay
+takes 16 KB; no relay change), the playing song and the next ones whole, the rest as id / title / artist (~140 songs),
+the radio carries on after. TV (`play_on_tv_music.dart`, `PlayOnTvHost._music`): resolved first through its own
+V-Musik, then `openSection('music')` and `MusicPlayer` (playSong = song + radio, playList with `position:`, playRadio);
+an album / playlist the TV can't open (the phone account's private one) plays the songs sent. Kids profile: a song or
+each queue song (20 checked) must come back in the TV's own Songs search (Restricted Mode), never a video; albums /
+playlists only through the TV's own page (`MusicKids`), never the songs sent.
+
+**Features.** A TV lists what it takes (`f: ["music"]` in the beacon, `hello` and its sync label): music = V-Musik
+supported and its tab shown. No list = the first Play on TV build: the sheet says Can't play music, a tap says Update
+VesperTV on this TV; an empty list (Apple TV, hidden tab) = Can't play music. The sender checks again against `hello`
+and never posts music to a TV without the feature; an older TV that got it anyway refuses it (unknown kind). A new
+kind later: add a feature the same way. Tests: play_on_tv_music_test (8).
+
+**Apple (`work/vmusik-play-on-tv-apple`, The Senate):** `playOnTvMusicHere({hidden})` (play_on_tv.dart) =
+`MusicCatalog.available && !hidden`: its own V-Musik, or an iPhone / Apple TV while a V-Musik server is added in Media
+Hub. iPhone sender: `musicCanPlayOnTv` uses it (the items, sheet and menus are shared). Apple TV receiver:
+`PlayOnTv._features` lists music and `PlayOnTvHost._music` takes it under the same rule, resolved through
+`MusicCatalog.current` = the server's catalog. App Store word check (tools/appstore/check_apple_path.sh): clean.
+test/play_on_tv_music_apple_test.dart (2). Not run on an iPhone / Apple TV.
+
+**Not ready (2026-12-07, cillfog).** A request on Who's watching? had no app navigator, so `askAllow` answered no and
+the phone was blocked 10 min (until a restart, to the viewer). Now: `PlayOnTv.ready` (main.dart: past the splash, a
+profile chosen, the navigator there) false = result `notready` (older phones read it as failed), nothing asked,
+remembered or counted; the selector shows "{phone} wants to play something. Pick a profile first." (it has its own
+`TopNoticeOverlay`). The question (`play_on_tv_allow.dart`) answers true / false / null: only Don't allow blocks. Back,
+a minute, the app leaving the screen or the page disposed = null (a disposed dialog never completes `showDialog`'s own
+future, so its State completes it); the receiver also gives up after 75 s. test/play_on_tv_not_ready_test.dart (11).
+### Programme pictures from TMDB (2026-12-07, `work/tmdb-programme-art`)
+.r.o.m.a.n. (Discord, "Benefits all platforms", mockups). With the viewer's own TMDB key only (no embedded key; no key =
+the old look, nothing asked). Settings > Appearance > Live TV > **Programme pictures from TMDB** (per viewer
+`vesper_programme_art`, on by default, hidden without a key; copied with the Home / guide profile keys). Shown in the
+preview box when nothing plays (`_idlePreview`: the Timeline's highlighted programme, else the one on now; backdrop +
+TMDB's title logo, else the title) and on Dispatcharr server recording cards (`_RecordingCard.artTitle`: backdrop behind
+the words, channel logo small in a corner). `services/programme_art.dart` (`ProgrammeArt`): `lookupTitle` drops "New" /
+"Live" tags and skips generic listings (News, Paid Programming, No program data, Movie, sign-off, idle event names) and
+games (`isGame`: vs / v / @); `_match` = TMDB search/tv then search/movie, exact folded title (`TitleSearch.fold`, name or
+original name), then the same without the episode part (`withoutEpisode`: "Deadliest Catch: Runaway Train"); a "(1995)"
+in the title must agree within a year; two exact matches = the more popular. One search per title, 3 at a time, 429 =
+everyone waits Retry-After; the logo (`/images`, en then no language) only where a logo shows. Cache by folded title,
+misses too: memory + `vesper_programme_art_cache` (device-only, `_transferSkipPrefixes`), 30 days, 3000 max; a failed
+request is retried after 10 min. `widgets/programme_art_view.dart`: `ProgrammeArtBuilder` (own `select` on the switch:
+nothing on the TV tab's signature) + `ProgrammeArtPreview`. Box-sized shades only (no full-screen gradient). Images
+through `hdImageUrl` at the box's width, decoded at it.
+**Guide `<icon>` not used:** XMLTV programmes can carry an `<icon src>`, but `xmltv_parser.dart` reads icons only for
+`<channel>` and `EpgProgram` / `EpgDatabase` have no column for one. Storing it = parser + model + a schema bump + every
+read path (and the light-update row hash), so it was left for later; when added, it should win over TMDB.
+Apple: the preview's art only shows in `_idlePreview`, i.e. with no mini-player controller, so no `PlaneVideo` /
+native-plane hole is mounted under it; it is plain Flutter on every platform. Not checked on a device.
+
+## Home Continue Watching: one row or two (2026-12-08, Maintainer, `work/home-continue-merge`)
+Owner (via Julius): one row is the default again (the look before 2026-12-06); two rows are a choice. Settings >
+Appearance > Home > **Continue Watching**: One row / Playlists and Media Hub apart (`AppPreferences.homeContinueApart`,
+per viewer `vesper_home_continue_apart`, off; AI settings key `home_continue_rows` = `one` / `apart`).
+- `HomeScreen._continueRows()` builds both kinds for every caller (load, episode alerts, Media Hub details, a setting
+  change: `didChangeDependencies` watches it). One row = `_continueRow(kind, playlists:, hub:)` with both lists sorted by
+  `at` (play order, NEW notices first), no `hub_continue` row.
+- `HomeRows` order / hidden state stay as they are in both modes. One row: the playlists' cards when Continue Watching is
+  shown, the Media Hub's when Continue Watching · Media Hub is shown (a row hidden while they were apart keeps its
+  titles out), placed where Continue Watching is, else where the Media Hub row is. Hold OK > Hide this row in one-row
+  mode hides both kinds. Edit Home rows still lists both.
+- **A finished episode keeps its show** (Critical, Discord): `_continueRow` dropped any >= 95 % title; TV Shows' own row
+  keeps them. Now a finished movie drops, a finished episode keeps its show unless `PlaybackService.episodeAfter` (the
+  show page's queue from this run, no fetch) says it was the last; then the card says "Next: S1 E4" (code read from the
+  queued episode's `S1E4 — ...` name) and OK opens the show page (no resume of the finished one). Unknown (another run,
+  no queue) = the show stays under its name, like TV Shows. Media Hub (`ArchiveService.continueWatching`) already moved
+  to the next unfinished episode after the last finished one and drops a show only when every known episode is done:
+  no change there. test/home_continue_split_test.dart (+1; fails with the old skip).
+
+## Trakt / Simkl: paused movies in Continue Watching (2026-12-08, Maintainer, `work/trakt-paused-movies`)
+cillfog + Critical (Discord): a movie paused on the phone never reached the TV; Trakt's Continue watching had no movies
+paused in VesperTV. Three parts:
+- **Nothing saved was Trakt's minimum progress, not a bug**: cillfog's ~30 s tests stayed under it; 2+ minutes showed in
+  Trakt's Continue Watching and the Media Hub row (`/scrobble/pause` works). Send log `TrackerScrobble: <tracker> <action>
+  <ids> N % -> HTTP x`, `TrackerScrobble: stop skipped (no duration)`, `TraktPaused: movies N (M without IMDb), episodes K`.
+- **A provider movie without a TMDB id** (`WatchTracker.startedChannel` -> `_lookedUpMovieTmdb`): with a tracker connected
+  and the viewer's TMDB key, the single exact title / year match (`ArchiveDiscoveryService.tmdbIdFor`, as provider shows'
+  pages), once per movie per run; never stamped on the movie.
+- **Paused elsewhere -> Continue Watching here**: `TrackerSync.syncCatalog` (20 s after launch, on connecting an account)
+  keeps the catalog movies the trackers hold as paused (provider TMDB id match, 0-95 %, the viewer can see them:
+  `PlaylistManager.visibleVodByIds`), newest 20 (`pausedMoviesFor(viewer)`, `pausedMoviesChanged`). Home's playlists row
+  (`_continueRow`, both Continue Watching modes) and the Movies tab's row (`TrackerSync.withPausedMovies`) put each before the
+  first play here older than its pause: play times are kept from this build on (`vesper_played_at`, per viewer, device-only,
+  300 newest; a play from before counts as newer). A play here wins; Remove from history hides one until a newer pause
+  (`vesper_trakt_paused_hidden`, device-only). Computed once per pass, never in build. Not: episodes; a movie the provider
+  sent no TMDB id for (the TV doesn't look catalog movies up). A profile switch runs that profile's pass
+  (`TrackerSync.viewerChanged`, 3 s later, the 5-minute history cache reused).
+Tests: trakt_movie_lookup_test (3), trakt_paused_continue_test (4).
+
+## Search: typing, ranking, Sort and Year (2026-12-08, Maintainer, `work/search-typing`)
+Owner's work Fire Stick (1239, LOG-EV8DPH), cillfog (Discord suggestion "Add sorting / filtering to search", LOG-MCDWXJ) and
+the owner ("newer" or by years).
+- **Typing**: a keystroke only updates the field (`_query`); the results follow 350 ms after typing pauses (`_shown`,
+  `_applyQuery`). Before, each key rebuilt the page (every live channel ranked, every row built: 425-517 ms on the stick,
+  Fire OS's keyboard waiting on it) and asked the catalog 250 ms later (8 searches in 13 s, queueing). The catalog and the
+  guide are asked one at a time per kind (`_askOneAtATime`): words typed meanwhile wait, the newest only is asked.
+- **Ranking** (`CatalogDatabase._searchRows`): the candidates (row id + name key, off the search index alone, 5000 max) are
+  ranked before the cut: the title itself (`searchTier` 0: provider tags 4K / UHD / FHD / HDR / SUB / VOST / MULTI / IMAX /
+  3D / LATINO in front and a year at the end ignored), then starts with the words, then the words inside, the shorter name
+  first; only the best 2 x limit rows are read, and among them a whole word beats one inside another (`TitleSearch.rank`).
+  "War": "WAR", "4K: War (1983)", "War Games" first; "Swat": "S.W.A.T." first, "...takes watch" last. Two-letter language
+  tags aren't stripped (the key has no spaces: "en" would cut "Entourage"). PC, 184k movies: 13-26 ms (was 8-12 unranked).
+- **Sort / Year chips** on Movies, TV Shows and the Media Hub's two rows, after the Row / Grid switch (Wrap: they go under
+  the name on a phone). Sort (`SearchSort`, services/search_sort.dart): Best match / Newest first / Oldest first (the year in
+  the name, else the release date, then the added date; unknown last) / A to Z / Z to A, per viewer (`vesper_search_sorts`).
+  Year: Expand catalog's menu (`catalog_year_filter.dart`: All years, decades, years with counts), kept for the app run; a
+  kept year that keeps nothing of new results is left aside for them. Both apply to the matched set after the cut. Remote:
+  Right from the switch = Sort, Right = Year, Left back; Down from either = the results. 3 strings x 8 ("A to Z" / "Z to A"
+  reused). Not done: a playlist filter (cillfog's "not from my provider" titles came from sources merged into his
+  Dispatcharr, one playlist) and an exact / contains / fuzzy switch (the ranking covers it).
+- Also on this branch: one-time search index builds wait for the remote to rest 30 s (`UserActivity`); Android shows no
+  programmes (at once) until the guide's title list exists, instead of the 6-7 s sieve.
+Tests: search_lists_test (+4), catalog_search_test (+2), search_sort_test (4), programme_search_test (+2).
+
+## Focus style Quiet + Graphite (2026-12-08, `work/quiet-focus`)
+Owner-approved ("less flashy"; some users want less glow). Settings > Appearance > Look > **Focus style**: Standard
+(as before) / Quiet. Per viewer (`vesper_focus_style` via `_vk`, reloaded by `reloadPaletteForViewer`), AI settings key
+`focus_style`. One shared Dart look for every platform.
+- **One switch point:** `FocusLook` (lib/utils/focus_look.dart), a ThemeExtension put on every theme by
+  `RefinedFinish.apply(base, refined, quiet:)` (root theme in main.dart, the TV home's theme, `tvThemeFor`, which caches
+  per palette + finish + focus style). Quiet forces `RefinedFinish` off (no gloss / bevel / reflection) and gives the
+  filled / outlined / text / icon buttons a quiet focus style. Widgets read `FocusLook.of(context)` and the helpers:
+  `zoom` (cards at most 1.03), `duration` (focus animations at most 120 ms), `curve` (ease-out, no overshoot),
+  `focusedText` (white instead of the accent), `card` (2 px off-white outline at 60 % + one static dark shadow),
+  `row` (white tint ~13 % + outline), `selectedBar` (a painted 3 px accent bar at the start side: a rounded box
+  can't take a one-sided border).
+- **Widgets routed through it:** TvMenuTile (tint via ListTile's focusColor: a coloured box above a ListTile asserts),
+  ModeButton, TvDialogOption, glass / roll-down menu rows (`GlassMenuSurface.rowDecoration`), MinimalGlassFocus,
+  PosterCard, the TV home's `_SelectableRow` (tabs, live list) + `_GroupRow` (groups, live styles keep their rest frame),
+  Timeline programme blocks, the player's options-row tiles, bar buttons and ring buttons.
+- **Not yet routed (Standard look still in Quiet):** screen-specific focus visuals in series / movie title pages,
+  Sports Trak cards, Search list tiles, Media Hub spotlight / rail, Home, Recordings, profile cards, Multiview.
+- **Still in Quiet (`work/quiet-pills`):** the decorations that loop never start their controller and keep their rest
+  frame: Sports RedZone's breathing, Multiview's SWAP blink (Android + computers / Apple, stays lit), the cast bubbles'
+  drift on title pages. The WATCHING / LIVE tags and the Sports hero / team glow have no looping animation in the code
+  (nothing to stop). The Vesper orb's pulse is left: it only runs while Vesper thinks (status, not decoration).
+- **Cost:** none added: a static shadow, no BackdropFilter, no repeating controllers; quiet decorations are consts.
+- **Graphite** palette (`graphite`): hand-built scheme like Dark / Gold (`CyberpunkPalette.surface` = charcoal
+  `#1D2024`, surface containers / outlines in soft greys), accent dusty blue `#9BB0CC` (contrast 7+ on its surface),
+  secondary `#66778F`. In the registry, Settings' Theme color, the AI `theme` choices, 8 languages.
+- Contrast checked in tests (focus_style_test): outline vs page 6.7:1 on Dark / Gold, 6.1:1 on Graphite; white text
+  on the tint > 10:1. Not checked on a TV from 3 m yet.
+
+## TV and On Demand tabs (2026-12-08, `work/watch-tabs`)
+Owner-approved; replaces the old tab list in both Main tabs styles (no setting). Main tabs: Home · Search · Multiview ·
+Sports Trak · **TV** · **On Demand** · Media Hub · V-Musik · **More**. (A first version had one Watch tab holding TV too;
+owner: "users prefer having TV separated to keep it easier and more natural. So TV its own button and On Demand for
+movies and series".)
+- **TV** is its own main slot / row (`_tabFocusNode('TV')`), no sub-pill, no hold menu.
+- **On Demand** = the choices still shown (`AppPreferences.onDemandTabs`: Movies, TV Shows shown as **"Series"**, the
+  opt-in Favourites tab). Ids never change; "Series" is only the On Demand label (`_onDemandLabel`, its own key
+  `Series{tab}` with an empty placeholder: `tr('Series')` is one title's kind, singular in most languages). The rest
+  of the app keeps "TV Shows". The pill label may take two lines in the slot's width (`TvPillItem.twoLines`).
+- OK on On Demand = `onDemandOpens` (the per-viewer default `vesper_on_demand_default` = movies / series /
+  favourites, else the first choice left); hold OK (HoldToActivate, long press on touch) = "Open by default" (glass
+  menu). AI settings key `on_demand_default`. One choice left = On Demand is that tab (it takes the tab's focus node,
+  no sub-pill / children, a hold is a press); none = no On Demand.
+- **Top pill:** `TvTopPill.subItems` + `subAnchorId: 'ondemand'` = a smaller pill hung under On Demand, centred on it
+  (`CompositedTransformFollower`, no extra layout pass; its room follows the text size, `subHeightFor`), in the same
+  focus scope (`_col0Scope`, depth 0), shown while an On Demand choice is the tab on screen. Down from On Demand = the
+  sub-pill's current choice; from any other slot (TV included) straight to the page. Down from the sub-pill = the
+  page (`_leavePillDown`); Up from the page = the sub-pill (`_focusPill` / `_subPillNode`) on Movies / Series, the
+  TV slot on TV; Up from the sub-pill = On Demand, Up on the main pill = nothing; Left / Right stop at each pill's
+  ends. Back: page -> groups -> sub-pill (`_moveColumnFocus` target 0) -> On Demand (`_onSubPill`) -> exit as before;
+  on TV: page -> groups -> TV slot. The choices use the tab nodes (`_tabFocusNode`), so every "focus the tab" path
+  (recovery, `_restoreTvTab`, launch) lands on the current choice. Apple TV: Menu on the sub-pill goes back to On
+  Demand (`_reportAppleTvRoot` leaves it out, `_appleTvFocusMoved`). The sub-pill's ~48 px makes On Demand pages sit
+  lower than TV (different tabs); Movies <-> Series never shift.
+- **Left column:** TV, then On Demand + its choices indented (always shown: calm), then Media Hub, V-Musik, a divider
+  and a **More** row opening the pill's More menu (`_openPillMore`). Up / Down move through the rows, Right enters the
+  page, Left / Back come back to the same row.
+- **More** (`_pillMoreItems`): Recordings / Downloads (Apple TV: the server's, once a DVR / network folder is there),
+  Settings, Update Content, Vesper AI, Sort groups (TV tab), Minimize / Windowed (computers), Exit.
+- Not changed: portrait phones' bottom bar and ☰ menu, Home as a page (its pill gets the TV and On Demand slots, never
+  the sub-pill), Sports Mode's rail (its own destination list), Startup › Open on.
+- Tests: on_demand_tabs_test (23: both layouts, every arrow / Back path incl. TV's, OK / hold, one-choice, no On
+  Demand, TV hidden, profile remount, pill_auto, Search / More closed again, Open on = Movies, per-viewer default),
+  top_pill_text_scale_test + updated top pill / What's New / Favourites tab / Home pill / server Recordings /
+  navigation tests.
+
+## Main tabs round 2: On Demand opens and closes, Move, Move to More (2026-12-08, `work/tabs-round2`)
+Owner's feedback on 1243. (1) "there's no way to close that sub menu": On Demand's choices show only while the remote
+is in them. Top pill: OK on On Demand opens its default (a section already on screen stays) and moves the remote INTO
+the sub-pill (`TvTopPillController.openSub`, after the rebuild that gives the pill its sub-pill); Down on On Demand
+opens it too; it closes as soon as the remote leaves it (Up = On Demand, Down = the page, a move along the main pill;
+`_subOpen` / `_subEntered`). It is an `OverlayPortal` + `CompositedTransformFollower` over the page's top edge: no
+reserved room, the page never moves (the 48 px On Demand vs TV difference is gone). Up from the page = the tab's slot
+(`_landingNode`: On Demand's own, closed). Left column (owner's photo: "it isn't collapsible"): the choice rows are
+folded by default; OK on On Demand unfolds them with the remote on the current one (`_unfoldOnDemandRows`,
+`_onDemandRowsOpen` ValueNotifier so only that part rebuilds); they fold as soon as the remote leaves them (Up to On
+Demand, Down past the last, Right into the page, another tab: `_watchOnDemandRows`, a FocusManager listener); Back on
+one = On Demand. On Demand's row shows the open section under its name. The column has one row per tab plus More
+(no spacer rows; one thin line before More). Every "focus the tab" path goes through `_landingNode` (folded / closed
+choices and tabs in More are never asked for focus while not built); `_focusWhenBuilt` retries a few frames and the
+focus recovery honours it (`_focusAsked`).
+(2) "Hold - move - left right": hold OK on a main tab = a glass menu: **Move**, **Move to More**, On Demand's **Open
+by default…**, **Reset tab order** (when not default). Move mode (`_movingTab` / `_movingOrder`): ‹ › on the slot
+(▲ ▼ on the row; taps move it too), Left / Right (pill) or Up / Down (column) swap it with its shown neighbour (hidden
+tabs keep their place), OK / Back end it and save. More stays last. **Move to More**: the tab becomes an entry in
+More's menu right after Settings (Settings stays first); the remote lands on the tab beside it; hidden on the last two
+tabs. In More, hold OK on such an entry (`RollDownMenuItem.holdValue`) = **Move to tabs** (back before More, the
+remote on it). Recordings / Downloads starts in More. Settings, Update Content, Vesper AI, Sort groups, the window
+rows and Exit never move. Saved per viewer: `vesper_tab_order` = `{"tabs": [...], "more": [...]}`
+(`AppPreferences.tabOrder` / `moreTabs`, `parseTabLayout`: unknown ids out, missing ones appended to their default
+list); AI settings key `tab_order` (a `parse`d setting). Home's own pill follows the order (no hold menu there); the
+portrait phone bar and Sports Mode's rail are unchanged. Startup › Open on still works for a tab in More (the remote
+lands on More).
+Tests: on_demand_tabs_test (31), top_pill_text_scale_test (overlay), updated What's New / Favourites tab / browse /
+navigation tests.
+
+## Channel links (vespertv://play)
+
+Discord "Deep Link to Play Live Channel From Remote Page" (fusioxn, 2026-12). `PlayLink`
+(`lib/services/play_link.dart`; `ChannelLink` is already the model of linked channels).
+
+- `vespertv://play?stream_id=123` (`Channel.streamId`, or `xt_live_123`), or `?channel=<name>`; `&playlist=<name>`
+  (case-insensitive) narrows either. A name: as written first, then `TitleSearch.fold` equality (never a part of a
+  name). Without `playlist`, the TV tab's playlist order, first hit. `stream_id` wins over `channel`.
+- Looked up for the viewer in use among `visibleChannels(category: 'tv')` minus anything under a PIN lock (opened or
+  not). Not found = TopNotice "Channel not found for this link". The alpha build's scheme is `vespertv-alpha`.
+- Android: its own intent filter (host `play`, VIEW + BROWSABLE), taken by `LauncherChannels.kt` into the same
+  pending link as the launcher cards; Dart `LauncherChannels.openPending` handles it on phones too (the rest of the
+  launcher links stay TV only), waits for the viewer pick and for a due profile relock, then
+  `openLauncherCard` (external player setting included). A pending link skips the startup resume.
+- UI: hold OK on a live channel > **Channel link** (`widgets/channel_link_dialog.dart`): text + QR, Copy link off the
+  TV. Android and computers.
+- **Apple TV / iPhone: no link handling and no menu entry.** Computers register no `vespertv://` scheme.
+- Not run on a device. Tests: play_link_test.

@@ -1,0 +1,21 @@
+VesperTV's vesper_aether plugin (Classes/, engine/Sources/, lib/)
+Copyright (C) 2026 VesperTV contributors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 (GPL-3.0-only), with the App Store exception described
+in the app's own LICENSE files. The full text of the GPL is in the LICENSE file
+at the root of the VesperTV repository.
+
+The engine framework built from engine/ (VesperAetherEngine.framework) also
+contains:
+
+- AetherEngine (github.com/superuser404notfound/AetherEngine), licensed under
+  the GNU Lesser General Public License 3.0 with an App Store exception: you
+  can ship it in App Store apps, and changes to the engine itself stay LGPL.
+  VesperTV uses it unmodified, from its public source at the version pinned in
+  engine/Package.swift. Its own LICENSE and docs/licensing.md list what it
+  ships.
+- FFmpeg (AetherEngine's FFmpegBuild, LGPL 2.1, dynamically linked frameworks
+  named AetherLib*), libdovi (MIT) and the other dependencies AetherEngine
+  declares, each under its own licence.

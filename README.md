@@ -1,0 +1,153 @@
+# Afterglow TV
+
+Afterglow TV is a fork of [VesperTV](https://github.com/NoXqc/VesperTV) by NoXqc and contributors (GPL-3.0). It is not VesperTV, it is not an official VesperTV release, and it is not endorsed by that project. The player itself — live TV, the guide, movies and shows, the Media Hub, profiles, and the remote — comes from upstream. This document is the record of what this fork keeps, and of every change made on top of it.
+
+Upstream copyright notices stay in the tree. The VesperTV name and logo are trademarks and are not covered by the GPL. See [FORK.md](FORK.md), [TRADEMARKS.md](TRADEMARKS.md), [LICENSE](LICENSE), and [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
+
+Package name in `pubspec.yaml` is still `nox_iptv` (version 1.0.76+1246). Saved preference keys still use the upstream `vesper` and `nox` names on purpose. Renaming them would orphan settings on an existing install.
+
+## What the project does
+
+Afterglow TV is a media player for Android TV, Fire TV, phones, and Windows. It ships no channels and no movies. You bring the sources.
+
+From upstream, the app still does all of this:
+
+- **Live TV** from one or more M3U or Xtream Codes playlists, with favourites, hidden groups, catch-up where the provider offers it, recording on Android, and Multiview.
+- **A programme guide** downloaded on the device from XMLTV. That guide is not stored in the catalog database.
+- **Movies and shows** from each playlist, on that playlist's own refresh interval, kept in local SQLite.
+- **Media Hub** rows from Jellyfin, Emby, Plex, Silo, and add-on catalogs, plus Trakt and Simkl.
+- **Profiles**, a theme (palette, finish, focus, size, tabs, layout), stars, and hidden groups, each kept per viewer where upstream already did that.
+- **Sports Trak**, Vesper AI (None, an OpenAI-compatible server, or Gemini), and the rest of the upstream settings.
+
+Clocks show US Eastern Time on a 12-hour dial. The interface is US English only.
+
+## How live TV stays current
+
+Dispatcharr stays on the web. Group names and stream names are edited there. The TV app does not sign in to Dispatcharr.
+
+```text
+Dispatcharr Xtream playlist
+        |
+        |  worker, about every 15 minutes
+        v
+PostgreSQL  (one shared live catalog per account)
+        |
+        |  catalog API, ETag
+        v
+Afterglow TV  (local list; screen updates only when the list changed)
+```
+
+1. A background worker pulls Dispatcharr's Xtream output (`get_live_categories`, `get_live_streams`, plus VOD and series for the catalog). It does not call the Dispatcharr website login. It does not pull the old provider host.
+2. The worker hashes the download. If the hash matches the last successful sync, it does not write PostgreSQL.
+3. When the download did change, it writes one shared catalog for that account (`device_code` `__shared__`), then deletes older per-device copies of that account's channels, categories, and short EPG rows.
+4. The TV never opens PostgreSQL. It calls the catalog API with the key and device token compiled into `lib/services/cloud_catalog_secret.dart`. That file is gitignored. The API password and the Dispatcharr password are not in the app.
+5. The app asks for the live list about 45 seconds after the UI is up, then every 5 minutes. If the server says the list is unchanged (`304` / `If-None-Match`), the screen is left alone.
+6. When the list did change, JSON parsing, channel building, and the fingerprint run off the UI isolate. The new list is shown only if that fingerprint differs from the list already on screen. Favourites are read once for that replace, not once per channel.
+7. Launch does not wait for this download. The last local list is what you see first.
+
+Movies and shows are still loaded from the local catalog on each playlist's own interval. The 5-minute check does not re-download them and does not refresh the full XMLTV guide. The short EPG rows in PostgreSQL are auto-parsed event titles only. The programme guide the app shows is still the XMLTV download on the device.
+
+If the catalog secret is missing, live lists fall back to talking to the playlist server directly, which is the upstream path.
+
+## Changes made in this fork
+
+### 1. Identity
+
+- The app name is Afterglow TV. The Android application id is `app.afterglow.tv`, so it installs beside official VesperTV.
+- The icon and TV banner are this fork's (`assets/icon/`).
+- Preference key names were not renamed.
+
+### 2. Time and language
+
+- Every clock, programme time, and game time shown to you is US Eastern (EST/EDT), 12-hour, with AM/PM.
+- The language picker and the 24-hour clock switch are gone. A stored 24-hour value is ignored.
+- See `lib/utils/eastern_time.dart` and `lib/utils/time_format.dart`.
+
+### 3. No use of upstream's servers
+
+Pairing, transfer, sync, the update check, sports-helper downloads, and the device-defaults feed no longer call VesperTV's hosts. Those addresses are non-resolving placeholders until this fork runs its own. Wi-Fi transfer on the local network is unchanged. Details are in [FORK.md](FORK.md).
+
+### 4. Live catalog from Dispatcharr, through PostgreSQL
+
+- `lib/services/cloud_catalog.dart` reads the live list from the catalog API.
+- `lib/services/playlist_manager.dart` uses that path for `refreshLiveLists` whenever the catalog secret is configured, and does not also download the Xtream live list from the provider.
+- The worker and API (the `olympus-api` / `olympus-worker` services on the catalog host) were changed so the playlist source is Dispatcharr's Xtream output, the catalog is shared per account, and unchanged syncs skip the database write. The API answers `304` when the live body is unchanged.
+- The old one-time enrollment server (OTP provisioning, admin provisioning screens, `tools/provisioning_server`) was removed. Everyday use does not sign the TV into Dispatcharr.
+
+### 5. `_Favorites` becomes Favorites
+
+Dispatcharr will not let a group be named Favorites. A group named `_Favorites` (also `favorites` or `favourites`, with or without one leading underscore and surrounding spaces) is merged into the app's Favorites list and is not shown as its own category.
+
+Stars you set on the device stay separate. They are the channel favourite flag plus the saved favourite ids.
+
+`US Favorites` does not match. A group with that name stays a normal category.
+
+The Live TV label for that merged list is Favorites. Movie and show rows still use the upstream spelling Favourites.
+
+### 6. Set up another device
+
+**Settings > Playlists & sources > Set up another device.**
+
+On the TV that is already configured, **Create a code on this device** asks the catalog API for a 6-digit code. The code is shown as large boxes, three and three, so it can be read from the couch. It lasts 10 minutes and works once.
+
+On the new TV, the same screen has number buttons (and accepts the number keys). **OK** applies the code. There is no text field and no on-screen keyboard for the code.
+
+The code copies:
+
+- Playlist logins, including passwords
+- Every Emby server and every Jellyfin server, including each profile's on/off choice for those sources
+- Stars, favourite series, favourite groups, and favourite live order
+- Hidden groups, hidden channels, shown groups, group locks, and per-playlist hidden groups
+- Viewer profiles and the theme: palette, refined finish, focus, UI size, compact UI, tabs, layout, minimalist, textures, and group colours
+- The Jellyseerr address and API key
+
+It does not copy WireGuard or the music server.
+
+While the copy runs, the screen checks off each step: reading the code, playlists, Emby and Jellyfin, stars, hidden groups, theme, Jellyseerr. When those are saved, you can leave the screen. Theme, stars, hidden groups, both media servers, and Jellyseerr are already in use. Channel lists keep opening in the background and show up as each playlist finishes.
+
+The API routes are `POST /api/setup/share` and `POST /api/setup/claim`. The payload is sealed with the API's existing secret encryption. A wrong or expired code is rejected.
+
+### 7. Jellyseerr
+
+**Settings > Playlists & sources > Jellyseerr.**
+
+You enter your Jellyseerr address and its API key. **Save** checks that the server accepts the key. **Search** stores the address and key if they changed, then searches once. It does not make a second "is the key valid" call first. Searches and requests reuse one HTTP connection. Posters are decoded at the size shown on screen.
+
+**Request** sends the movie, or every season of the show, to that Jellyseerr. Sonarr, Radarr, and SABnzbd stay configured on the Jellyseerr server. Their logins are not stored in Afterglow TV.
+
+The address and key are saved on the device and are included in **Set up another device**.
+
+### 8. Other fork edits
+
+- Vesper AI offers None, an OpenAI-compatible server, or Gemini. The Claude / Anthropic provider was removed. A saved Anthropic choice falls back to None.
+- A credential-handling review of the inherited code is in [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
+
+## Where the new code lives
+
+| Piece | Path |
+| --- | --- |
+| Catalog client | `lib/services/cloud_catalog.dart` |
+| Catalog address and device token (not committed) | `lib/services/cloud_catalog_secret.dart` |
+| `_Favorites` merge | `lib/services/dispatcharr.dart` (`isDispatcharrFavoritesGroup`) |
+| Live refresh schedule | `lib/main.dart` (`_startBackgroundRefresh`) |
+| Device setup copy | `lib/services/device_setup.dart` |
+| Device setup screen | `lib/screens/settings/device_setup_screen.dart` |
+| Jellyseerr client | `lib/services/jellyseerr.dart` |
+| Jellyseerr screen | `lib/screens/settings/jellyseerr_screen.dart` |
+| Settings entries | `lib/screens/settings/settings_catalog.dart` |
+
+The catalog API and worker are not in this repository. They run as the `olympus-api` and `olympus-worker` containers. Code changes there are copied into the API image and rebuilt with `docker compose up -d --build olympus-api` (and the worker image when the worker changed). Rebuilding the API does not need a worker restart.
+
+## Build
+
+```text
+flutter build apk --release
+```
+
+Install that build on every TV that should create or enter a setup code, and on every TV that should show Jellyseerr. An older install does not have those screens.
+
+`dart analyze` is the check used on these edits. `flutter test` needs Windows Developer Mode (symlink support) and was not run here.
+
+## License
+
+GPL-3.0, the same as upstream, with the [App Store exception](APP_STORE_EXCEPTION.md). Contributions come under both. Forks must use their own name and icon and must not use `pair.vespertv.app`.

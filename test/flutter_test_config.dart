@@ -1,0 +1,34 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
+import 'package:nox_iptv/services/recording_service.dart';
+import 'package:nox_iptv/widgets/wide_card_art.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// Runs before every test file (Flutter's per-directory test config).
+///
+/// The suite was written on Windows hosts. Some packages pick their backend
+/// from the *host* OS: flutter_cache_manager keeps its image index in sqflite
+/// on Android/iOS/macOS but in a JSON file elsewhere. On a macOS host the
+/// sqflite factory is not initialized in tests, so any widget showing a
+/// network image threw `databaseFactory not initialized`. Give macOS the FFI
+/// factory so it behaves like the Windows host the tests were tuned on.
+Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  // Downloads run on Windows (DesktopRecorder) and Android, so a Windows
+  // host would show Download buttons the screens' tests never had; the
+  // downloader has its own tests.
+  RecordingService.debugDownloadsSupported = false;
+  // Settings rows show without opening their section (the folds have their
+  // own test: settings_folds_test.dart).
+  debugFoldSettingsSections = false;
+  // A Media Hub card widens once its backdrop has loaded; the test HTTP
+  // client loads nothing, so every picture counts as loaded at once
+  // (archive_wide_card_test.dart has the waiting cases).
+  WideCardArt.debugLoad = (_) async => true;
+  if (Platform.isMacOS) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
+  await testMain();
+}

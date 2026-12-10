@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_keys_label">VesperTV remote buttons</string>
+    <string name="remote_keys_description">Lets VesperTV use remote buttons your box keeps for itself, such as the TV / Guide button. Those buttons only change while VesperTV is on screen. With Open by itself turned on in VesperTV, it also opens VesperTV when the box starts or wakes up (to know what came up, it then sees which app is in front, and keeps it to itself).</string>
+</resources>

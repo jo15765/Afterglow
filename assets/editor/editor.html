@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>VesperTV Playlist Editor</title>
+<style>
+:root{--bg:#0b0b0d;--panel:#16161a;--line:#2a2a31;--text:#ece9e1;--dim:#9a968c;--gold:#d8b25a;--red:#e0675a;--green:#6cc48a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#0b0b0d;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0 8px 0 0;color:var(--gold);letter-spacing:.5px}
+main{padding:12px 16px 90px;max-width:1200px;margin:0 auto}
+button,select,input{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}
+button.gold{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+input[type=checkbox]{width:18px;height:18px;padding:0;accent-color:var(--gold)}
+.tabs{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}
+.tabs button.on{border-color:var(--gold);color:var(--gold)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+.dim{color:var(--dim)}
+.warn{border-color:var(--red)}
+table{width:100%;border-collapse:collapse}
+td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--dim);font-weight:500;font-size:13px}
+td input.name{width:100%;min-width:140px}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin:1px 2px;white-space:nowrap}
+button.tag{background:none;color:inherit;cursor:pointer;font:inherit;font-size:12px}button.tag:hover{border-color:var(--gold)}
+.tag.g{border-color:var(--gold);color:var(--gold)}.tag.r{border-color:var(--red);color:var(--red)}.tag.ok{border-color:var(--green);color:var(--green)}
+img.logo{width:36px;height:24px;object-fit:contain;background:#000;border-radius:4px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#141418f2;border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:6}
+.grow{flex:1}
+#login{max-width:420px;margin:60px auto}
+#login input{font-size:28px;letter-spacing:8px;text-align:center;width:100%}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+.modal .card{max-width:640px;width:100%;max-height:85vh;overflow:auto}
+.hidden-row td{opacity:.55}
+#gdResults .grow{min-width:140px;overflow-wrap:anywhere}
+#gdSource{max-width:100%}
+button.mv{border-color:var(--gold);color:var(--gold)}
+button.cp{border-color:var(--green);color:var(--green)}
+button.cp.go{background:var(--green);color:#111;border-color:var(--green);font-weight:600}
+#mvModal.copy .card{border-color:var(--green)}
+#mvModal:not(.copy) .card{border-color:var(--gold)}
+#mvList{max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:8px 0}
+label.opt{display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+label.opt:last-child{border-bottom:0}
+label.opt:has(input:checked){background:#d8b25a22}
+#mvModal.copy label.opt:has(input:checked){background:#6cc48a22}
+.grip{cursor:grab;color:var(--dim);font-size:18px;padding:0 4px;user-select:none;touch-action:none}.grip:hover{color:var(--gold)}
+.gdrag{opacity:.4}.gsel{border-color:#d8b25a88}
+#groupOrder .drop-before,#coList .drop-before,#favList .drop-before{box-shadow:0 -3px 0 var(--gold)}#groupOrder .drop-after,#coList .drop-after,#favList .drop-after{box-shadow:0 3px 0 var(--gold)}
+button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
+/* Groups: Live TV / Movies / TV Shows, big enough for a thumb. */
+#gKinds button.tag{font-size:15px;padding:6px 16px;border-radius:16px;margin-right:6px}
+#groupOrder h3 button{font:inherit;font-size:15px}
+@media (max-width:700px){.wide{display:none}td,th{padding:5px 3px}}
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <h2 style="color:var(--gold);margin-top:0">VesperTV Playlist Editor</h2>
+  <p class="dim">Enter the 6-digit code shown on your TV (Settings &gt; Playlists &amp; guide &gt; Playlist editor).</p>
+  <input id="code" inputmode="numeric" maxlength="6" autocomplete="off">
+  <div class="row"><button class="gold" id="go">Connect</button><span id="loginMsg" class="dim"></span></div>
+</div>
+
+<div id="app" style="display:none">
+<header>
+  <h1>VesperTV Editor <span style="font-size:11px;border:1px solid var(--gold);border-radius:6px;padding:1px 6px;vertical-align:middle">TEST FLIGHT</span></h1>
+  <select id="pl"></select>
+  <span class="grow"></span>
+  <span id="status" class="dim"></span>
+</header>
+<div id="probeBar" style="display:none;background:#1d1a10;border-bottom:1px solid var(--gold);padding:8px 16px">
+  <div class="row" style="margin:0"><b style="color:var(--gold)">Stream test</b><span id="probeBarText" class="grow"></span><button id="probeBarStop">Stop</button></div>
+  <div style="height:6px;background:#333;border-radius:3px;overflow:hidden"><div id="probeBarFill" style="height:6px;width:0;background:var(--gold)"></div></div>
+</div>
+<main>
+  <div class="tabs" id="tabs">
+    <button data-t="howto">How to</button>
+    <button data-t="channels" class="on">Channels</button>
+    <button data-t="groups">Groups</button>
+    <button data-t="favs">Favourites</button>
+    <button data-t="dupes">Duplicates</button>
+    <button data-t="rules">Rules &amp; cleanup</button>
+    <button data-t="playlists">Playlists</button>
+    <button data-t="test">Stream test</button>
+  </div>
+
+  <section id="t-howto" style="display:none">
+    <div class="card">
+      <h3 style="margin-top:0;color:var(--gold)">How the editor works</h3>
+      <p class="dim"><b>Test flight:</b> this editor is new. Your provider's playlist is never changed, and every change can be undone, but please report anything odd (Settings &gt; Send log on the TV).</p>
+      <p>Everything here changes only what <b>this TV</b> shows. Your provider's playlist is never modified, and your changes are applied again every time the playlist updates. Pick the playlist at the top, make changes, then press <b>Save to TV</b> (bottom right) or the save button of the tab.</p>
+    </div>
+    <div class="card"><h3 style="margin-top:0">Channels</h3>
+      <p>Search or filter (hidden, renamed, copies, no guide, dead...). Type over a name to rename it. Tick channels, then use the bottom bar: <b>Hide</b>, <b>Show</b>, <b>Reset name</b>, <b>Set logo</b>, <b>Link guide</b> (one guide channel, and its logo if you want, for every ticked channel: handy for many copies of the same channel), <b>Move to group</b> (the channels leave their group and show only in the one you pick), <b>Copy to group</b> (they stay where they are and also show in the one you pick) and <b>Reset group</b> (back in their own groups, copies removed). The destination can be one of your own custom groups (new or existing) or a group of any playlist; it is applied on the TV at once, without Save. <b>Fallbacks</b> on a row: channels to play, in your order, if this one fails (from any playlist).</p></div>
+    <div class="card"><h3 style="margin-top:0">Groups</h3>
+      <p><b>Rename</b> a group by typing its new name. <b>Merge</b>: tick two or more groups, press <b>Merge selected</b> and give the new group a name (typing the same name on several groups does the same). <b>Move</b> groups by dragging the &#8942;&#8942; handle (ticked groups move together) or with the arrows, and <b>hide</b> them with the box. Hold <b>Shift</b> and tick a second box to tick every group in between. Press <b>Save groups</b>. <b>Movies</b> and <b>TV Shows</b> at the top list those categories: hide and move them the same way (they keep their provider's names). <b>Channels…</b> on a group (or <b>Channel order…</b>, which also lists your custom groups) puts its channels in your own order: drag them or use the arrows, then <b>Save order</b>. The guide's channel numbers follow it.</p></div>
+    <div class="card"><h3 style="margin-top:0">Favourites</h3>
+      <p>Your favourite live channels (the profile in use), from every playlist, in the order the TV lists them. Drag a channel by its &#8942;&#8942; handle, use the arrows, or tap its number to give it a place, then press <b>Save order</b>. <b>&#10005;</b> takes a channel out of Favourites at once (<b>Undo</b> puts it back). A channel that is there only because its whole group is starred says so: &#10005; offers to unstar that group. Search under the list to add channels from any playlist.</p></div>
+    <div class="card"><h3 style="margin-top:0">Duplicates &amp; cleanup</h3>
+      <p>In <b>Rules &amp; cleanup</b>, tick <b>Hide lower-quality copies</b>: only the best copy of each channel (4K / FHD / HD) stays listed, the others become automatic fallbacks. Add rules to rename (for example remove <code>US| </code>) or hide (for example <code>PPV</code>) many channels at once; they keep working after every update. <b>Preview</b> shows the effect before saving. The <b>Duplicates</b> tab shows which copy is kept.</p></div>
+    <div class="card"><h3 style="margin-top:0">Several playlists</h3>
+      <p>In <b>Playlists</b>: <b>use other playlists as fallback</b> (a failing channel switches to the same channel from another provider), and <b>Combine playlists</b> (one lineup: a channel the first playlist already has is hidden in the others and kept as a fallback). Playlist order is the order in Playlist Manager on the TV.</p></div>
+    <div class="card warn"><h3 style="margin-top:0">Stream test (careful)</h3>
+      <p>Opens each chosen stream for a few seconds to read its real quality (picture, and audio: 5.1 or stereo) and find dead links. In Duplicates, copies sort by picture (1080p above 720p), then frame rate (50 fps above 25), then audio (5.1 above stereo). Providers can block an account or your internet address after many connections in a row: test small batches (at most 60), stop any video on the TV first. Progress shows at the top of every tab.</p></div>
+    <div class="card"><h3 style="margin-top:0">Undo</h3>
+      <p>Untick a switch, delete a rule, select channels then <b>Show</b> / <b>Reset name</b>, clear a group's new name, then save. In <b>Groups</b>, <b>Undo</b> takes back your changes one at a time; once they are all undone, it puts the groups back as they were before your last <b>Save groups</b> (the last 10 saves, while the app stays open). On the TV: hold OK on a channel, Use the provider's name.</p></div>
+  </section>
+
+  <section id="t-groups" style="display:none">
+    <div class="card dim">Type in a group's name box to <b>rename</b> it (in either list); give several groups the <b>same name to merge</b> them (a merged group stays shown if any part was). To remove a prefix such as <code>USA | </code> from every group at once, use a Rename rule with In: Group (Rules &amp; cleanup). Drag the &#8942;&#8942; handle (or use the arrows) to move a group; tick several and drag one of them to move them together. <b>Shift</b>-click a second box to tick a whole range. The hide box hides it: hidden groups move to <b>Hidden groups</b> at the bottom (tap it to open). To hide many at once, tick them (or filter, then <b>Tick listed</b>) and press <b>Hide ticked</b>. <b>Countries</b>: tap UK, US… to list only those groups; <b>Keep only these countries</b> hides every other group. Then <b>Save groups</b>.</div>
+    <div class="row" id="gKinds" role="tablist" aria-label="Which groups"><button class="tag on" data-gk="tv">Live TV</button><button class="tag" data-gk="vod">Movies</button><button class="tag" data-gk="series">TV Shows</button><span class="dim" id="gKindMsg"></span></div>
+    <div class="row"><input id="gq" placeholder="Search groups" class="grow"><button id="mergeGroups">Merge selected…</button><button id="coOpen" title="Put a group's channels in your own order">Channel order…</button><button id="gUndo" title="Takes back the last change; after Save groups, puts the groups back as they were before it">Undo</button><button class="gold" id="saveGroups">Save groups</button></div>
+    <div class="row"><select id="gView" aria-label="Which groups"><option value="">All groups</option><option value="shown">Shown only</option><option value="hidden">Hidden only</option></select>
+      <button id="gTickAll" title="Tick every group listed now">Tick listed</button><button id="gUntick">Untick all</button>
+      <button id="gHide" title="Hide the ticked groups (they go to Hidden groups at the bottom)">Hide ticked</button><button id="gShow">Show ticked</button></div>
+    <div id="gRegionsBox" style="display:none">
+      <div class="row dim" style="margin-top:4px">Countries: tap one or more to list only their groups.</div>
+      <div id="gRegions" class="row" style="flex-wrap:wrap;gap:4px"></div>
+      <div class="row"><button class="gold" id="gKeepOnly" disabled>Keep only these countries…</button><span class="dim" id="gRegionMsg"></span></div>
+    </div>
+    <h3>Order on the TV</h3>
+    <div id="groupOrder"></div>
+    <h3 id="gProvHead">Provider groups</h3>
+    <table id="gProvTable"><thead><tr><th>Provider group</th><th>Shown as</th><th>Channels</th></tr></thead><tbody id="groupRows"></tbody></table>
+  </section>
+
+  <section id="t-favs" style="display:none">
+    <div class="card dim">Your favourite live channels, as the TV lists them in TV &gt; Favourites: the profile in use, from every playlist (the playlist picker at the top doesn't apply here). Drag a channel by its &#8942;&#8942; handle, use the arrows (&#10514; = to the top) or tap its number to give it a place, then press <b>Save order</b>. <b>&#10005;</b> takes a channel out of Favourites at once. A channel marked <span class="tag g">&#9733; group</span> is there because its whole group is starred: &#10005; offers to unstar that group. Add channels with the search under the list (at once, no Save needed).</div>
+    <div class="card" id="favNote" style="display:none"></div>
+    <div class="row"><span id="favCount" class="dim grow"></span><button id="favAz" title="Sort by name, A to Z (then Save order)">A–Z</button><button class="gold" id="favSave" disabled>Save order</button></div>
+    <div id="favList" style="border:1px solid var(--line);border-radius:8px"></div>
+    <p id="favMsg" class="dim"></p>
+    <h3>Add channels</h3>
+    <div class="row"><select id="favPl" aria-label="Which playlist"><option value="">All playlists</option></select><input id="favQ" placeholder="Search channels to add" class="grow"></div>
+    <div id="favResults"></div>
+  </section>
+
+  <section id="t-playlists" style="display:none">
+    <div class="card">
+      <div class="row"><label><input type="checkbox" id="xfb"> Use other playlists as fallback: a failing channel switches to the same channel in another playlist</label></div>
+      <div class="row"><label><input type="checkbox" id="merge"> Combine playlists: a channel already in a higher playlist is hidden in the lower ones (kept as a fallback); groups left empty are hidden</label></div>
+      <p class="dim">Playlist order is the order in Playlist Manager on the TV. These switches are for this TV.</p>
+      <button class="gold" id="savePl">Save</button> <span id="plMsg" class="dim"></span>
+    </div>
+  </section>
+
+  <section id="t-channels">
+    <div class="row">
+      <input id="q" placeholder="Search channels" class="grow">
+      <select id="grp"><option value="">All groups</option></select>
+      <select id="flt">
+        <option value="">Everything</option>
+        <option value="visible">Visible</option>
+        <option value="hidden">Hidden</option>
+        <option value="renamed">Renamed</option>
+        <option value="dupes">Has copies</option>
+        <option value="noguide">No guide data</option>
+        <option value="dead">Dead (tested)</option>
+        <option value="fallbacks">Has fallbacks</option>
+      </select>
+    </div>
+    <div class="row dim" id="count"></div>
+    <table>
+      <thead><tr><th><input type="checkbox" id="all"></th><th class="wide">Logo</th><th>Name</th><th class="wide">Group</th><th>Info</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="row"><button id="more">Show more</button></div>
+  </section>
+
+  <section id="t-dupes" style="display:none">
+    <div class="card dim">Copies of the same channel (TSN 1 4K / FHD / HD). With <b>Hide lower-quality copies</b> on, only the best is listed;
+      the others stay as automatic fallbacks when it fails. Ranking uses the stream test when there is one (picture, then frame rate, then 5.1 over stereo), else the name label.
+      Tick <b>Always show</b> to keep a copy listed anyway. Renamed channels are grouped by their new name, so renaming
+      <code>UK| NOW: Sky Sports PL</code> and <code>VIP: Sky Sports PL HD</code> the same makes them copies of one channel.</div>
+    <div class="row"><input id="dq" placeholder="Search" class="grow"></div>
+    <div id="dupeList"></div>
+  </section>
+
+  <section id="t-rules" style="display:none">
+    <div class="card">
+      <div class="row"><label><input type="checkbox" id="lower"> Hide lower-quality copies (they stay as fallbacks)</label></div>
+      <div class="row"><label><input type="checkbox" id="sep"> Hide separator rows (##### SPORTS #####)</label></div>
+      <div class="row"><label><input type="checkbox" id="cf"> Switch to another copy automatically when a channel fails (this device)</label></div>
+      <p class="dim">The guide only keeps programmes for visible channels: hiding channels here makes Update EPG faster and lighter on the next refresh.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Rules</h3>
+      <p class="dim">Run again on every content update. <b>Rename</b>: replace text in channel names, or in Live TV group names with <b>In: Group</b> (e.g. find <code>USA | </code>, replace with nothing). Groups that end up with the same name are merged; a renamed group keeps its place, star and hidden state.
+        <b>Hide</b>: hide channels whose name or group contains the text. Tick regex for patterns like <code>^\[.*?\]\s*</code>.</p>
+      <table><thead><tr><th>Type</th><th>Find</th><th>Replace</th><th>In</th><th>Regex</th><th>On</th><th></th></tr></thead>
+      <tbody id="ruleRows"></tbody></table>
+      <div class="row"><button id="addRename">+ Rename rule</button><button id="addHide">+ Hide rule</button>
+        <select id="addPreset" title="Ready-made clean-ups: they add normal rules you can check with Preview, change or delete"><option value="">+ Clean-up preset…</option></select>
+        <button id="preview">Preview</button><span id="previewMsg" class="dim"></span></div>
+    </div>
+  </section>
+
+  <section id="t-test" style="display:none">
+    <div class="card warn">
+      <h3 style="margin-top:0;color:var(--red)">Before you test</h3>
+      <p>Testing opens each selected stream for a few seconds, one at a time, to read its real resolution and frame rate. Channels that really are 4K get the gold 4K tag on the TV right away.
+        <b>If your provider allows only 1 connection, or watches for unusual activity, your account could be suspended.</b>
+        The test stops by itself if the provider refuses a connection.</p>
+      <p id="gate" class="dim">Checking your account…</p>
+      <div class="row"><label><input type="checkbox" id="accept"> I understand the risk</label></div>
+      <div class="row">
+        <button id="testDupes">Test channels that have copies</button>
+        <button id="testSel">Test selected channels</button>
+        <button id="testStop">Stop</button>
+      </div>
+      <p id="probeMsg"></p>
+    </div>
+  </section>
+</main>
+<div class="bar" id="chanBar">
+  <span id="selMsg" class="dim">0 selected</span>
+  <button id="bHide">Hide</button><button id="bShow">Show</button><button id="bReset">Reset name</button><button id="bLogo">Set logo…</button><button id="bGuide" title="One guide (and its logo) for every ticked channel">Link guide…</button>
+  <button id="bMove" class="mv" title="They leave their group and show only in the one you pick">Move to group…</button><button id="bCopy" class="cp" title="They stay in their group and also show in the one you pick">Copy to group…</button><button id="bPut" title="Back in their own groups, copies removed">Reset group</button>
+  <span class="grow"></span>
+  <span id="dirty" class="dim"></span>
+  <button class="gold" id="save">Save to TV</button>
+</div>
+</div>
+
+<div class="modal" id="coModal"><div class="card">
+  <h3 style="margin-top:0">Channel order</h3>
+  <div class="row"><label for="coGroup" class="dim">Group</label><select id="coGroup" class="grow"></select></div>
+  <p class="dim">Drag a channel by its &#8942;&#8942; handle, or use the arrows (&#10514; = to the top). The guide's channel numbers follow this order. Press <b>Save order</b> to apply it on the TV.</p>
+  <div id="coList" style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:8px 0"></div>
+  <p id="coMsg" class="dim"></p>
+  <div class="row"><button id="coClose">Close</button><span class="grow"></span><button id="coAz" title="Sort by name, A to Z">A–Z</button><button class="gold" id="coSave" disabled>Save order</button></div>
+</div></div>
+<div class="modal" id="mvModal"><div class="card">
+  <h3 style="margin-top:0" id="mvTitle">Move channels to…</h3>
+  <p id="mvExplain"></p>
+  <div class="row"><label for="mvWhere" class="dim">Where</label><select id="mvWhere" class="grow"></select></div>
+  <input id="mvQ" placeholder="Search groups" style="width:100%">
+  <div id="mvList"></div>
+  <div class="row" id="mvNewRow"><input id="mvNew" placeholder="…or type a new group name" class="grow" maxlength="120"></div>
+  <p class="dim">My custom groups are your own groups on the TV (they can hold channels from any playlist). Playlists list that playlist's own groups. This is applied on the TV right away: no need to press Save to TV.</p>
+  <p id="mvKid" class="dim" style="display:none">Kids profile: a channel from a group this profile is not allowed to see stays hidden, wherever you put it. Allow its group for the profile first.</p>
+  <p id="mvMsg" class="dim"></p>
+  <div class="row"><button id="mvCancel">Cancel</button><span class="grow"></span><button id="mvGo">Move here</button></div>
+</div></div>
+
+<div class="modal" id="fbModal"><div class="card">
+  <h3 style="margin-top:0">Fallback channels for <span id="fbFor" style="color:var(--gold)"></span></h3>
+  <p class="dim">Tried in this order when the channel fails, before its automatic copies. Any playlist.</p>
+  <div id="fbList"></div>
+  <div class="row"><select id="fbPl"></select><input id="fbQ" placeholder="Search to add" class="grow"></div>
+  <div id="fbResults"></div>
+  <div class="row"><span class="grow"></span><button class="gold" id="fbDone">Done</button></div>
+</div></div>
+
+<div class="modal" id="gdModal"><div class="card">
+  <h3 style="margin-top:0">Guide for <span id="gdFor" style="color:var(--gold)"></span></h3>
+  <p class="dim" id="gdNow"></p>
+  <div class="row"><input id="gdQ" placeholder="Search the guide's channels (name or id)" class="grow"><button id="gdUnlink">Unlink</button></div>
+  <div class="row"><select id="gdSource"></select><button id="gdRefresh" data-epg-text="Update EPG Now"></button><button id="gdProvider" data-epg-text="Use provider logo"></button></div>
+  <p class="dim" id="gdLogoMsg"></p>
+  <div id="gdResults"></div>
+  <h3>Extra guide sources for this playlist</h3>
+  <p class="dim">An XMLTV link (.xml or .xml.gz) whose channels you want to link. It loads on the TV in the background (can take a minute or two), then search above.</p>
+  <div id="gdUrls"></div>
+  <div class="row"><input id="gdUrl" placeholder="https://.../guide.xml.gz" class="grow"><button id="gdAdd">Add guide</button></div>
+  <p class="dim" id="gdMsg"></p>
+  <div class="row"><span class="grow"></span><button class="gold" id="gdDone">Done</button></div>
+</div></div>
+
+<script>
+'use strict';
+let probeMax = 60, groupData = null, groupOrder = [], groupHidden = new Set(), groupSel = new Set();
+// Groups tab: 'tv' (live groups: rename, merge, channel order), 'vod' or
+// 'series' (Movies / TV Shows categories: hide and order only).
+let gKind = 'tv', groupSnap = '';
+// From the TV's QR (Group Management > Use your phone): #code&pl=..&tab=groups&kind=vod
+let deepLink = {};
+let code = '', pl = '', data = null, edits = null, playlists = [], page = 300, sel = new Set(), dirty = false, tab = 'channels';
+let viewer = '', epgTexts = {}, loadEpoch = 0;
+const epgText = key => epgTexts[key] || key;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(path, body) {
+  const r = await fetch(path, {method: body === undefined ? 'GET' : 'POST',
+    headers: {'X-Editor-Code': code, ...(viewer ? {'X-Editor-Viewer': viewer} : {}), 'Content-Type': 'application/json'},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  if (r.status === 401) { showLogin('Wrong or expired code. Check the TV.'); throw new Error('auth'); }
+  if (r.status === 409) { showLogin(epgText('The viewer changed. Reopen the playlist editor.')); throw new Error('viewer'); }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+function showLogin(msg) { $('app').style.display = 'none'; $('login').style.display = ''; $('loginMsg').textContent = msg || ''; }
+async function login() {
+  viewer = ''; code = $('code').value.trim();
+  try {
+    const p = await api('/api/playlists');
+    viewer = p.viewer; epgTexts = p.epgTexts || {};
+    for (const el of document.querySelectorAll('[data-epg-text]')) el.textContent = epgText(el.dataset.epgText);
+    $('gdSource').setAttribute('aria-label', epgText('Guide sources'));
+    playlists = p.playlists; $('cf').checked = p.copyFallback;
+    $('xfb').checked = p.crossFallback; $('merge').checked = p.merge;
+    probeMax = p.probeMax || 60; pollProbe();
+    $('login').style.display = 'none'; $('app').style.display = '';
+    $('pl').innerHTML = playlists.map(x => `<option value="${esc(x.id)}">${esc(x.name)} (${x.count})${x.enabled ? '' : ' - off'}</option>`).join('');
+    $('fbPl').innerHTML = $('pl').innerHTML;
+    const start = playlists.some(x => x.id === deepLink.pl) ? deepLink.pl : playlists[0]?.id;
+    if (start) $('pl').value = start;
+    await load(start);
+    if (deepLink.tab === 'groups') {
+      gKind = ['vod', 'series'].includes(deepLink.kind) ? deepLink.kind : 'tv';
+      showTab('groups');
+    }
+    if (deepLink.tab === 'favorites') showTab('favs');
+    deepLink = {};
+  } catch (e) { if (e.message !== 'auth') $('loginMsg').textContent = 'Could not reach the TV: ' + e.message; }
+}
+async function load(id) {
+  if (!id) { $('status').textContent = 'No playlists on this TV.'; return; }
+  if (dirty && !confirm('Unsaved changes will be lost. Continue?')) { $('pl').value = pl; return; }
+  const epoch = ++loadEpoch; closeGuide();
+  pl = id; $('status').textContent = 'Loading…';
+  const loaded = await api('/api/channels?pl=' + encodeURIComponent(id));
+  if (epoch !== loadEpoch || pl !== id) return;
+  data = loaded;
+  edits = Object.assign({names:{}, logos:{}, hidden:[], shown:[], fallbacks:{}, rules:[]}, data.edits);
+  renderPresets(data.presets || []);
+  for (const k of ['names','logos','fallbacks']) edits[k] = edits[k] || {};
+  for (const k of ['hidden','shown','rules']) edits[k] = edits[k] || [];
+  sel.clear(); setDirty(false);
+  $('grp').value = ''; groupOptions();
+  $('lower').checked = !!edits.hideLowerCopies; $('sep').checked = !!edits.hideSeparators;
+  $('status').textContent = data.channels.length + ' live channels';
+  renderAll();
+  // Another playlist picked while Groups is open: its groups.
+  if (tab === 'groups') loadGroups().catch(() => {});
+}
+function setDirty(v) { dirty = v; $('dirty').textContent = v ? 'Unsaved changes' : ''; }
+// Same as the app's channelCopyKey (channel_name_matching.dart), on the
+// name the viewer sees, so a rename regroups copies before saving.
+const COPY_TOKENS = new Set(['HD','HEVC','UHD','FHD','SD','HDR','H265','H264','RAW','4K','8K','2160P','1080P','720P','50FPS','60FPS']);
+function shownName(c) { return edits.names[c.r] || c.d || c.n; }
+function copyKey(name) {
+  let at = -1, len = 0;
+  for (const sep of ['|', ':', ' - ']) { const i = name.indexOf(sep); if (i > 0 && (at < 0 || i < at)) { at = i; len = sep.length; } }
+  const rest = at < 0 ? name : name.slice(at + len), tag = name.slice(0, name.length - rest.length).toUpperCase();
+  const tokens = rest.toUpperCase().replace(/[^A-Z0-9_+]/g, ' ').split(/\s+/).filter(t => t && !COPY_TOKENS.has(t))
+    .flatMap(t => { const m = /^([A-Z]+)(\d+)$/.exec(t); return m ? [m[1], m[2]] : [t]; }).sort();
+  return tokens.length ? tag.replace(/[^A-Z0-9_+]/g, '') + '|' + tokens.join(' ') : '';
+}
+function copies() { const m = new Map(); for (const c of data.channels) { const k = copyKey(shownName(c)); if (!k) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(c); } return m; }
+function isHidden(c) { return c.th || c.gh || c.eh; }
+// The group the TV lists the channel in: where it was moved, else its group's
+// name after a rename / merge (Groups tab), else the provider's (Discord,
+// 2026-11-19: Duplicates showed the provider's group for moved channels).
+// The group a channel shows under: moved, renamed by hand, renamed by a
+// group rule (data.gt from the app, or the last preview), else the provider's.
+function groupNow(c) { return c.mv || (edits.groupNames && edits.groupNames[c.g]) || (data.gt && data.gt[c.g]) || c.g; }
+// The group filter lists and matches the groups the TV shows (renamed,
+// merged, moved to, copied into), not the provider's names (Discord,
+// 2026-11-19: a renamed group's channels looked like they were elsewhere).
+function groupOptions() {
+  const keep = $('grp').value, set = new Set();
+  for (const c of data.channels) { set.add(groupNow(c)); for (const g of c.cp || []) set.add(g); }
+  const groups = [...set].sort((a, b) => a.localeCompare(b));
+  $('grp').innerHTML = '<option value="">All groups</option>' + groups.map(g => `<option>${esc(g)}</option>`).join('');
+  $('grp').value = set.has(keep) ? keep : '';
+}
+function inGroup(c, g) { return groupNow(c) === g || (c.cp || []).includes(g); }
+function groupCell(c) { const now = groupNow(c); return now === c.g ? esc(c.g) : `${esc(now)}<div class="dim" style="font-size:12px" title="The provider's group">${esc(c.g)}</div>`; }
+function info(c) {
+  const t = [];
+  if (c.th) t.push('<span class="tag">hidden on TV</span>');
+  if (c.gh) t.push('<span class="tag">group hidden</span>');
+  if (c.eh) t.push('<span class="tag r">hidden by editor</span>');
+  if (c.mv) t.push(`<span class="tag g" title="Moved from ${esc(c.g)}: shown only in ${esc(c.mv)} on the TV. Reset group puts it back.">moved</span>`);
+  for (const g of c.cp || []) t.push(`<span class="tag ok" title="Copy: also shown in this group on the TV">copy in ${esc(g)}</span>`);
+  if (c.p) t.push(`<span class="tag ${c.p.startsWith('dead') ? 'r' : 'ok'}">${esc(c.p)}</span>`);
+  if (c.eo) t.push(`<button class="tag g" data-guide="${esc(c.r)}" title="Linked guide channel: ${esc(c.eo)}">guide linked</button>`);
+  else if (c.ne) t.push(`<button class="tag" data-guide="${esc(c.r)}" title="Link a guide channel or add a guide">no guide · add</button>`);
+  if (!c.eo && !c.ne) t.push(`<button class="tag" data-guide="${esc(c.r)}">${esc(epgText('Guide and logo'))}</button>`);
+  if (edits.fallbacks[c.r]) t.push(`<span class="tag g">${edits.fallbacks[c.r].length} fallback</span>`);
+  return t.join('');
+}
+let shown = [];
+function filtered() {
+  const q = $('q').value.trim().toLowerCase(), g = $('grp').value, f = $('flt').value, cp = f === 'dupes' ? copies() : null;
+  const keyOf = c => copyKey(shownName(c));
+  return data.channels.filter(c => {
+    if (g && !inGroup(c, g)) return false;
+    if (q && !(c.n.toLowerCase().includes(q) || (edits.names[c.r] || '').toLowerCase().includes(q))) return false;
+    switch (f) {
+      case 'visible': return !isHidden(c);
+      case 'hidden': return isHidden(c) || edits.hidden.includes(c.r);
+      case 'renamed': return !!(edits.names[c.r] || c.d);
+      case 'dupes': { const k = keyOf(c); return k && cp.get(k).length > 1; }
+      case 'noguide': return !!c.ne;
+      case 'dead': return c.p && c.p.startsWith('dead');
+      case 'fallbacks': return !!edits.fallbacks[c.r];
+    }
+    return true;
+  });
+}
+function renderChannels() {
+  shown = filtered();
+  $('count').textContent = shown.length + ' channels';
+  const rows = shown.slice(0, page).map(c => {
+    const logo = edits.logos[c.r] || c.l;
+    return `<tr class="${isHidden(c) || edits.hidden.includes(c.r) ? 'hidden-row' : ''}">
+      <td><input type="checkbox" data-s="${esc(c.r)}" ${sel.has(c.r) ? 'checked' : ''}></td>
+      <td class="wide">${logo ? `<img class="logo" loading="lazy" src="${esc(logo)}" referrerpolicy="no-referrer">` : ''}</td>
+      <td><input class="name" data-n="${esc(c.r)}" value="${esc(edits.names[c.r] || c.d || c.n)}" title="${esc(c.n)}"><div class="dim" style="font-size:12px">${esc(c.n)}</div></td>
+      <td class="wide dim">${groupCell(c)}</td><td>${info(c)}</td>
+      <td><button data-fb="${esc(c.r)}" title="Fallback channels">Fallbacks</button></td></tr>`;
+  }).join('');
+  $('rows').innerHTML = rows;
+  $('more').style.display = shown.length > page ? '' : 'none';
+  $('selMsg').textContent = sel.size + ' selected';
+}
+function renderDupes() {
+  const q = $('dq').value.trim().toLowerCase();
+  const groups = [...copies().values()].filter(l => l.length > 1 && (!q || l.some(c => (c.n + ' ' + shownName(c)).toLowerCase().includes(q))));
+  $('dupeList').innerHTML = groups.slice(0, 300).map(l => {
+    // Picture first, then frame rate (50 over 25), then 5.1 audio over 2.0
+    // (stream test; clayts450, Discord 2026-11-21).
+    l = [...l].sort((a, b) => b.q - a.q || (b.qf || 0) - (a.qf || 0) || (b.qa || 0) - (a.qa || 0));
+    return `<div class="card"><table>${l.map(c => `<tr class="${c.eh ? 'hidden-row' : ''}"><td>${esc(shownName(c))}<div class="dim" style="font-size:12px">${shownName(c) !== c.n ? esc(c.n) + ' · ' : ''}<span title="${groupNow(c) === c.g ? '' : esc('Provider group: ' + c.g)}">${esc(groupNow(c))}</span></div></td>
+      <td>${c.eh ? '<span class="tag">fallback</span>' : '<span class="tag g">listed</span>'} ${c.p ? `<span class="tag ${c.p.startsWith('dead') ? 'r' : 'ok'}">${esc(c.p)}</span>` : ''}</td>
+      <td><label><input type="checkbox" data-shown="${esc(c.r)}" ${edits.shown.includes(c.r) ? 'checked' : ''}> Always show</label></td></tr>`).join('')}</table></div>`;
+  }).join('') + (groups.length > 300 ? `<p class="dim">${groups.length - 300} more, refine the search.</p>` : '') + (groups.length ? '' : '<p class="dim">No copies found.</p>');
+}
+function renderRules() {
+  $('ruleRows').innerHTML = edits.rules.map((r, i) => `<tr>
+    <td>${r.type === 'hide' ? 'Hide' : 'Rename'}</td>
+    <td><input data-rf="${i}" value="${esc(r.find)}"></td>
+    <td>${r.type === 'hide' ? '' : `<input data-rr="${i}" value="${esc(r.replace || '')}">`}</td>
+    <td><select data-rfield="${i}" title="${r.type === 'hide' ? 'Hide channels whose name or group contains the text' : 'Rename channel names, or Live TV group names'}"><option value="name">Name</option><option value="group" ${r.field === 'group' ? 'selected' : ''}>Group</option></select></td>
+    <td><input type="checkbox" data-rx="${i}" ${r.regex ? 'checked' : ''}></td>
+    <td><input type="checkbox" data-ron="${i}" ${r.enabled === false ? '' : 'checked'}></td>
+    <td><button data-rdel="${i}">Delete</button></td></tr>`).join('') || '<tr><td colspan="7" class="dim">No rules yet.</td></tr>';
+}
+function renderAll() { renderChannels(); renderDupes(); renderRules(); }
+function payload() {
+  const e = JSON.parse(JSON.stringify(edits));
+  e.hideLowerCopies = $('lower').checked; e.hideSeparators = $('sep').checked;
+  // A name equal to the provider's (or the rule result) isn't an override.
+  for (const c of data.channels) if (e.names[c.r] !== undefined && (e.names[c.r] === c.n || e.names[c.r].trim() === '')) delete e.names[c.r];
+  return e;
+}
+async function save() {
+  $('save').disabled = true; $('pl').disabled = true; closeGuide();
+  try {
+    const r = await api('/api/edits?pl=' + encodeURIComponent(pl), {edits: payload()});
+    if (r.error) throw new Error(r.error);
+    await api('/api/settings', {copyFallback: $('cf').checked});
+    setDirty(false); dirty = false;
+    await load(pl);
+    $('status').textContent = 'Saved. ' + r.hidden + ' channels hidden by the editor.';
+  } catch (e) { alert('Could not save: ' + e.message); }
+  $('save').disabled = false; $('pl').disabled = false;
+}
+
+// Events
+$('go').onclick = login;
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+$('pl').onchange = () => load($('pl').value);
+for (const id of ['q', 'grp', 'flt']) $(id).addEventListener('input', () => { page = 300; lastSel = null; renderChannels(); });
+$('dq').addEventListener('input', renderDupes);
+$('more').onclick = () => { page += 300; renderChannels(); };
+$('tabs').onclick = e => { const t = e.target.dataset.t; if (t) showTab(t); };
+function showTab(t) {
+  tab = t;
+  for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === t);
+  for (const s of ['howto', 'channels', 'groups', 'favs', 'dupes', 'rules', 'playlists', 'test']) $('t-' + s).style.display = s === t ? '' : 'none';
+  if (t === 'test') checkGate();
+  if (t === 'groups') loadGroups();
+  if (t === 'favs') favLoad();
+  // The channel actions bar only belongs to the tabs it edits.
+  $('chanBar').style.display = ['channels', 'dupes', 'rules'].includes(t) ? '' : 'none';
+}
+$('rows').addEventListener('change', e => {
+  const s = e.target.dataset.s, n = e.target.dataset.n;
+  if (n !== undefined) { edits.names[n] = e.target.value; setDirty(true); renderDupes(); }
+});
+// Shift-click a second box = every row between it and the last box
+// clicked takes its state (as in a file manager).
+let lastSel = null;
+function rangeTick(list, from, to, on, add, del) {
+  const a = list.indexOf(from), b = list.indexOf(to); if (a < 0 || b < 0) return false;
+  for (const x of list.slice(Math.min(a, b), Math.max(a, b) + 1)) on ? add(x) : del(x);
+  return true;
+}
+$('rows').addEventListener('click', e => {
+  const s = e.target.dataset.s;
+  if (s === undefined) return;
+  const on = e.target.checked, list = shown.slice(0, page).map(c => c.r);
+  if (!(e.shiftKey && lastSel !== null && rangeTick(list, lastSel, s, on, x => sel.add(x), x => sel.delete(x)))) on ? sel.add(s) : sel.delete(s);
+  lastSel = s;
+  if (e.shiftKey) { renderChannels(); document.getSelection()?.removeAllRanges(); }
+  $('selMsg').textContent = sel.size + ' selected';
+});
+$('rows').addEventListener('click', e => { const d = e.target.dataset; if (d.fb) openFallbacks(d.fb); if (d.guide) openGuide(d.guide); });
+$('all').onchange = e => { for (const c of shown.slice(0, page)) e.target.checked ? sel.add(c.r) : sel.delete(c.r); renderChannels(); };
+$('dupeList').addEventListener('change', e => {
+  const r = e.target.dataset.shown; if (!r) return;
+  edits.shown = edits.shown.filter(x => x !== r); if (e.target.checked) edits.shown.push(r); setDirty(true);
+});
+function bulk(fn) { if (!sel.size) { alert('Select channels first (tick the boxes).'); return; } for (const r of sel) fn(r); setDirty(true); renderChannels(); }
+$('bHide').onclick = () => bulk(r => { if (!edits.hidden.includes(r)) edits.hidden.push(r); edits.shown = edits.shown.filter(x => x !== r); });
+$('bShow').onclick = () => bulk(r => { edits.hidden = edits.hidden.filter(x => x !== r); });
+$('bReset').onclick = () => bulk(r => { delete edits.names[r]; delete edits.logos[r]; });
+$('bGuide').onclick = () => {
+  if (!sel.size) { alert('Select channels first (tick the boxes).'); return; }
+  const many = data.channels.filter(c => sel.has(c.r)).map(c => c.r);
+  if (!many.length) { alert('The ticked channels are not in this list. Clear the filter or search and tick again.'); return; }
+  openGuide(many[0], many);
+};
+$('bLogo').onclick = () => { const u = prompt('Logo image address (https://…). Empty = provider logo.'); if (u === null) return; bulk(r => { if (u.trim()) edits.logos[r] = u.trim(); else delete edits.logos[r]; }); };
+// ---- Move / Copy to a group (applied on the TV at once, not part of Save) ----
+const mv = {mode: 'move', own: [], groups: [], pick: null, epoch: 0};
+function placedMsg(r, copy) {
+  const n = r.changed, what = n === 1 ? '1 channel' : n + ' channels';
+  return (n ? (copy ? 'Copied ' : 'Moved ') + what + ' to ' + r.group + ' (on the TV now).' : 'Nothing changed.') +
+    (r.skipped ? ' ' + r.skipped + ' already there.' : '');
+}
+function applyPlacements(map) {
+  for (const c of data.channels) { delete c.mv; delete c.cp; const p = map[c.r]; if (p) { if (p.mv) c.mv = p.mv; if (p.cp) c.cp = p.cp; } }
+  groupOptions(); renderChannels();
+}
+function updateMvGo() { $('mvGo').disabled = !(mv.pick !== null || (!$('mvWhere').value && $('mvNew').value.trim())); }
+function renderMvList() {
+  const custom = !$('mvWhere').value, q = $('mvQ').value.trim().toLowerCase();
+  const rows = (custom ? mv.own : mv.groups).filter(g => !q || g.t.toLowerCase().includes(q));
+  $('mvNewRow').style.display = custom ? '' : 'none';
+  $('mvList').innerHTML = rows.map(g => `<label class="opt"><input type="radio" name="mvpick" data-t="${esc(g.t)}" ${g.t === mv.pick ? 'checked' : ''}>
+    <span class="grow">${esc(g.t)}</span><span class="dim">${g.h ? 'hidden · ' : ''}${g.n} ch</span></label>`).join('') ||
+    `<p class="dim" style="padding:8px 10px">${custom ? 'No custom groups yet: type a name below to make one.' : 'No groups here.'}</p>`;
+  updateMvGo();
+}
+async function loadMvGroups() {
+  const w = $('mvWhere').value, epoch = ++mv.epoch;
+  mv.pick = null; $('mvMsg').textContent = '';
+  if (!w) { renderMvList(); return; }
+  $('mvList').innerHTML = '<p class="dim" style="padding:8px 10px">Loading…</p>'; updateMvGo();
+  try {
+    const d = await api('/api/groupdest?pl=' + encodeURIComponent(pl) + '&to=' + encodeURIComponent(w));
+    if (epoch !== mv.epoch) return;
+    mv.groups = d.groups || []; renderMvList();
+  } catch (e) { if (epoch === mv.epoch) { mv.groups = []; $('mvList').innerHTML = ''; $('mvMsg').textContent = 'Could not load that playlist\'s groups.'; } }
+}
+async function openMove(mode) {
+  if (!sel.size) { alert('Select channels first (tick the boxes).'); return; }
+  const copy = mode === 'copy', n = sel.size;
+  mv.mode = mode; mv.pick = null; $('mvNew').value = ''; $('mvQ').value = ''; $('mvMsg').textContent = '';
+  $('mvModal').classList.toggle('copy', copy);
+  $('mvTitle').textContent = (copy ? 'Copy ' : 'Move ') + (n === 1 ? '1 channel' : n + ' channels') + ' to…';
+  $('mvExplain').innerHTML = copy
+    ? '<b>Copy</b>: the channels <b>stay in their current group</b> and are <b>also shown</b> in the group you pick.'
+    : '<b>Move</b>: the channels <b>leave their current group</b> and are shown <b>only</b> in the group you pick.';
+  $('mvGo').textContent = copy ? 'Copy here' : 'Move here';
+  $('mvGo').className = copy ? 'cp go' : 'gold';
+  $('mvGo').disabled = true; $('mvList').innerHTML = '<p class="dim" style="padding:8px 10px">Loading…</p>';
+  $('mvModal').style.display = 'flex';
+  try {
+    const d = await api('/api/groupdest?pl=' + encodeURIComponent(pl));
+    $('mvKid').style.display = d.restricted ? '' : 'none';
+    mv.own = d.own || [];
+    $('mvWhere').innerHTML = '<option value="">My custom groups</option>' +
+      d.playlists.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.id === pl ? ' (this playlist)' : ''}</option>`).join('');
+    $('mvWhere').value = d.playlists.some(p => p.id === pl) ? pl : '';
+    await loadMvGroups();
+  } catch (e) { $('mvModal').style.display = 'none'; if (e.message !== 'auth' && e.message !== 'viewer') alert('Could not reach the TV: ' + e.message); }
+}
+// Channel order (clayts450, Discord 2026-11-20): one group's channels in
+// the viewer's own order, kept where the TV's hold OK > Move Up / Down
+// keeps it. Custom groups span playlists; a channel from another playlist
+// says which.
+const co = {g: '', list: [], dirty: false, drag: null, epoch: 0};
+function coRender() {
+  $('coList').innerHTML = co.list.length ? co.list.map((c, i) => `<div class="row" data-corow="${i}" style="padding:4px 8px;border-bottom:1px solid var(--line);gap:6px">
+    <span class="grip" data-cogrip="${i}" title="Drag to move" aria-hidden="true">&#8942;&#8942;</span>
+    <span class="dim" style="min-width:2.5em;text-align:right">${i + 1}</span>
+    ${c.l ? `<img class="logo" src="${esc(c.l)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<span style="width:36px"></span>'}
+    <span class="grow">${esc(c.n)}${c.p ? ` <span class="tag">${esc(c.p)}</span>` : ''}</span>
+    <button data-cotop="${i}" aria-label="To the top" title="To the top">&#10514;</button><button data-coup="${i}" aria-label="Move up">&#9650;</button><button data-codn="${i}" aria-label="Move down">&#9660;</button></div>`).join('')
+    : '<p class="dim" style="padding:8px 10px">No channels in this group.</p>';
+  $('coSave').disabled = !co.dirty;
+}
+async function coLoad(g) {
+  co.g = g; co.dirty = false; co.list = []; const epoch = ++co.epoch;
+  $('coMsg').textContent = ''; $('coSave').disabled = true;
+  $('coList').innerHTML = '<p class="dim" style="padding:8px 10px">Loading…</p>';
+  try {
+    const d = await api('/api/order?pl=' + encodeURIComponent(pl) + '&g=' + encodeURIComponent(g));
+    if (epoch !== co.epoch) return;
+    co.list = d.channels || [];
+    if (d.total > co.list.length) $('coMsg').textContent = 'Only the first ' + co.list.length + ' of ' + d.total + ' channels can be ordered here; the rest follow.';
+    coRender();
+  } catch (e) { if (epoch === co.epoch) $('coList').innerHTML = '<p class="dim" style="padding:8px 10px">Could not load: ' + esc(e.message) + '</p>'; }
+}
+async function openChannelOrder(g) {
+  const shownGroups = groupData ? groupData.order.map(x => x.d) : [];
+  let own = [];
+  try { own = ((await api('/api/groupdest?pl=' + encodeURIComponent(pl))).own || []).map(x => x.t); } catch (e) { if (e.message === 'auth' || e.message === 'viewer') return; }
+  const opt = t => `<option value="${esc(t)}">${esc(t)}</option>`;
+  $('coGroup').innerHTML = (own.length ? '<optgroup label="My custom groups">' + own.map(opt).join('') + '</optgroup>' : '') +
+    '<optgroup label="This playlist">' + shownGroups.map(opt).join('') + '</optgroup>';
+  const first = g || own[0] || shownGroups[0] || '';
+  $('coGroup').value = first;
+  $('coModal').style.display = 'flex';
+  if (first) await coLoad(first); else { co.list = []; coRender(); }
+}
+function coMove(from, to) {
+  if (to < 0 || to >= co.list.length || to === from) return;
+  const [c] = co.list.splice(from, 1); co.list.splice(to, 0, c); co.dirty = true; coRender();
+}
+$('coOpen').onclick = () => openChannelOrder('');
+$('groupOrder').addEventListener('click', e => {
+  const i = e.target.dataset.gco; if (i === undefined) return;
+  openChannelOrder(groupOrder[+i]);
+});
+$('coGroup').onchange = () => {
+  if (co.dirty && !confirm('Leave this group without saving its order?')) { $('coGroup').value = co.g; return; }
+  coLoad($('coGroup').value);
+};
+$('coClose').onclick = () => {
+  if (co.dirty && !confirm('Close without saving the order?')) return;
+  $('coModal').style.display = 'none';
+};
+$('coAz').onclick = () => {
+  co.list.sort((a, b) => a.n.localeCompare(b.n, undefined, {numeric: true, sensitivity: 'base'})); co.dirty = true; coRender();
+};
+$('coList').addEventListener('click', e => {
+  const d = e.target.dataset;
+  if (d.cotop !== undefined) coMove(+d.cotop, 0);
+  else if (d.coup !== undefined) coMove(+d.coup, +d.coup - 1);
+  else if (d.codn !== undefined) coMove(+d.codn, +d.codn + 1);
+});
+const coRowOf = el => el && el.closest ? el.closest('[data-corow]') : null;
+function coClearMarks() { for (const r of $('coList').querySelectorAll('.drop-before,.drop-after')) r.classList.remove('drop-before', 'drop-after'); }
+$('coList').addEventListener('pointerdown', e => {
+  if (e.target.dataset.cogrip === undefined) return;
+  const row = coRowOf(e.target); if (row) row.draggable = true;
+});
+$('coList').addEventListener('dragstart', e => {
+  const row = coRowOf(e.target); if (!row || !row.draggable) { e.preventDefault(); return; }
+  co.drag = +row.dataset.corow; e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', co.list[co.drag].n); } catch (_) {}
+  row.classList.add('gdrag');
+});
+$('coList').addEventListener('dragover', e => {
+  if (co.drag === null) return; const row = coRowOf(e.target); if (!row) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  const box = row.getBoundingClientRect(), after = e.clientY > box.top + box.height / 2;
+  coClearMarks(); row.classList.add(after ? 'drop-after' : 'drop-before');
+});
+$('coList').addEventListener('drop', e => {
+  if (co.drag === null) return; const row = coRowOf(e.target); if (!row) return;
+  e.preventDefault();
+  const target = +row.dataset.corow, box = row.getBoundingClientRect(), after = e.clientY > box.top + box.height / 2;
+  const from = co.drag; co.drag = null;
+  let to = target + (after ? 1 : 0); if (from < to) to--;
+  if (to === from) coRender(); else coMove(from, to);
+});
+$('coList').addEventListener('dragend', () => {
+  co.drag = null; coClearMarks();
+  for (const r of $('coList').querySelectorAll('[data-corow]')) { r.draggable = false; r.classList.remove('gdrag'); }
+});
+window.addEventListener('pointerup', () => { if (co.drag === null) for (const r of $('coList').querySelectorAll('[draggable=true]')) r.draggable = false; });
+$('coSave').onclick = async () => {
+  $('coSave').disabled = true; $('coMsg').textContent = 'Saving…';
+  try {
+    await api('/api/order?pl=' + encodeURIComponent(pl), {g: co.g, ids: co.list.map(c => c.id)});
+    co.dirty = false; $('coMsg').textContent = 'Saved: the TV shows this order now.';
+  } catch (e) { $('coSave').disabled = false; if (e.message !== 'auth' && e.message !== 'viewer') $('coMsg').textContent = 'Could not save: ' + e.message; }
+};
+$('bMove').onclick = () => openMove('move');
+$('bCopy').onclick = () => openMove('copy');
+$('mvCancel').onclick = () => { $('mvModal').style.display = 'none'; };
+$('mvWhere').onchange = loadMvGroups;
+$('mvQ').oninput = renderMvList;
+$('mvNew').oninput = () => { if ($('mvNew').value.trim()) { mv.pick = null; renderMvList(); } else updateMvGo(); };
+$('mvList').addEventListener('change', e => { const t = e.target.dataset.t; if (t === undefined) return; mv.pick = t; $('mvNew').value = ''; updateMvGo(); });
+$('mvGo').onclick = async () => {
+  const w = $('mvWhere').value, name = $('mvNew').value.trim(), copy = mv.mode === 'copy';
+  const to = !w ? (name ? {newOwn: name} : mv.pick !== null ? {own: mv.pick} : null) : (mv.pick !== null ? {playlist: w, group: mv.pick} : null);
+  if (!to) { $('mvMsg').textContent = 'Pick a group.'; return; }
+  $('mvGo').disabled = true; $('mvMsg').textContent = copy ? 'Copying…' : 'Moving…';
+  try {
+    const r = await api('/api/place?pl=' + encodeURIComponent(pl), {ids: [...sel], mode: mv.mode, to});
+    if (r.error) { $('mvMsg').textContent = r.error; updateMvGo(); return; }
+    $('mvModal').style.display = 'none'; sel.clear(); applyPlacements(r.placements || {});
+    $('status').textContent = placedMsg(r, copy);
+  } catch (e) { $('mvMsg').textContent = 'Failed: ' + e.message; updateMvGo(); }
+};
+$('bPut').onclick = async () => {
+  if (!sel.size) { alert('Select channels first (tick the boxes).'); return; }
+  if (!confirm('Put ' + sel.size + ' channel(s) back in their own groups and remove their copies?')) return;
+  try {
+    const r = await api('/api/unplace?pl=' + encodeURIComponent(pl), {ids: [...sel]});
+    if (r.error) { alert(r.error); return; }
+    sel.clear(); applyPlacements(r.placements || {});
+    $('status').textContent = r.changed ? r.changed + ' channel(s) back in their own groups.' : 'Nothing to put back.';
+  } catch (e) { if (e.message !== 'auth' && e.message !== 'viewer') alert('Failed: ' + e.message); }
+};
+for (const id of ['lower', 'sep', 'cf']) $(id).onchange = () => setDirty(true);
+$('addRename').onclick = () => { edits.rules.push({type: 'replace', find: '', replace: ''}); renderRules(); setDirty(true); };
+$('addHide').onclick = () => { edits.rules.push({type: 'hide', find: ''}); renderRules(); setDirty(true); };
+// Clean-up presets (the app's NameCleanupPresets): each adds its rules once,
+// as normal regex rules the viewer can Preview, change or delete.
+let presets = [];
+function renderPresets(list) {
+  presets = list;
+  $('addPreset').innerHTML = '<option value="">+ Clean-up preset…</option>' +
+    list.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
+}
+function addPreset(id) {
+  const p = presets.find(x => x.id === id); if (!p) return 0;
+  let added = 0;
+  for (const r of p.rules) {
+    const field = r.field || 'name';
+    if (edits.rules.some(x => x.find === r.find && (x.field || 'name') === field && x.type === r.type)) continue;
+    edits.rules.push(Object.assign({replace: ''}, r)); added++;
+  }
+  if (added) { renderRules(); setDirty(true); }
+  return added;
+}
+$('addPreset').onchange = e => {
+  const added = addPreset(e.target.value); e.target.value = '';
+  $('previewMsg').textContent = added ? 'Preset added: press Preview to see what it changes, then Save.' : 'That preset is already in your rules.';
+};
+$('ruleRows').addEventListener('input', e => {
+  const d = e.target.dataset, i = +(d.rf ?? d.rr ?? d.rx ?? d.ron ?? d.rfield ?? -1); if (i < 0) return;
+  const r = edits.rules[i];
+  if (d.rf !== undefined) r.find = e.target.value;
+  if (d.rr !== undefined) r.replace = e.target.value;
+  if (d.rx !== undefined) r.regex = e.target.checked;
+  if (d.ron !== undefined) r.enabled = e.target.checked;
+  if (d.rfield !== undefined) r.field = e.target.value;
+  setDirty(true);
+});
+$('ruleRows').addEventListener('click', e => { const i = e.target.dataset.rdel; if (i === undefined) return; edits.rules.splice(+i, 1); renderRules(); setDirty(true); });
+$('preview').onclick = async () => {
+  try {
+    const r = await api('/api/preview?pl=' + encodeURIComponent(pl), {edits: payload()});
+    $('previewMsg').textContent = `${r.hidden.length} channels would be hidden, ${Object.keys(r.names).length} renamed` +
+      (r.groupsRenamed ? `, ${r.groupsRenamed} group(s) renamed.` : '.');
+    const hid = new Set(r.hidden);
+    for (const c of data.channels) { c.eh = hid.has(c.r) ? 1 : 0; c.d = r.names[c.r]; }
+    if (r.gt) data.gt = r.gt;
+    groupOptions(); renderChannels(); renderDupes();
+  } catch (e) { $('previewMsg').textContent = 'Preview failed: ' + e.message; }
+};
+$('save').onclick = save;
+window.addEventListener('beforeunload', e => { if (dirty || fav.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+// Fallbacks
+let fbFor = null;
+function openFallbacks(r) {
+  fbFor = r; const c = data.channels.find(x => x.r === r);
+  $('fbFor').textContent = edits.names[r] || c.n; $('fbPl').value = pl; $('fbQ').value = '';
+  $('fbResults').innerHTML = ''; renderFb(); $('fbModal').style.display = 'flex';
+}
+const otherCache = {};
+async function channelsOf(id) { if (id === pl) return data.channels; if (!otherCache[id]) otherCache[id] = (await api('/api/channels?pl=' + encodeURIComponent(id))).channels; return otherCache[id]; }
+function fbName(id) {
+  const i = id.indexOf('::'), p = id.slice(0, i), r = id.slice(i + 2);
+  const list = p === pl ? data.channels : otherCache[p];
+  const c = list && list.find(x => x.r === r);
+  const pn = (playlists.find(x => x.id === p) || {}).name || p;
+  return (c ? c.n : r) + ' · ' + pn;
+}
+function renderFb() {
+  const l = edits.fallbacks[fbFor] || [];
+  $('fbList').innerHTML = l.map((id, i) => `<div class="row"><span class="grow">${i + 1}. ${esc(fbName(id))}</span>
+    <button data-up="${i}">▲</button><button data-down="${i}">▼</button><button data-rm="${i}">Remove</button></div>`).join('') || '<p class="dim">None yet.</p>';
+}
+$('fbList').onclick = e => {
+  const l = edits.fallbacks[fbFor] || [], d = e.target.dataset;
+  if (d.rm !== undefined) l.splice(+d.rm, 1);
+  if (d.up !== undefined && +d.up > 0) l.splice(+d.up - 1, 0, l.splice(+d.up, 1)[0]);
+  if (d.down !== undefined && +d.down < l.length - 1) l.splice(+d.down + 1, 0, l.splice(+d.down, 1)[0]);
+  if (l.length) edits.fallbacks[fbFor] = l; else delete edits.fallbacks[fbFor];
+  setDirty(true); renderFb();
+};
+async function fbSearch() {
+  const q = $('fbQ').value.trim().toLowerCase(); if (q.length < 2) { $('fbResults').innerHTML = ''; return; }
+  const p = $('fbPl').value, list = await channelsOf(p);
+  $('fbResults').innerHTML = list.filter(c => c.n.toLowerCase().includes(q) && !(p === pl && c.r === fbFor)).slice(0, 40)
+    .map(c => `<div class="row"><span class="grow">${esc(c.n)} <span class="dim">${esc(c.g)}</span></span><button data-add="${esc(p + '::' + c.r)}">Add</button></div>`).join('') || '<p class="dim">Nothing found.</p>';
+}
+$('fbQ').addEventListener('input', fbSearch); $('fbPl').onchange = fbSearch;
+$('fbResults').onclick = e => {
+  const id = e.target.dataset.add; if (!id) return;
+  const l = edits.fallbacks[fbFor] || []; if (!l.includes(id) && l.length < 10) l.push(id);
+  edits.fallbacks[fbFor] = l; setDirty(true); renderFb();
+};
+$('fbDone').onclick = () => { $('fbModal').style.display = 'none'; renderChannels(); };
+
+// Guide choices are source-aware. Logos join the existing draft; Link only
+// changes programme matching. Never apply an old response to another row/playlist.
+let gdFor = null, gdMany = null, gdPl = null, gdEpoch = 0, gdSearchEpoch = 0, gdResults = [], gdTimer = null;
+function closeGuide() { gdEpoch++; gdSearchEpoch++; clearTimeout(gdTimer); gdFor = null; gdMany = null; gdPl = null; gdResults = []; $('gdModal').style.display = 'none'; }
+function guideCurrent(epoch, playlist, raw) { return epoch === gdEpoch && playlist === pl && playlist === gdPl && raw === gdFor; }
+function openGuide(r, many) {
+  closeGuide(); gdFor = r; gdPl = pl; gdMany = many && many.length > 1 ? many : null;
+  const c = data.channels.find(x => x.r === r); if (!c) return;
+  $('gdFor').textContent = gdMany ? gdMany.length + ' channels' : shownName(c); $('gdQ').value = shownName(c).replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const linked = gdMany ? gdMany.filter(x => data.channels.find(y => y.r === x)?.eo).length : 0;
+  $('gdNow').textContent = gdMany ? 'Link and Use EPG logo apply to all ' + gdMany.length + ' ticked channels.' + (linked ? ' ' + linked + ' already linked: Link replaces it.' : '')
+    : c.eo ? 'Linked to guide channel: ' + c.eo : c.ne ? 'No guide data for this channel yet.' : epgText("Using the channel's default guide match.");
+  $('gdUnlink').style.display = (gdMany ? linked : c.eo) ? '' : 'none'; $('gdMsg').textContent = ''; $('gdLogoMsg').textContent = ''; $('gdUrl').value = '';
+  $('gdSource').innerHTML = `<option value="">${esc(epgText('All guide sources'))}</option>`;
+  $('gdResults').innerHTML = ''; $('gdModal').style.display = 'flex';
+  renderGuideUrls().then(() => { if (gdFor === r && gdPl === pl) gdSearch(); }).catch(() => {});
+}
+async function renderGuideUrls() {
+  const epoch = gdEpoch, playlist = gdPl, raw = gdFor;
+  const r = await api('/api/epg?pl=' + encodeURIComponent(playlist));
+  if (!guideCurrent(epoch, playlist, raw)) return;
+  const selected = $('gdSource').value;
+  $('gdSource').innerHTML = `<option value="">${esc(epgText('All guide sources'))}</option>` + r.sources.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+  if ([...$('gdSource').options].some(o => o.value === selected)) $('gdSource').value = selected;
+  $('gdUrls').innerHTML = r.extra.map(u => `<div class="row"><span class="grow dim" style="word-break:break-all">${esc(u)}</span><button data-urm="${esc(u)}">Remove</button></div>`).join('') || '<p class="dim">None yet.</p>';
+  if (r.loading) $('gdMsg').textContent = 'The TV is loading the guide...';
+}
+function gdSearch() {
+  clearTimeout(gdTimer); const epoch = gdEpoch, searchEpoch = ++gdSearchEpoch, playlist = gdPl, raw = gdFor;
+  gdResults = []; $('gdResults').innerHTML = '';
+  gdTimer = setTimeout(async () => {
+    const q = $('gdQ').value.trim(); if (q.length < 2 || !raw) return;
+    try {
+      const r = await api('/api/epg/search?pl=' + encodeURIComponent(playlist) + '&source=' + encodeURIComponent($('gdSource').value) + '&q=' + encodeURIComponent(q));
+      if (!guideCurrent(epoch, playlist, raw) || searchEpoch !== gdSearchEpoch) return;
+      gdResults = r.results;
+      $('gdResults').innerHTML = r.results.map((x, i) => `<div class="row">
+        ${x.l ? `<img class="logo" loading="lazy" src="${esc(x.l)}" alt="" referrerpolicy="no-referrer">` : ''}
+        <span class="grow">${esc(x.n)} <span class="dim">${esc(x.id)} · ${esc(x.sourceName)}</span></span>
+        <button data-link="${esc(x.id)}">Link</button>
+        <button data-logo="${i}" ${x.l ? '' : 'disabled'}>${esc(epgText(x.l ? 'Use EPG logo' : 'No EPG logo'))}</button></div>`).join('')
+        || `<p class="dim">${esc(epgText('No matching guide channels. Try fewer words or Update EPG Now.'))}</p>`;
+    } catch (_) {}
+  }, 250);
+}
+function chooseGuideLogo(index) {
+  if (gdPl !== pl || !gdFor) return;
+  const logo = gdResults[index]?.l; if (!logo) return;
+  for (const r of gdMany || [gdFor]) edits.logos[r] = logo;
+  setDirty(true); renderChannels();
+  $('gdLogoMsg').textContent = epgText('Logo selected. Save changes to apply it.');
+}
+async function linkGuide(id) {
+  const epoch = gdEpoch, playlist = gdPl, raw = gdFor, many = gdMany;
+  await api('/api/epg/link?pl=' + encodeURIComponent(playlist), many ? {rs: many, id} : {r: raw, id});
+  if (!guideCurrent(epoch, playlist, raw)) return;
+  for (const r of many || [raw]) { const c = data.channels.find(x => x.r === r); if (!c) continue; c.eo = id || undefined; if (id) c.ne = 0; }
+  closeGuide(); renderChannels();
+  $('status').textContent = id ? 'Linked. The TV reloads the guide in about 20 seconds.'
+    : "Unlinked: the TV goes back to the channel's own guide (the guide reloads in about 20 seconds). A logo you chose stays: Guide and logo > Use provider logo, then Save to TV.";
+}
+$('gdQ').addEventListener('input', gdSearch);
+$('gdSource').onchange = gdSearch;
+$('gdResults').onclick = e => {
+  if (e.target.dataset.logo !== undefined) chooseGuideLogo(+e.target.dataset.logo);
+  else if (e.target.dataset.link) linkGuide(e.target.dataset.link);
+};
+$('gdProvider').onclick = () => {
+  if (gdPl !== pl || !gdFor) return;
+  for (const r of gdMany || [gdFor]) delete edits.logos[r];
+  setDirty(true); renderChannels();
+  $('gdLogoMsg').textContent = epgText('Provider logo selected. Save changes to apply it.');
+};
+$('gdUnlink').onclick = () => linkGuide(null);
+$('gdAdd').onclick = async () => {
+  const epoch = gdEpoch, playlist = gdPl, raw = gdFor;
+  const r = await api('/api/epg?pl=' + encodeURIComponent(playlist), {add: $('gdUrl').value});
+  if (!guideCurrent(epoch, playlist, raw)) return;
+  if (r.error) { $('gdMsg').textContent = r.error; return; }
+  $('gdUrl').value = ''; $('gdMsg').textContent = 'Added. The TV is loading it: search again in a minute or two.'; renderGuideUrls();
+};
+$('gdUrls').onclick = async e => {
+  const u = e.target.dataset.urm; if (!u) return;
+  const epoch = gdEpoch, playlist = gdPl, raw = gdFor;
+  await api('/api/epg?pl=' + encodeURIComponent(playlist), {remove: u});
+  if (!guideCurrent(epoch, playlist, raw)) return;
+  await renderGuideUrls(); gdSearch();
+};
+$('gdRefresh').onclick = async () => {
+  const epoch = gdEpoch, playlist = gdPl, raw = gdFor;
+  await api('/api/epg/refresh?pl=' + encodeURIComponent(playlist), {});
+  if (guideCurrent(epoch, playlist, raw)) $('gdMsg').textContent = epgText('The TV is loading the guide. Search again when it finishes.');
+};
+$('gdDone').onclick = closeGuide;
+
+// Groups
+function groupsUrl() { return '/api/groups?pl=' + encodeURIComponent(pl) + (gKind === 'tv' ? '' : '&kind=' + gKind); }
+function groupState() { return groupData ? JSON.stringify([groupOrder, [...groupHidden].sort(), groupData.groups.map(g => g.d)]) : ''; }
+function applyKindUi() {
+  const live = gKind === 'tv';
+  for (const b of $('gKinds').querySelectorAll('[data-gk]')) b.classList.toggle('on', b.dataset.gk === gKind);
+  for (const id of ['mergeGroups', 'coOpen', 'gProvHead', 'gProvTable']) $(id).style.display = live ? '' : 'none';
+  $('gq').placeholder = live ? 'Search groups' : 'Search categories';
+}
+$('gKinds').addEventListener('click', async e => {
+  const k = e.target.closest && e.target.closest('[data-gk]'); if (!k || k.dataset.gk === gKind) return;
+  if (groupData && groupState() !== groupSnap && !confirm('Unsaved group changes will be lost. Continue?')) return;
+  gKind = k.dataset.gk; $('gq').value = ''; groupHiddenOpen = false; applyKindUi();
+  try { await loadGroups(); } catch (err) { if (err.message !== 'auth') $('status').textContent = 'Could not load: ' + err.message; }
+});
+async function loadGroups() {
+  applyKindUi();
+  groupData = await api(groupsUrl());
+  for (const g of groupData.groups) g.d0 = g.d;
+  groupOrder = groupData.order.map(g => g.d);  // shown titles at load (d0)
+  groupHidden = new Set(groupData.order.filter(g => g.h).map(g => g.d));
+  groupSel = new Set(); groupRegionSel = new Set();
+  groupRegions = groupData.regions || [];
+  groupOrder = hiddenLast(groupOrder, groupHidden);
+  groupSnap = groupState();
+  groupSteps = []; groupStepState = groupSnap;
+  $('gKindMsg').textContent = gKind === 'tv' ? '' : groupOrder.length + (groupOrder.length === 1 ? ' category' : ' categories');
+  renderRegions();
+  renderGroups();
+}
+// Hidden groups always sit after the shown ones (owner request via Discord,
+// 2026-11-18: scrolling past thousands of hidden groups to reach the few in
+// use). Stable: each part keeps its own order.
+function hiddenLast(order, hidden) { return [...order.filter(d => !hidden.has(d)), ...order.filter(d => hidden.has(d))]; }
+let groupRegions = [], groupRegionSel = new Set(), groupHiddenOpen = false;
+function regionTitles() { const s = new Set(); for (const r of groupRegions) if (groupRegionSel.has(r.k)) for (const t of r.t) s.add(t); return s; }
+// The groups the filters list now (search, Shown / Hidden, countries).
+function listedGroups() {
+  const q = $('gq').value.trim().toLowerCase(), view = $('gView').value, reg = groupRegionSel.size ? regionTitles() : null;
+  return groupOrder.filter(d => (!q || d.toLowerCase().includes(q) || shownOf(d).toLowerCase().includes(q)) &&
+    (view !== 'shown' || !groupHidden.has(d)) && (view !== 'hidden' || groupHidden.has(d)) && (!reg || reg.has(d)));
+}
+function renderRegions() {
+  const useful = groupRegions.filter(r => r.k || groupRegions.length > 1);
+  $('gRegionsBox').style.display = useful.length > 1 ? '' : 'none';
+  $('gRegions').innerHTML = useful.map(r => {
+    const hid = r.t.filter(t => groupHidden.has(t)).length;
+    return `<button class="tag${groupRegionSel.has(r.k) ? ' on' : ''}" data-region="${esc(r.k)}" title="${r.t.length} groups${hid ? ', ' + hid + ' hidden' : ''}">${r.f ? r.f + ' ' : ''}${esc(r.k || 'No country')} <span class="dim">${r.t.length}</span></button>`;
+  }).join('');
+  $('gKeepOnly').disabled = !groupRegionSel.size;
+  $('gRegionMsg').textContent = groupRegionSel.size ? regionTitles().size + ' groups picked' : '';
+}
+$('gRegions').addEventListener('click', e => {
+  const b = e.target.closest('[data-region]'); if (!b) return;
+  const k = b.dataset.region; groupRegionSel.has(k) ? groupRegionSel.delete(k) : groupRegionSel.add(k);
+  lastGroupSel = null; renderRegions(); renderGroups();
+});
+// Every group outside the picked countries is hidden, the picked ones shown
+// and moved to the top (in their current order).
+function keepOnly(order, keep) {
+  const hidden = new Set(order.filter(d => !keep.has(d)));
+  return {order: [...order.filter(d => keep.has(d)), ...order.filter(d => !keep.has(d))], hidden};
+}
+$('gKeepOnly').onclick = () => {
+  const keep = regionTitles(); if (!keep.size) return;
+  const off = groupOrder.filter(d => !keep.has(d)).length;
+  if (!confirm(`Show the ${keep.size} groups of the picked countries and hide the other ${off}? You can still show any group again.`)) return;
+  const r = keepOnly(groupOrder, keep); groupOrder = r.order; groupHidden = r.hidden;
+  groupSel.clear(); groupRegionSel.clear(); renderRegions(); renderGroups();
+  $('status').textContent = `${keep.size} groups kept, ${off} hidden. Press Save groups to apply on the TV.`;
+};
+$('gView').onchange = () => { lastGroupSel = null; renderGroups(); };
+$('gTickAll').onclick = () => { for (const d of listedGroups()) groupSel.add(d); renderGroups(); };
+$('gUntick').onclick = () => { groupSel.clear(); renderGroups(); };
+function setTickedHidden(hide) {
+  if (!groupSel.size) { alert('Tick some groups first (Tick listed ticks every group listed).'); return; }
+  const n = groupSel.size;
+  for (const d of groupSel) hide ? groupHidden.add(d) : groupHidden.delete(d);
+  groupOrder = hiddenLast(groupOrder, groupHidden); groupSel.clear(); renderRegions(); renderGroups();
+  $('status').textContent = `${n} group(s) ${hide ? 'hidden' : 'shown'}. Press Save groups to apply on the TV.`;
+}
+$('gHide').onclick = () => setTickedHidden(true);
+$('gShow').onclick = () => setTickedHidden(false);
+// Groups tab Undo (owner, 2026-12-03: "add a Undo to the group page"):
+// every change not saved yet is a step (merge, rename, hide, move, Keep only
+// these countries); with none left, Undo asks the TV to put the groups back as
+// they were before the last Save groups (it keeps the last 10 saves).
+let groupSteps = [], groupStepState = '';
+function noteGroupStep() {
+  if (!groupData) return;
+  const now = groupState();
+  if (now === groupStepState) return;
+  groupSteps.push(groupStepState); if (groupSteps.length > 100) groupSteps.shift();
+  groupStepState = now;
+}
+$('gUndo').onclick = async () => {
+  noteGroupStep();  // a name typed and not yet left counts as a step
+  if (groupSteps.length) {
+    const [order, hidden, names] = JSON.parse(groupSteps.pop());
+    groupOrder = order; groupHidden = new Set(hidden);
+    groupData.groups.forEach((g, i) => { g.d = names[i]; });
+    groupStepState = groupState(); groupSel.clear();
+    renderRegions(); renderGroups();
+    $('status').textContent = groupSteps.length ? 'Undone. Press Save groups to apply on the TV.' : (groupState() === groupSnap ? 'Back to the saved groups.' : 'Undone.');
+    return;
+  }
+  if (!groupData.undo) { $('status').textContent = 'Nothing to undo.'; return; }
+  if (!confirm('Put the groups back as they were before your last Save groups?')) return;
+  try {
+    const r = await api('/api/groups/undo?pl=' + encodeURIComponent(pl) + (gKind === 'tv' ? '' : '&kind=' + gKind), {});
+    if (!r.ok) { $('status').textContent = 'Nothing to undo.'; return; }
+    await loadGroups(); if (gKind === 'tv') await load(pl);
+    $('status').textContent = 'The groups are back as they were before that save' + (r.undo ? ` (${r.undo} more save${r.undo === 1 ? '' : 's'} can be undone).` : '.');
+  } catch (e) { if (e.message !== 'auth') alert('Could not undo: ' + e.message); }
+};
+function renderGroups() {
+  if (!groupData) return;
+  noteGroupStep();
+  const q = $('gq').value.trim().toLowerCase();
+  const listed = new Set(listedGroups()), row = (d, i) => `<div class="row card${groupSel.has(d) ? ' gsel' : ''}" data-grow="${i}" style="margin:4px 0;padding:6px 10px">
+    <span class="grip" data-grip="${i}" title="Drag to move (ticked groups move together)" aria-hidden="true">&#8942;&#8942;</span>
+    <input type="checkbox" data-gsel="${i}" ${groupSel.has(d) ? 'checked' : ''} aria-label="Select for merge">
+    ${gKind === 'tv' ? `<input class="grow" data-orename="${i}" value="${esc(shownOf(d))}" aria-label="Group name" style="min-width:120px">` : `<span class="grow" style="min-width:120px">${esc(d)}</span>`}
+    <label class="dim"><input type="checkbox" data-gh="${i}" ${groupHidden.has(d) ? 'checked' : ''}> hide</label>
+    <button data-gup="${i}" aria-label="Move up">&#9650;</button><button data-gdn="${i}" aria-label="Move down">&#9660;</button>${gKind === 'tv' ? `<button data-gco="${i}" title="Order this group's channels">Channels…</button>` : ''}</div>`;
+  // Shown groups first; the hidden ones fold under one header at the bottom
+  // (open on Hidden only or a search).
+  const shownRows = [], hiddenRows = [];
+  groupOrder.forEach((d, i) => { if (listed.has(d)) (groupHidden.has(d) ? hiddenRows : shownRows).push(row(d, i)); });
+  const open = groupHiddenOpen || $('gView').value === 'hidden' || !!q;
+  const head = hiddenRows.length ? `<h3><button data-ghtoggle="1" aria-expanded="${open}">${open ? '&#9662;' : '&#9656;'} Hidden groups (${hiddenRows.length})</button></h3>` : '';
+  $('groupOrder').innerHTML = (shownRows.join('') || (hiddenRows.length ? '<p class="dim">No shown groups here.</p>' : '<p class="dim">No groups.</p>')) +
+    head + (open ? hiddenRows.join('') : '');
+  $('groupRows').innerHTML = groupData.groups.filter(g => !q || g.t.toLowerCase().includes(q) || g.d.toLowerCase().includes(q)).slice(0, 600)
+    .map(g => `<tr><td>${esc(g.t)}</td><td><input data-gname="${esc(g.t)}" value="${esc(g.d)}" style="width:100%"></td><td class="dim">${g.n}</td></tr>`).join('');
+}
+$('gq').addEventListener('input', () => { lastGroupSel = null; renderGroups(); });
+let lastGroupSel = null;
+$('groupOrder').addEventListener('click', e => {
+  if (e.target.closest && e.target.closest('[data-ghtoggle]')) { groupHiddenOpen = !groupHiddenOpen; renderGroups(); return; }
+  if (e.target.dataset.gsel === undefined) return;
+  const d = groupOrder[+e.target.dataset.gsel], on = e.target.checked;
+  const list = listedGroups();
+  if (!(e.shiftKey && lastGroupSel !== null && rangeTick(list, lastGroupSel, d, on, x => groupSel.add(x), x => groupSel.delete(x)))) on ? groupSel.add(d) : groupSel.delete(d);
+  lastGroupSel = d; renderGroups();
+});
+// Drag to reorder: only the grip starts a drag (a draggable row would
+// stop text selection in the name box). Dragging a ticked group carries
+// every ticked group, in their current order.
+let gDrag = null;
+function movedGroups(order, moving, target, after) {
+  const rest = order.filter(x => !moving.includes(x));
+  rest.splice(rest.indexOf(target) + (after ? 1 : 0), 0, ...moving);
+  return rest;
+}
+const gRowOf = el => el && el.closest ? el.closest('[data-grow]') : null;
+function clearDropMarks() { for (const r of $('groupOrder').querySelectorAll('.drop-before,.drop-after')) r.classList.remove('drop-before', 'drop-after'); }
+$('groupOrder').addEventListener('pointerdown', e => {
+  if (e.target.dataset.grip === undefined) return;
+  const row = gRowOf(e.target); if (row) row.draggable = true;
+});
+$('groupOrder').addEventListener('dragstart', e => {
+  const row = gRowOf(e.target); if (!row || !row.draggable) { e.preventDefault(); return; }
+  const d = groupOrder[+row.dataset.grow];
+  gDrag = groupSel.has(d) ? groupOrder.filter(x => groupSel.has(x)) : [d];
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', gDrag.length > 1 ? gDrag.length + ' groups' : shownOf(d)); } catch (_) {}
+  requestAnimationFrame(() => { for (const r of $('groupOrder').querySelectorAll('[data-grow]')) if (gDrag && gDrag.includes(groupOrder[+r.dataset.grow])) r.classList.add('gdrag'); });
+});
+$('groupOrder').addEventListener('dragover', e => {
+  if (!gDrag) return; const row = gRowOf(e.target); if (!row) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  const box = row.getBoundingClientRect(), after = e.clientY > box.top + box.height / 2;
+  clearDropMarks(); row.classList.add(after ? 'drop-after' : 'drop-before');
+});
+$('groupOrder').addEventListener('drop', e => {
+  if (!gDrag) return; const row = gRowOf(e.target); if (!row) return;
+  e.preventDefault();
+  const target = groupOrder[+row.dataset.grow], box = row.getBoundingClientRect(), after = e.clientY > box.top + box.height / 2;
+  if (!gDrag.includes(target)) {
+    groupOrder = hiddenLast(movedGroups(groupOrder, gDrag, target, after), groupHidden);
+    $('status').textContent = 'Moved. Press Save groups to apply on the TV.';
+  }
+  gDrag = null; renderGroups();
+});
+// A press on the grip that never became a drag.
+window.addEventListener('pointerup', () => { if (!gDrag) for (const r of $('groupOrder').querySelectorAll('[draggable=true]')) r.draggable = false; });
+$('groupOrder').addEventListener('dragend', () => {
+  gDrag = null; clearDropMarks();
+  for (const r of $('groupOrder').querySelectorAll('[data-grow]')) { r.draggable = false; r.classList.remove('gdrag'); }
+});
+$('groupOrder').addEventListener('click', e => {
+  const d = e.target.dataset; const i = +(d.gup ?? d.gdn ?? -1); if (i < 0) return;
+  const j = d.gup !== undefined ? i - 1 : i + 1; if (j < 0 || j >= groupOrder.length) return;
+  if (groupHidden.has(groupOrder[i]) !== groupHidden.has(groupOrder[j])) return;  // stays in its section
+  [groupOrder[i], groupOrder[j]] = [groupOrder[j], groupOrder[i]]; renderGroups();
+});
+$('groupOrder').addEventListener('change', e => {
+  if (e.target.dataset.gsel !== undefined) return;  // handled on click (Shift ranges)
+  const i = e.target.dataset.gh; if (i === undefined) return; const d = groupOrder[+i]; e.target.checked ? groupHidden.add(d) : groupHidden.delete(d);
+  groupOrder = hiddenLast(groupOrder, groupHidden); renderRegions(); renderGroups(); });
+// Shown title at load -> shown title now (renames and merges).
+function shownOf(d) { const g = groupData.groups.find(x => x.d0 === d); return g ? g.d : d; }
+$('groupOrder').addEventListener('input', e => {
+  const i = e.target.dataset.orename; if (i === undefined) return;
+  const d0 = groupOrder[+i], name = e.target.value.trim();
+  for (const g of groupData.groups) if (g.d0 === d0) g.d = name || g.r || g.t;
+  for (const inp of $('groupRows').querySelectorAll('input[data-gname]')) {
+    const g = groupData.groups.find(x => x.t === inp.dataset.gname); if (g) inp.value = g.d;
+  }
+});
+$('groupOrder').addEventListener('change', e => { if (e.target.dataset.orename !== undefined) noteGroupStep(); });
+$('groupRows').addEventListener('change', e => { const t = e.target.dataset.gname; if (t === undefined) return; const g = groupData.groups.find(x => x.t === t); if (g) g.d = e.target.value.trim() || g.r || t; noteGroupStep(); });
+// Merge: the ticked groups become one group under the name given; it
+// takes the place of the first ticked one in the order.
+$('mergeGroups').onclick = () => {
+  const picked = groupOrder.filter(d => groupSel.has(d));
+  if (picked.length < 2) { alert('Tick at least two groups in "Order on the TV" first.'); return; }
+  const name = (prompt(`Merge ${picked.length} groups into one. Name of the merged group:`, shownOf(picked[0])) || '').trim();
+  if (!name) return;
+  for (const g of groupData.groups) if (picked.includes(g.d0)) g.d = name;
+  groupOrder = groupOrder.filter(d => d === picked[0] || !picked.includes(d));
+  if ([...groupHidden].some(d => picked.includes(d))) for (const d of picked) groupHidden.delete(d);
+  groupOrder = hiddenLast(groupOrder, groupHidden); groupSel.clear(); renderGroups();
+  $('status').textContent = 'Merged. Press Save groups to apply on the TV.';
+};
+$('saveGroups').onclick = async () => {
+  if (gKind !== 'tv') {
+    try {
+      await api(groupsUrl(), {order: groupOrder, hidden: [...groupHidden]});
+      $('status').textContent = (gKind === 'vod' ? 'Movies' : 'TV Shows') + ' categories saved: the TV shows them now.';
+      await loadGroups();
+    } catch (e) { alert('Could not save: ' + e.message); }
+    return;
+  }
+  const names = {}; for (const g of groupData.groups) if (g.d && g.d !== (g.r || g.t)) names[g.t] = g.d;
+  const order = []; for (const d of groupOrder) { const n = shownOf(d); if (!order.includes(n)) order.push(n); }
+  for (const g of groupData.groups) if (!order.includes(g.d)) order.push(g.d);
+  // A name shared by a shown group and a hidden one (a merge, or a name
+  // typed twice) stays shown: a shown group never vanishes into a hidden one.
+  const shownNames = new Set(); for (const d of groupOrder) if (!groupHidden.has(d)) shownNames.add(shownOf(d));
+  const hidden = [...new Set([...groupHidden].map(shownOf))].filter(n => !shownNames.has(n));
+  try { await api('/api/groups?pl=' + encodeURIComponent(pl), {names, order, hidden}); $('status').textContent = 'Groups saved: the TV shows them now.'; await loadGroups(); await load(pl); }
+  catch (e) { alert('Could not save: ' + e.message); }
+};
+$('savePl').onclick = async () => {
+  try { await api('/api/settings', {crossFallback: $('xfb').checked, merge: $('merge').checked}); $('plMsg').textContent = 'Saved.'; }
+  catch (e) { $('plMsg').textContent = 'Could not save: ' + e.message; }
+};
+
+// Favourites (Thefibertek, Discord 2026-12-05: "edit my channels list and
+// order in the FAVORITE group"): the profile's favourite live channels from
+// every playlist, in the TV's order. The order is a draft (Save order); ✕,
+// unstar group and Add apply on the TV at once and keep an unsaved order.
+const fav = {list: [], total: 0, mix: false, sort: 'original', dirty: false, drag: null, epoch: 0,
+  undo: null, found: [], foundTotal: 0, findEpoch: 0, timer: null, viewer: ''};
+function favApply(d) {
+  fav.viewer = viewer; fav.mix = !!d.mix; fav.sort = d.sort || 'original'; fav.total = d.total || 0;
+  if (d.playlists) {
+    const keep = $('favPl').value;
+    $('favPl').innerHTML = '<option value="">All playlists</option>' + d.playlists.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+    $('favPl').value = d.playlists.some(p => p.id === keep) ? keep : '';
+  }
+  const items = d.items || [];
+  if (!fav.dirty) fav.list = items;
+  else {
+    // An unsaved order stays: rows still there keep their place, new ones go last.
+    const byId = new Map(items.map(c => [c.id, c]));
+    const kept = fav.list.filter(c => byId.has(c.id)).map(c => byId.get(c.id)), seen = new Set(kept.map(c => c.id));
+    fav.list = [...kept, ...items.filter(c => !seen.has(c.id))];
+  }
+  if (fav.found.length) {
+    const byId = new Map(fav.list.map(c => [c.id, c]));
+    for (const x of fav.found) { const c = byId.get(x.id); x.f = c && c.via === 'star' ? 1 : 0; x.gf = c && c.via === 'group' ? 1 : 0; }
+    favRenderFound();
+  }
+  favRender();
+}
+const favLogo = c => c.l ? `<img class="logo" src="${esc(c.l)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '<span style="width:36px"></span>';
+function favRender() {
+  const many = new Set(fav.list.map(c => c.pl)).size > 1;
+  $('favList').innerHTML = fav.list.length ? fav.list.map((c, i) => {
+    const tags = (many ? `<span class="tag">${esc(c.pn)}</span>` : '') + (c.via === 'group'
+      ? `<span class="tag g" title="In Favourites because its whole group is starred">&#9733; group ${esc(c.group || c.g)}</span>`
+      : c.group ? '<span class="tag" title="Its group is starred too: without its own star it stays in Favourites">group &#9733; too</span>' : '');
+    return `<div class="row" data-favrow="${i}" style="padding:4px 8px;border-bottom:1px solid var(--line);gap:6px">
+    <span class="grip" data-favgrip="${i}" title="Drag to move" aria-hidden="true">&#8942;&#8942;</span>
+    <button class="tag" data-favpos="${i}" title="Give it a place in the list" style="min-width:2.5em">${i + 1}</button>
+    ${favLogo(c)}<span class="grow" style="min-width:110px">${esc(c.n)} ${tags}<div class="dim" style="font-size:12px">${esc(c.g)}</div></span>
+    <button data-favtop="${i}" aria-label="To the top" title="To the top">&#10514;</button><button data-favup="${i}" aria-label="Move up">&#9650;</button><button data-favdn="${i}" aria-label="Move down">&#9660;</button>
+    <button data-favrm="${i}" aria-label="${c.via === 'group' ? 'Unstar its group' : 'Take out of Favourites'}" title="${c.via === 'group' ? 'Unstar its group…' : 'Take out of Favourites'}">&#10005;</button></div>`;
+  }).join('') : '<p class="dim" style="padding:8px 10px">No favourite channels yet: add some with the search below, or on the TV (hold OK on a channel &gt; Add to Favourites).</p>';
+  $('favCount').textContent = fav.total + (fav.total === 1 ? ' favourite channel' : ' favourite channels') + (fav.dirty ? ' · order not saved' : '');
+  $('favSave').disabled = !fav.dirty;
+  const notes = [];
+  if (fav.total > fav.list.length) notes.push(`Only the first ${fav.list.length} of ${fav.total} can be ordered here; the rest follow.`);
+  if (fav.mix && fav.sort !== 'original') notes.push(`The TV sorts Favourites by name (${fav.sort === 'zToA' ? 'Z–A' : 'A–Z'}, from Sort favourites), as listed here. Saving an order switches the TV back to your own order.`);
+  if (!fav.mix && many) notes.push("Mix playlists in Favourites is off on the TV: it writes the playlist's name above each run of channels from one playlist. Your order can still mix them.");
+  $('favNote').innerHTML = notes.map(esc).join('<br>');
+  $('favNote').style.display = notes.length ? '' : 'none';
+}
+async function favLoad() {
+  // Another profile since (the editor was reopened): its own favourites.
+  if (fav.viewer && fav.viewer !== viewer) { fav.dirty = false; fav.found = []; $('favResults').innerHTML = ''; favMsg(''); }
+  if (fav.dirty) { favRender(); return; }  // keep the unsaved order
+  const epoch = ++fav.epoch;
+  $('favList').innerHTML = '<p class="dim" style="padding:8px 10px">Loading…</p>';
+  try {
+    const d = await api('/api/favorites');
+    if (epoch === fav.epoch && !fav.dirty) favApply(d);
+  } catch (e) { if (epoch === fav.epoch && e.message !== 'auth' && e.message !== 'viewer') $('favList').innerHTML = '<p class="dim" style="padding:8px 10px">Could not load: ' + esc(e.message) + '</p>'; }
+}
+function favMsg(text, undo) {
+  fav.undo = undo || null;
+  $('favMsg').innerHTML = esc(text) + (undo ? ' <button data-favundo="1">Undo</button>' : '');
+}
+function favFailed(e, prefix) { if (e.message !== 'auth' && e.message !== 'viewer') favMsg((prefix || 'Could not change it: ') + e.message); }
+// Applied on the TV at once; the answer is the new list (a list still
+// loading is older, and ignored).
+async function favCall(path, body) {
+  fav.epoch++;
+  const r = await api(path, body);
+  if (r.error) throw new Error(r.error);
+  favApply(r);
+  return r;
+}
+function favMove(from, to) {
+  if (to < 0 || to >= fav.list.length || to === from) return;
+  const [c] = fav.list.splice(from, 1); fav.list.splice(to, 0, c); fav.dirty = true; favRender();
+}
+function favPlace(i) {
+  const c = fav.list[i]; if (!c) return;
+  const v = prompt(`Place for ${c.n} (1 to ${fav.list.length}):`, String(i + 1)); if (v === null) return;
+  const n = parseInt(v, 10); if (!(n >= 1)) return;
+  favMove(i, Math.min(n, fav.list.length) - 1);
+}
+async function favGroup(plId, group, star) {
+  try {
+    await favCall('/api/favorites/group', {pl: plId, group, star});
+    favMsg(star ? `${group} is starred again: its channels are back in Favourites.` : `${group} is unstarred: its channels left Favourites.`, star ? null : {kind: 'group', pl: plId, group});
+  } catch (e) { favFailed(e); }
+}
+async function favRemove(i) {
+  const c = fav.list[i]; if (!c) return;
+  const group = c.group || c.g;
+  if (c.via === 'group') {
+    // Not starred itself: a star of its own would keep it, not remove it.
+    const n = fav.list.filter(x => x.via === 'group' && x.pl === c.pl && (x.group || x.g) === group).length;
+    if (!confirm(`${c.n} is in Favourites because its whole group ${group} is starred. Unstar ${group}? ` +
+      (n === 1 ? 'Its channel leaves' : `Its ${n} channels leave`) + ' Favourites; channels you starred yourself stay.')) return;
+    return favGroup(c.pl, group, false);
+  }
+  try {
+    const r = await favCall('/api/favorites/remove', {ids: [c.id]});
+    favMsg((r.stay || []).includes(c.id) ? `${c.n} lost its star but stays: its group ${group} is starred (✕ again to unstar the group).` : `${c.n} is out of Favourites.`,
+      {kind: 'remove', ids: [c.id], name: c.n, at: i});
+  } catch (e) { favFailed(e); }
+}
+async function favAdd(i) {
+  const c = fav.found[i]; if (!c) return;
+  try {
+    const r = await favCall('/api/favorites/add', {ids: [c.id]});
+    const at = fav.list.findIndex(x => x.id === c.id), undo = {kind: 'add', ids: [c.id], name: c.n};
+    if ((r.unknown || []).includes(c.id)) favMsg(`${c.n} is no longer in that playlist.`);
+    else if (!r.added) favMsg(`${c.n} is starred already.`);
+    else if ((r.notShown || []).includes(c.id)) favMsg(`${c.n} is starred, but its group is hidden, so the TV leaves it out of Favourites.`, undo);
+    else favMsg(at < 0 ? `${c.n} is in Favourites.` : `${c.n} is in Favourites (number ${at + 1} of ${fav.total}).`, undo);
+  } catch (e) { favFailed(e); }
+}
+async function favUndo() {
+  const u = fav.undo; if (!u) return;
+  fav.undo = null;
+  if (u.kind === 'group') return favGroup(u.pl, u.group, true);
+  try {
+    const r = await favCall(u.kind === 'add' ? '/api/favorites/remove' : '/api/favorites/add', {ids: u.ids});
+    // Back in its place in an order not saved yet.
+    const j = fav.list.findIndex(c => c.id === u.ids[0]);
+    if (u.kind === 'remove' && fav.dirty && j >= 0) favMove(j, Math.min(u.at, fav.list.length - 1));
+    favMsg(u.kind === 'remove' ? `${u.name} is back in Favourites.` : (r.stay || []).includes(u.ids[0]) ? `${u.name} lost its star again.` : `${u.name} is out of Favourites again.`);
+  } catch (e) { favFailed(e); }
+}
+$('favList').addEventListener('click', e => {
+  const d = e.target.dataset;
+  if (d.favtop !== undefined) favMove(+d.favtop, 0);
+  else if (d.favup !== undefined) favMove(+d.favup, +d.favup - 1);
+  else if (d.favdn !== undefined) favMove(+d.favdn, +d.favdn + 1);
+  else if (d.favpos !== undefined) favPlace(+d.favpos);
+  else if (d.favrm !== undefined) favRemove(+d.favrm);
+});
+$('favMsg').addEventListener('click', e => { if (e.target.dataset.favundo !== undefined) favUndo(); });
+$('favAz').onclick = () => {
+  fav.list.sort((a, b) => a.n.localeCompare(b.n, undefined, {numeric: true, sensitivity: 'base'})); fav.dirty = true; favRender();
+  favMsg('Sorted by name. Press Save order to keep it.');
+};
+$('favSave').onclick = async () => {
+  $('favSave').disabled = true; favMsg('Saving…');
+  try {
+    fav.epoch++;
+    const r = await api('/api/favorites/order', {ids: fav.list.map(c => c.id)});
+    fav.dirty = false; favApply(r);
+    favMsg('Saved: the TV shows this order now.');
+  } catch (e) { $('favSave').disabled = false; favFailed(e, 'Could not save: '); }
+};
+// Drag by the grip, as in Channel order.
+const favRowOf = el => el && el.closest ? el.closest('[data-favrow]') : null;
+function favClearMarks() { for (const r of $('favList').querySelectorAll('.drop-before,.drop-after')) r.classList.remove('drop-before', 'drop-after'); }
+$('favList').addEventListener('pointerdown', e => {
+  if (e.target.dataset.favgrip === undefined) return;
+  const row = favRowOf(e.target); if (row) row.draggable = true;
+});
+$('favList').addEventListener('dragstart', e => {
+  const row = favRowOf(e.target); if (!row || !row.draggable) { e.preventDefault(); return; }
+  fav.drag = +row.dataset.favrow; e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', fav.list[fav.drag].n); } catch (_) {}
+  row.classList.add('gdrag');
+});
+$('favList').addEventListener('dragover', e => {
+  if (fav.drag === null) return; const row = favRowOf(e.target); if (!row) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  const box = row.getBoundingClientRect(), after = e.clientY > box.top + box.height / 2;
+  favClearMarks(); row.classList.add(after ? 'drop-after' : 'drop-before');
+});
+$('favList').addEventListener('drop', e => {
+  if (fav.drag === null) return; const row = favRowOf(e.target); if (!row) return;
+  e.preventDefault();
+  const target = +row.dataset.favrow, box = row.getBoundingClientRect(), after = e.clientY > box.top + box.height / 2;
+  const from = fav.drag; fav.drag = null;
+  let to = target + (after ? 1 : 0); if (from < to) to--;
+  if (to === from) favRender(); else favMove(from, to);
+});
+$('favList').addEventListener('dragend', () => {
+  fav.drag = null; favClearMarks();
+  for (const r of $('favList').querySelectorAll('[data-favrow]')) { r.draggable = false; r.classList.remove('gdrag'); }
+});
+window.addEventListener('pointerup', () => { if (fav.drag === null) for (const r of $('favList').querySelectorAll('[draggable=true]')) r.draggable = false; });
+// Add: the TV's search over every playlist this profile sees (or one).
+function favFind() {
+  clearTimeout(fav.timer); const epoch = ++fav.findEpoch, q = $('favQ').value.trim();
+  if (q.length < 2) { fav.found = []; fav.foundTotal = 0; $('favResults').innerHTML = ''; return; }
+  fav.timer = setTimeout(async () => {
+    try {
+      const r = await api('/api/favorites/find?q=' + encodeURIComponent(q) + '&pl=' + encodeURIComponent($('favPl').value));
+      if (epoch !== fav.findEpoch) return;
+      fav.found = r.results || []; fav.foundTotal = r.total || 0; favRenderFound();
+    } catch (e) { if (epoch === fav.findEpoch && e.message !== 'auth' && e.message !== 'viewer') $('favResults').innerHTML = '<p class="dim">Search failed: ' + esc(e.message) + '</p>'; }
+  }, 300);
+}
+function favRenderFound() {
+  const rows = fav.found.map((c, i) => `<div class="row" style="padding:4px 0;border-bottom:1px solid var(--line);gap:6px">
+    ${favLogo(c)}<span class="grow" style="min-width:120px">${esc(c.n)} <span class="dim">${esc(c.g)} · ${esc(c.pn)}</span></span>
+    ${c.f ? '<span class="tag ok">&#9733; in Favourites</span>'
+      : c.gf ? `<button data-favadd="${i}" title="In Favourites through its starred group: star it too and it stays if you unstar the group">Star it too</button>`
+      : `<button class="gold" data-favadd="${i}">Add</button>`}</div>`).join('');
+  $('favResults').innerHTML = rows ? rows + (fav.foundTotal > fav.found.length ? `<p class="dim">${fav.foundTotal - fav.found.length} more: type more of the name.</p>` : '')
+    : '<p class="dim">Nothing found.</p>';
+}
+$('favQ').addEventListener('input', favFind);
+$('favPl').onchange = favFind;
+$('favResults').addEventListener('click', e => { const i = e.target.dataset.favadd; if (i !== undefined) favAdd(+i); });
+
+// Stream test
+async function checkGate() {
+  try {
+    const g = await api('/api/gate?pl=' + encodeURIComponent(pl));
+    let t = g.xtream ? (g.max ? `Your account allows ${g.max} connection(s), ${g.active ?? '?'} in use now.` : 'Your account did not report a connection limit.') : 'M3U playlist: the connection limit is unknown.';
+    if (g.playing) t += ' A video is playing on the TV: stop it first.';
+    $('gate').textContent = t;
+  } catch (e) { $('gate').textContent = 'Could not check the account.'; }
+}
+async function startTest(ids) {
+  if (!$('accept').checked) { alert('Tick "I understand the risk" first.'); return; }
+  if (!ids.length) { alert('Nothing to test.'); return; }
+  if (ids.length > probeMax) { alert(`At most ${probeMax} streams per test. You picked ${ids.length}: narrow the selection (search or a group) and test in small batches.`); return; }
+  const mins = Math.ceil(ids.length * 9 / 60);
+  if (!confirm(`Test ${ids.length} streams, one at a time? About ${mins} min. Keep the TV on the editor screen.`)) return;
+  const r = await api('/api/probe?pl=' + encodeURIComponent(pl), {accept: true, ids});
+  if (!r.started) { $('probeMsg').textContent = r.error; return; }
+  probeWasRunning = true;
+}
+let probeWasRunning = false;
+async function pollProbe() {
+  let s;
+  try { s = await api('/api/probe'); } catch (e) { setTimeout(pollProbe, 5000); return; }
+  const text = s.running ? `${s.done + 1} of ${s.total}: ${s.current || ''}` : `${s.stopped || ''} ${s.done}/${s.total} tested.`;
+  $('probeMsg').textContent = s.total ? text : '';
+  $('probeBar').style.display = s.running ? '' : 'none';
+  $('probeBarText').textContent = text;
+  $('probeBarFill').style.width = s.total ? Math.round(100 * s.done / s.total) + '%' : '0';
+  if (probeWasRunning && !s.running && s.pl === pl && !dirty) await load(pl);
+  probeWasRunning = s.running;
+  setTimeout(pollProbe, s.running ? 2000 : 6000);
+}
+$('probeBarStop').onclick = () => api('/api/probe/stop', {});
+$('testDupes').onclick = () => { const ids = []; for (const l of copies().values()) if (l.length > 1) for (const c of l) ids.push(c.r); startTest(ids); };
+$('testSel').onclick = () => startTest([...sel]);
+$('testStop').onclick = () => api('/api/probe/stop', {});
+
+const [h, ...hashRest] = location.hash.slice(1).split('&');
+for (const kv of hashRest) { const i = kv.indexOf('='); if (i > 0) deepLink[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); }
+if (/^\d{6}$/.test(h)) { $('code').value = h; history.replaceState(null, '', '/'); login(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+ "dates": [
+  {
+   "games": [
+    {
+     "gamePk": 849802,
+     "gameDate": "2026-10-25T00:00:00Z",
+     "teams": {
+      "away": {
+       "team": {
+        "name": "Tampa Bay Rays"
+       }
+      },
+      "home": {
+       "team": {
+        "name": "Milwaukee Brewers"
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

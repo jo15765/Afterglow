@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Support VesperTV</title>
+<meta name="description" content="VesperTV is free forever, with no ads and no tracking. Donations go through Liberapay, a non-profit platform for open-source projects.">
+<meta name="theme-color" content="#070608">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFE28C'/%3E%3Cstop offset='1' stop-color='%23C48412'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%230B0907'/%3E%3Cpath d='M14.8 19h9.8L32 39l7.4-20h9.8L36.7 46H27.3z' fill='url(%23g)'/%3E%3Cpath d='M32 11.5l1.1 4.6 3.4 1.1-3.4 1.1L32 23l-1.1-4.7-3.4-1.1 3.4-1.1z' fill='%23FFE9B0'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Same tokens as index.html ("Broadcast Console"). */
+:root{
+  --bg:#070608;
+  --panel:rgba(255,255,255,.035); --panel-2:rgba(255,255,255,.06);
+  --hair:rgba(255,255,255,.10); --hair-2:rgba(255,255,255,.18);
+  --ink:#F6F1E7; --ink-2:#C4BAA6; --ink-3:#918771;
+  --gold:#D4A017; --gold-lift:#F0C75E; --gold-pale:#FFD98A;
+  --r:16px; --pad:clamp(16px,5vw,40px); --maxw:860px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 Inter,system-ui,sans-serif;
+  background-image:radial-gradient(900px 500px at 85% -10%,rgba(212,160,23,.10),transparent 60%)}
+a{color:var(--gold-lift)}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 var(--pad)}
+header{border-bottom:1px solid var(--hair)}
+header .wrap{display:flex;align-items:center;gap:14px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font:700 18px 'Bricolage Grotesque',sans-serif}
+header nav{margin-left:auto;display:flex;gap:18px;font-size:14px}
+header nav a{color:var(--ink-2);text-decoration:none}
+header nav a:hover{color:var(--ink)}
+h1{font:800 clamp(32px,6vw,52px)/1.05 'Bricolage Grotesque',sans-serif;margin:44px 0 12px;letter-spacing:-.02em}
+h1 span{background:linear-gradient(100deg,var(--gold-lift),var(--gold-pale));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font:700 22px/1.2 'Bricolage Grotesque',sans-serif;margin:36px 0 12px}
+.lead{color:var(--ink-2);max-width:640px;margin:0 0 28px}
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.way{background:var(--panel);border:1px solid var(--hair);border-radius:var(--r);padding:20px;display:flex;flex-direction:column}
+.way.star{border-color:rgba(212,160,23,.45);background:linear-gradient(180deg,rgba(212,160,23,.10),var(--panel))}
+.way b{font:700 19px 'Bricolage Grotesque',sans-serif}
+.way p{color:var(--ink-2);font-size:15px;margin:6px 0 18px;flex:1}
+.btn{display:inline-flex;justify-content:center;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;
+  font:600 15px Inter,sans-serif;text-decoration:none;border:1px solid var(--hair-2);color:var(--ink);background:var(--panel-2)}
+.btn:hover{border-color:var(--gold)}
+.btn.gold{background:linear-gradient(180deg,var(--gold-lift),var(--gold));color:#1a1206;border-color:transparent}
+ul.keeps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+ul.keeps li{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:12px 16px;color:var(--ink-2);font-size:15px}
+ul.keeps li b{color:var(--ink)}
+.promise{margin:36px 0;padding:18px 20px;border-left:3px solid var(--gold);background:var(--panel);border-radius:0 12px 12px 0;color:var(--ink-2)}
+.promise b{color:var(--ink)}
+footer{border-top:1px solid var(--hair);margin-top:48px;padding:20px 0 32px;color:var(--ink-3);font-size:14px}
+/* Donate card: one-tap amounts that open Liberapay already filled in. */
+.way.give{grid-column:1/-1;padding:24px}
+.give-title{display:flex;align-items:center;gap:10px}
+.give-title svg{flex:none;filter:drop-shadow(0 0 10px rgba(240,199,94,.45))}
+.amounts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 14px}
+.amt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:78px;
+  padding:12px 8px;border-radius:14px;border:1px solid var(--hair-2);background:var(--panel-2);
+  color:var(--ink);text-decoration:none;transition:border-color .15s,transform .15s,box-shadow .15s}
+.amt b{font:800 26px/1 'Bricolage Grotesque',sans-serif;letter-spacing:-.01em}
+.amt span{font-size:13px;color:var(--ink-3)}
+.amt:hover,.amt:focus-visible{border-color:var(--gold);transform:translateY(-2px);outline:none;
+  box-shadow:0 6px 22px rgba(212,160,23,.18)}
+.amt.pop{background:linear-gradient(180deg,var(--gold-lift),var(--gold));color:#1a1206;border-color:transparent}
+.amt.pop span{color:#4a3508}
+.amt.other b{font-size:17px;line-height:1.2}
+.fine{font-size:13px;color:var(--ink-3);margin:0}
+@media (max-width:560px){header nav{display:none}.amounts{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="VesperTV home">
+      <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE28C"/><stop offset="1" stop-color="#C48412"/></linearGradient></defs>
+        <rect width="64" height="64" rx="15" fill="#0B0907"/>
+        <path d="M14.8 19h9.8L32 39l7.4-20h9.8L36.7 46H27.3z" fill="url(#lg)"/>
+        <path d="M32 11.5l1.1 4.6 3.4 1.1-3.4 1.1L32 23l-1.1-4.7-3.4-1.1 3.4-1.1z" fill="#FFE9B0"/>
+      </svg>
+      <b>VesperTV</b>
+    </a>
+    <nav aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="remote.html">Remote tips</a>
+      <a href="https://discord.gg/nwb2mtYatk">Discord</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Support <span>VesperTV</span></h1>
+  <p class="lead">VesperTV is free and always will be. No ads, no tracking, no paid features.
+    A few things behind the scenes do cost money every month. If VesperTV is part of your
+    evenings, you can help keep them running.</p>
+
+  <div class="ways">
+    <div class="way star give">
+      <b class="give-title">
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+          <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE28C"/><stop offset="1" stop-color="#C48412"/></linearGradient></defs>
+          <path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.7 1.2 5.4 3.2 1.7-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21z" fill="url(#hg)"/>
+        </svg>
+        Donate on Liberapay
+      </b>
+      <p>Pick an amount and finish on Liberapay, a non-profit platform for open-source projects.
+        Pay by card or PayPal.</p>
+      <div class="amounts">
+        <a class="amt" href="https://liberapay.com/NoXQc/donate?currency=USD&amp;amount=3&amp;period=monthly"><b>$3</b><span>per month</span></a>
+        <a class="amt pop" href="https://liberapay.com/NoXQc/donate?currency=USD&amp;amount=5&amp;period=monthly"><b>$5</b><span>per month</span></a>
+        <a class="amt" href="https://liberapay.com/NoXQc/donate?currency=USD&amp;amount=10&amp;period=monthly"><b>$10</b><span>per month</span></a>
+        <a class="amt other" href="https://liberapay.com/NoXQc/donate"><b>Other amount</b><span>or currency</span></a>
+      </div>
+      <p class="fine">Amounts are in US dollars. Liberapay donations repeat, but you can stop at any
+        time, even right after the first payment, so a one-time gift works too. Liberapay takes
+        no cut; only the card or PayPal fee applies.</p>
+    </div>
+    <div class="way">
+      <b>Not ready to give?</b>
+      <p>Telling a friend, posting a screenshot on r/VesperTV or reporting a bug on the
+        <a href="https://discord.gg/nwb2mtYatk">Discord</a> helps just as much. Thank you.</p>
+      <a class="btn" href="https://discord.gg/nwb2mtYatk">Join the Discord</a>
+    </div>
+  </div>
+
+  <h2>What your support keeps running</h2>
+  <ul class="keeps">
+    <li><b>The VesperTV server:</b> Transfer to another device, adding a playlist From phone, and Send log for bug reports.</li>
+    <li><b>vespertv.app:</b> the website, the download page and Remote tips.</li>
+    <li><b>Development time:</b> new features, fixes, and testing on real TV boxes, Fire Sticks and phones.</li>
+    <li><b>Future platforms</b>, like iOS: Apple charges $99 US a year just to publish an app.</li>
+  </ul>
+
+  <p class="promise"><b>The promise:</b> supporting is a thank-you, never a paywall. Everyone gets
+    the same app, with every feature, whether they give or not.</p>
+</main>
+
+<footer>
+  <div class="wrap">VesperTV is free software (GPL-3.0). <a href="./">Back to vespertv.app</a></div>
+</footer>
+</body>
+</html>

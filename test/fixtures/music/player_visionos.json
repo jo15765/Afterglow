@@ -1,0 +1,29 @@
+{
+ "playabilityStatus": {
+  "status": "OK"
+ },
+ "streamingData": {
+  "hlsManifestUrl": "https://manifest.googlevideo.test/api/manifest/hls_variant/expire/1796443229/id/test/file/index.m3u8",
+  "expiresInSeconds": "21540"
+ },
+ "playerConfig": {
+  "audioConfig": {
+   "perceptualLoudnessDb": -10.86,
+   "enablePerFormatLoudness": true,
+   "trackAbsoluteLoudnessLkfs": -10.86,
+   "loudnessTargetLkfs": -14,
+   "loudnessNormalizationConfig": {
+    "applyStatefulNormalization": false,
+    "preserveStatefulLoudnessTarget": true,
+    "maxStatefulTimeThresholdSec": 300,
+    "minimumLoudnessTargetLkfs": -31
+   }
+  }
+ },
+ "videoDetails": {
+  "videoId": "4D7u5KF7SP8",
+  "title": "Get Lucky (feat. Pharrell Williams and Nile Rodgers)",
+  "lengthSeconds": "370",
+  "author": "Daft Punk - Topic"
+ }
+}

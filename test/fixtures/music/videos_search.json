@@ -1,0 +1,1515 @@
+{
+ "vespertvNote": "YouTube Music Videos-chip searches, signed out, 2026-12-05 (first rows, scrubbed).",
+ "levitating": {
+  "contents": {
+   "tabbedSearchResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "content": {
+        "sectionListRenderer": {
+         "contents": [
+          {
+           "musicShelfRenderer": {
+            "contents": [
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/TUVcZfQe-Kw/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3kg-dAXKl8AT75tm5nV_8EA4NXJEw",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Levitating (feat. DaBaby)",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "TUVcZfQe-Kw",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Dua Lipa",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCzVb0SIXp9q9PeKCcFjsBtA",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "1.1B views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3:51"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "TUVcZfQe-Kw"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/ovG2QwiObhk/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lTvuZhUzhh6c0ZsCKcbFAOZiUgZg",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Dua Lipa - Levitating (Lyrics)",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "ovG2QwiObhk",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "MusiCat",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCrZmIGWwmhX-XhWYqAio6aQ",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "9.3M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3:23"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "ovG2QwiObhk"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/_QZ3pojjPy4/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3nnAi75stj3nF3BvH80wKxHr9OCaA",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "[POPINESS Lite] Dua Lipa - Levitating | MYLEE Dance & Fitness",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "_QZ3pojjPy4",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "마일리 파피니스 MYLEE POPINESS",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UC0G3ShKXy9CnfgyinX89kIg",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "10K views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3:36"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "_QZ3pojjPy4"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/oJQlayyv8UA/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3ljgAkty58wtzn3eLxPmOPqpCOchw",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Levitating",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "oJQlayyv8UA",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Dua Lipa",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCzVb0SIXp9q9PeKCcFjsBtA",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "88K views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3:24"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "oJQlayyv8UA"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/pdsGv5B9OSQ/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3mPOVKW3PbLAmzLQSlgNZ5mbDPfsw",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "[Dance Workout] Dua Lipa - Levitating | MYLEE Cardio Dance Workout, Dance Fitness",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "pdsGv5B9OSQ",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "마일리 파피니스 MYLEE POPINESS",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UC0G3ShKXy9CnfgyinX89kIg",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "14M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3:57"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "pdsGv5B9OSQ"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/mUQmPl6GDO4/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lsyPHQQ9iTpeExTBIGmeyceI1VJA",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Dua Lipa - Levitating (Lyrics & 432Hz)",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "mUQmPl6GDO4",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Rising Phoenix",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCiK8fNJe1xviLGeil77xr4Q",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "30K views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3:30"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "mUQmPl6GDO4"
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "bohemian": {
+  "contents": {
+   "tabbedSearchResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "content": {
+        "sectionListRenderer": {
+         "contents": [
+          {
+           "musicShelfRenderer": {
+            "contents": [
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/fJ9rUzIMcZQ/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lsQhmUoD8y1EjuRw739pQAHDsUjw",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Bohemian Rhapsody (Digital Remaster)",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "fJ9rUzIMcZQ",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Queen",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCEPMVbUzImPl4p8k4LkGevA",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "2.1B views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "6:00"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "fJ9rUzIMcZQ"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/eA8CVQ-kfJA/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3mGE8-ZamB5zjWkKIEhqJUdcLh9-w",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Bohemian Rhapsody - Queen ( Korean Subtitle) 한글 자막",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "eA8CVQ-kfJA",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Parkjunhwee",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UC1Q7bjQqz5eoNGhmoTLsk3g",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "9.8M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "5:32"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "eA8CVQ-kfJA"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/RmtP8X4ZErs/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3llWX5XGijsJY-s4WoA_0_ZP32q_g",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Bohemian Rhapsody - Queen (Cover) Connie Talbot",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "RmtP8X4ZErs",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "CONNIE TALBOT",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCi5u758ICReESb8jZC_b3YA",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "25M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "5:04"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "RmtP8X4ZErs"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/786i989KEvk/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lZ_TqjPXdOQA8tIqVbGh47lsbSJg",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Bohemian Rhapsody - Queen played by 1000 musicians | Rockin'1000",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "786i989KEvk",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Rockin'1000",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UC0M4Ze6hxg20b8zeBB6GdjQ",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "7.9M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "7:30"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "786i989KEvk"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/cZnBNuqqz5g/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3kM7asZd2IxeLohEL0-0JGA2VBijA",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Green Day Crowd Singing Bohemian Rhapsody [Live in Hyde Park 2017]",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "cZnBNuqqz5g",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Green Day",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCqC_GY2ZiENFz2pwL0cSfAw",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "37M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "5:50"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "cZnBNuqqz5g"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/ftJGzhQsLgM/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3mTyQnMLT15y8D4Lwi0agmHfsilLA",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Queen - Bohemian Rhapsody 🔊12D AUDIO🔊 (Multi-directional)",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "ftJGzhQsLgM",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "8D Fusion",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCTmIeAYowFGmTgb8kE8l8ew",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "11M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "6:01"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "ftJGzhQsLgM"
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "blinding": {
+  "contents": {
+   "tabbedSearchResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "content": {
+        "sectionListRenderer": {
+         "contents": [
+          {
+           "musicShelfRenderer": {
+            "contents": [
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/4NRXx6U8ABQ/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3kbhOvz5GOWNb6cfx3BbfF3mAKwmw",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Blinding Lights (Official Video)",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "4NRXx6U8ABQ",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "The Weeknd",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UClYV6hHlupm_S_ObS1W-DYw",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "1B views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "4:23"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "4NRXx6U8ABQ"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/MN4TGm4FB8w/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3kJDc4zO0Q7Vv46N_K8hotNsVEMUQ",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "The Weeknd - Blinding Lights (Lyrics)",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "MN4TGm4FB8w",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Watermelon Music",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCUxip20W6zeX4lzLbCIT_mA",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "32K views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3:20"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "MN4TGm4FB8w"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/ilQgU-0v_-w/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lNLkLl1OvxetM8sPdg2O_E2Rd6DA",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "The Weeknd - Blinding Lights Original Extended Mix",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "ilQgU-0v_-w",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Marcy2200",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCP19DXEpX0yMjDTKhXb93Hw",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3.1M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "6:34"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "ilQgU-0v_-w"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/3PQVW4zIqOk/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lMBmubAOIHkqIpHxXBEctKgFdEwQ",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Blinding Lights - The Weeknd || Subtitulado Español",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "3PQVW4zIqOk",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Sunshine",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCbIlRhJ2HX6sLW48qU63GIQ",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "10M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3:22"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "3PQVW4zIqOk"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/sveiX_mA9A4/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3kBY0GtomR2ruN3xkqUCfxEqd1q3g",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "The Weeknd: \"Blinding Lights\"",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "sveiX_mA9A4",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "The Late Show with Stephen Colbert",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCMtFAi84ehTSYSE9XoHefig",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3.8M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3:39"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "sveiX_mA9A4"
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "thumbnail": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/pWQAwgYm09c/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3mBz1kQ8wc6QhDivvBT7wIjvxnmAw",
+                    "width": 400,
+                    "height": 225
+                   }
+                  ]
+                 },
+                 "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+                 "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+                }
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "The Weeknd - Blinding Lights (2024 Remastered)",
+                     "navigationEndpoint": {
+                      "watchEndpoint": {
+                       "videoId": "pWQAwgYm09c",
+                       "watchEndpointMusicSupportedConfigs": {
+                        "watchEndpointMusicConfig": {
+                         "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "The Chamber Project",
+                     "navigationEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCBlrIM_DtUH8VzG_Bp9XcZA",
+                       "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                         "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "1.3M views"
+                    },
+                    {
+                     "text": " • "
+                    },
+                    {
+                     "text": "3:22"
+                    }
+                   ]
+                  },
+                  "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                 }
+                }
+               ],
+               "playlistItemData": {
+                "videoId": "pWQAwgYm09c"
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

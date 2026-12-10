@@ -1,0 +1,213 @@
+{
+ "highlights": {
+  "highlights": {
+   "items": [
+    {
+     "id": "condensed-game-tb-mil-game-2",
+     "mediaPlaybackId": "c6dab04d-b83d0d4a-a2d78e56-csvm-diamondgcp-asset",
+     "headline": "Condensed Game: TB@MIL - Game 2",
+     "duration": "00:26:26",
+     "keywordsAll": [
+      {
+       "type": "taxonomy",
+       "value": "condensed-game",
+       "displayName": "condensed game"
+      }
+     ],
+     "image": {
+      "cuts": [
+       {
+        "aspectRatio": "16:9",
+        "width": 1280,
+        "height": 720,
+        "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_1280,h_720,f_jpg,c_fill,g_auto/mlb/f0nrdjctw9acuawbhgtj.jpg",
+        "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_1280,h_720,f_jpg,c_fill,g_auto,dpr_2.0/mlb/f0nrdjctw9acuawbhgtj.jpg",
+        "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_1280,h_720,f_jpg,c_fill,g_auto,dpr_3.0/mlb/f0nrdjctw9acuawbhgtj.jpg"
+       },
+       {
+        "aspectRatio": "16:9",
+        "width": 640,
+        "height": 360,
+        "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto/mlb/f0nrdjctw9acuawbhgtj.jpg",
+        "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto,dpr_2.0/mlb/f0nrdjctw9acuawbhgtj.jpg",
+        "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto,dpr_3.0/mlb/f0nrdjctw9acuawbhgtj.jpg"
+       },
+       {
+        "aspectRatio": "16:9",
+        "width": 320,
+        "height": 180,
+        "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_320,h_180,f_jpg,c_fill,g_auto/mlb/f0nrdjctw9acuawbhgtj.jpg",
+        "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_320,h_180,f_jpg,c_fill,g_auto,dpr_2.0/mlb/f0nrdjctw9acuawbhgtj.jpg",
+        "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_320,h_180,f_jpg,c_fill,g_auto,dpr_3.0/mlb/f0nrdjctw9acuawbhgtj.jpg"
+       }
+      ]
+     },
+     "playbacks": [
+      {
+       "name": "hlsCloud",
+       "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-10/24/c6dab04d-b83d0d4a-a2d78e56-csvm-diamondgcp-asset.m3u8",
+       "width": "",
+       "height": ""
+      },
+      {
+       "name": "mp4Avc",
+       "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-10/24/c6dab04d-b83d0d4a-a2d78e56-csvm-diamondgcp-asset_1280x720_59_4000K.mp4",
+       "width": "",
+       "height": ""
+      },
+      {
+       "name": "highBit",
+       "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-10/24/c6dab04d-b83d0d4a-a2d78e56-csvm-diamondgcp-asset_1280x720_59_16000K.mp4",
+       "width": "",
+       "height": ""
+      }
+     ]
+    },
+    {
+     "id": "rays-vs-brewers-game-2-highlights",
+     "mediaPlaybackId": "fbb6101c-cdcb410b-be31fecf-csvm-diamondgcp-asset",
+     "headline": "Rays vs. Brewers Game 2 Highlights",
+     "duration": "00:07:29",
+     "keywordsAll": [
+      {
+       "type": "taxonomy",
+       "value": "world-series",
+       "displayName": "World Series"
+      }
+     ],
+     "image": {
+      "cuts": [
+       {
+        "aspectRatio": "16:9",
+        "width": 1280,
+        "height": 720,
+        "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_1280,h_720,f_jpg,c_fill,g_auto/mlb/eiumii0oo3sktgoquu1b.jpg",
+        "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_1280,h_720,f_jpg,c_fill,g_auto,dpr_2.0/mlb/eiumii0oo3sktgoquu1b.jpg",
+        "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_1280,h_720,f_jpg,c_fill,g_auto,dpr_3.0/mlb/eiumii0oo3sktgoquu1b.jpg"
+       },
+       {
+        "aspectRatio": "16:9",
+        "width": 640,
+        "height": 360,
+        "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto/mlb/eiumii0oo3sktgoquu1b.jpg",
+        "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto,dpr_2.0/mlb/eiumii0oo3sktgoquu1b.jpg",
+        "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto,dpr_3.0/mlb/eiumii0oo3sktgoquu1b.jpg"
+       },
+       {
+        "aspectRatio": "16:9",
+        "width": 320,
+        "height": 180,
+        "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_320,h_180,f_jpg,c_fill,g_auto/mlb/eiumii0oo3sktgoquu1b.jpg",
+        "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_320,h_180,f_jpg,c_fill,g_auto,dpr_2.0/mlb/eiumii0oo3sktgoquu1b.jpg",
+        "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_320,h_180,f_jpg,c_fill,g_auto,dpr_3.0/mlb/eiumii0oo3sktgoquu1b.jpg"
+       }
+      ]
+     },
+     "playbacks": [
+      {
+       "name": "hlsCloud",
+       "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-10/24/fbb6101c-cdcb410b-be31fecf-csvm-diamondgcp-asset.m3u8",
+       "width": "",
+       "height": ""
+      },
+      {
+       "name": "mp4Avc",
+       "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-10/24/fbb6101c-cdcb410b-be31fecf-csvm-diamondgcp-asset_1280x720_59_4000K.mp4",
+       "width": "",
+       "height": ""
+      },
+      {
+       "name": "highBit",
+       "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-10/24/fbb6101c-cdcb410b-be31fecf-csvm-diamondgcp-asset_1280x720_59_16000K.mp4",
+       "width": "",
+       "height": ""
+      }
+     ]
+    },
+    {
+     "id": "cooper-pratt-s-go-ahead-single",
+     "mediaPlaybackId": "8d01b78d-3d1ef300-930fdbac-csvm-diamondgcp-asset",
+     "headline": "Cooper Pratt's go-ahead single",
+     "duration": "00:00:24",
+     "keywordsAll": [
+      {
+       "type": "taxonomy",
+       "value": "highlight",
+       "displayName": "highlight"
+      }
+     ],
+     "image": {
+      "cuts": [
+       {
+        "aspectRatio": "16:9",
+        "width": 1280,
+        "height": 720,
+        "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_1280,h_720,f_jpg,c_fill,g_auto/mlb/blrrmvh8qfowlgz0fajb.jpg",
+        "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_1280,h_720,f_jpg,c_fill,g_auto,dpr_2.0/mlb/blrrmvh8qfowlgz0fajb.jpg",
+        "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_1280,h_720,f_jpg,c_fill,g_auto,dpr_3.0/mlb/blrrmvh8qfowlgz0fajb.jpg"
+       },
+       {
+        "aspectRatio": "16:9",
+        "width": 640,
+        "height": 360,
+        "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto/mlb/blrrmvh8qfowlgz0fajb.jpg",
+        "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto,dpr_2.0/mlb/blrrmvh8qfowlgz0fajb.jpg",
+        "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_640,h_360,f_jpg,c_fill,g_auto,dpr_3.0/mlb/blrrmvh8qfowlgz0fajb.jpg"
+       },
+       {
+        "aspectRatio": "16:9",
+        "width": 320,
+        "height": 180,
+        "src": "https://img.mlbstatic.com/mlb-images/image/upload/w_320,h_180,f_jpg,c_fill,g_auto/mlb/blrrmvh8qfowlgz0fajb.jpg",
+        "at2x": "https://img.mlbstatic.com/mlb-images/image/upload/w_320,h_180,f_jpg,c_fill,g_auto,dpr_2.0/mlb/blrrmvh8qfowlgz0fajb.jpg",
+        "at3x": "https://img.mlbstatic.com/mlb-images/image/upload/w_320,h_180,f_jpg,c_fill,g_auto,dpr_3.0/mlb/blrrmvh8qfowlgz0fajb.jpg"
+       }
+      ]
+     },
+     "playbacks": [
+      {
+       "name": "hlsCloud",
+       "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-10/24/8d01b78d-3d1ef300-930fdbac-csvm-diamondgcp-asset.m3u8",
+       "width": "",
+       "height": ""
+      },
+      {
+       "name": "mp4Avc",
+       "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-10/24/8d01b78d-3d1ef300-930fdbac-csvm-diamondgcp-asset_1280x720_59_4000K.mp4",
+       "width": "",
+       "height": ""
+      },
+      {
+       "name": "highBit",
+       "url": "https://mlb-cuts-diamond.mlb.com/FORGE/2026/2026-10/24/8d01b78d-3d1ef300-930fdbac-csvm-diamondgcp-asset_1280x720_59_16000K.mp4",
+       "width": "",
+       "height": ""
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "media": {
+  "epgAlternate": [
+   {
+    "title": "Extended Highlights",
+    "items": [
+     {
+      "id": "condensed-game-tb-mil-game-2",
+      "mediaPlaybackId": "c6dab04d-b83d0d4a-a2d78e56-csvm-diamondgcp-asset"
+     }
+    ]
+   },
+   {
+    "title": "Daily Recap",
+    "items": [
+     {
+      "id": "rays-vs-brewers-game-2-highlights",
+      "mediaPlaybackId": "fbb6101c-cdcb410b-be31fecf-csvm-diamondgcp-asset"
+     }
+    ]
+   }
+  ]
+ }
+}

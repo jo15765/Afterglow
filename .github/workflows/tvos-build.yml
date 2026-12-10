@@ -1,0 +1,353 @@
+# Apple TV build (dev-notes/apple-tv.md).
+#
+# Flutter has no tvOS support; the community flutter-tvos engine and CLI
+# (github.com/fluttertv/flutter-tvos) do, pinned below to the release that
+# tracks the Flutter version the iPhone build uses. The CLI fetches its own
+# pinned Flutter SDK, so no flutter-action here.
+#
+# What it does:
+# - Builds libmpv for Apple TV (tools/tvos/build_mpv_framework.sh, cached)
+#   for the media_kit video plugin (third_party/media_kit_video_tvos).
+# - Builds the app for the Apple TV simulator and runs it there: a UI tour
+#   (lib/services/ci_tour.dart, tools/tvos/sim_tour.sh) with a public channel
+#   list; screenshots and the app's log come back as the "tvos-test" artifact.
+# - Player smoke test: lib/tvos_player_smoke.dart plays an HLS, a raw .ts and
+#   an MKV sample through media_kit on the simulator (screenshots + log).
+# - Compiles a release (AOT) device build without signing, to catch what
+#   only breaks there. That build also comes back as an unsigned .ipa (the
+#   "VesperTV-tvOS-ipa" artifact, both kinds of run) for sideloading with
+#   atvloadly / Sideloadly, which sign it with an Apple ID for one Apple TV
+#   (tools/tvos/package_ipa.sh, dev-notes/apple-tv.md "Sideloading").
+# - By hand with "testflight" ticked: instead of the simulator steps, a signed
+#   release archive uploaded to App Store Connect, like the iPhone's
+#   (ios-build.yml): same four secrets, Xcode signs through the API key.
+#   Apple TV must first be added as a platform on the VesperTV app record in
+#   App Store Connect. flutter-tvos signs its engine with an Apple
+#   Distribution certificate from a keychain (ITMS-91065 without it:
+#   internal TestFlight only): the APPLE_DIST_CERT_P12 / _PASSWORD secrets,
+#   imported into a temporary keychain for the upload (2026-11-20).
+# - The Top Shelf extension target is added to the Xcode project before every
+#   build (tools/tvos/add_topshelf_target.rb): no Mac to add it in Xcode.
+# - The archive is built unsigned, then signed ad hoc WITH the entitlements
+#   files (iCloud, App Group): the export keeps the entitlements it finds in
+#   the archive's signature, and an unsigned archive has none. The step fails
+#   when the exported app lacks one (dev-notes/apple-tv-parity-plan.md, Phase 0).
+name: tvOS build
+
+on:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: Sign and upload to TestFlight (Apple TV)
+        type: boolean
+        default: false
+
+env:
+  FLUTTER_TVOS_TAG: v3.47.9-tvos.1.11.5
+  MPV_FRAMEWORKS: third_party/media_kit_video_tvos/tvos/Frameworks
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p out
+
+      - name: Install flutter-tvos
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_TVOS_TAG" \
+            https://github.com/fluttertv/flutter-tvos.git "$RUNNER_TEMP/flutter-tvos"
+          echo "$RUNNER_TEMP/flutter-tvos/bin" >> "$GITHUB_PATH"
+      - run: flutter-tvos precache
+      - run: xcodebuild -version
+
+      - name: Cache Apple TV libmpv
+        id: mpv-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.MPV_FRAMEWORKS }}/Mpv.xcframework
+          key: tvos-mpv-${{ hashFiles('tools/tvos/build_mpv_framework.sh') }}
+      - name: Build Apple TV libmpv (Mpv.xcframework)
+        if: steps.mpv-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$MPV_FRAMEWORKS"
+          bash tools/tvos/build_mpv_framework.sh "$MPV_FRAMEWORKS" 2>&1 | tee out/mpv-build.log
+          rm -rf "$MPV_FRAMEWORKS/.downloads"
+
+      - name: Generate tvos/ when missing
+        shell: bash
+        run: |
+          if [ ! -d tvos ]; then
+            # In an existing project this runs Flutter's own create (which
+            # keeps every file that exists) and adds tvos/ beside ios/.
+            flutter-tvos create --org com.nox . 2>&1 | tee out/create.log
+            tar -czf out/tvos-project.tgz tvos
+          fi
+
+      # wakelock_plus 1.8+ declares `tvos:` but keeps its tvOS code in ios/;
+      # flutter-tvos only builds a plugin's tvos/ folder, so the registrant
+      # imported a module that was never built ("Module 'wakelock_plus' not
+      # found"). Apple TV uses the fluttertv.dev port (wakelock_plus_tvos)
+      # instead: drop upstream's tvOS entry in this runner's pub cache only.
+      - name: Use wakelock_plus_tvos, not upstream's tvOS entry
+        shell: bash
+        run: |
+          flutter-tvos pub get
+          for f in ~/.pub-cache/hosted/pub.dev/wakelock_plus-*/pubspec.yaml; do
+            python3 - "$f" <<'EOF'
+          import re, sys
+          p = sys.argv[1]
+          s = open(p).read()
+          t = re.sub(r"\n      tvos:\n        pluginClass: WakelockPlusPlugin", "", s)
+          open(p, "w").write(t)
+          print(p, "patched" if t != s else "unchanged")
+          EOF
+          done
+
+      # The TopShelf extension (tvos/TopShelf): added to the project here,
+      # every run (idempotent); the resulting project file is in the artifact.
+      - name: Add the Top Shelf extension target
+        shell: bash
+        run: |
+          set -o pipefail
+          ruby -e "require 'xcodeproj'" 2>/dev/null || gem install xcodeproj --no-document --user-install
+          ruby tools/tvos/add_topshelf_target.rb tvos/Runner.xcodeproj | tee out/topshelf-target.log
+          cp tvos/Runner.xcodeproj/project.pbxproj out/project-with-topshelf.pbxproj
+
+      - name: Build the app for the Apple TV simulator
+        if: ${{ !inputs.testflight }}
+        shell: bash
+        env:
+          LANG: en_US.UTF-8
+        run: |
+          rc=0
+          # VESPER_CI_TOUR: the app walks its own screens (lib/services/ci_tour.dart).
+          flutter-tvos build tvos --simulator --debug --dart-define=VESPER_CI_TOUR=true -v > out/build-simulator.log 2>&1 || rc=$?
+          grep -E "error:|Mpv|Built |BUILD" out/build-simulator.log | tail -40
+          echo "TopShelf.appex in the build: $(find build tvos -name 'TopShelf.appex' -path '*PlugIns*' 2>/dev/null | head -3 | tr '\n' ' ')"
+          exit $rc
+
+      # Screenshots of the real screens (TV guide, a channel playing, full
+      # screen, Sports Trak, Settings, Search): out/tour-NN-<stop>.png.
+      - name: UI tour on the Apple TV simulator
+        if: ${{ !inputs.testflight }}
+        run: bash tools/tvos/sim_tour.sh 540
+
+      - name: Build the player smoke test
+        if: ${{ always() && !inputs.testflight }}
+        shell: bash
+        env:
+          LANG: en_US.UTF-8
+        run: |
+          set -o pipefail
+          flutter-tvos build tvos --simulator --debug -t lib/tvos_player_smoke.dart 2>&1 | tee out/build-smoke.log | tail -5
+
+      - name: Run the player smoke test (HLS, .ts, MKV)
+        if: ${{ always() && !inputs.testflight }}
+        run: bash tools/tvos/sim_run.sh smoke 12 20 37 45 62 70 80
+
+      # The AetherEngine player (third_party/vesper_aether, dev-notes/aether-engine.md):
+      # Apple TV 18+ plays full screen with it, older ones and the simulator
+      # with mpv. Built after the simulator steps (device slice only) and
+      # before the device builds; a failure leaves the app on mpv, not broken.
+      - name: Cache the AetherEngine player
+        id: aether-cache
+        if: always()
+        uses: actions/cache@v4
+        with:
+          path: third_party/vesper_aether/tvos/Frameworks/*.xcframework
+          key: tvos-aether-${{ hashFiles('third_party/vesper_aether/engine/**', 'tools/apple/build_aether_engine.sh', 'tools/apple/aether_xcode26_fixes.py') }}
+      - name: Build the AetherEngine player (Apple TV 18+)
+        if: ${{ always() && steps.aether-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          bash tools/apple/build_aether_engine.sh tvos third_party/vesper_aether/tvos/Frameworks 2>&1 | tee out/aether-build.log | grep -E "error|aether fix|license:|xcframework:|engine:|resources:|Xcode for|BUILD" | tail -40
+      - name: Embed the AetherEngine player (pod install)
+        if: always()
+        shell: bash
+        run: |
+          ls third_party/vesper_aether/tvos/Frameworks/ 2>/dev/null || true
+          if ls third_party/vesper_aether/tvos/Frameworks/*.xcframework > /dev/null 2>&1; then
+            (cd tvos && pod install 2>&1 | tail -5)
+          else
+            echo "::warning::No AetherEngine framework: this build plays with mpv only"
+          fi
+
+      - name: Release device build (unsigned compile check)
+        if: ${{ always() && !inputs.testflight }}
+        shell: bash
+        env:
+          LANG: en_US.UTF-8
+        run: |
+          set -o pipefail
+          # An App Store build, like the upload below (kAppStoreBinary):
+          # the sideloaded .ipa is what App Review would get.
+          flutter-tvos build tvos --release --no-codesign --dart-define=VESPER_APPSTORE=true 2>&1 | tee out/build-release.log | tail -5
+          app="$(find build/tvos -type d -name 'Runner.app' -path '*Release-appletvos*' -prune | head -1)"
+          # No torrent / debrid / add-on code in it (App Review 2.5.19).
+          python3 tools/appstore/check_binary.py "$app" | tee out/appstore-check.log
+
+      # ---- Signed upload (TestFlight) ----------------------------------------
+      # Each upload needs a build number App Store Connect hasn't seen for
+      # this version on Apple TV: the +N in pubspec.yaml.
+      - name: Signed archive and upload to App Store Connect
+        if: ${{ inputs.testflight }}
+        shell: bash
+        env:
+          LANG: en_US.UTF-8
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Apple Distribution certificate (.p12, base64) and its password:
+          # flutter-tvos signs the Flutter engine with it (ITMS-91065).
+          DIST_P12: ${{ secrets.APPLE_DIST_CERT_P12 }}
+          DIST_P12_PASSWORD: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
+        run: |
+          set -o pipefail
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY TEAM_ID; do
+            [ -n "${!v}" ] || { echo "Missing secret for $v (dev-notes/ios.md, TestFlight)"; exit 1; }
+          done
+          key="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY" > "$key"
+          auth=(-allowProvisioningUpdates
+                -authenticationKeyPath "$key"
+                -authenticationKeyID "$ASC_KEY_ID"
+                -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          # The Xcode project builds no Dart: it embeds what the last
+          # flutter-tvos build staged in tvos/Flutter, so the release build
+          # runs right before the archive (flutter-tvos doc/publish-app.md).
+          # The Flutter engine must carry an Apple Distribution signature, or
+          # external TestFlight / App Review reject the build (ITMS-91065).
+          # flutter-tvos signs it while building when such a certificate is
+          # in a keychain: a temporary one, deleted after the upload.
+          kc="$RUNNER_TEMP/vesper-signing.keychain-db"
+          if [ -n "$DIST_P12" ]; then
+            kcpw="$(openssl rand -hex 16)"
+            security create-keychain -p "$kcpw" "$kc"
+            security set-keychain-settings -lut 3600 "$kc"
+            security unlock-keychain -p "$kcpw" "$kc"
+            printf '%s' "$DIST_P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+            security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$DIST_P12_PASSWORD" \
+              -T /usr/bin/codesign -T /usr/bin/security > /dev/null
+            rm -f "$RUNNER_TEMP/dist.p12"
+            # The certificate's issuer, for the chain (public, from Apple).
+            curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer \
+              -o "$RUNNER_TEMP/wwdr.cer" && security import "$RUNNER_TEMP/wwdr.cer" -k "$kc" > /dev/null || true
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kcpw" "$kc" > /dev/null
+            security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+            # A count only: the identity names the account holder (public log).
+            echo "Apple Distribution identities: $(security find-identity -v -p codesigning "$kc" | grep -c 'Apple Distribution')"
+          else
+            echo "No APPLE_DIST_CERT_P12 secret: the engine stays unsigned (internal TestFlight only)."
+          fi
+          flutter-tvos build tvos --release --no-codesign --dart-define=VESPER_APPSTORE=true 2>&1 | tee out/build-release.log
+          grep -q 'no "Apple Distribution" certificate found' out/build-release.log \
+            && echo "::warning::Flutter engine embedded unsigned (ITMS-91065: internal TestFlight only)" || true
+          # Archived unsigned: automatic signing first makes a development
+          # profile, which needs a registered Apple TV ("Your team has no
+          # devices", run 43743103746). The export signs it for App Store
+          # Connect through the API key (cloud signing), no device needed.
+          xcodebuild -workspace tvos/Runner.xcworkspace -scheme Runner \
+            -configuration Release -sdk appletvos -destination 'generic/platform=tvOS' \
+            -archivePath "$RUNNER_TEMP/VesperTV-tvOS.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            "${auth[@]}" archive > out/archive.log 2>&1 || true
+          grep -E "error:|ARCHIVE" out/archive.log || true
+          [ -d "$RUNNER_TEMP/VesperTV-tvOS.xcarchive" ] || { tail -60 out/archive.log; exit 1; }
+          # Phase 0 (dev-notes/apple-tv-parity-plan.md): entitlements live in
+          # the code signature, so the unsigned archive had none and the
+          # export signed the app without iCloud / the App Group. Sign it ad
+          # hoc with the entitlements files (inside out: frameworks, the
+          # extension, the app); the export re-signs for App Store Connect and
+          # keeps what it finds there.
+          app="$RUNNER_TEMP/VesperTV-tvOS.xcarchive/Products/Applications/Runner.app"
+          # What App Review reads: nothing naming torrent / debrid / add-on
+          # services (Guideline 2.5.19, 921 / 929), or no upload.
+          python3 tools/appstore/check_binary.py "$app" | tee out/appstore-check.log || exit 1
+          find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) \
+            -exec codesign --force --sign - --timestamp=none {} \;
+          for appex in "$app"/PlugIns/*.appex; do
+            [ -d "$appex" ] || continue
+            codesign --force --sign - --timestamp=none \
+              --entitlements tvos/TopShelf/TopShelf.entitlements "$appex"
+          done
+          codesign --force --sign - --timestamp=none \
+            --entitlements tvos/Runner/Runner.entitlements "$app"
+          # Every key of an entitlements file must be in the signature of
+          # [bundle]: else stop here (a build without them looks fine and
+          # silently has no iCloud backups / Top Shelf).
+          check_entitlements() {
+            local bundle="$1" file="$2" label="$3" got
+            got="$(codesign -d --entitlements - --xml "$bundle" 2>/dev/null || codesign -d --entitlements :- "$bundle" 2>/dev/null)"
+            printf '%s\n' "$got" > "out/entitlements-$label.plist"
+            for key in $(plutil -convert json -o - "$file" | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)))'); do
+              if ! printf '%s' "$got" | grep -q "$key"; then
+                echo "::error::$label is missing $key (dev-notes/apple-tv-parity-plan.md, Phase 0)"
+                return 1
+              fi
+            done
+            echo "$label: entitlements OK"
+          }
+          check_entitlements "$app" tvos/Runner/Runner.entitlements archive-app
+          for appex in "$app"/PlugIns/*.appex; do
+            [ -d "$appex" ] || continue
+            check_entitlements "$appex" tvos/TopShelf/TopShelf.entitlements archive-topshelf
+          done
+          cp tvos/ExportOptions.plist "$RUNNER_TEMP/ExportOptions.plist"
+          plutil -replace teamID -string "$TEAM_ID" "$RUNNER_TEMP/ExportOptions.plist"
+          # A local export first, to see what App Store Connect would get:
+          # stop before uploading a build whose signature lost an entitlement
+          # (the App ID lacks the capability: the owner steps in the plan).
+          cp "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/ExportCheck.plist"
+          plutil -replace destination -string export "$RUNNER_TEMP/ExportCheck.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/VesperTV-tvOS.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportCheck.plist" \
+            -exportPath "$RUNNER_TEMP/export-check" \
+            "${auth[@]}" > out/export-check.log 2>&1 || { tail -40 out/export-check.log; exit 1; }
+          ipa="$(find "$RUNNER_TEMP/export-check" -name '*.ipa' | head -1)"
+          [ -n "$ipa" ] || { echo "::error::the check export made no .ipa"; tail -40 out/export-check.log; exit 1; }
+          rm -rf "$RUNNER_TEMP/ipa" && mkdir -p "$RUNNER_TEMP/ipa" && unzip -q "$ipa" -d "$RUNNER_TEMP/ipa"
+          exported="$(find "$RUNNER_TEMP/ipa/Payload" -maxdepth 1 -name '*.app' | head -1)"
+          check_entitlements "$exported" tvos/Runner/Runner.entitlements export-app
+          for appex in "$exported"/PlugIns/*.appex; do
+            [ -d "$appex" ] || continue
+            check_entitlements "$appex" tvos/TopShelf/TopShelf.entitlements export-topshelf
+          done
+          # destination=upload: the export sends the build to App Store Connect.
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/VesperTV-tvOS.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            "${auth[@]}" 2>&1 | tee out/export.log
+          rm -f "$key"
+
+      - name: Remove the signing keychain
+        if: ${{ always() && inputs.testflight }}
+        run: security delete-keychain "$RUNNER_TEMP/vesper-signing.keychain-db" 2>/dev/null || true
+
+      # The release build of either path (the compile check, or the one
+      # staged before the TestFlight archive) as an .ipa to sideload.
+      - name: Package the release build as an .ipa (sideloading)
+        if: always()
+        run: bash tools/tvos/package_ipa.sh out-ipa
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VesperTV-tvOS-ipa
+          path: out-ipa/*.ipa
+          if-no-files-found: ignore
+          retention-days: 30
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tvos-test
+          path: out/

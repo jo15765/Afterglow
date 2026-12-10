@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>VesperTV · Send a playlist file</title>
+<!--
+  The phone side of Add Playlist > File on a TV (PlaylistUploadServer):
+  served by the TV itself over home Wi-Fi (http://<tv-ip>:<port>/u/<token>).
+  The phone picks a playlist file (Downloads, Google Drive, iCloud...) and
+  sends it as the raw POST body to the same address, name in X-File-Name.
+  Nothing goes through the internet. The TV fills in its size limit (MAX
+  below).
+  Keep it dependency-free like pair.html: no CDN, no fonts, nothing that
+  phones home.
+-->
+<style>
+  :root { --bg:#0b0b0d; --card:#17171b; --line:#2c2c33; --text:#f4f1ea; --muted:#a49f95; --gold:#e3b34c; --err:#ff7f84; --ok:#6fd08c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:480px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:8px 0 4px; }
+  h1 span { color:var(--gold); }
+  p.lead { color:var(--muted); margin:0 0 20px; }
+  .pick { display:block; width:100%; padding:22px 16px; border-radius:14px; border:1px dashed var(--gold); background:var(--card); color:var(--text); font:inherit; font-weight:600; text-align:center; }
+  .pick small { display:block; color:var(--muted); font-weight:400; margin-top:4px; }
+  input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
+  .file { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--card); border:1px solid var(--line); word-break:break-all; }
+  .file .size { color:var(--muted); font-size:14px; }
+  .bar { height:8px; margin-top:16px; border-radius:4px; background:var(--line); overflow:hidden; }
+  .bar div { height:100%; width:0; background:var(--gold); transition:width .2s; }
+  button.send { width:100%; margin-top:24px; padding:15px; border:0; border-radius:12px; background:var(--gold); color:#1a1408; font:inherit; font-weight:700; font-size:17px; }
+  button.send:disabled { opacity:.6; }
+  .msg { margin-top:16px; padding:14px; border-radius:12px; background:var(--card); border-left:4px solid var(--gold); }
+  .msg.err { border-color:var(--err); }
+  .msg.ok { border-color:var(--ok); }
+  .hint { font-size:13px; color:var(--muted); margin-top:18px; }
+  .done { text-align:center; padding:48px 8px; }
+  .done .big { font-size:48px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="form-view">
+    <h1>Send a playlist file to <span>VesperTV</span></h1>
+    <p class="lead">Pick the playlist file (M3U) on this phone: from Downloads, Google Drive, iCloud Drive or any other place. It goes straight to the TV over your Wi-Fi.</p>
+    <label class="pick" for="file">Choose the file<small>.m3u, .m3u8 or a text file with the list</small></label>
+    <input type="file" id="file" accept=".m3u,.m3u8,.txt,*/*">
+    <div class="file" id="chosen" hidden><div id="chosen-name"></div><div class="size" id="chosen-size"></div></div>
+    <div class="bar" id="bar" hidden><div id="bar-fill"></div></div>
+    <button class="send" id="send" type="button" disabled>Send to TV</button>
+    <div class="msg" id="msg" hidden></div>
+    <p class="hint">The file stays on the TV it is sent to: Sync leaves it out. To use a newer file later, send it again.</p>
+  </section>
+  <section id="done-view" class="done" hidden>
+    <div class="big">✓</div>
+    <h1>Sent to your TV</h1>
+    <p class="lead" id="done-hint">Check the name on the TV, then press Add Playlist. You can close this page.</p>
+    <button class="send" id="again" type="button">Send a different file</button>
+  </section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var MAX = Number("__MAX_BYTES__") || 209715200;
+  var $ = function (id) { return document.getElementById(id); };
+  var chosen = null;
+  var sending = false;
+
+  function size(bytes) {
+    if (bytes >= 1048576) return (bytes / 1048576).toFixed(bytes >= 104857600 ? 0 : 1) + " MB";
+    return Math.max(1, Math.ceil(bytes / 1024)) + " KB";
+  }
+  function show(text, kind) {
+    var m = $("msg");
+    m.textContent = text;
+    m.className = "msg" + (kind ? " " + kind : "");
+    m.hidden = !text;
+  }
+  function problem(code) {
+    switch (code) {
+      case "hls": return "This file is one stream (HLS), not a list of channels.";
+      case "notPlaylist": return "This is not a channel playlist. Choose an M3U file.";
+      case "empty": return "This file is empty.";
+      case "tooLarge": return "This file is too big (over " + Math.round(MAX / 1048576) + " MB).";
+      default: return "The TV could not take this file. Try again.";
+    }
+  }
+
+  $("file").addEventListener("change", function () {
+    chosen = this.files && this.files[0] ? this.files[0] : null;
+    show("");
+    $("bar").hidden = true;
+    if (!chosen) { $("chosen").hidden = true; $("send").disabled = true; return; }
+    $("chosen").hidden = false;
+    $("chosen-name").textContent = chosen.name;
+    $("chosen-size").textContent = size(chosen.size);
+    if (chosen.size === 0) { show(problem("empty"), "err"); $("send").disabled = true; return; }
+    if (chosen.size > MAX) { show(problem("tooLarge"), "err"); $("send").disabled = true; return; }
+    $("send").disabled = false;
+  });
+
+  $("send").addEventListener("click", function () {
+    if (!chosen || sending) return;
+    sending = true;
+    $("send").disabled = true;
+    $("bar").hidden = false;
+    $("bar-fill").style.width = "0";
+    show("Sending…");
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", location.pathname);
+    xhr.setRequestHeader("X-File-Name", encodeURIComponent(chosen.name));
+    xhr.upload.onprogress = function (e) {
+      if (e.lengthComputable && e.total > 0) $("bar-fill").style.width = Math.round(e.loaded * 100 / e.total) + "%";
+    };
+    xhr.onload = function () {
+      sending = false;
+      if (xhr.status === 200) {
+        $("form-view").hidden = true;
+        $("done-view").hidden = false;
+        return;
+      }
+      var code = "";
+      try { code = JSON.parse(xhr.responseText).error || ""; } catch (e) {}
+      if (xhr.status === 404 || xhr.status === 410) {
+        show("This code has expired. On the TV, press New code and scan it again.", "err");
+      } else if (xhr.status === 409) {
+        show("Another file is on its way to the TV. Wait for it, then try again.", "err");
+      } else {
+        show(problem(code), "err");
+      }
+      $("send").disabled = false;
+    };
+    xhr.onerror = function () {
+      sending = false;
+      show("Could not reach the TV. Make sure this phone is on the same Wi-Fi as the TV and the TV still shows the code, then try again.", "err");
+      $("send").disabled = false;
+    };
+    xhr.send(chosen);
+  });
+
+  $("again").addEventListener("click", function () {
+    $("done-view").hidden = true;
+    $("form-view").hidden = false;
+    $("file").value = "";
+    chosen = null;
+    $("chosen").hidden = true;
+    $("bar").hidden = true;
+    $("send").disabled = true;
+    show("");
+  });
+})();
+</script>
+</body>
+</html>

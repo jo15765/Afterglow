@@ -1,0 +1,206 @@
+{
+ "videos": [
+  {
+   "id": 50679458,
+   "cerebroId": "6b1206957619c46f2ba29850",
+   "source": "espn",
+   "headline": "Brad Marchand tallies goal vs. Maple Leafs",
+   "description": "Brad Marchand tallies goal vs. Maple Leafs",
+   "lastModified": "2026-12-04T00:17:34Z",
+   "originalPublishDate": "2026-12-04T00:17:26Z",
+   "duration": 29,
+   "timeRestrictions": {
+    "embargoDate": "2026-12-04T00:17:19Z",
+    "expirationDate": "2027-07-31T04:00:00Z"
+   },
+   "deviceRestrictions": {
+    "devices": [
+     "settop",
+     "tablet",
+     "handset",
+     "ipad",
+     "desktop"
+    ],
+    "type": "whitelist"
+   },
+   "thumbnail": "https://espnmedia-cdn.akamaized.net/espn/media/common/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57.jpg",
+   "links": {
+    "api": {
+     "artwork": {
+      "href": "https://artwork.api.espn.com/artwork/collections/media/1b9f4cc4-69d6-4b0c-b7e7-6cf49593aada"
+     },
+     "self": {
+      "href": "https://content.core.api.espn.com/v1/video/clips/50679458"
+     }
+    },
+    "mobile": {
+     "href": "https://watch.auth.api.espn.com/video/auth/brightcove/1b9f4cc4-69d6-4b0c-b7e7-6cf49593aada/asset?UMADPARAMreferer=https://www.espn.com/video/clip/_/id/50679458/brad-marchand-tallies-goal-vs-maple-leafs",
+     "alert": {
+      "href": "https://m.espn.com/general/video/videoAlert?vid=50679458"
+     },
+     "progressiveDownload": {
+      "href": "https://watch.auth.api.espn.com/video/auth/brightcove/1b9f4cc4-69d6-4b0c-b7e7-6cf49593aada/asset?UMADPARAMreferer=https://www.espn.com/video/clip/_/id/50679458/brad-marchand-tallies-goal-vs-maple-leafs"
+     },
+     "source": {
+      "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57.mp4"
+     },
+     "streaming": {
+      "href": "https://watch.auth.api.espn.com/video/auth/brightcove/1b9f4cc4-69d6-4b0c-b7e7-6cf49593aada/asset?UMADPARAMreferer=https://www.espn.com/video/clip/_/id/50679458/brad-marchand-tallies-goal-vs-maple-leafs"
+     }
+    },
+    "source": {
+     "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57.mp4",
+     "HD": {
+      "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57.mp4"
+     },
+     "HLS": {
+      "href": "https://cmp-espn.media.dssott.com/opp/hls/espn/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57/playlist.m3u8",
+      "9x16": {
+       "href": "https://cmp-espn.media.dssott.com/opp/hls/espn/9x16/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57/playlist.m3u8"
+      },
+      "HD": {
+       "href": "https://cmp-espn.media.dssott.com/opp/hls/espn/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57/playlist.m3u8"
+      },
+      "cmaf": {
+       "href": "https://cmp-espn.media.dssott.com/opp/cmaf/espn/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57/playlist.m3u8",
+       "9x16": {
+        "href": "https://cmp-espn.media.dssott.com/opp/cmaf/espn/9x16/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57/playlist.m3u8"
+       },
+       "cmb": {
+        "href": "https://cmp-espn.media.dssott.com/opp/cmaf/espn/cmb/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57/playlist.m3u8"
+       }
+      },
+      "cmb": {
+       "href": "https://cmp-espn.media.dssott.com/opp/hls/espn/cmb/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57/playlist.m3u8"
+      },
+      "shield": {
+       "href": "https://watch.auth.api.espn.com/video/auth/media/1b9f4cc4-69d6-4b0c-b7e7-6cf49593aada/asset"
+      }
+     },
+     "flash": {
+      "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57.mp4"
+     },
+     "full": {
+      "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57.mp4"
+     },
+     "mezzanine": {
+      "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6248c3d9-af3d-4455-ace6-c90125231e57/6248c3d9-af3d-4455-ace6-c90125231e57.mp4"
+     }
+    },
+    "sportscenter": {
+     "href": "sportscenter://x-callback-url/showVideo?videoID=50679458&videoDSI=8b2d721221114"
+    },
+    "web": {
+     "href": "https://www.espn.com/video/clip/_/id/50679458/brad-marchand-tallies-goal-vs-maple-leafs",
+     "self": {
+      "href": "https://www.espn.com/video/clip/_/id/50679458/brad-marchand-tallies-goal-vs-maple-leafs",
+      "dsi": {
+       "href": "https://www.espn.com/video/clip?id=8b2d721221114"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": 50679603,
+   "cerebroId": "6b120d6d3bd784384fbe677f",
+   "source": "espn",
+   "headline": "Auston Matthews capitalizes on the power play",
+   "description": "Auston Matthews capitalizes on the power play",
+   "lastModified": "2026-12-04T00:46:45Z",
+   "originalPublishDate": "2026-12-04T00:46:37Z",
+   "duration": 53,
+   "timeRestrictions": {
+    "embargoDate": "2026-12-04T00:46:31Z",
+    "expirationDate": "2027-07-31T04:00:00Z"
+   },
+   "deviceRestrictions": {
+    "devices": [
+     "settop",
+     "tablet",
+     "handset",
+     "ipad",
+     "desktop"
+    ],
+    "type": "whitelist"
+   },
+   "thumbnail": "https://espnmedia-cdn.akamaized.net/espn/media/common/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237.jpg",
+   "links": {
+    "api": {
+     "artwork": {
+      "href": "https://artwork.api.espn.com/artwork/collections/media/bd75a0bc-4ca3-4411-8360-244ce72577ec"
+     },
+     "self": {
+      "href": "https://content.core.api.espn.com/v1/video/clips/50679603"
+     }
+    },
+    "mobile": {
+     "href": "https://watch.auth.api.espn.com/video/auth/brightcove/bd75a0bc-4ca3-4411-8360-244ce72577ec/asset?UMADPARAMreferer=https://www.espn.com/video/clip/_/id/50679603/auston-matthews-capitalizes-power-play",
+     "alert": {
+      "href": "https://m.espn.com/general/video/videoAlert?vid=50679603"
+     },
+     "progressiveDownload": {
+      "href": "https://watch.auth.api.espn.com/video/auth/brightcove/bd75a0bc-4ca3-4411-8360-244ce72577ec/asset?UMADPARAMreferer=https://www.espn.com/video/clip/_/id/50679603/auston-matthews-capitalizes-power-play"
+     },
+     "source": {
+      "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237.mp4"
+     },
+     "streaming": {
+      "href": "https://watch.auth.api.espn.com/video/auth/brightcove/bd75a0bc-4ca3-4411-8360-244ce72577ec/asset?UMADPARAMreferer=https://www.espn.com/video/clip/_/id/50679603/auston-matthews-capitalizes-power-play"
+     }
+    },
+    "source": {
+     "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237.mp4",
+     "HD": {
+      "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237.mp4"
+     },
+     "HLS": {
+      "href": "https://cmp-espn.media.dssott.com/opp/hls/espn/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237/playlist.m3u8",
+      "9x16": {
+       "href": "https://cmp-espn.media.dssott.com/opp/hls/espn/9x16/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237/playlist.m3u8"
+      },
+      "HD": {
+       "href": "https://cmp-espn.media.dssott.com/opp/hls/espn/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237/playlist.m3u8"
+      },
+      "cmaf": {
+       "href": "https://cmp-espn.media.dssott.com/opp/cmaf/espn/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237/playlist.m3u8",
+       "9x16": {
+        "href": "https://cmp-espn.media.dssott.com/opp/cmaf/espn/9x16/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237/playlist.m3u8"
+       },
+       "cmb": {
+        "href": "https://cmp-espn.media.dssott.com/opp/cmaf/espn/cmb/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237/playlist.m3u8"
+       }
+      },
+      "cmb": {
+       "href": "https://cmp-espn.media.dssott.com/opp/hls/espn/cmb/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237/playlist.m3u8"
+      },
+      "shield": {
+       "href": "https://watch.auth.api.espn.com/video/auth/media/bd75a0bc-4ca3-4411-8360-244ce72577ec/asset"
+      }
+     },
+     "flash": {
+      "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237.mp4"
+     },
+     "full": {
+      "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237.mp4"
+     },
+     "mezzanine": {
+      "href": "https://espnmedia-cdn.akamaized.net/espn/media/16x9/wsc/2026/1204/6817a631-564c-48ba-8b2e-cedd8fa30237/6817a631-564c-48ba-8b2e-cedd8fa30237.mp4"
+     }
+    },
+    "sportscenter": {
+     "href": "sportscenter://x-callback-url/showVideo?videoID=50679603&videoDSI=640bbb2d014ea"
+    },
+    "web": {
+     "href": "https://www.espn.com/video/clip/_/id/50679603/auston-matthews-capitalizes-power-play",
+     "self": {
+      "href": "https://www.espn.com/video/clip/_/id/50679603/auston-matthews-capitalizes-power-play",
+      "dsi": {
+       "href": "https://www.espn.com/video/clip?id=640bbb2d014ea"
+      }
+     }
+    }
+   }
+  }
+ ]
+}

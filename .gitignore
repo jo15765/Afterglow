@@ -1,0 +1,95 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Widget Preview related
+.widget_preview/
+
+# Distributed via GitHub Releases, not tracked in source control
+*.apk
+# Except the small remote buttons add-on the app downloads from the site
+# (RemoteKeys.addonUrl; never on a release: the updater takes its first .apk).
+!docs/addons/*.apk
+
+# Ad-hoc debug screenshots pulled from devices during development
+/nox_*.png
+
+# Release signing secrets — never committed. Losing this keystore means
+# every existing install can never seamlessly update again (a new key
+# forces the same one-time uninstall/reinstall this file exists to avoid
+# repeating). Back it up somewhere outside this repo.
+/android/key.properties
+*.jks
+*.keystore
+
+# Local release artifacts
+*-windows-x64.zip
+
+# Per-session handoff notes (may contain in-progress details)
+/HANDOFF.md
+
+# Users' Send-log files the owner saves for the agents to read (never commit)
+/Logs/
+AGENTS.md
+
+# Local agent files (Codex attachments/one-off scripts, owner's proposal draft)
+/.codex-attachments/
+/.codex-remote-attachments/
+/tools/codex_*.py
+/PROPOSAL.md
+
+# Build output and generated lockfile of the vendored player
+/android/build/
+/third_party/video_player_android/pubspec.lock
+
+# Apple TV libmpv, built on CI (tools/tvos/build_mpv_framework.sh)
+third_party/media_kit_video_tvos/tvos/Frameworks/
+
+# Usenet engine executables (fetchUsenetEngine downloads and checks them)
+/android/usenet/prebuilt/
+
+# Household catalog login. The television reads the API with this; it is
+# not a database password and it does not belong in source control.
+/lib/services/cloud_catalog_secret.dart

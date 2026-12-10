@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>$(DEVELOPMENT_LANGUAGE)</string>
+  <key>CFBundleDisplayName</key>
+  <string>VesperTV</string>
+  <key>CFBundleExecutable</key>
+  <string>$(EXECUTABLE_NAME)</string>
+  <key>CFBundleIdentifier</key>
+  <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>nox_iptv</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>$(FLUTTER_BUILD_NAME)</string>
+  <key>CFBundleVersion</key>
+  <string>$(FLUTTER_BUILD_NUMBER)</string>
+  <!-- Top Shelf items open vespertv://launcher?k=<key> (VesperTopShelf in
+       AppDelegate.swift, lib/services/launcher_channels.dart). -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>app.vespertv.player.launcher</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>vespertv</string>
+      </array>
+    </dict>
+  </array>
+  <!--
+    flutter-tvos copies `flutter_assets` to the app bundle root, but the
+    prebuilt tvOS device engine's `+[FlutterDartProject lookupKeyForAsset:]`
+    otherwise defaults to the iOS `Frameworks/App.framework/flutter_assets`
+    path. Without this override every plugin that resolves a bundled asset
+    via `lookupKeyForAsset:` (e.g. `VideoPlayerController.asset`) gets a
+    path that does not exist on a physical device. `FLTAssetsPath` points
+    the engine at the directory the build actually produces.
+  -->
+  <key>FLTAssetsPath</key>
+  <string>flutter_assets</string>
+  <!-- Same as the iPhone app: IPTV servers, add-ons and home media servers
+       are often plain HTTP on addresses the user types in. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoads</key>
+    <true/>
+  </dict>
+  <!-- Same text as the iPhone app: the network folder (SMB share on a
+       computer / NAS), home media servers, a phone on the same Wi-Fi. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>VesperTV uses your local network to reach your own media server or shared folder, to copy your setup from a phone or another device on the same Wi-Fi, and to play what a phone sends with Play on TV.</string>
+  <key>UIApplicationSceneManifest</key>
+  <dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+    <key>UISceneConfigurations</key>
+    <dict>
+      <key>UIWindowSceneSessionRoleApplication</key>
+      <array>
+        <dict>
+          <key>UISceneClassName</key>
+          <string>UIWindowScene</string>
+          <key>UISceneConfigurationName</key>
+          <string>flutter</string>
+          <key>UISceneDelegateClassName</key>
+          <string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+          <key>UISceneStoryboardFile</key>
+          <string>Main</string>
+        </dict>
+      </array>
+    </dict>
+  </dict>
+  <key>UIMainStoryboardFile</key>
+  <string>Main</string>
+  <key>UIRequiredDeviceCapabilities</key>
+  <array>
+    <string>arm64</string>
+  </array>
+</dict>
+</plist>

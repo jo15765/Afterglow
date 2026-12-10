@@ -1,0 +1,54 @@
+{
+ "name": "FLA at TOR | Recap",
+ "duration": 300443,
+ "sources": [
+  {
+   "type": "application/x-mpegURL",
+   "container": null,
+   "codec": null,
+   "width": null,
+   "height": null,
+   "src": "http://manifest.prod.boltdns.net/manifest/v1/hls/v4/clear/6415718365001/43699ee1-f43e-4e10-a610-764953999dc0/6s/master.m3u8?fastly_token=x"
+  },
+  {
+   "type": "application/x-mpegURL",
+   "container": null,
+   "codec": null,
+   "width": null,
+   "height": null,
+   "src": "https://manifest.prod.boltdns.net/manifest/v1/hls/v4/clear/6415718365001/43699ee1-f43e-4e10-a610-764953999dc0/6s/master.m3u8?fastly_token=x"
+  },
+  {
+   "type": "application/dash+xml",
+   "container": null,
+   "codec": null,
+   "width": null,
+   "height": null,
+   "src": "http://manifest.prod.boltdns.net/manifest/v1/dash/live-baseurl/clear/6415718365001/43699ee1-f43e-4e10-a610-764953999dc0/6s/manifest.mpd?fastly_token=x"
+  },
+  {
+   "type": "application/dash+xml",
+   "container": null,
+   "codec": null,
+   "width": null,
+   "height": null,
+   "src": "https://manifest.prod.boltdns.net/manifest/v1/dash/live-baseurl/clear/6415718365001/43699ee1-f43e-4e10-a610-764953999dc0/6s/manifest.mpd?fastly_token=x"
+  },
+  {
+   "type": null,
+   "container": "MP4",
+   "codec": "H264",
+   "width": 1280,
+   "height": 720,
+   "src": "http://fastly-signed-us-east-1-prod.brightcovecdn.com/media/v1/pmp4/static/clear/6415718365001/43699ee1-f43e-4e10-a610-764953999dc0/d4ce3b51-fa2c-440a-8ee4-7b5f7e0fe80b/main.mp4?fastly_token=x"
+  },
+  {
+   "type": null,
+   "container": "MP4",
+   "codec": "H264",
+   "width": 1280,
+   "height": 720,
+   "src": "https://fastly-signed-us-east-1-prod.brightcovecdn.com/media/v1/pmp4/static/clear/6415718365001/43699ee1-f43e-4e10-a610-764953999dc0/d4ce3b51-fa2c-440a-8ee4-7b5f7e0fe80b/main.mp4?fastly_token=x"
+  }
+ ]
+}

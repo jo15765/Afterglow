@@ -1,0 +1,101 @@
+{
+ "games": [
+  {
+   "id": 2026020449,
+   "startTimeUTC": "2026-12-04T00:00:00Z",
+   "threeMinRecap": "/video/njd-at-ott-recap-6409246821112",
+   "condensedGame": "/video/njd-at-ott-condensed-game-6409246444112",
+   "awayTeam": {
+    "name": {
+     "default": "Devils"
+    },
+    "abbrev": "NJD"
+   },
+   "homeTeam": {
+    "name": {
+     "default": "Senators",
+     "fr": "Sénateurs"
+    },
+    "abbrev": "OTT"
+   }
+  },
+  {
+   "id": 2026020448,
+   "startTimeUTC": "2026-12-04T00:00:00Z",
+   "gameState": "OFF",
+   "awayTeam": {
+    "id": 13,
+    "name": {
+     "default": "Panthers"
+    },
+    "abbrev": "FLA",
+    "score": 2
+   },
+   "homeTeam": {
+    "id": 10,
+    "name": {
+     "default": "Maple Leafs"
+    },
+    "abbrev": "TOR",
+    "score": 1
+   },
+   "threeMinRecap": "/video/fla-at-tor-recap-6409246460112",
+   "threeMinRecapFr": "/fr/video/fla-vs-tor-03-12-2026-resume-6409247215112",
+   "condensedGame": "/video/fla-at-tor-condensed-game-6409247618112",
+   "condensedGameFr": "/fr/video/match-condense-panthers-maple-leafs-03-12-2026-6409246859112",
+   "goals": [
+    {
+     "period": 1,
+     "periodDescriptor": {
+      "number": 1,
+      "periodType": "REG",
+      "maxRegulationPeriods": 3
+     },
+     "timeInPeriod": "01:37",
+     "name": {
+      "default": "B. Marchand"
+     },
+     "teamAbbrev": "FLA",
+     "highlightClip": 6409237995112,
+     "highlightClipFr": 6409238901112,
+     "awayScore": 1,
+     "homeScore": 0
+    },
+    {
+     "period": 1,
+     "periodDescriptor": {
+      "number": 1,
+      "periodType": "REG",
+      "maxRegulationPeriods": 3
+     },
+     "timeInPeriod": "17:17",
+     "name": {
+      "default": "A. Matthews"
+     },
+     "teamAbbrev": "TOR",
+     "highlightClip": 6409241562112,
+     "highlightClipFr": 6409241665112,
+     "awayScore": 1,
+     "homeScore": 1
+    },
+    {
+     "period": 2,
+     "periodDescriptor": {
+      "number": 2,
+      "periodType": "REG",
+      "maxRegulationPeriods": 3
+     },
+     "timeInPeriod": "12:26",
+     "name": {
+      "default": "S. Jones"
+     },
+     "teamAbbrev": "FLA",
+     "highlightClip": 6409244092112,
+     "highlightClipFr": 6409243686112,
+     "awayScore": 2,
+     "homeScore": 1
+    }
+   ]
+  }
+ ]
+}

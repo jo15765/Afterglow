@@ -1,0 +1,2736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VesperTV — Always free, Always open source universal media player for Android TV, Windows and Linux</title>
+<meta name="description" content="VesperTV is a free, open-source universal media player for Android TV boxes, Fire Sticks, phones, and Windows and Linux PCs. Live IPTV from your own Xtream Codes login or M3U playlist, films and series from custom REST add-ons and your own Jellyfin, Emby or Plex server in the Media Hub — plus a real TV guide, favourites, resume and a remote-first interface. GPL-3.0, no ads, no tracking.">
+<meta name="theme-color" content="#070608">
+<meta name="color-scheme" content="dark">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="VesperTV — Always free, Always open source">
+<meta property="og:description" content="A free, open-source universal media player for Android TV boxes, Fire Sticks, phones, and Windows and Linux PCs. Live IPTV, custom REST add-ons, and your own Jellyfin, Emby or Plex server. You bring the sources; it brings the guide, the favourites and a remote-first interface.">
+<meta property="og:image" content="assets/shot-live.png">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFE28C'/%3E%3Cstop offset='1' stop-color='%23C48412'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%230B0907'/%3E%3Cpath d='M14.8 19h9.8L32 39l7.4-20h9.8L36.7 46H27.3z' fill='url(%23g)'/%3E%3Cpath d='M32 11.5l1.1 4.6 3.4 1.1-3.4 1.1L32 23l-1.1-4.7-3.4-1.1 3.4-1.1z' fill='%23FFE9B0'/%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+   VesperTV — "Broadcast Console"
+   Single-file landing page. No build step, no frameworks.
+   ============================================================ */
+
+@property --ang { syntax: '<angle>'; inherits: false; initial-value: 100deg; }
+
+:root{
+  /* Surfaces */
+  --bg:        #070608;
+  --bg-lift:   #0D0A08;
+  --panel:     rgba(255,255,255,.035);
+  --panel-2:   rgba(255,255,255,.06);
+  --hair:      rgba(255,255,255,.10);
+  --hair-2:    rgba(255,255,255,.18);
+
+  /* Ink */
+  --ink:       #F6F1E7;
+  --ink-2:     #C4BAA6;
+  --ink-3:     #918771;
+
+  /* Brand — app tokens, lifted for contrast on near-black */
+  --violet:      #D4A017;   /* gold — brand primary */
+  --magenta:     #E8892B;   /* amber — brand secondary */
+  --violet-lift: #F0C75E;   /* text-safe gold */
+  --pink-lift:   #FFD98A;   /* text-safe pale gold */
+  --magenta-dp:  #C9781A;   /* fill end: dark text stays >=4.5:1 */
+
+  --grad-text: linear-gradient(100deg, var(--violet-lift), var(--pink-lift));
+  --grad-fill: linear-gradient(var(--ang, 100deg), var(--violet), var(--magenta-dp));
+
+  --r-sm: 10px;
+  --r:    16px;
+  --r-lg: 24px;
+
+  --pad: clamp(20px, 5vw, 40px);
+  --maxw: 1180px;
+
+  --ease: cubic-bezier(.22,.7,.3,1);
+}
+
+*,*::before,*::after{ box-sizing:border-box; }
+
+html{
+  overflow-x:clip;
+  scroll-behavior:smooth;
+  scroll-padding-top:88px;
+  -webkit-text-size-adjust:100%;
+}
+@media (prefers-reduced-motion: reduce){ html{ scroll-behavior:auto; } }
+
+body{
+  margin:0;
+  overflow-x:clip;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size:1.0625rem;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+
+/* Film grain — cinematic, cheap, one inline data URI */
+body::after{
+  content:"";
+  position:fixed; inset:0;
+  z-index:9;
+  pointer-events:none;
+  opacity:.22;
+  mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+img{ max-width:100%; }
+
+h1,h2,h3,.display{
+  font-family:"Bricolage Grotesque","Inter",ui-sans-serif,system-ui,sans-serif;
+  font-weight:700;
+  line-height:1.03;
+  letter-spacing:-.022em;
+  font-stretch:88%;           /* broadcast-condensed */
+  margin:0;
+  text-wrap:balance;
+}
+
+p{ margin:0; }
+a{ color:var(--violet-lift); text-decoration-thickness:1px; text-underline-offset:3px; }
+a:hover{ color:var(--pink-lift); }
+
+code,kbd,.mono{
+  font-family:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size:.9em;
+}
+
+/* ---- Focus: the site's signature. Same language as the app's D-pad ring ---- */
+:focus-visible{
+  outline:3px solid var(--pink-lift);
+  outline-offset:3px;
+  border-radius:6px;
+}
+
+.skip{
+  position:absolute; left:-9999px; top:0;
+  z-index:100;
+  background:var(--violet); color:#1A1205;
+  padding:12px 18px; border-radius:0 0 var(--r-sm) 0;
+  font-weight:600;
+}
+.skip:focus{ left:0; }
+
+.wrap{ width:100%; max-width:var(--maxw); margin-inline:auto; padding-inline:var(--pad); }
+
+/* ============================ Header ============================ */
+.site-head{
+  position:sticky; top:0; z-index:20;
+  border-bottom:1px solid transparent;
+  background:color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);
+  backdrop-filter:blur(14px) saturate(140%);
+  transition:border-color .3s var(--ease);
+}
+.site-head.is-stuck{ border-bottom-color:var(--hair); }
+.head-in{
+  display:flex; align-items:center; gap:18px;
+  min-height:72px;
+}
+.brand{
+  display:inline-flex; align-items:center; gap:11px;
+  color:var(--ink); text-decoration:none; font-weight:600;
+  margin-right:auto;
+}
+.brand svg{ display:block; width:34px; height:34px; border-radius:9px; }
+.brand b{
+  font-family:"Bricolage Grotesque","Inter",sans-serif;
+  font-weight:700; font-size:1.2rem; font-stretch:88%; letter-spacing:-.02em;
+}
+.nav{ display:none; gap:6px; align-items:center; }
+.nav a{
+  color:var(--ink-2); text-decoration:none; font-size:.94rem; font-weight:500;
+  padding:9px 13px; border-radius:var(--r-sm);
+  transition:color .2s, background-color .2s;
+}
+.nav a:hover{ color:var(--ink); background:var(--panel-2); }
+@media (min-width:900px){ .nav{ display:flex; } }
+
+/* ---- Mobile menu toggle — the .nav links above simply vanish below
+   900px with nothing to replace them; this is that replacement. ---- */
+.nav-toggle{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:44px; height:44px; flex:none;
+  background:var(--panel); border:1px solid var(--hair-2); border-radius:var(--r-sm);
+  color:var(--ink); cursor:pointer;
+}
+.nav-toggle:hover{ background:var(--panel-2); }
+.nav-toggle svg{ display:block; }
+.nav-toggle .i-close{ display:none; }
+.nav-toggle[aria-expanded="true"] .i-open{ display:none; }
+.nav-toggle[aria-expanded="true"] .i-close{ display:block; }
+@media (min-width:900px){ .nav-toggle{ display:none; } }
+
+.nav-mobile{
+  display:none;
+  position:fixed; top:73px; left:0; right:0; z-index:19;
+  height:100vh; height:100dvh;
+  max-height:calc(100vh - 73px); max-height:calc(100dvh - 73px);
+  background:color-mix(in srgb, var(--bg) 97%, transparent);
+  -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
+  overflow-y:auto;
+}
+.nav-mobile.is-open{ display:block; }
+.nav-mobile .wrap{ padding-top:10px; padding-bottom:28px; display:grid; }
+.nav-mobile a{
+  display:block; color:var(--ink); text-decoration:none;
+  font-size:1.14rem; font-weight:600; letter-spacing:-.01em;
+  padding:17px 2px; border-bottom:1px solid var(--hair);
+}
+.nav-mobile a:hover, .nav-mobile a:focus-visible{ color:var(--pink-lift); }
+@media (min-width:900px){ .nav-mobile{ display:none !important; } }
+
+/* ============================ Buttons ============================ */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:10px;
+  font:inherit; font-weight:600; font-size:1rem;
+  padding:14px 24px;
+  min-height:52px;
+  border-radius:999px;
+  border:1px solid transparent;
+  text-decoration:none;
+  cursor:pointer;
+  transition:transform .22s var(--ease), box-shadow .22s var(--ease), background-color .2s, border-color .2s;
+}
+.btn svg{ flex:none; }
+.btn-primary{
+  --ang:100deg;
+  background:var(--grad-fill);
+  color:#1A1205;
+  box-shadow:0 1px 0 rgba(255,255,255,.35) inset, 0 12px 34px -12px rgba(232,160,43,.6);
+}
+.btn-primary:hover{ color:#1A1205; transform:translateY(-2px); box-shadow:0 1px 0 rgba(255,255,255,.28) inset, 0 20px 44px -14px rgba(240,180,60,.75); }
+.btn-ghost{
+  background:var(--panel);
+  border-color:var(--hair-2);
+  color:var(--ink);
+  -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:blur(8px);
+}
+.btn-ghost:hover{ color:var(--ink); background:var(--panel-2); border-color:rgba(255,255,255,.3); transform:translateY(-2px); }
+.btn-sm{ padding:10px 18px; min-height:44px; font-size:.94rem; }
+/* Header "Try it" (the browser demo in try/): only while the nav links are folded into the menu
+   (they fill the header from 900px up); the hero button and the mobile menu have it everywhere. */
+.head-try{ display:none; white-space:nowrap; }
+@media (min-width:560px) and (max-width:899px){ .head-try{ display:inline-flex; } }
+
+@media (hover:hover) and (min-width:800px) and (prefers-reduced-motion: no-preference){
+  .btn-primary{ animation:hue 16s linear infinite; }
+  @keyframes hue{ to{ --ang:460deg; } }
+}
+
+/* ============================ Hero ============================ */
+.hero{ position:relative; isolation:isolate; overflow:hidden; padding:clamp(48px,9vw,104px) 0 clamp(56px,9vw,96px); }
+.hero::before{
+  content:"";
+  position:absolute; z-index:-1;
+  left:50%; top:-46vh;
+  width:min(1600px,200vw); aspect-ratio:1;
+  transform:translateX(-50%);
+  background:
+    radial-gradient(34% 34% at 50% 50%, rgba(255,217,138,.20), rgba(232,137,43,.10) 45%, transparent 70%),
+    radial-gradient(52% 52% at 50% 50%, rgba(212,160,23,.12), transparent 72%);
+  pointer-events:none;
+}
+/* Evening sky: fading sun rays fanning from above the fold + a sparse star field */
+.sky{ position:absolute; inset:0; z-index:-1; pointer-events:none; overflow:hidden; }
+.sky::before{
+  content:"";
+  position:absolute; left:50%; top:-60%;
+  width:min(1800px,220vw); aspect-ratio:1;
+  transform:translateX(-50%);
+  background:repeating-conic-gradient(from 0deg at 50% 50%,
+    rgba(255,214,130,.085) 0deg 2.5deg, transparent 2.5deg 12deg);
+  -webkit-mask-image:radial-gradient(closest-side, #000 0%, transparent 58%);
+  mask-image:radial-gradient(closest-side, #000 0%, transparent 58%);
+  opacity:.8;
+}
+.sky::after{
+  content:"";
+  position:absolute; inset:0;
+  background-image:
+    radial-gradient(2.4px 2.4px at 8% 22%, #FFE7A8 50%, transparent 51%),
+    radial-gradient(1.7px 1.7px at 17% 61%, #FFD98A 50%, transparent 51%),
+    radial-gradient(2.7px 2.7px at 27% 14%, #FFF1C9 50%, transparent 51%),
+    radial-gradient(1.7px 1.7px at 36% 74%, #F0C75E 50%, transparent 51%),
+    radial-gradient(2.2px 2.2px at 46% 9%, #FFE7A8 50%, transparent 51%),
+    radial-gradient(1.7px 1.7px at 58% 52%, #FFD98A 50%, transparent 51%),
+    radial-gradient(2.7px 2.7px at 67% 18%, #FFF1C9 50%, transparent 51%),
+    radial-gradient(1.7px 1.7px at 76% 68%, #F0C75E 50%, transparent 51%),
+    radial-gradient(2.4px 2.4px at 85% 27%, #FFE7A8 50%, transparent 51%),
+    radial-gradient(1.7px 1.7px at 93% 55%, #FFD98A 50%, transparent 51%),
+    radial-gradient(2.0px 2.0px at 12% 86%, #FFE7A8 50%, transparent 51%),
+    radial-gradient(2.0px 2.0px at 72% 90%, #FFD98A 50%, transparent 51%);
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 55%,transparent 100%);
+  mask-image:linear-gradient(180deg,#000 0%,#000 55%,transparent 100%);
+}
+@media (prefers-reduced-motion: no-preference){
+  .sky::after{ animation:twinkle 6s ease-in-out infinite alternate; }
+  @keyframes twinkle{ from{ opacity:.55; } to{ opacity:1; } }
+}
+.hero::after{
+  content:"";
+  position:absolute; inset:auto 0 0 0; height:1px; z-index:-1;
+  background:linear-gradient(90deg,transparent,var(--hair-2),transparent);
+}
+
+.chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:26px; }
+.chip{
+  display:inline-flex; align-items:center; gap:7px;
+  font-size:.8rem; font-weight:500; letter-spacing:.02em;
+  color:var(--ink-2);
+  background:var(--panel);
+  border:1px solid var(--hair);
+  border-radius:999px;
+  padding:6px 13px;
+}
+.chip::before{
+  content:""; width:5px; height:5px; border-radius:50%;
+  background:var(--pink-lift);
+}
+
+.kicker{
+  font-size:.82rem; font-weight:600; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ink-3);
+  margin-bottom:18px;
+}
+
+h1{
+  font-size:clamp(2.45rem, 9.4vw, 6.1rem);
+  font-weight:800;
+  font-stretch:82%;
+  margin-bottom:26px;
+}
+/* Squeeze the condensed axis on small screens so "Always open source" holds one line */
+@media (max-width:430px){ h1{ font-stretch:76%; } }
+h1 .grad{
+  background:var(--grad-text);
+  -webkit-background-clip:text; background-clip:text;
+  color:transparent;
+  display:block;
+}
+@supports not ((-webkit-background-clip:text) or (background-clip:text)){
+  h1 .grad{ color:var(--pink-lift); }
+}
+
+.lede{
+  font-size:clamp(1.06rem,2.2vw,1.3rem);
+  color:var(--ink-2);
+  max-width:60ch;
+  margin-bottom:12px;
+}
+.lede strong{ color:var(--ink); font-weight:600; }
+
+.cta-row{ display:flex; flex-wrap:wrap; gap:14px; margin:32px 0 16px; }
+.cta-note{ font-size:.9rem; color:var(--ink-3); max-width:52ch; }
+
+/* Honesty callout — stated up front, not buried */
+.honest{
+  display:flex; gap:14px; align-items:flex-start;
+  margin-top:34px;
+  padding:18px 20px;
+  max-width:62ch;
+  background:var(--panel);
+  border:1px solid var(--hair);
+  border-left:3px solid var(--violet-lift);
+  border-radius:0 var(--r) var(--r) 0;
+}
+.honest svg{ flex:none; margin-top:2px; color:var(--violet-lift); }
+.honest p{ font-size:.95rem; color:var(--ink-2); }
+.honest b{ color:var(--ink); font-weight:600; }
+
+/* ---- EPG ruler: the app's own TV-guide grammar, as a divider ---- */
+.ruler{
+  position:relative;
+  height:30px;
+  margin:clamp(40px,7vw,66px) 0 clamp(22px,4vw,34px);
+  background:repeating-linear-gradient(90deg, var(--hair) 0 1px, transparent 1px 46px);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+}
+.ruler::before{
+  content:""; position:absolute; left:0; right:0; bottom:0; height:1px;
+  background:var(--hair);
+}
+.ruler::after{
+  content:""; position:absolute; left:22%; top:-6px; bottom:0; width:2px;
+  border-radius:2px;
+  background:linear-gradient(180deg,var(--pink-lift),var(--violet));
+  box-shadow:0 0 14px 1px rgba(255,217,138,.55);
+}
+
+/* ============================ Screenshots ============================ */
+.shot{ margin:0; }
+.shot-frame{
+  position:relative;
+  border-radius:var(--r-lg);
+  padding:7px;
+  background:linear-gradient(160deg, rgba(240,199,94,.30), rgba(255,217,138,.16) 45%, rgba(255,255,255,.05));
+  box-shadow:0 40px 90px -40px rgba(212,160,23,.55), 0 2px 0 rgba(255,255,255,.05) inset;
+}
+.shot-frame img{
+  display:block; width:100%; height:auto;
+  aspect-ratio:16/9;
+  object-fit:cover;
+  border-radius:calc(var(--r-lg) - 8px);
+  background:
+    linear-gradient(115deg, #14100A 0%, #1C150B 48%, #241608 100%);
+  border:1px solid rgba(0,0,0,.5);
+}
+.shot figcaption{
+  display:flex; align-items:center; gap:9px;
+  margin-top:14px;
+  font-size:.86rem; color:var(--ink-3);
+}
+.shot figcaption::before{
+  content:""; width:16px; height:1px; background:var(--hair-2); flex:none;
+}
+
+
+/* ============================ Gallery carousel ============================ */
+.gallery{ padding:clamp(34px,6vw,64px) 0 clamp(40px,7vw,80px); }
+.gal-head{ display:flex; align-items:end; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.gal-head h2{ font-size:clamp(1.5rem,3.4vw,2.2rem); }
+.gal-head p{ color:var(--ink-3); font-size:.92rem; margin-top:6px; }
+.gal-btns{ display:flex; gap:10px; flex:none; }
+.gal-btn{
+  width:48px; height:48px; border-radius:50%;
+  display:grid; place-items:center;
+  background:var(--panel); border:1px solid var(--hair-2); color:var(--ink);
+  cursor:pointer; transition:background-color .2s, border-color .2s, transform .2s var(--ease), opacity .2s;
+}
+.gal-btn:hover{ background:var(--panel-2); border-color:rgba(240,199,94,.55); }
+.gal-btn:active{ transform:scale(.94); }
+.gal-btn[disabled]{ opacity:.35; cursor:default; }
+.gal-btn svg{ width:20px; height:20px; }
+.gal-track{
+  list-style:none; margin:0; padding:6px var(--pad) 10px;
+  display:flex; gap:clamp(14px,2.4vw,26px);
+  overflow-x:auto; overscroll-behavior-x:contain;
+  scroll-snap-type:x mandatory;
+  scroll-padding-inline:var(--pad);
+  scrollbar-width:none;
+  cursor:grab;
+  -webkit-overflow-scrolling:touch;
+}
+.gal-track::-webkit-scrollbar{ display:none; }
+.gal-track.dragging{ cursor:grabbing; scroll-snap-type:none; scroll-behavior:auto; }
+.gal-track.dragging img{ pointer-events:none; }
+.gal-track:focus-visible{ outline-offset:-2px; }
+.gal-item{ flex:0 0 min(86%, 940px); scroll-snap-align:center; }
+.gal-item .shot-frame img{ user-select:none; -webkit-user-drag:none; }
+.gal-dots{ display:flex; justify-content:center; gap:9px; margin-top:16px; }
+.gal-dot{
+  width:9px; height:9px; padding:0; border-radius:50%;
+  border:0; background:var(--hair-2); cursor:pointer;
+  transition:width .25s var(--ease), background-color .2s;
+}
+.gal-dot[aria-current="true"]{ width:26px; border-radius:6px; background:var(--violet-lift); }
+@media (max-width:640px){ .gal-btns{ display:none; } .gal-item{ flex-basis:88%; } }
+@media (prefers-reduced-motion: reduce){ .gal-track{ scroll-behavior:auto; } }
+
+/* ============================ Sections ============================ */
+section{ position:relative; }
+.sec{ padding:clamp(62px,10vw,112px) 0; }
+.sec-head{ max-width:56ch; margin-bottom:clamp(34px,5vw,54px); }
+.eyebrow{
+  display:block;
+  font-size:.78rem; font-weight:600; letter-spacing:.15em; text-transform:uppercase;
+  color:var(--pink-lift);
+  margin-bottom:16px;
+}
+h2{ font-size:clamp(2rem,4.6vw,3.1rem); margin-bottom:18px; }
+h3{ font-size:1.22rem; letter-spacing:-.015em; font-stretch:92%; margin-bottom:9px; }
+.sec-head p{ color:var(--ink-2); font-size:1.05rem; }
+
+.rule{ height:1px; background:linear-gradient(90deg,transparent,var(--hair),transparent); border:0; margin:0; }
+
+/* ---- Requirements ---- */
+.req-grid{ display:grid; gap:18px; grid-template-columns:1fr; }
+@media (min-width:760px){ .req-grid{ grid-template-columns:1fr 1fr; } }
+.req{
+  background:var(--panel);
+  border:1px solid var(--hair);
+  border-radius:var(--r);
+  padding:26px;
+}
+.req h3{ display:flex; align-items:center; gap:10px; }
+.req p{ color:var(--ink-2); font-size:.97rem; }
+.req .tag, .feat-list .tag{
+  font-size:.7rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--violet-lift);
+  border:1px solid var(--hair-2); border-radius:999px; padding:3px 9px;
+}
+.feat-list .tag{ display:inline-block; font-style:normal; margin-left:6px; vertical-align:2px; white-space:nowrap; }
+
+/* ---- Feature clusters: a spec sheet, laid out like a guide grid ---- */
+.clusters{ display:grid; }
+.cluster{
+  display:grid;
+  gap:24px 48px;
+  grid-template-columns:1fr;
+  padding:clamp(34px,5vw,54px) 0;
+  border-top:1px solid var(--hair);
+}
+.cluster:first-child{ border-top:0; padding-top:0; }
+.cluster:last-child{ padding-bottom:0; }
+@media (min-width:980px){
+  .cluster{ grid-template-columns:clamp(210px,23vw,290px) 1fr; }
+  .cluster-head{ position:sticky; top:104px; align-self:start; }
+  .cluster .shot{ grid-column:2; }
+}
+.cluster-head h3{ font-size:clamp(1.38rem,2.6vw,1.8rem); margin-bottom:0; }
+.cluster-head p{ color:var(--ink-3); font-size:.92rem; margin-top:11px; }
+
+.feat-list{ list-style:none; margin:0; padding:0; display:grid; gap:22px 36px; }
+@media (min-width:640px){ .feat-list{ grid-template-columns:1fr 1fr; } }
+.feat-list li{ position:relative; padding-left:23px; }
+.feat-list li::before{
+  content:""; position:absolute; left:0; top:.6em;
+  width:12px; height:2px; border-radius:2px;
+  background:var(--grad-text);
+}
+.feat-list b{
+  display:block; color:var(--ink); font-weight:600;
+  font-size:1rem; letter-spacing:-.012em; margin-bottom:5px;
+}
+.feat-list span{ display:block; color:var(--ink-2); font-size:.94rem; line-height:1.55; }
+.cluster .shot{ margin-top:10px; }
+
+/* ---- 10-foot split ---- */
+.split{ display:grid; gap:clamp(30px,5vw,60px); align-items:center; grid-template-columns:1fr; }
+@media (min-width:980px){ .split{ grid-template-columns:.9fr 1.1fr; } }
+.shot-stack{ display:grid; gap:18px; }
+.shot-pair{ display:grid; gap:14px; grid-template-columns:1fr 1fr; }
+.shot-sm figcaption{ font-size:.8rem; margin-top:10px; }
+@media (min-width:980px){
+  .split-flip{ grid-template-columns:1.1fr .9fr; }
+  .split-flip > :first-child{ order:2; }
+}
+.ticks{ list-style:none; margin:26px 0 0; padding:0; display:grid; gap:14px; }
+.ticks li{ display:flex; gap:12px; align-items:flex-start; color:var(--ink-2); font-size:1rem; }
+.ticks svg{ flex:none; margin-top:4px; color:var(--pink-lift); }
+.ticks b{ color:var(--ink); font-weight:600; }
+
+/* ---- Install ---- */
+.install-grid{ display:grid; gap:18px; grid-template-columns:1fr; }
+@media (min-width:860px){ .install-grid{ grid-template-columns:repeat(2,1fr); } }
+@media (min-width:860px){ .install.wide{ grid-column:1 / -1; } }
+.install{
+  display:flex; flex-direction:column;
+  background:var(--bg-lift);
+  border:1px solid var(--hair);
+  border-radius:var(--r-lg);
+  padding:28px;
+}
+.install.featured{
+  border-color:rgba(240,199,94,.45);
+  box-shadow:0 0 0 1px rgba(240,199,94,.12), 0 30px 70px -40px rgba(212,160,23,.7);
+}
+.step-no{
+  font-family:"JetBrains Mono",monospace; font-size:.76rem; font-weight:700;
+  letter-spacing:.1em; color:var(--ink-3); margin-bottom:14px;
+}
+.cluster-head .step-no{ color:var(--pink-lift); margin-bottom:12px; }
+.install ol{ margin:18px 0 0; padding-left:1.15em; color:var(--ink-2); font-size:.96rem; display:grid; gap:9px; }
+.install ol::marker{ color:var(--violet-lift); }
+.install li b{ color:var(--ink); font-weight:600; }
+.install .spacer{ flex:1; }
+
+.codebox{
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  margin-top:20px; padding:16px 18px;
+  border-radius:var(--r);
+  background:linear-gradient(120deg, rgba(212,160,23,.18), rgba(232,137,43,.14));
+  border:1px solid rgba(240,199,94,.35);
+}
+.codebox .lbl{ font-size:.72rem; letter-spacing:.13em; text-transform:uppercase; color:var(--ink-2); width:100%; }
+.codebox .val{
+  font-family:"JetBrains Mono",monospace; font-weight:700;
+  font-size:clamp(1.6rem,5vw,2rem); letter-spacing:.09em;
+  color:var(--ink);
+}
+.codebox.compact{
+  margin-top:18px; padding:10px 14px; gap:10px;
+  width:max-content; max-width:100%;
+}
+.codebox.compact .lbl{ width:auto; }
+.codebox.compact .val{ font-size:clamp(1.05rem,3.4vw,1.25rem); }
+@media (max-width:520px){ .codebox.compact{ width:100% } }
+.copy{
+  font:inherit; font-size:.84rem; font-weight:600;
+  color:var(--ink); background:var(--panel-2);
+  border:1px solid var(--hair-2); border-radius:999px;
+  padding:8px 15px; min-height:38px; cursor:pointer;
+  transition:background-color .2s, border-color .2s;
+}
+.copy:hover{ background:rgba(255,255,255,.12); }
+.copy-status{ font-size:.82rem; color:var(--pink-lift); }
+
+/* ---- Motto band ---- */
+.motto{
+  position:relative; overflow:hidden;
+  text-align:center;
+  padding:clamp(70px,11vw,124px) 0;
+  border-top:1px solid var(--hair);
+  border-bottom:1px solid var(--hair);
+  background:
+    radial-gradient(70% 130% at 50% 0%, rgba(212,160,23,.20), transparent 70%),
+    radial-gradient(60% 120% at 50% 100%, rgba(232,137,43,.16), transparent 70%);
+}
+.motto .display{
+  font-size:clamp(2.2rem,7vw,4.6rem);
+  font-weight:800; font-stretch:82%;
+  margin-bottom:22px;
+}
+.motto .display span{
+  background:var(--grad-text);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.motto p{ color:var(--ink-2); max-width:58ch; margin-inline:auto; font-size:1.05rem; }
+.motto .cta-row{ justify-content:center; }
+
+/* ---- FAQ / How-To (same details/summary component, shared styling) ---- */
+.faq{ display:grid; gap:12px; max-width:880px; }
+.faq-group-title{
+  font-size:.86rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--violet-lift);
+  margin:38px 0 14px;
+}
+.faq-group-title:first-child{ margin-top:0; }
+details{
+  background:var(--panel);
+  border:1px solid var(--hair);
+  border-radius:var(--r);
+  transition:border-color .2s;
+}
+details[open]{ border-color:var(--hair-2); background:var(--panel-2); }
+summary{
+  cursor:pointer; list-style:none;
+  padding:20px 22px;
+  font-weight:600; font-size:1.02rem;
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+}
+summary::-webkit-details-marker{ display:none; }
+summary::after{
+  content:""; flex:none;
+  width:11px; height:11px;
+  border-right:2px solid var(--violet-lift); border-bottom:2px solid var(--violet-lift);
+  transform:rotate(45deg) translateY(-3px);
+  transition:transform .25s var(--ease);
+}
+details[open] summary::after{ transform:rotate(225deg) translateY(-3px); }
+details .ans{ padding:0 22px 22px; color:var(--ink-2); font-size:.98rem; max-width:72ch; }
+details .ans p + p{ margin-top:12px; }
+
+/* ---- Footer ---- */
+.site-foot{ padding:clamp(48px,7vw,72px) 0 44px; color:var(--ink-3); font-size:.92rem; }
+.foot-top{ display:flex; flex-wrap:wrap; gap:26px; justify-content:space-between; align-items:flex-start; }
+.foot-links{ display:flex; flex-wrap:wrap; gap:8px 22px; }
+.foot-links a{ color:var(--ink-2); text-decoration:none; }
+.foot-links a:hover{ color:var(--ink); text-decoration:underline; }
+.foot-note{ margin-top:32px; padding-top:24px; border-top:1px solid var(--hair); max-width:78ch; }
+.foot-note p + p{ margin-top:10px; }
+
+/* ============================ Motion ============================ */
+@media (prefers-reduced-motion: no-preference){
+  .hero .chips, .hero .kicker, .hero h1, .hero .lede, .hero .cta-row, .hero .cta-note, .hero .honest{
+    animation:rise .8s var(--ease) both;
+  }
+  .hero .kicker{ animation-delay:.04s }
+  .hero h1{ animation-delay:.08s }
+  .hero .lede{ animation-delay:.14s }
+  .hero .cta-row{ animation-delay:.2s }
+  .hero .cta-note{ animation-delay:.24s }
+  .hero .honest{ animation-delay:.28s }
+  @keyframes rise{ from{ opacity:0; transform:translateY(16px) } to{ opacity:1; transform:none } }
+
+  /* Scroll-driven reveal — CSS only, decorative, degrades to "always visible" */
+  @supports (animation-timeline: view()){
+    .reveal{
+      animation:reveal linear both;
+      animation-timeline:view();
+      animation-range:entry 2% entry 72%;
+    }
+    @keyframes reveal{ from{ opacity:0; transform:translateY(22px) } to{ opacity:1; transform:none } }
+  }
+}
+
+/* ============================ 10-foot / TV browsers ============================ */
+@media (min-width:1600px){ :root{ font-size:18px; --maxw:1320px; } }
+@media (min-width:2000px){ :root{ font-size:20px; --maxw:1480px; } }
+
+@media (forced-colors: active){
+  .card,.install,.req,details,.btn{ border:1px solid CanvasText; }
+  h1 .grad,.motto .display span{ color:CanvasText; -webkit-text-fill-color:CanvasText; }
+}
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head" id="head">
+  <div class="wrap head-in">
+    <a class="brand" href="#top" aria-label="VesperTV, home">
+      <svg viewBox="0 0 64 64" role="img" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id="logoG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#FFE28C"/>
+              <stop offset="1" stop-color="#C48412"/>
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="15" fill="#0B0907"/>
+          <path d="M14.8 19h9.8L32 39l7.4-20h9.8L36.7 46H27.3z" fill="url(#logoG)"/>
+          <path d="M32 11.5l1.1 4.6 3.4 1.1-3.4 1.1L32 23l-1.1-4.7-3.4-1.1 3.4-1.1z" fill="#FFE9B0"/>
+      </svg>
+      <b>VesperTV</b>
+    </a>
+
+    <nav class="nav" aria-label="Primary">
+      <a href="#requirements">What you need</a>
+      <a href="#features">Features</a>
+      <a href="#sports">Sports Trak</a>
+      <a href="#media-hub">Media Hub</a>
+      <a href="#install">Install</a>
+      <a href="#howto">How to use it</a>
+      <a href="remote.html">Remote tips</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/NoXqc/VesperTV">GitHub</a>
+      <a href="https://discord.gg/nwb2mtYatk">Discord</a>
+    </nav>
+
+    <a class="btn btn-ghost btn-sm head-try" href="try/">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8"/><path d="m10.5 8.2 4 2.3-4 2.3z" fill="currentColor"/></svg>
+      Try it
+    </a>
+
+    <a class="btn btn-primary btn-sm" href="https://github.com/NoXqc/VesperTV/releases/latest/download/app-release.apk">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+      Download
+    </a>
+
+    <button class="nav-toggle" type="button" id="navToggle" aria-expanded="false" aria-controls="navMobile" aria-label="Menu">
+      <svg class="i-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
+      <svg class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+    </button>
+  </div>
+
+  <nav class="nav-mobile" id="navMobile" aria-label="Mobile">
+    <div class="wrap">
+      <a href="try/">Try it in your browser</a>
+      <a href="#requirements">What you need</a>
+      <a href="#features">Features</a>
+      <a href="#sports">Sports Trak</a>
+      <a href="#vesper-ai">Vesper AI</a>
+      <a href="#media-hub">Media Hub</a>
+      <a href="#tv">On the TV</a>
+      <a href="#install">Install</a>
+      <a href="#howto">How to use it</a>
+      <a href="remote.html">Remote tips</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/NoXqc/VesperTV">GitHub</a>
+      <a href="https://discord.gg/nwb2mtYatk">Discord</a>
+    </div>
+  </nav>
+</header>
+
+<main id="main">
+
+  <!-- ==================== HERO ==================== -->
+  <section class="hero" id="top">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap">
+      <ul class="chips" aria-label="At a glance">
+        <li class="chip">GPL-3.0</li>
+        <li class="chip">No ads</li>
+        <li class="chip">No tracking</li>
+        <li class="chip">No account</li>
+        <li class="chip">No subscription</li>
+      </ul>
+
+      <p class="kicker">Universal media player for Android TV&nbsp;· Fire Stick&nbsp;· Phone&nbsp;· Windows&nbsp;· Linux</p>
+
+      <h1>Always free,<span class="grad">Always open source</span></h1>
+
+      <p class="lede">
+        VesperTV is a universal media player for <strong>your</strong> sources — live IPTV
+        channels, movies and series, films and shows from custom REST add-ons in the
+        Media Hub, and your own Jellyfin, Emby or Plex server — with a proper TV guide and
+        an interface built to be driven by a remote from ten feet away. You bring the
+        sources. It brings everything else.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/NoXqc/VesperTV/releases/latest/download/app-release.apk">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+          Download the APK
+        </a>
+        <a class="btn btn-ghost" href="try/">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8"/><path d="m10.5 8.2 4 2.3-4 2.3z" fill="currentColor"/></svg>
+          Try it in your browser
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/NoXqc/VesperTV/releases/latest/download/VesperTV-windows-x64.zip">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zM11.5 4.4L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z"/></svg>
+          Windows (.zip)
+        </a>
+        <a class="btn btn-ghost" href="#linux">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3"/><path d="M12.5 15H17"/></svg>
+          Linux (beta)
+        </a>
+        <a class="btn btn-ghost" href="#mac">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>
+          Mac (beta)
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/NoXqc/VesperTV">
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+          Read the source
+        </a>
+        <a class="btn btn-ghost" href="https://discord.gg/nwb2mtYatk">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.211.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.927 1.793 8.18 1.793 12.061 0a.073.073 0 0 1 .078.009c.12.099.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.076.076 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.548-13.66a.06.06 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.332-.955 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.332-.946 2.418-2.157 2.418Z"/></svg>
+          Discord
+        </a>
+      </div>
+
+      <div class="codebox compact">
+        <span class="lbl" id="hero-dl-label">Downloader Code</span>
+        <span class="val mono" aria-labelledby="hero-dl-label">1760256</span>
+        <button class="copy" type="button" data-copy="1760256">Copy</button>
+        <span class="copy-status" role="status" aria-live="polite"></span>
+      </div>
+
+      <p class="cta-note">
+        One universal APK — Android phones and tablets, Android TV boxes and Fire TV
+        sticks. On a PC, grab the Windows zip (Windows 10 or 11, 64-bit; no installer)
+        or the Linux build (beta, 64-bit; it runs on the Steam Deck too). There is
+        nothing to sign up for.
+      </p>
+
+      <div class="honest">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg>
+        <p>
+          <b>VesperTV ships no channels.</b> It is a player, not a streaming service —
+          there is no content inside it and none is provided. You bring your own sources:
+          an IPTV provider (Xtream Codes login or M3U playlist URL), add-ons you choose,
+          or your own Jellyfin, Emby or Plex server.
+        </p>
+      </div>
+
+      <div class="ruler" role="presentation"></div>
+    </div>
+  </section>
+
+
+  <!-- ==================== GALLERY ==================== -->
+  <section class="gallery" id="screens" aria-label="Screenshots">
+    <div class="wrap">
+      <div class="gal-head">
+        <div>
+          <h2>See it in action</h2>
+          <p>Swipe or drag through the screens — real captures from a Formuler box, and the playlist editor in a browser.</p>
+        </div>
+        <div class="gal-btns">
+          <button class="gal-btn" type="button" id="galPrev" aria-label="Previous screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button class="gal-btn" type="button" id="galNext" aria-label="Next screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <ul class="gal-track" id="galTrack" tabindex="0" role="region" aria-roledescription="carousel" aria-label="VesperTV screenshots">
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="1 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-add.png?v=3" width="1600" height="900" loading="eager" decoding="async" draggable="false"
+                   alt="VesperTV's Add Playlist screen with From phone selected: four source options on the left (M3U URL, Xtream Codes, Smart Add, From phone), and a QR code with three steps for filling in the playlist form on your phone instead of with the remote.">
+            </div>
+            <figcaption>Adding a playlist — scan the QR code and type it on your phone, no remote typing</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="2 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-home.jpg?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="VesperTV's Home page: the focused Vesper Shorts channel's logo, programme and description, the channel playing in a small player at the top right, and rows of Recent channels and Favourite channels.">
+            </div>
+            <figcaption>Home — your channels, movies and games in one place, with a small live player</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="3 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-guide.png?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="VesperTV's Timeline guide: the tabs and channel groups on the left, a preview of the playing channel with the focused programme's details, and a schedule grid of the demo channels below.">
+            </div>
+            <figcaption>Timeline — a full schedule grid, hours at a glance</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="4 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-full-video-guide.jpg?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="VesperTV's timeline guide over full-screen video: the channel fills the screen with a see-through schedule grid along the bottom and the focused programme's details at the top right.">
+            </div>
+            <figcaption>Translucent guide — browse the schedule while the channel keeps playing full screen</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="5 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-player-options.jpg?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="A film playing full screen with the player options row open at the bottom: Channels, Stream info, Recent, Reload, Subtitles, Audio sync, Buffer, Multiview, Fill and Search.">
+            </div>
+            <figcaption>The player — Down opens every option, one row, all on the remote</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="6 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-movies.jpg?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="The Movies tab: a banner for the focused film above a row of posters.">
+            </div>
+            <figcaption>Movies — poster rows under a banner for the focused title</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="7 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-show-page.jpg?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="A show page: the title, details and description, Resume and Restart buttons, the season, and a row of episode cards with their progress.">
+            </div>
+            <figcaption>TV show page — Resume, seasons and episodes with your progress</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="8 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-movie-page.jpg?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="A movie page for Tears of Steel: the poster, title, year, running time and genres, the description over a backdrop, and Play, Watch list and Download buttons.">
+            </div>
+            <figcaption>Movie page — backdrop, details, Play, Watch list and Download</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="9 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-sports.jpg?v=11" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="VesperTV's Sports screen: league chips and a day strip along the top, a large summary of the Canadiens at Capitals game with its start time and matched channel, and a row of game cards with records and channels.">
+            </div>
+            <figcaption>Sports — live scores, and the channel each game is on</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="10 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-sports-guide.jpg?v=11" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="Sports Trak's Guide layout: a game playing in a small player at the top left beside the matchup, start time, records and injuries, and below it the day's NHL games as a list with start times and the channel each one is on.">
+            </div>
+            <figcaption>Sports Trak's Guide layout — the day's games as a list, the channel beside each</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="11 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-my-teams.jpg?v=11" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="VesperTV's My Teams screen: followed teams on the left, and the Montreal Canadiens' record, division standing, last result, next two weeks of games with channels, and a mini conference table on the right.">
+            </div>
+            <figcaption>My Teams — record, standing and the next two weeks, one press from the stream</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="12 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-multiview.jpg?v=10" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="Multiview in the 1 + 3 layout: one large screen and three smaller screens on the right, each playing a different channel, the sound on the selected one.">
+            </div>
+            <figcaption>Multiview 1 + 3 — one big screen, three small, and Swap mode to rotate them</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="13 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-standings.png" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="VesperTV's Standings screen: the NHL Eastern Conference table with games played, wins, losses, points, goal difference, streak and last ten, with a star next to a followed team.">
+            </div>
+            <figcaption>Standings — hold Select on a team to follow it</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="14 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-sports-mode-rail.jpg?v=11" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="Sports Mode home on a TV: a left rail of leagues (NHL, NFL, NCAAF, UFC, CFL) above Live TV, Movies and TV Shows, with the Devils at Avalanche game, its start time and channel, and a My Teams card.">
+            </div>
+            <figcaption>Sports Mode (beta) — open the app straight into your leagues and teams</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="15 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-sports-mode-feed.jpg?v=11" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="Sports Mode with a game playing: a feed of today's games on the left, My Teams first, and the matched channel playing large beside it, with hints for full screen and stats.">
+            </div>
+            <figcaption>Sports Mode — pick a game from the feed and it plays beside the list</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="16 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-sports-mode-livetv.jpg?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="Live TV inside Sports Mode: the channel groups in a panel on the left, the game summary on the right.">
+            </div>
+            <figcaption>Live TV without leaving Sports Mode</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="17 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-sports-mode-channels.jpg?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="A see-through channel list over Sports Mode showing each channel with what is on now and a progress bar.">
+            </div>
+            <figcaption>Browse channels over the game page, then OK to watch</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="18 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-live.png?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="VesperTV's now/next guide: the channel list with each channel's current programme, favourite stars and hide buttons, and the focused channel's details over its picture.">
+            </div>
+            <figcaption>Now/next — a compact list, one programme at a time</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="19 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-group-menu.png?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="The hold menu on a Movies group: Expand catalog, Add to Favourites, Hide Group, Move Up / Down, Move to Top and Cancel.">
+            </div>
+            <figcaption>Hold Select on a group — expand, favourite, hide or move it</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="20 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-settings.jpg" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="VesperTV's settings on a TV: a left panel of categories (Playlists &amp; guide, Media Hub, Interface, General, Device &amp; data) and, beside it, the focused category's description and rows.">
+            </div>
+            <figcaption>Settings — pick a category on the left, see what's inside on the right</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="21 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-profiles.jpg?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="The Who is watching screen: four profile cards, the photos blurred here, and the Demo profile selected.">
+            </div>
+            <figcaption>Profiles — a "Who is watching?" screen, each viewer with their own favourites, history and colours</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="22 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-playlist-editor.jpg" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="VesperTV's playlist editor in a web browser: a channel list with renamed channels, guide links, fallback channels and stream test results.">
+            </div>
+            <figcaption>Playlist editor (test flight) — clean up a playlist from your phone or PC</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="23 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-playlist-editor-dupes.jpg" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="The playlist editor's Duplicates tab: each channel's copies listed together, the best one kept and the others turned into fallbacks.">
+            </div>
+            <figcaption>Duplicates — keep the best copy of each channel, the others become fallbacks</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="24 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-downloads.jpg" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="Recording and download settings: start early and keep-recording margins, space for recordings, a download speed limit, a suggested overnight start time, and where to save: this device or a network folder.">
+            </div>
+            <figcaption>Downloads — overnight, at a polite speed, to the box or a network folder</figcaption>
+          </figure>
+        </li>
+        <li class="gal-item" role="group" aria-roledescription="slide" aria-label="25 of 25">
+          <figure class="shot">
+            <div class="shot-frame">
+              <img src="assets/shot-network-folder.jpg" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                   alt="The Network folder screen: a shared folder on a computer or NAS, a folder inside it, an optional user name and password, a From phone button, and Test, Save and use it and Save only buttons.">
+            </div>
+            <figcaption>Network folder — record and download to a computer or NAS</figcaption>
+          </figure>
+        </li>
+    </ul>
+    <div class="gal-dots" id="galDots"><button class="gal-dot" type="button" aria-label="Go to screenshot 1"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 2"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 3"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 4"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 5"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 6"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 7"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 8"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 9"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 10"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 11"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 12"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 13"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 14"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 15"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 16"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 17"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 18"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 19"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 20"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 21"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 22"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 23"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 24"></button><button class="gal-dot" type="button" aria-label="Go to screenshot 25"></button></div>
+  </section>
+
+  <!-- ==================== REQUIREMENTS ==================== -->
+  <section class="sec" id="requirements">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">Before you start</span>
+        <h2>You bring the sources</h2>
+        <p>
+          VesperTV connects to sources you already have. Without one, the app will open,
+          look lovely, and show you nothing. Any of these gets you running:
+        </p>
+        <p>
+          No provider yet? <a href="demo/">Try the demo playlist</a>: six channels with a
+          TV guide, films and shows, all free to share (Blender's open movies and
+          public-domain classics).
+        </p>
+      </div>
+
+      <div class="req-grid reveal">
+        <div class="req">
+          <h3>Xtream Codes <span class="tag">Login</span></h3>
+          <p>
+            Server URL, username and password. VesperTV pulls your live channels, movies
+            and series catalogues, plus the EPG, straight from the provider's API.
+          </p>
+        </div>
+        <div class="req">
+          <h3>M3U playlist <span class="tag">URL</span></h3>
+          <p>
+            A direct <code>.m3u</code> or <code>.m3u8</code> URL, with an optional separate
+            XMLTV EPG URL for the guide. Add as many as you like and switch between them.
+          </p>
+        </div>
+        <div class="req">
+          <h3>REST add-ons <span class="tag">Media Hub</span></h3>
+          <p>
+            Paste an add-on's <code>manifest.json</code> link and its films and series show
+            up in the Media Hub. Any source that follows the catalog/stream add-on format
+            works; only direct video links are played.
+          </p>
+        </div>
+        <div class="req">
+          <h3>Jellyfin, Emby &amp; Plex <span class="tag">Media server</span></h3>
+          <p>
+            Connect Jellyfin or Emby with your server address, user name and password,
+            or approve Plex sign-in with a code. Your server's movie and TV libraries
+            show up in the Media Hub and play as stored, no transcoding.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ==================== FEATURES ==================== -->
+  <section class="sec" id="features">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">What's inside</span>
+        <h2>Everything a set-top box should have done</h2>
+        <p>
+          Built by someone who got tired of IPTV apps that are slow, full of adverts, or
+          quietly phoning home. The full list, grouped — none of it behind a paywall,
+          because there isn't one. <a href="#vesper-ai">Meet Vesper AI: free built-in commands, with optional AI you bring yourself.</a>
+        </p>
+      </div>
+
+      <div class="clusters">
+
+        <!-- 01 -->
+        <article class="cluster reveal">
+          <div class="cluster-head">
+            <p class="step-no">01 / PLAYLISTS &amp; SERVERS</p>
+            <h3>Connect once, stay connected</h3>
+            <p>Providers go down. The app is built on the assumption that yours will.</p>
+          </div>
+
+          <ul class="feat-list">
+            <li>
+              <b>As many playlists as you want</b>
+              <span>Xtream Codes logins and M3U / M3U8 URLs side by side. Each one can be
+              switched on or off independently, and everything that's on merges into a
+              single set of tabs.</span>
+            </li>
+            <li>
+              <b>Add it from your phone</b>
+              <span>Scan the QR code on the TV and type the server, login or M3U link on your phone instead of with the remote.</span>
+            </li>
+            <li>
+              <b>Backup servers</b>
+              <span>Give a playlist alternate server addresses. If the main one won't
+              answer, VesperTV tries each backup a few seconds apart, remembers which one
+              replied, and starts there next time.</span>
+            </li>
+            <li>
+              <b>Reconnects mid-stream</b>
+              <span>A live channel that drops while you're watching falls back through
+              those same backup servers, or to another copy of the channel (an FHD or HD copy,
+              or the same channel on another playlist), rather than dumping you out to the menu.
+              A Live buffer hides short server dropouts.</span>
+            </li>
+            <li>
+              <b>Channel pairing across playlists</b>
+              <span>Link a channel on one playlist to its equivalent on another —
+              matched automatically where the names line up, or picked by hand where
+              they don't. If a channel fails to load, or you switch away from it
+              yourself, you can fall back to the paired channel on a different
+              provider entirely.</span>
+            </li>
+            <li>
+              <b>Subscription expiry</b>
+              <span>When your provider reports an expiry date for the account, the app
+              shows it — so the day it lapses isn't a mystery.</span>
+            </li>
+            <li>
+              <b>Errors that say something</b>
+              <span>A failed connection names the server that failed and gives you a Retry
+              action, instead of an empty screen and a shrug.</span>
+            </li>
+            <li>
+              <b>Playlist editor (test flight)</b>
+              <span>Clean up a playlist from your phone or PC: rename channels, change logos, hide lower-quality copies, merge and reorder groups, move or copy channels to another group, set fallback channels and link channels to the guide. Your provider's playlist is never changed, and every change can be undone.</span>
+            </li>
+          </ul>
+
+        </article>
+
+        <!-- 02 -->
+        <article class="cluster reveal">
+          <div class="cluster-head">
+            <p class="step-no">02 / LIVE TV</p>
+            <h3>A guide worth reading</h3>
+            <p>The part most IPTV apps either skip or render unreadably.</p>
+          </div>
+
+
+
+
+          <ul class="feat-list" style="margin-top:34px">
+            <li>
+              <b>XMLTV programme guide</b>
+              <span>Now playing and up next for every channel, with a progress bar showing
+              how far through the current programme you are.</span>
+            </li>
+            <li>
+              <b>A see-through guide over the picture</b>
+              <span>Turn on full-screen video behind the guide and the channel keeps playing
+              across the whole screen while a translucent schedule sits over it, so you can
+              browse without losing the game. (Android TV boxes, Fire Sticks and phones.)</span>
+            </li>
+            <li>
+              <b>Groups in their own column</b>
+              <span>Channel groups get a dedicated column rather than being buried in a
+              dropdown, so moving between categories is one press sideways.</span>
+            </li>
+            <li>
+              <b>Hide the groups you never watch</b>
+              <span>Hidden groups are also skipped during background downloading, so the
+              categories you don't care about cost you nothing at all.</span>
+            </li>
+            <li>
+              <b>Favourite channels and groups</b>
+              <span>Pin individual channels or whole groups. Favourites are shared across
+              every playlist, so they survive switching providers.</span>
+            </li>
+            <li>
+              <b>Your own groups and order</b>
+              <span>Move channels into groups you make yourself, keep favourites in your own order, rename channels and sort groups. Recent channels keeps what you just watched.</span>
+            </li>
+            <li>
+              <b>Recording and reminders</b>
+              <span>On Android, record a live channel or a Sports Trak game to the box's storage, a USB drive or a network folder, schedule a show that is on later (hold OK on it in the Timeline guide), record a whole series (every airing, or skipping repeats), or set a reminder for a programme instead. Recordings play from their own Recordings tab.</span>
+            </li>
+            <li>
+              <b>Picks up where you left off</b>
+              <span>Launch the app and your last channel comes back automatically.</span>
+            </li>
+            <li>
+              <b>Live pill</b>
+              <span>Optional: wander off into the movie catalogue and a floating pill stays
+              on screen to jump you straight back to the live channel you left playing.</span>
+            </li>
+          </ul>
+        </article>
+
+        <!-- 03 -->
+        <article class="cluster reveal">
+          <div class="cluster-head">
+            <p class="step-no">03 / MOVIES &amp; TV SHOWS</p>
+            <h3>A catalogue, not a spreadsheet</h3>
+            <p>Video on demand browsed by artwork, the way it should be.</p>
+          </div>
+
+          <ul class="feat-list">
+            <li>
+              <b>Poster-grid browsing</b>
+              <span>Films and series laid out as artwork by category, with the ratings your
+              provider supplies shown on the tiles.</span>
+            </li>
+            <li>
+              <b>Proper series support</b>
+              <span>Seasons and episodes are structured as such, and the next episode
+              auto-advances when the current one finishes.</span>
+            </li>
+            <li>
+              <b>Catch-up TV</b>
+              <span>On Android (and on Windows since 1.0.61), replay earlier programmes
+              from the Timeline guide, start
+              the current show from the beginning, or pause live TV and carry on later.
+              Requires a channel where your provider offers catch-up.
+              <a href="remote.html#Live%20TV">Remote controls and setup</a>.</span>
+            </li>
+            <li>
+              <b>Continue watching</b>
+              <span>Playback positions are kept for both films and individual episodes, so
+              you resume exactly where you stopped.</span>
+            </li>
+            <li>
+              <b>“What's New” slideshow</b>
+              <span>An optional rotating showcase of recently added titles. It's opt-in from
+              the groups list — off unless you ask for it.</span>
+            </li>
+            <li>
+              <b>Trailers and a Watch list</b>
+              <span>Title pages have a Trailer button (automatic trailers are optional) and a Watch list button that keeps a title for later, on Home.</span>
+            </li>
+            <li>
+              <b>Downloads, for watching offline</b>
+              <span>On Android, download a movie or an episode (or a whole season) to watch
+              without the internet. It suggests tonight at 2:00, at a speed that looks like
+              someone watching, and saves to the box or to a network folder on a computer or
+              NAS, where a tablet can copy it before a trip.</span>
+            </li>
+            <li>
+              <b>Skip intro, Up Next, Notify me</b>
+              <span>Skip intro, recap and credits buttons where the timings are known (Android), the next episode starts by itself, and Notify me on a show tells you when a new episode arrives, even with the app closed.</span>
+            </li>
+            <li>
+              <b>Search across everything</b>
+              <span>Search live channels, movies, TV shows and the Media Hub all at once,
+              each shown as its own row of results.</span>
+            </li>
+            <li>
+              <b>Media Hub &amp; Sports Trak</b>
+              <span>Add-ons, your own Jellyfin, Emby or Plex server, Trakt &amp; Simkl, and live
+              scores matched to your channels — each has its own section
+              (<a href="#media-hub">Media Hub</a>, <a href="#sports">Sports Trak</a>).</span>
+            </li>
+          </ul>
+
+        </article>
+
+        <!-- 04 -->
+        <article class="cluster reveal">
+          <div class="cluster-head">
+            <p class="step-no">04 / REMOTE, TV &amp; SPEED</p>
+            <h3>Fast on the hardware you own</h3>
+            <p>Including the five-year-old stick behind the television.</p>
+          </div>
+
+          <ul class="feat-list">
+            <li>
+              <b>Full D-pad navigation</b>
+              <span>A genuine 10-foot interface — every screen is reachable with arrows and
+              OK, with no assumption that a touchscreen exists.</span>
+            </li>
+            <li>
+              <b>Phone, box, stick and PC</b>
+              <span>Android phones and tablets, Android TV boxes such as Formuler, and
+              Amazon Fire Sticks, all from one universal APK — plus a Windows 10/11 desktop
+              build (64-bit) that runs straight from a zip, and a Linux build (beta) that runs
+              on the Steam Deck too.</span>
+            </li>
+            <li>
+              <b>Local catalogue database</b>
+              <span>Your provider's listings are indexed on-device instead of re-parsed
+              every launch, so tens of thousands of channels stay quick on cheap hardware.</span>
+            </li>
+            <li>
+              <b>Background updates, on your schedule</b>
+              <span>The catalogue refreshes itself in the background at an interval you
+              choose, rather than making you wait at startup.</span>
+            </li>
+            <li>
+              <b>Hardware-accelerated playback</b>
+              <span>Decoding is handed to the device, including 4K and HDR where the
+              hardware supports it.</span>
+            </li>
+            <li>
+              <b>Sound and picture, done right</b>
+              <span>Surround and Dolby Atmos passthrough to your receiver, audio sync up to five seconds either way, subtitles in four sizes, live closed captions, and optional frame-rate and resolution matching (Android).</span>
+            </li>
+            <li>
+              <b>A Home page</b>
+              <span>Continue watching, Recent channels, new episodes, your Watch list and today's games in one place, with a small player for live channels on TV boxes.</span>
+            </li>
+            <li>
+              <b>Rows on your TV's home screen</b>
+              <span>Continue watching and your favourite channels can show up as rows on the Android TV home screen and launchers such as Projectivy.</span>
+            </li>
+            <li>
+              <b>Six languages</b>
+              <span>English, French, Spanish, Italian, Greek and German.</span>
+            </li>
+            <li>
+              <b>Updates itself</b>
+              <span>A built-in update check tells you when a new release is out and fetches
+              it — no reinstalling by hand every time.</span>
+            </li>
+          </ul>
+        </article>
+
+        <!-- 05 -->
+        <article class="cluster reveal">
+          <div class="cluster-head">
+            <p class="step-no">05 / SYNC</p>
+            <h3>Your setup on every screen</h3>
+            <p>No account, no email, no login — just a code.</p>
+          </div>
+
+          <ul class="feat-list">
+            <li>
+              <b>Set up once, link the rest</b>
+              <span>Settings &rarr; Device &amp; data &rarr; Sync &rarr; Set up sync on your
+              first device. On another one, choose I have a code and type the 16-digit link
+              code shown by a linked device. It works once, for one device, and expires after
+              10 minutes. Create a new code for each additional device.</span>
+            </li>
+            <li>
+              <b>Up to 4 devices per sync</b>
+              <span>Every link code and the recovery code share the same 4-device limit.
+              Another code does not reset it. Stop syncing on one linked device to free
+              its place; a device unused for 30 days frees its place automatically.</span>
+            </li>
+            <li>
+              <b>What travels</b>
+              <span>Playlists, viewer profiles, favourites and their order, hidden groups and
+              channels, your own groups, watch positions, Continue Watching, Sports Trak
+              preferences, Media Hub sources and history, and shared settings. Layout, caches
+              and which playlists are switched on stay with each box.</span>
+            </li>
+            <li>
+              <b>Encrypted before it leaves</b>
+              <span>Your setup is encrypted on the device. The server only ever holds
+              ciphertext it can't read, and deletes a sync nobody has used for 3 months.</span>
+            </li>
+            <li>
+              <b>Reset removes the old server copy</b>
+              <span>Resetting the code removes your old encrypted server data and device
+              slots. This device keeps its local data and starts a new sync. Every other
+              device must be linked again. Save the new recovery code.</span>
+            </li>
+            <li>
+              <b>A recovery code, not a password</b>
+              <span>You get a 26-character recovery code once. Keep it somewhere safe: with no
+              account behind it, nobody — including us — can recover it if you lose it and
+              every linked device.</span>
+            </li>
+            <li>
+              <b>Moving to a new box?</b>
+              <span>Transfer copies your whole setup to another device, over the same Wi-Fi or over the internet with a code, and Backup &amp; restore saves it to a file on the device.</span>
+            </li>
+          </ul>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ==================== SPORTS TRAK ==================== -->
+  <section class="sec" id="sports">
+    <div class="wrap split">
+      <div class="reveal">
+        <span class="eyebrow">Sports Trak</span>
+        <h2>The scoreboard, and the channel it's on</h2>
+        <p style="color:var(--ink-2)">
+          Live scores for the leagues you follow, each game matched to a channel in your
+          own playlist. Pick a game and it plays — no hunting through a hundred sports
+          channels at kick-off.
+        </p>
+        <ul class="ticks">
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>70+ leagues.</b> NHL, NFL, NBA, MLB, WNBA, college sports, MLS, the big five European leagues and the Champions League, plus tennis, golf, UFC, F1 and more in the League manager — from yesterday to next week.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Finds the channel for you.</b> Games are matched through event channels, your guide and the broadcaster. Hold Select to pick another channel; it's remembered for the game or the team.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Watch without leaving.</b> Play a game in the mini player beside the scores, then OK for full screen. Hold Select in the player's side panel to pull the live stats over the stream. That panel also lists every other channel showing the game you're watching.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Live games, in depth.</b> Box scores, scorers, injuries, team stats and standings for every game in play.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>My Teams &amp; a favourite league.</b> Follow teams from Standings: their games come first with a star. A favourite league opens Sports Trak already filtered to it.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Reminders, goal alerts, recording.</b> A reminder before kick-off, a goal popup with the scorer for your teams or a single match, phone notifications even with the app closed, and on Android, record the game.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Game night in Multiview.</b> Two or four games at once, plus an Android landscape 1 + 3 layout with one large stream and three smaller streams. The picker's Live now lists what's on with its matched channel.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>No spoilers, no sign-up.</b> One switch hides every score. Data comes from public sports feeds, straight from your device — no account, no key.</span>
+          </li>
+        </ul>
+      </div>
+      <div class="shot-stack reveal">
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="assets/shot-sports.jpg?v=11" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                 alt="Sports Trak on a TV: today's games as cards with live scores, and the channel each one is on.">
+          </div>
+          <figcaption>Live scores, and the channel each game is on</figcaption>
+        </figure>
+        <div class="shot-pair">
+        <figure class="shot shot-sm">
+          <div class="shot-frame">
+            <img src="assets/shot-sports-guide.jpg?v=11" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                 alt="Sports Trak's Guide layout: a game card playing in a small player beside the matchup, and the day's games as a list with their channels.">
+          </div>
+          <figcaption>Guide layout with the small player</figcaption>
+        </figure>
+        <figure class="shot shot-sm">
+          <div class="shot-frame">
+            <img src="assets/shot-my-teams.jpg?v=11" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                 alt="My Teams: a followed team's record, standing and upcoming games.">
+          </div>
+          <figcaption>My Teams</figcaption>
+        </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ==================== VESPER AI ==================== -->
+  <section class="sec" id="vesper-ai">
+    <div class="wrap split">
+      <div class="reveal">
+        <span class="eyebrow">Vesper AI · Android 1.0.59+</span>
+        <h2>Tell Vesper what you want to watch</h2>
+        <p style="color:var(--ink-2)">Open <b>Vesper</b> in the side menu or the microphone in Search.
+          Type a command, speak with a supported remote, or scan a QR code and use your phone keyboard's microphone.
+          Your playlists and guide provide the content.</p>
+        <ul class="feat-list">
+          <li><b>Everyday commands are free</b><span>Try “play TSN 1”, “pause”, “what's on TSN 1”,
+            “open the movies”, “today's games” or “help”. Built-in phrases are parsed on your device,
+            with no AI account or API key.</span></li>
+          <li><b>A phone works with Fire TV too</b><span>Choose Talk from my phone and scan the QR code.
+            On the same Wi-Fi, type or use your phone keyboard's microphone. Fire TV keeps its Alexa button
+            for the system; remote voice support on other boxes depends on the device.</span></li>
+          <li><b>A list for later</b><span>Ask Vesper to add an available title to your Watch list.
+            Find it on Home; hold OK on an item to remove it.</span></li>
+        </ul>
+        <p><a href="vesper-ai.html">Connect your AI app, step by step →</a><br>
+          <a href="remote.html#Vesper%20AI">Vesper AI controls, setup and limits →</a></p>
+      </div>
+      <div class="reveal">
+        <h3>Use your own AI, if you want more</h3>
+        <p style="color:var(--ink-2)"><b>Settings → Vesper AI → Your AI</b> accepts
+          an OpenAI-compatible service or Gemini with your own model and API key where needed.
+          Your provider may charge for usage. Built-in commands remain available without one.</p>
+        <p style="color:var(--ink-2)"><b>AI apps</b> gives this TV a private MCP connector address
+          for a compatible AI app such as ChatGPT
+          (<a href="vesper-ai.html">step-by-step setup guide</a>).
+          Use one connector per TV and keep VesperTV open. With <b>Ask on the TV first</b> on (the default),
+          starting titles, hiding/showing groups and clearing the watch list wait for OK;
+          other tools can run without a dialog. Keep the address private; reset it to replace an old link.</p>
+        <h3 id="vesper-ai-privacy">What your AI receives</h3>
+        <p style="color:var(--ink-2)">With Your AI enabled, your request, conversation and tool results,
+          such as channel/title names, guide listings, group names and watch-list notes, go directly
+          to your chosen provider, without the VesperTV relay. Linked MCP apps and the relay phone page
+          send requests and replies through the relay. That traffic waits temporarily in memory;
+          the relay does not save conversation history. Your provider or AI app has its own data policies.</p>
+        <p style="color:var(--ink-3)">Voice recognition uses the TV or phone speech service and may need
+          the internet. Local command parsing does not mean speech stays on the device.
+          Vesper AI is in the Android and Windows releases and the Linux beta.</p>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ==================== MEDIA HUB ==================== -->
+  <section class="sec" id="media-hub">
+    <div class="wrap split split-flip">
+      <div class="reveal">
+        <span class="eyebrow">Media Hub</span>
+        <h2>Your add-ons and your own server, in one place</h2>
+        <p style="color:var(--ink-2)">
+          Films and series from the REST add-ons you add and from your own Jellyfin, Emby or
+          Plex server, in rows of posters under an HD backdrop — browsed exactly like the
+          rest of the app, with the remote.
+        </p>
+        <ul class="ticks">
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>REST add-ons.</b> Paste a <code>manifest.json</code> link: its catalogues become rows, or a stream-only add-on plays the popular, new and featured titles it can find. Only direct video links are played.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Choose the file.</b> The source picker fills in as each add-on answers, with format and file size; switch files while watching, and resume on the same one.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Jellyfin, Emby &amp; Plex.</b> Connect your server (Plex uses a sign-in code) — its movie and TV libraries show up as rows and play as stored, no transcoding.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Search first.</b> The floating bar up top starts with Search (your recent searches one press away), then a jump to every row and a genre filter.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Favourites &amp; Recently watched.</b> Hold Select on a poster to keep it; what you played is a row of its own.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>A whole row at once.</b> Hold a row's button to open it as a full-screen poster grid.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Kept out of the way.</b> An Other filter holds custom or adult add-ons apart from the main rows; any source can be moved in or out of it.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Trakt &amp; Simkl.</b> Connect with a code on the TV: what you watch is scrobbled, watched episodes get their checkmark, and your watchlist and Continue watching become rows.</span>
+          </li>
+        </ul>
+      </div>
+      <div class="shot-stack reveal">
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="assets/shot-media-hub.jpg?v=9" width="1600" height="900" loading="lazy" decoding="async" draggable="false"
+                 alt="The Media Hub: a large backdrop and details for the focused film, a floating bar of rows, and rows of posters from an add-on.">
+          </div>
+          <figcaption>Media Hub — rows from your add-ons and your own server</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ==================== TEN FOOT ==================== -->
+  <section class="sec" id="tv">
+    <div class="wrap split">
+      <div class="reveal">
+        <span class="eyebrow">Ten feet away</span>
+        <h2>Designed for a remote, not retrofitted for one</h2>
+        <p style="color:var(--ink-2)">
+          Most IPTV apps are phone apps someone stretched onto a television. Every screen
+          here was laid out for a D-pad first: predictable focus order, targets big enough
+          to hit from the sofa, and a focus ring you can actually see across the room.
+        </p>
+        <ul class="ticks">
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Nothing needs a pointer.</b> Arrows and OK reach every control, including the player.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Seek, subtitles and audio tracks</b> are all on the remote, without a settings safari.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Tested on the real thing</b> — Formuler boxes and Fire TV sticks, not just an emulator.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Touch-first on phones.</b> The same app detects the device and lays itself out properly.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>The Guide button works.</b> Your remote's Guide or EPG button opens the live guide from anywhere.</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5.2 5.2L20 6.9"/></svg>
+            <span><b>Mouse and keyboard on a computer.</b> On Windows and Linux, click to select, hold the button for the hold menus, and Esc goes back.</span>
+          </li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ==================== INSTALL ==================== -->
+  <section class="sec" id="install">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">Install</span>
+        <h2>Pick your screen, five minutes each</h2>
+        <p>
+          VesperTV isn't on the Play Store or the Amazon Appstore — it is sideloaded, the
+          same way you'd install anything else on a stick or a box. On a computer it
+          runs from a folder, with no installer.
+        </p>
+      </div>
+
+      <div class="install-grid">
+        <article class="install featured reveal">
+          <p class="step-no">01 / FIRE TV STICK</p>
+          <h3>Downloader app</h3>
+          <div class="codebox">
+            <span class="lbl" id="dl-code-label">Downloader code</span>
+            <span class="val mono" aria-labelledby="dl-code-label">1760256</span>
+            <button class="copy" type="button" data-copy="1760256">Copy</button>
+            <span class="copy-status" role="status" aria-live="polite"></span>
+          </div>
+          <ol>
+            <li>Install <b>Downloader</b> from the Amazon Appstore. Then go to <b>Settings &gt; My Fire TV &gt; Developer Options &gt; Apps from Unknown Sources</b>, select <b>Downloader</b>, and turn it on — this lets it install apps from outside the Amazon Appstore.</li>
+            <li>Open Downloader and enter the code <b class="mono">1760256</b>. If the code won't load, type <b class="mono">vespertv.app/apk</b> instead.</li>
+            <li>Let it fetch the APK, then choose <b>Install</b>.</li>
+          </ol>
+          <div class="spacer"></div>
+          <p class="cta-note" style="margin-top:20px">
+            The code always resolves to the newest release, so it never goes stale.
+          </p>
+        </article>
+
+        <article class="install reveal">
+          <p class="step-no">02 / ANDROID TV BOX</p>
+          <h3>Formuler, Shield &amp; friends</h3>
+          <ol>
+            <li>The same <b>Downloader</b> code <b class="mono">1760256</b> works here. If Downloader can't install afterward, find <b>Unknown Sources</b> in your box's settings (usually under Security, or Device Preferences) and allow it for Downloader.</li>
+            <li>
+              Or, if you have developer options on, install over USB debugging with
+              <br><code>adb install -r app-release.apk</code>
+            </li>
+            <li>Launch VesperTV and add your playlist under Settings.</li>
+          </ol>
+          <div class="spacer"></div>
+          <p class="cta-note" style="margin-top:20px">
+            Built and tested on Formuler boxes with a physical remote.
+          </p>
+        </article>
+
+        <article class="install reveal">
+          <p class="step-no">03 / PHONE &amp; TABLET</p>
+          <h3>Direct download</h3>
+          <ol>
+            <li>Tap the download button below on the device itself.</li>
+            <li>Allow your browser to <b>install unknown apps</b> when prompted.</li>
+            <li>Open the downloaded APK and install it.</li>
+          </ol>
+          <div class="spacer"></div>
+          <a class="btn btn-ghost btn-sm" style="margin-top:20px; align-self:flex-start"
+             href="https://github.com/NoXqc/VesperTV/releases/latest/download/app-release.apk">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            Get app-release.apk
+          </a>
+        </article>
+
+        <article class="install reveal">
+          <p class="step-no">04 / WINDOWS</p>
+          <h3>Windows 10 / 11 (64-bit)</h3>
+          <ol>
+            <li>Download the Windows zip below and extract it anywhere.</li>
+            <li>Run <code>VesperTV.exe</code> inside the extracted folder (it needs the other files beside it, so keep the folder together) — no installer, no admin rights needed. Works on <b>Windows 10 and 11, 64-bit</b>.</li>
+            <li>To update, use <b>Settings → Device &amp; data → Check for Updates</b>, or extract a new zip over the old folder and run it again.</li>
+          </ol>
+          <div class="spacer"></div>
+          <a class="btn btn-ghost btn-sm" style="margin-top:20px; align-self:flex-start"
+             href="https://github.com/NoXqc/VesperTV/releases/latest/download/VesperTV-windows-x64.zip">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            Get Windows (.zip)
+          </a>
+        </article>
+
+        <article class="install wide reveal" id="linux">
+          <p class="step-no">05 / LINUX (BETA)</p>
+          <h3>Linux &amp; Steam Deck (64-bit)</h3>
+          <ol>
+            <li><b>Flatpak</b>, for any distro with Flathub (a <b>Steam Deck</b> in Desktop Mode, Fedora, Linux Mint&hellip;): download the <code>.flatpak</code> below and open it in Discover or GNOME Software, or run <code>flatpak install --user VesperTV-linux-x86_64.flatpak</code>. The first install also downloads the GNOME runtime it runs on.</li>
+            <li><b>Or the .tar.gz</b>, for Ubuntu 24.04+ / Linux Mint 22+: install the video library once with <code>sudo apt install libmpv2</code>, extract the file and run <code>./vespertv</code> inside the folder (on a Steam Deck it runs inside an Ubuntu 24.04 <a href="https://distrobox.it/">distrobox</a>).</li>
+          </ol>
+          <div class="spacer"></div>
+          <p class="cta-note" style="margin-top:20px">
+            No automatic updates on Linux yet: download the new build when one is out.
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:12px">
+            <a class="btn btn-ghost btn-sm" href="https://github.com/NoXqc/VesperTV/releases/latest/download/VesperTV-linux-x86_64.flatpak">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+              Get Linux (Flatpak)
+            </a>
+            <a class="btn btn-ghost btn-sm" href="https://github.com/NoXqc/VesperTV/releases/latest/download/VesperTV-linux-x64.tar.gz">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+              Get Linux (.tar.gz)
+            </a>
+          </div>
+        </article>
+
+        <article class="install wide reveal" id="mac">
+          <p class="step-no">06 / MAC (BETA)</p>
+          <h3>Mac (macOS 12 or later)</h3>
+          <ol>
+            <li>Download the <code>.dmg</code> below, open it and drag <b>VesperTV</b> into <b>Applications</b>.</li>
+            <li>The Mac build isn't signed by Apple yet, so macOS blocks the first launch: open <b>System Settings &rarr; Privacy &amp; Security</b> and click <b>Open Anyway</b>. After that it opens normally.</li>
+            <li>To update (from version 1.0.74), use <b>Settings &rarr; Device &amp; data &rarr; Check for Updates</b>: it opens the new <code>.dmg</code>; drag VesperTV into Applications again and replace the old one.</li>
+          </ol>
+          <div class="spacer"></div>
+          <a class="btn btn-ghost btn-sm" style="margin-top:20px; align-self:flex-start"
+             href="https://github.com/NoXqc/VesperTV/releases/latest/download/VesperTV-macos.dmg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            Get Mac (.dmg)
+          </a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ==================== HOW TO USE IT ==================== -->
+  <section class="sec" id="howto">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">New here? Start here</span>
+        <h2>How everything works, in plain language</h2>
+        <p>
+          Written for someone who has never touched an app like this before — no jargon
+          left unexplained. Tap any question to open it. If you're helping someone less
+          comfortable with tech get started, this is the page to send them.
+        </p>
+        <p>
+          Looking for the hidden moves — hold OK menus, the full-screen side panel,
+          Multiview, Sports Trak? They're all on one page:
+          <a href="remote.html"><b>Remote tips</b></a>.
+        </p>
+      </div>
+
+      <div class="faq reveal">
+
+        <p class="faq-group-title">The remote — the basics</p>
+
+        <details>
+          <summary>What do the remote buttons actually do?</summary>
+          <div class="ans">
+            <p>
+              The <b>arrow buttons</b> move a highlight around the screen — that highlight
+              shows you where you are. Press <b>OK</b> (sometimes labelled Select, or it's
+              the button in the middle of the arrows) to open or play whatever's
+              highlighted. Press <b>Back</b> to leave the current screen and go up one
+              level — pressing it enough times always gets you back to the very start.
+            </p>
+            <p>
+              On a channel or a movie poster, try <b>holding OK down</b> for a second
+              instead of just tapping it. On several screens that opens a small extra menu
+              — adding something to Favourites, or hiding a channel you never watch — that
+              a quick tap doesn't show.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>I'm lost. How do I always get back to a safe place?</summary>
+          <div class="ans">
+            <p>
+              Press <b>Back</b> repeatedly. Each press backs out one step — out of a
+              settings screen, out of a menu, out of a channel list — until you land on the
+              main screen with the tabs (Live, Movies, TV Shows) across the top or side.
+              You cannot break anything by pressing it too many times.
+            </p>
+          </div>
+        </details>
+
+        <p class="faq-group-title">Playlists — connecting your subscription</p>
+
+        <details>
+          <summary>What is a "playlist"? It's not a music playlist, right?</summary>
+          <div class="ans">
+            <p>
+              Right — inside VesperTV, a <b>playlist</b> just means one connection to one
+              IPTV subscription: either an Xtream Codes login (a server address, username
+              and password your provider gave you) or a direct link to an M3U file. It's
+              the thing that actually supplies the channels. VesperTV itself has none
+              built in.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Can I add more than one subscription?</summary>
+          <div class="ans">
+            <p>
+              Yes — go to <b>Settings → Playlists &amp; guide → Playlist Manager → Add Playlist</b>
+              and add as many as you have. Every
+              playlist you turn on gets merged together into one combined set of channels,
+              movies and shows, so you're not switching apps to use a second subscription.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What does the "disable playlist" switch do, and why would I use it?</summary>
+          <div class="ans">
+            <p>
+              Most IPTV subscriptions only allow <b>one device</b> to watch at a time. If
+              you want to watch on a different device — your phone, say, while the living
+              room box is technically still "connected" — turning that playlist's switch
+              <b>off</b> here first releases the one connection your subscription allows,
+              so the other device can use it. Nothing about the playlist itself is deleted;
+              flipping the switch back on brings it right back.
+            </p>
+            <p>
+              You'll find this switch on the playlist's own settings screen, usually near
+              the top, labelled something like <b>"Playlist enabled."</b>
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What are "backup servers" for?</summary>
+          <div class="ans">
+            <p>
+              Some providers give you more than one server address for the exact same
+              account. If you add those extra addresses as backup servers on a playlist,
+              VesperTV will automatically try them, in order, whenever the main one won't
+              answer — including mid-stream, if a channel you're actively watching drops.
+              You don't have to do anything when that happens; it happens on its own.
+            </p>
+          </div>
+        </details>
+
+        <p class="faq-group-title">Organizing your channels</p>
+
+        <details>
+          <summary>There are too many categories/groups. How do I clean that up?</summary>
+          <div class="ans">
+            <p>
+              Open a playlist's own settings and look for <b>Group Management</b>. It lists
+              every category your provider sends — sports, movies, international channels,
+              whatever they are — with a switch next to each one. Turn off anything you'll
+              never watch, and it disappears from your channel list entirely (and VesperTV
+              stops even downloading information about it, so it's not slowing anything
+              down in the background either).
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Can I hide just one or two channels, without hiding the whole group?</summary>
+          <div class="ans">
+            <p>
+              Yes — that's what <b>Hidden Channels</b> is for, found under
+              <b>Settings → Playlists &amp; guide → Playlist Manager → Hidden Channels</b>. It's separate from
+              Group Management above: Group Management hides an entire category, Hidden
+              Channels hides individual channels one at a time, without touching the rest
+              of that category. Anything hidden this way can always be found again and
+              switched back on from that same screen.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How do Favourites work?</summary>
+          <div class="ans">
+            <p>
+              Highlight a channel, movie or show and <b>hold OK down</b> for a second — a
+              small menu appears with an option to favourite it. Favourited channels and
+              groups are pinned together in their own spot for quick access, and they stay
+              favourited even if you switch which playlist is active, since favourites
+              aren't tied to any one provider.
+            </p>
+          </div>
+        </details>
+
+        <p class="faq-group-title">The TV guide (EPG)</p>
+
+        <details>
+          <summary>How do I watch catch-up or return to live?</summary>
+          <div class="ans">
+            <p>On Android TV, Fire TV and Android phones, open the <b>Timeline</b> guide
+              on a catch-up-capable channel and press <b>Left</b> into the past.
+              Replays have a gold ↺ mark; <b>OK</b> previews a programme and <b>OK</b>
+              again opens it full screen. Older hours may appear as <b>Catch-up HH:MM</b>
+              blocks when your provider has no programme names for them.</p>
+            <p><b>Back</b> or the gold <b>Now</b> button returns the guide to the current
+              time while the replay keeps playing. To return playback to live, use
+              the gold <b>LIVE</b> button
+              <em>in full screen</em>. The remote's <b>Rewind</b> / <b>Fast-forward</b> keys skip back and forward. The player also offers <b>Watch from the start</b>
+              and pause/resume for supported channels.</p>
+            <p>After updating, run <b>Update Content</b> for your playlists, then
+              <b>Settings → Playlists &amp; guide → EPG → Update EPG Now</b> once.
+              Your provider decides which channels and how many days are available.
+              On Windows (1.0.68), OK on a past programme opens it full screen.
+              <a href="remote.html#Live%20TV">See the catch-up remote guide</a>.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Can I record a show or a game?</summary>
+          <div class="ans">
+            <p>
+              On Android, yes. Hold OK on a live channel and choose <b>Record</b>, or open a channel's schedule and pick <b>Record</b> on an upcoming programme (<b>Remind me</b> sets a reminder instead). In Sports Trak, hold OK on a game to record it until it ends.
+            </p>
+            <p>
+              Recordings are saved on the box or a USB drive (<b>Settings → Device &amp; data → Recordings</b>) and play from the <b>Recordings</b> tab. A recording uses one of your provider's connections, just like watching.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What does "EPG" mean?</summary>
+          <div class="ans">
+            <p>
+              <b>EPG</b> stands for Electronic Programme Guide — it's just the schedule
+              data: what's airing right now on each channel, what's on next, and (in the
+              fuller guide) what's on for the rest of the day. Your provider usually
+              supplies this automatically alongside your channels.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>There are two different guide layouts — what's the difference?</summary>
+          <div class="ans">
+            <p>
+              <b>Now/Next</b> is a simple list: each channel with what's playing right now
+              underneath it, one programme at a time. <b>Timeline</b> is a fuller schedule
+              grid — channels down the left, hours of programming laid out across the top,
+              so you can see what's on later this evening at a glance. Switch between them
+              in <b>Settings → Interface → Guide</b>. Pick whichever one you find
+              easier to read; they show the same information. Timeline is the default on new installs, while saved layout choices are kept.
+              Timeline can also run over the picture: turn on <b>Full-screen video behind
+              the guide</b> in the same place and the channel fills the screen with a
+              translucent guide on top (Android only for now).
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>My guide is missing or wrong for some channels. Can I fix it?</summary>
+          <div class="ans">
+            <p>
+              Two options, depending on the problem. If your provider's schedule data is
+              incomplete, you can point VesperTV at a different, more complete guide
+              source yourself: when adding or editing a playlist, there's an optional
+              <b>Custom EPG (XMLTV) URL</b> field — paste a guide URL there (your provider
+              or a public XMLTV source can supply one) and leave it blank otherwise to use
+              the provider's own.
+            </p>
+            <p>
+              If the guide data exists but is showing up on the <em>wrong</em> channel,
+              that's a matching problem, not a missing-data problem — see the next
+              question.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What is "EPG Matching"?</summary>
+          <div class="ans">
+            <p>
+              A guide source identifies channels by an internal code, and sometimes that
+              code doesn't line up with what your provider calls the same channel —
+              resulting in a channel with no schedule showing at all, or someone else's
+              schedule. <b>EPG Matching</b>, under <b>Settings → Playlists &amp; guide → EPG → EPG Matching</b>,
+              lets you manually tell VesperTV "this channel's schedule actually comes from
+              that guide entry." There's also an <b>Auto-Match</b> button that tries to pair
+              everything up automatically first, so you're usually only fixing a handful of
+              leftovers by hand, not doing the whole list yourself.
+            </p>
+          </div>
+        </details>
+
+        <p class="faq-group-title">Channel pairing (backups across providers)</p>
+
+        <details>
+          <summary>What is Channel Pairing, and why would I need it?</summary>
+          <div class="ans">
+            <p>
+              If you have more than one playlist active, Channel Pairing lets you link a
+              channel on one to its equivalent on another — for example, the same sports
+              channel offered by two different providers you're subscribed to. Under
+              <b>Settings → Playlists &amp; guide → EPG → Channel Pairing</b>, an <b>Auto-Pair</b> button matches
+              channels with matching names automatically; anything it can't confidently
+              match, you can link by hand instead.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How do I actually use a pairing once it's set up?</summary>
+          <div class="ans">
+            <p>
+              While watching a paired channel, a small swap icon in the player controls
+              lets you switch straight to its paired equivalent with one press — useful the
+              moment a channel starts buffering badly or drops out entirely on the provider
+              you're currently using. If a channel fails to load in the first place and it
+              has a pairing set up, VesperTV will also offer that same switch right on the
+              error screen.
+            </p>
+          </div>
+        </details>
+
+        <p class="faq-group-title">Recall — jump back to a channel you just left</p>
+
+        <details>
+          <summary>What does the Recall button do?</summary>
+          <div class="ans">
+            <p>
+              Think of it like the "Last channel" or "Recall" button on an old cable
+              remote. While watching live TV, a clock-icon button in the player controls
+              (furthest to the left, since it's about going <em>backward</em>) shows the
+              last few channels you were watching before this one — say you went from ESPN
+              to RDS to LCN to TVA Sports, Recall shows exactly that list, and picking one
+              switches straight back to it. No need to dig back through the whole channel
+              list to find where you just were.
+            </p>
+          </div>
+        </details>
+
+        <p class="faq-group-title">Movies &amp; TV Shows</p>
+
+        <details>
+          <summary>How is browsing movies and shows different from live TV?</summary>
+          <div class="ans">
+            <p>
+              Movies and TV Shows are browsed as a grid of poster artwork, organized into
+              rows by category — much like Netflix. Arrow left and right to move along a
+              row, up and down to jump between categories. Picking a show takes you into
+              its list of seasons and episodes rather than playing something directly.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What's "Continue Watching"?</summary>
+          <div class="ans">
+            <p>
+              VesperTV remembers exactly where you stopped in any movie or episode. A
+              "Continue Watching" row appears at the top of the Movies and TV Shows tabs
+              with anything you're partway through, so picking up tonight where you left
+              off last night is one press, not a search.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How do I search for something specific?</summary>
+          <div class="ans">
+            <p>
+              There's a Search option (usually reachable from the top of the screen, or via
+              a dedicated Search button on the tabs) that searches live channels, movies and
+              TV shows all at once, each shown as its own row of results — no need to switch
+              between the three.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What's "Expand catalog"?</summary>
+          <div class="ans">
+            <p>
+              Hold Select on any category in the Movies or TV Shows groups list and choose
+              <b>Expand catalog</b> to open that whole category as a full poster grid, instead
+              of just the one scrollable row you'd normally see in the browse view — handy for
+              a big category where scrolling sideways would take a while. Press Back to return
+              to normal browsing.
+            </p>
+          </div>
+        </details>
+
+        <p class="faq-group-title">Sports</p>
+
+        <details>
+          <summary>What's on the Sports tab?</summary>
+          <div class="ans">
+            <p>
+              Today's games across your leagues (NHL, NFL, NBA, MLB, WNBA, college football,
+              MLS and the big European soccer leagues), with live scores, records and start
+              times. The day strip at the top goes from yesterday to next week. <b>Edit
+              leagues</b> picks which leagues show up, and holding Select on a league chip lets
+              you move it. Scores come from ESPN's public data, straight from your device — no
+              account, no key.
+            </p>
+            <p>
+              Don't want spoilers? Switch <b>Scores shown</b> to <b>Scores hidden</b> and every
+              score disappears until you turn it back on.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How does it know which channel a game is on?</summary>
+          <div class="ans">
+            <p>
+              It looks through <i>your</i> playlist: event channels named after the game, your
+              guide (EPG) for a programme with both teams in the title, and the network that's
+              broadcasting it. The best match is shown on the card — press Select to start
+              watching.
+            </p>
+            <p>
+              Wrong channel, or none found? <b>Hold Select</b> on the game to see the other
+              channels or search for the right one yourself. You can have your pick remembered
+              for just that game, or always for one of the teams (great for a regional sports
+              network).
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How do I follow my teams?</summary>
+          <div class="ans">
+            <p>
+              Open <b>Standings</b>, find your team and hold Select on it, then choose
+              <b>Follow</b>. Your teams' games get a star and are listed first in Sports.
+              <b>My Teams</b> (next to Standings) shows each one's record, place in the table,
+              last result and its games for the next two weeks — Select on a game to watch it.
+              Hold Select on a team in My Teams to unfollow it.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What is Sports Mode?</summary>
+          <div class="ans">
+            <p>
+              <b>Sports Mode</b> (beta) turns VesperTV into a sports-first app. Turn it on in <b>Settings → Sports Trak</b> (or Interface) and the app opens on your leagues instead of Live TV. Your leagues sit in a rail on the left, with your teams' games first.
+            </p>
+            <p>
+              <b>OK</b> on a game plays its channel in a big player beside the list of the day's games; <b>OK</b> again goes full screen, and holding OK shows the stats. <b>Live TV</b> in the rail opens your channel groups and guide without leaving Sports Mode, and <b>Back</b> steps out one level at a time. It's per profile, so the rest of the household keeps the normal home.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What are Networks and Edit leagues?</summary>
+          <div class="ans">
+            <p>
+              <b>Networks</b> (next to My Teams) lists your sports channels by network, such as TSN, ESPN or Sky Sports, so you can jump straight to one. Hold OK on a network to favourite it. <b>Edit leagues</b> picks which leagues show and in what order. In <b>Settings → Sports Trak</b> you can also set preferred channel countries, a preferred playlist, hide empty leagues, and turn on betting odds (off by default, display only).
+            </p>
+          </div>
+        </details>
+
+        <p class="faq-group-title">Making it your own</p>
+
+        <details>
+          <summary>Can I change how the app looks?</summary>
+          <div class="ans">
+            <p>
+              Yes — <b>Settings → Interface → Theme</b> has a set of colour palettes to pick
+              from, and <b>Guide</b> beside it holds the Live TV guide layout mentioned above. Purely cosmetic; nothing
+              about how the app works changes based on which one you pick, so feel free to
+              try a few.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What's on the Home page?</summary>
+          <div class="ans">
+            <p>
+              Home gathers what you're in the middle of: Continue watching, Recent channels, new episodes of shows you asked to be notified about, your Watch list and today's games. On a TV box, a small player at the top right can play a live channel from Home, and OK opens it full screen. Hold OK on a card to choose and order the rows; the small player can be turned off under <b>Settings → Interface → Tabs</b>.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What are profiles, and the "Who is watching?" screen?</summary>
+          <div class="ans">
+            <p>
+              A profile is a separate viewer: its own favourites, watch history, Continue Watching, colours and Sports teams. Add and edit them in the profile cards (hold OK on one to edit), and give a profile a PIN to lock it, handy for kids. To get the "Who is watching?" screen every time the app opens, turn on <b>Settings → Playlists &amp; guide → Profiles → Launch with profiles selector</b>.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Does Vesper AI need a paid account or API key?</summary>
+          <div class="ans">
+            <p>No AI account or API key is needed for built-in commands such as “play TSN 1”, “pause”
+              or “open the movies”. Open Vesper in the side menu, type, or choose Talk from my phone.
+              Optional Your AI uses your own provider and may incur usage charges. Linking an AI app
+              uses that app's own account and MCP connector support.</p>
+            <p><a href="#vesper-ai-privacy">Read what your AI receives</a>, or open the
+              <a href="remote.html#Vesper%20AI">Vesper AI guide</a> for microphone setup, private links,
+              confirmation controls and current limits.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary>What is the Media Hub?</summary>
+          <div class="ans">
+            <p>
+              The <b>Media Hub</b> is for movies and shows from sources you add yourself: add-ons that follow the Stremio format, your own <b>Jellyfin</b>, <b>Emby</b> or <b>Plex</b> server, and Trakt / Simkl lists. VesperTV supplies none of them. Add them in <b>Settings → Media Hub</b>; you can paste many add-on links at once, or import them from Stremio by scanning a QR code.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Does it skip intros and credits?</summary>
+          <div class="ans">
+            <p>
+              On Android, yes, for TV episodes: a <b>Skip intro</b> or <b>Skip credits</b> button appears while one plays, and OK skips it (or opens the next episode). It's on by default and can be turned off in <b>Settings → Playback</b>. Not every episode has the markers yet.
+            </p>
+          </div>
+        </details>
+
+        <p class="faq-group-title">When something isn't working</p>
+
+        <details>
+          <summary>A channel won't play, or the app shows a connection error. Now what?</summary>
+          <div class="ans">
+            <p>
+              The error screen names what failed and offers a <b>Retry</b> button — try
+              that first, since providers do have brief hiccups. If the playlist has backup
+              servers configured, VesperTV is likely already trying those automatically
+              behind the scenes. If you've set up a Channel Pairing for that channel, you'll
+              also see an option right there to switch to its paired equivalent on another
+              playlist instead of waiting.
+            </p>
+            <p>
+              If none of that helps, the problem is almost always on the provider's side,
+              not the app's — the same channel failing everywhere for everyone using that
+              provider is the usual sign of that.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>None of this covers my problem. Where do I actually ask for help?</summary>
+          <div class="ans">
+            <p>
+              Join the <a href="https://discord.gg/nwb2mtYatk">Discord server</a> — that's
+              the fastest way to ask a real person. Mention what device you're on (phone,
+              Formuler box, Fire Stick), what you were trying to do, and what happened
+              instead. You can also open an issue on
+              <a href="https://github.com/NoXqc/VesperTV">GitHub</a> if you're comfortable
+              there.
+            </p>
+          </div>
+        </details>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MOTTO ==================== -->
+  <section class="motto">
+    <div class="wrap">
+      <p class="display">Always free,<br><span>Always open source</span></p>
+      <p>
+        Not free-for-now, not free-with-an-upgrade-prompt. VesperTV is licensed under the
+        <strong style="color:var(--ink)">GNU General Public Licence v3.0</strong> — every line
+        of it is on GitHub, you can read it, build it, fork it, and it has to stay open.
+        There is no telemetry, no analytics SDK, no account, and nothing to buy.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/NoXqc/VesperTV/releases/latest/download/app-release.apk">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+          Download the APK
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/NoXqc/VesperTV/releases/latest/download/VesperTV-windows-x64.zip">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zM11.5 4.4L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z"/></svg>
+          Windows (.zip)
+        </a>
+        <a class="btn btn-ghost" href="#linux">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3"/><path d="M12.5 15H17"/></svg>
+          Linux (beta)
+        </a>
+        <a class="btn btn-ghost" href="#mac">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>
+          Mac (beta)
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/NoXqc/VesperTV">
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+          NoXqc/VesperTV
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FAQ ==================== -->
+  <section class="sec" id="faq">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">Straight answers</span>
+        <h2>Questions people actually ask</h2>
+      </div>
+
+      <div class="faq reveal">
+        <details>
+          <summary>Can I sync devices without creating an account?</summary>
+          <div class="ans">
+            <p>Yes, since 1.0.57. There is no account, email or login: Settings &rarr; Device &amp; data &rarr; Sync &rarr;
+              Set up sync creates a private sync code. Link a device shows a 16-digit
+              code and QR that work once, for one device, within 10 minutes. Enter it under I have a code on
+              the other device. Your setup is encrypted on the device before upload;
+              the server cannot read it. Keep your link and recovery codes private.</p>
+            <p>See the <a href="remote.html#Sync">Sync remote guide</a> for the controls.</p>
+          </div>
+        </details>
+        <details>
+          <summary>What will sync, and what stays on this device?</summary>
+          <div class="ans">
+            <p>Playlists, viewer profiles, favourites/order, hidden channels and groups,
+              own groups, watch positions, recently played / Continue Watching lists, Sports Trak
+              preferences, Media Hub sources/favourites/resume/history and shared settings sync. Some changes appear after a
+              full restart. Existing playlists with the same server and username or
+              M3U URL are matched when joining.</p>
+            <p>Layout, which playlists are enabled on this box, playlist/guide caches, current viewer,
+              PIN lockout and backup timers stay local. This first version does not sync
+              profile photos or imported M3U files. Continue Watching and Media Hub Recently
+              watched merge newest first; watch positions also sync. Content and video files are not copied.</p>
+          </div>
+        </details>
+        <details>
+          <summary>What if I lose my sync recovery code?</summary>
+          <div class="ans">
+            <p>Save the 26-character recovery code shown at setup. If a linked device is
+              still available, choose Sync &rarr; Show recovery code there (profile PIN
+              when set). You can enter that code on another device under I have a code
+              &rarr; Use a recovery code. If you lose every linked device and the code,
+              we cannot recover the old sync. Create a new one from the data you still have.</p>
+          </div>
+        </details>
+        <details>
+          <summary>How do I reset sync or unlink a device?</summary>
+          <div class="ans">
+            <p>Reset sync code asks for the profile PIN when set and confirmation, then
+              removes all your encrypted data from the old server copy and clears its device
+              slots. This device keeps its local data and starts a new sync with a new recovery
+              code to save. Every other device stops syncing and must be linked again with a
+              new code. A small reset notice remains for 30 days to inform offline devices. Use it after sharing a code accidentally or selling a box.
+              Stop syncing on this device only unlinks this device: its data stays and
+              the other devices keep syncing. Stopping also frees its device slot when it can
+              reach the server.</p>
+          </div>
+        </details>
+        <details>
+          <summary>How many devices can I sync?</summary>
+          <div class="ans">
+            <p>Up to 4 devices per sync. Every link code and the recovery code lead to the
+              same sync, so generating another code never resets the count. Each 16-digit
+              link code works once for one device, and expires after 10 minutes.</p>
+            <p>If the sync is full, choose Sync &rarr; Stop syncing on this device on one
+              linked device, then try linking again. A device unused for 30 days frees its
+              place automatically. This differs from the 3-month deletion of an entirely
+              unused sync.</p>
+          </div>
+        </details>
+        <details>
+          <summary>How long does the server keep an unused sync?</summary>
+          <div class="ans">
+            <p>It deletes a sync after 3 months (90 days) without any linked device
+              checking in. Using a linked device refreshes that period. A device with
+              the recovery code can start syncing its remaining local data again after
+              expiry, but the deleted server snapshot cannot be recovered. This is
+              separate from the temporary link code's 10-minute expiry.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Does VesperTV come with channels?</summary>
+          <div class="ans">
+            <p>
+              No. It contains no channels, no streams, no playlists and no subscription of
+              any kind, and none are supplied or sold. It is an empty player until you point
+              it at a provider you already have — via Xtream Codes credentials or an M3U URL.
+            </p>
+            <p>
+              What you connect it to, and whether you're entitled to that content, is
+              between you and your provider. To try the app first, there is a
+              <a href="demo/">demo playlist</a> of films that are free to share.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Is it really free? What's the catch?</summary>
+          <div class="ans">
+            <p>
+              There is no catch, no trial, no pro tier and no advertising. It's a personal
+              project released under GPL-3.0 because that felt like the right thing to do
+              with it. The licence means it stays that way, even if someone forks it.
+            </p>
+            <p>
+              Running it does cost a little (a small server and the website), so if you
+              enjoy it there is an optional <a href="support.html">Support page</a>, also
+              under <b>Settings → General → Support VesperTV</b>. Giving unlocks nothing:
+              everyone gets the same app.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Does it track me or send my credentials anywhere?</summary>
+          <div class="ans">
+            <p>
+              No analytics, no crash reporting services, no accounts. Your playlist URLs and
+              credentials are stored on the device and sent to the provider you entered
+              to load your content. If you choose internet Transfer, your setup is encrypted
+              on the device before upload; only someone with the code can open it. Optional
+              Sync uses the same principle. The relay stores ciphertext, never a
+              readable copy of your setup. The source is public if you'd like to verify it.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Which devices does it run on?</summary>
+          <div class="ans">
+            <p>
+              Android phones and tablets, Android TV boxes (developed against Formuler
+              hardware) and Amazon Fire TV sticks. One universal APK covers all of them and
+              adapts its layout to touch or D-pad automatically. It also runs on Windows 10
+              and 11 (64-bit): download the zip, extract it and run <code>VesperTV.exe</code>
+              — no installer or admin rights, and it opens fullscreen.
+            </p>
+            <p>
+              There is also a <b>Linux</b> build (beta, 64-bit): a Flatpak for any distro with
+              Flathub, the <b>Steam Deck</b> included, and a .tar.gz for Ubuntu 24.04 / Linux Mint 22
+              and later. And a <b>Mac</b> build (beta, macOS 12 or later, not signed by Apple yet) —
+              see <a href="#install">Install</a>.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Why isn't it on the Play Store?</summary>
+          <div class="ans">
+            <p>
+              Sideloading keeps it free of store policies, listing fees and the review
+              friction that tends to follow anything IPTV-shaped. The download link here
+              always points at the latest release, and the app can check for updates itself.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>I found a bug. Where do I send it?</summary>
+          <div class="ans">
+            <p>
+              Join the <a href="https://discord.gg/nwb2mtYatk">Discord server</a> for bug
+              reports, suggestions and general discussion, or open an issue on
+              <a href="https://github.com/NoXqc/VesperTV">GitHub</a>. Either way, your
+              device model, the app version and what you were doing at the time make it
+              enormously easier to fix.
+            </p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <a class="brand" href="#top" aria-label="VesperTV, back to top">
+        <svg viewBox="0 0 64 64" role="img" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="logoGf" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#FFE28C"/>
+              <stop offset="1" stop-color="#C48412"/>
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="15" fill="#0B0907"/>
+          <path d="M14.8 19h9.8L32 39l7.4-20h9.8L36.7 46H27.3z" fill="url(#logoGf)"/>
+          <path d="M32 11.5l1.1 4.6 3.4 1.1-3.4 1.1L32 23l-1.1-4.7-3.4-1.1 3.4-1.1z" fill="#FFE9B0"/>
+        </svg>
+        <b>VesperTV</b>
+      </a>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="https://github.com/NoXqc/VesperTV/releases/latest/download/app-release.apk">Download APK</a>
+        <a href="https://github.com/NoXqc/VesperTV/releases/latest">All downloads</a>
+        <a href="https://github.com/NoXqc/VesperTV">Source on GitHub</a>
+        <a href="https://github.com/NoXqc/VesperTV/blob/main/LICENSE">GPL-3.0 licence</a>
+        <a href="https://discord.gg/nwb2mtYatk">Discord</a>
+        <a href="support.html">Support VesperTV</a>
+        <a href="mailto:noxqcx@gmail.com">noxqcx@gmail.com</a>
+      </nav>
+    </div>
+
+    <div class="foot-note">
+      <p>
+        VesperTV is free software, licensed under the GNU General Public Licence v3.0.
+        Bug reports and questions: <a href="mailto:noxqcx@gmail.com">noxqcx@gmail.com</a>.
+      </p>
+      <p>
+        VesperTV is a media player only. It provides, hosts and bundles no television
+        channels, films or streams, and is not affiliated with any IPTV provider. Users
+        supply their own playlist or subscription and are responsible for holding the
+        rights to whatever they play through it.
+      </p>
+      <p>
+        Not affiliated with, or endorsed by, Amazon, Google, Formuler or any other
+        trademark holder mentioned on this page.
+      </p>
+      <p>
+        This product uses the TMDB API but is not endorsed or certified by TMDB.
+      </p>
+      <p>
+        Sports scores and schedules come from ESPN's public data and
+        <a href="https://www.thesportsdb.com">TheSportsDB</a>, and skip intro timings from
+        <a href="https://introdb.app">IntroDB</a>. VesperTV is not affiliated with or endorsed
+        by ESPN, TheSportsDB, IntroDB, or any league, team or broadcaster shown.
+      </p>
+      <p>
+        The demo playlist shows Blender's open movies (Creative Commons, &copy; Blender
+        Foundation) and public-domain films: <a href="demo/">credits and licences</a>.
+      </p>
+      <p>
+        Watch tracking powered by <a href="https://trakt.tv">Trakt</a> and
+        <a href="https://simkl.com">Simkl</a>; VesperTV is not affiliated with or
+        endorsed by either.
+      </p>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* Screenshot carousel: native scroll-snap + arrows, dots, keys and mouse drag */
+(function(){
+  var track=document.getElementById('galTrack'); if(!track) return;
+  var items=[].slice.call(track.children), dots=[].slice.call(document.querySelectorAll('#galDots .gal-dot'));
+  var prev=document.getElementById('galPrev'), next=document.getElementById('galNext');
+  function idx(){
+    var c=track.scrollLeft+track.clientWidth/2, best=0, d=1e9;
+    items.forEach(function(el,i){ var m=el.offsetLeft+el.offsetWidth/2, x=Math.abs(m-c); if(x<d){d=x;best=i;} });
+    return best;
+  }
+  function go(i){
+    i=Math.max(0,Math.min(items.length-1,i));
+    var el=items[i];
+    track.scrollTo({left:el.offsetLeft-(track.clientWidth-el.offsetWidth)/2,behavior:'smooth'});
+  }
+  function sync(){
+    var i=idx();
+    dots.forEach(function(d,n){ d.setAttribute('aria-current', n===i?'true':'false'); });
+    if(prev) prev.disabled=(i===0);
+    if(next) next.disabled=(i===items.length-1);
+  }
+  track.addEventListener('scroll',function(){ window.requestAnimationFrame(sync); },{passive:true});
+  window.addEventListener('resize',sync);
+  if(prev) prev.addEventListener('click',function(){ go(idx()-1); });
+  if(next) next.addEventListener('click',function(){ go(idx()+1); });
+  dots.forEach(function(d,n){ d.addEventListener('click',function(){ go(n); }); });
+  track.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight'){ e.preventDefault(); go(idx()+1); }
+    else if(e.key==='ArrowLeft'){ e.preventDefault(); go(idx()-1); }
+  });
+  var down=false,sx=0,sl=0,moved=false;
+  track.addEventListener('pointerdown',function(e){
+    if(e.pointerType!=='mouse'||e.button!==0) return;
+    down=true; moved=false; sx=e.clientX; sl=track.scrollLeft;
+  });
+  window.addEventListener('pointermove',function(e){
+    if(!down) return;
+    var dx=e.clientX-sx;
+    if(!moved && Math.abs(dx)>4){ moved=true; track.classList.add('dragging'); }
+    if(moved) track.scrollLeft=sl-dx;
+  });
+  window.addEventListener('pointerup',function(){
+    if(!down) return;
+    down=false;
+    if(moved){ track.classList.remove('dragging'); go(idx()); }
+  });
+  sync();
+})();
+
+(function () {
+  "use strict";
+
+  /* Copy the Downloader code. Progressive: the number is plain text without JS. */
+  document.querySelectorAll(".copy").forEach(function (btn) {
+    var status = btn.parentNode.querySelector(".copy-status");
+    var code = btn.getAttribute("data-copy") || "";
+    btn.setAttribute("aria-label", "Copy Downloader code " + code);
+
+    btn.addEventListener("click", function () {
+      var done = function (ok) {
+        if (status) { status.textContent = ok ? "Copied" : "Press Ctrl+C"; }
+        btn.textContent = ok ? "Copied" : "Copy";
+        window.setTimeout(function () {
+          btn.textContent = "Copy";
+          if (status) { status.textContent = ""; }
+        }, 2200);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(function () { done(true); }, function () { done(false); });
+      } else {
+        try {
+          var t = document.createElement("textarea");
+          t.value = code;
+          t.setAttribute("readonly", "");
+          t.style.position = "fixed";
+          t.style.opacity = "0";
+          document.body.appendChild(t);
+          t.select();
+          done(document.execCommand("copy"));
+          document.body.removeChild(t);
+        } catch (e) { done(false); }
+      }
+    });
+  });
+
+  /* Mobile menu toggle. */
+  var navToggle = document.getElementById("navToggle");
+  var navMobile = document.getElementById("navMobile");
+  if (navToggle && navMobile) {
+    var setOpen = function (open) {
+      navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      navMobile.classList.toggle("is-open", open);
+      document.body.style.overflow = open ? "hidden" : "";
+    };
+    navToggle.addEventListener("click", function () {
+      setOpen(navToggle.getAttribute("aria-expanded") !== "true");
+    });
+    navMobile.querySelectorAll("a").forEach(function (a) {
+      a.addEventListener("click", function () { setOpen(false); });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") setOpen(false);
+    });
+  }
+
+  /* Hairline under the header once the page has moved. Passive, cheap. */
+  var head = document.getElementById("head");
+  if (head && "IntersectionObserver" in window) {
+    var sentinel = document.createElement("div");
+    sentinel.style.cssText = "position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none";
+    document.body.prepend(sentinel);
+    new IntersectionObserver(function (entries) {
+      head.classList.toggle("is-stuck", !entries[0].isIntersecting);
+    }).observe(sentinel);
+  }
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,20 @@
+name: vesper_aether
+description: VesperTV's AetherEngine player for iPhone / iPad / Apple TV on iOS / tvOS 18+ (native side; Dart in lib/services/aether/).
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: '>=3.19.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: VesperAetherPlugin
+      tvos:
+        pluginClass: VesperAetherPlugin

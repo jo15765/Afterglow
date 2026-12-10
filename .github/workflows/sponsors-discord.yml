@@ -1,0 +1,53 @@
+# Thanks new GitHub sponsors in Discord #general (owner, 2026-11-30).
+#
+# GitHub sends no event to Actions for a new sponsorship, so this asks every
+# 30 minutes (.github/scripts/discord_sponsors.py). Two repo secrets:
+#   SPONSORS_TOKEN            a classic token of the NoXqc account with only
+#                             the read:user scope (GitHub hides sponsors
+#                             from tokens without it)
+#   DISCORD_SPONSORS_WEBHOOK  the #general channel's webhook URL
+# Until both are set every run just notes that and ends. The ids already
+# thanked live in the Actions cache (saved only when they change).
+# Run it by hand: gh workflow run sponsors-discord.yml
+name: Thank sponsors on Discord
+
+on:
+  # The first cron ('7,37') never fired in its first 9 hours (2026-12-01): a
+  # second sponsor waited until a run by hand. Changing the line registers
+  # the schedule again; check `gh run list --workflow sponsors-discord.yml
+  # --event schedule`.
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sponsors-discord
+  cancel-in-progress: false
+
+jobs:
+  thank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/cache/restore@v4
+        with:
+          path: .sponsors-seen.json
+          key: sponsors-seen-${{ github.run_id }}
+          restore-keys: sponsors-seen-
+      - name: Thank new sponsors
+        id: thank
+        env:
+          SPONSORS_TOKEN: ${{ secrets.SPONSORS_TOKEN }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_SPONSORS_WEBHOOK }}
+        run: python3 .github/scripts/discord_sponsors.py .sponsors-seen.json
+      - uses: actions/cache/save@v4
+        if: steps.thank.outputs.changed == 'true'
+        with:
+          path: .sponsors-seen.json
+          key: sponsors-seen-${{ github.run_id }}
