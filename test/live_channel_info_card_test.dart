@@ -247,7 +247,7 @@ void main() {
     }
 
     await press(LogicalKeyboardKey.select);
-    // The info card at the top stays hidden: the bar at the bottom has it.
+
     final card = tester.widget<AnimatedOpacity>(find
         .ancestor(
             of: find.byKey(const ValueKey('live-info-card')),
@@ -262,7 +262,7 @@ void main() {
     expect(inBar('My playlist'), findsOneWidget);
     expect(inBar('Current programme'), findsOneWidget);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'player-play');
-    // Up has nowhere to go without catch-up (the old card's chip is gone).
+
     await press(LogicalKeyboardKey.arrowUp);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'player-play');
     await press(LogicalKeyboardKey.arrowRight);
@@ -315,7 +315,7 @@ void main() {
     }
 
     String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
-    // The options row is built but hidden: its tiles can't take focus.
+
     await press(LogicalKeyboardKey.select);
     expect(focused(), 'player-play');
     await press(LogicalKeyboardKey.arrowDown);
@@ -327,9 +327,9 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(focused(), 'player-root');
-    // Still in the player: Back from the bar only hid it.
+
     expect(find.byType(PlayerScreen), findsOneWidget);
-    // 6 s without a key hides an open bar.
+
     await press(LogicalKeyboardKey.select);
     expect(focused(), 'player-play');
     await tester.pump(const Duration(seconds: 7));

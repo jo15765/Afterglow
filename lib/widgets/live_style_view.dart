@@ -9,24 +9,6 @@ import '../services/device_memory_service.dart';
 import '../services/live_group_styles.dart';
 import '../services/live_style_scene.dart';
 
-/// A live style behind a group row ([LiveGroupStyle]): still while the
-/// remote is elsewhere, moving while [animate] (the row has focus), at most
-/// [fps] frames a second, stopped on unfocus and when the page is covered
-/// (TickerMode); the painter repaints alone (no rebuilds), inside its own
-/// RepaintBoundary (NOTES.md §10 frame-cost rules 1 and 5).
-///
-/// A timer, not a vsync ticker, and at most [movesFor] per visit: on the
-/// Homatics every frame re-rasters the whole screen, ~21 ms (27 ms with a
-/// channel in the preview: 40-53 frames over 33 ms per 10 s) however small
-/// the change, so any moving row costs the box real work (1034 / 1035). The
-/// style moves while the remote rests, then settles until it comes back
-/// (like Sports Trak's RedZone pill).
-///
-/// A touch screen has no remote focus (a tap opens the group, owner on his
-/// phone, 2026-11-27: "we don't really see the animations"): there every
-/// styled row moves for [touchMovesFor] when it shows, then rests, and
-/// again each time its page comes back ([TickerMode]). Not on a TV box,
-/// which counts as touch until its first key press.
 class LiveStyleBackground extends StatefulWidget {
   const LiveStyleBackground({
     super.key,
@@ -36,8 +18,6 @@ class LiveStyleBackground extends StatefulWidget {
     this.style,
   });
 
-  /// How long a visit moves: a scene plays whole loops (at least [cap]),
-  /// so it ends on its rest moment instead of jumping back to it mid-loop.
   static Duration visitFor(Duration cap, LiveStyleScene? scene) {
     if (scene == null || scene.length <= 0) return cap;
     final loops = (cap.inMilliseconds / 1000 / scene.length).ceil();
@@ -45,10 +25,8 @@ class LiveStyleBackground extends StatefulWidget {
         milliseconds: (math.max(1, loops) * scene.length * 1000).round());
   }
 
-  /// `style:<id>`; drawn once the bank names it.
   final String colorId;
 
-  /// A style to draw as is (the picker's previews).
   final LiveGroupStyle? style;
   final bool animate;
   final double borderRadius;
@@ -58,27 +36,21 @@ class LiveStyleBackground extends StatefulWidget {
 }
 
 class _LiveStyleBackgroundState extends State<LiveStyleBackground> {
-  /// Where a still row rests: particles spread along their way, not
-  /// bunched at the start.
+
   static const restAt = 2.6;
 
-  /// Frames a second while moving.
   static const fps = 30;
 
-  /// How long one visit moves.
   static const movesFor = Duration(seconds: 30);
 
-  /// How long a row moves on a touch screen after it shows.
   static const touchMovesFor = Duration(seconds: 12);
 
-  /// A phone / tablet used by touch (no remote focus to follow).
   static bool get _touch =>
       !DeviceTypeService.television &&
       FocusManager.instance.highlightMode == FocusHighlightMode.touch;
 
   static bool _animationsOffNoted = false;
 
-  /// Once a run, for Send log: the box says animations are off.
   static void _noteAnimationsOff() {
     if (_animationsOffNoted) return;
     _animationsOffNoted = true;
@@ -88,14 +60,10 @@ class _LiveStyleBackgroundState extends State<LiveStyleBackground> {
 
   final _time = ValueNotifier<double>(restAt);
 
-  /// Seconds this visit has moved, for a scene ([LiveStyleScene]); null =
-  /// still, the scene shows its rest moment (owner: "loop on focus, rest
-  /// when out of focus").
   final _sceneElapsed = ValueNotifier<double?>(null);
   Timer? _timer;
   double _base = restAt;
 
-  /// This visit moved [movesFor]: still until the remote leaves.
   bool _settled = false;
 
   @override
@@ -118,7 +86,7 @@ class _LiveStyleBackgroundState extends State<LiveStyleBackground> {
     if (moving) {
       if (_timer != null || _settled) return;
       final last = length.inMilliseconds * fps ~/ 1000;
-      // Timer ticks count periods gone by, also when one fires late.
+
       _timer =
           Timer.periodic(const Duration(microseconds: 1000000 ~/ fps), (t) {
         _time.value = _base + t.tick / fps;
@@ -139,7 +107,7 @@ class _LiveStyleBackgroundState extends State<LiveStyleBackground> {
     _timer!.cancel();
     _timer = null;
     _base = _time.value;
-    // A scene goes back to its rest moment.
+
     _sceneElapsed.value = null;
   }
 
@@ -167,10 +135,7 @@ class _LiveStyleBackgroundState extends State<LiveStyleBackground> {
   @override
   Widget build(BuildContext context) {
     final touch = _touch;
-    // Not held by the system's "animations off": Flutter reports it when the
-    // box's Transition animation scale is 0, which Google TV owners set for
-    // speed (LOG-D6MCDD, onn 4K Pro, 1041: every live style stayed still on
-    // focus). A live style is the viewer's own pick of something that moves.
+
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _noteAnimationsOff();
     }
@@ -180,7 +145,7 @@ class _LiveStyleBackgroundState extends State<LiveStyleBackground> {
         widget.animate ? movesFor : touchMovesFor,
         (widget.style ?? LiveGroupStyles.instance.styleOf(widget.colorId))
             ?.scene);
-    // After the frame: never start or stop during a build.
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _sync(moving, length);
     });
@@ -195,9 +160,6 @@ class _LiveStyleBackgroundState extends State<LiveStyleBackground> {
   }
 }
 
-/// Draws a [LiveGroupStyle] at time [time] (seconds). Every particle's
-/// place comes from its seed and the time alone, so a still row is one
-/// frame and a moving one never keeps state.
 class LiveStylePainter extends CustomPainter {
   LiveStylePainter(this.style, this.time,
       {this.sceneElapsed, this.devicePixelRatio = 1})
@@ -209,11 +171,8 @@ class LiveStylePainter extends CustomPainter {
   final LiveGroupStyle style;
   final ValueListenable<double> time;
 
-  /// Seconds the scene has moved this visit; null (or no listenable) = its
-  /// rest moment.
   final ValueListenable<double?>? sceneElapsed;
 
-  /// Sprite pixels are whole device pixels (crisp pixel art).
   final double devicePixelRatio;
 
   @override
@@ -259,10 +218,6 @@ class LiveStylePainter extends CustomPainter {
       old.devicePixelRatio != devicePixelRatio;
 }
 
-/// Draws [scene] at [t] seconds: each sprite pixel a whole number of device
-/// pixels (the row height / the scene's grid, rounded, at least 1: rounding
-/// down halved the sprites on a row a little shorter than the grid),
-/// positions snapped to device pixels, no smoothing.
 @visibleForTesting
 void paintScene(Canvas canvas, Size size, LiveStyleScene scene, double t,
     double devicePixelRatio) {
@@ -292,7 +247,7 @@ void paintScene(Canvas canvas, Size size, LiveStyleScene scene, double t,
           Rect.fromLTWH(0, 0, w, h),
           paint);
     } else {
-      // No image (a test canvas without a GPU): the pixels one by one.
+
       final pixels = s.sets[p.set]![p.frame];
       for (var y = 0; y < s.height; y++) {
         for (var x = 0; x < s.width; x++) {
@@ -307,9 +262,6 @@ void paintScene(Canvas canvas, Size size, LiveStyleScene scene, double t,
   }
 }
 
-/// Each sprite frame drawn once into a tiny image (1 sprite pixel = 1 image
-/// pixel), then scaled up without smoothing: a few image draws a frame
-/// instead of hundreds of squares.
 class _SpriteImages {
   static final _images = Expando<Map<String, ui.Image?>>('liveSpriteImages');
 
@@ -324,7 +276,7 @@ class _SpriteImages {
       final paint = Paint()..isAntiAlias = false;
       final pixels = sprite.sets[set]![frame];
       for (var y = 0; y < sprite.height; y++) {
-        // One rectangle per run of the same colour.
+
         var x = 0;
         while (x < sprite.width) {
           final c = pixels[y * sprite.width + x];
@@ -351,7 +303,6 @@ class _SpriteImages {
   }
 }
 
-/// A particle's fixed numbers, 0..1, from its seed.
 double _r(int seed, int i, int k) {
   var h = (seed * 73856093) ^ (i * 19349663) ^ (k * 83492791);
   h = (h ^ (h >> 13)) * 1274126177;
@@ -418,7 +369,7 @@ class _LayerPainter {
         opacity *= 0.2 + 0.8 * f;
         return _shape(x, y, s * (0.75 + 0.25 * f), angle, color, opacity);
       case 'chase':
-        // Evenly spaced lights; a bright one runs along every third.
+
         x = _bandX((i + 0.5) / layer.count);
         y = _bandY(0.5);
         final f = 0.5 + 0.5 * math.cos(2 * math.pi * (i / 3 - t * v));
@@ -441,7 +392,7 @@ class _LayerPainter {
           y = h - s / 2 - 2 - math.sin(math.pi * p) * (h - s) * 0.85;
         } else {
           y = _bandY(r7);
-          // A short trail behind a fast slide.
+
           for (var k = 3; k >= 1; k--) {
             _shape(x - k * s * 0.45, y, s * (1 - k * 0.12), angle, color,
                 opacity * 0.18 * (4 - k));
@@ -465,7 +416,6 @@ class _LayerPainter {
     _shape(x, y, s, angle, color, opacity);
   }
 
-  /// A shooting star: across the row on a slant, then a pause.
   void _streak(int i, double s, double v, Color color, double opacity,
       double r5, double r6, double r2) {
     final length = w * 0.75;
@@ -474,7 +424,7 @@ class _LayerPainter {
     final local = _frac(t / cycle + r5) * cycle;
     if (local > travel) return;
     final p = local / travel;
-    // Seeded by the pass: each one starts somewhere else.
+
     final pass = (t / cycle + r5).floor();
     final startX = w * _lerp(0.35, 1.05, _r(seed, i * 977 + pass, 8));
     final startY = h * _lerp(-0.2, 0.35, _r(seed, i * 977 + pass, 9));
@@ -495,7 +445,6 @@ class _LayerPainter {
     _shape(head.dx, head.dy, s, 0, color, opacity * fade);
   }
 
-  /// Fireworks: rings of sparks from a new place each time.
   void _bursts() {
     final per = math.max(6, layer.count ~/ 2);
     final bursts = math.max(1, (layer.count / per).ceil());
@@ -520,7 +469,6 @@ class _LayerPainter {
     }
   }
 
-  /// Soft bands that roll along the row (aurora, neon).
   void _waves() {
     for (var i = 0; i < layer.count; i++) {
       final color = layer.colors[i % layer.colors.length];
@@ -570,7 +518,7 @@ class _LayerPainter {
     final c = color.withValues(alpha: (color.a * opacity).clamp(0, 1));
     final fill = Paint()..color = c;
     if (layer.glow) {
-      // A big shape's glow stays close (a wide disc read as a blot).
+
       final g = s > 10 ? 0.7 : 1.0;
       canvas.drawCircle(Offset(x, y), s * 0.95 * g,
           Paint()..color = c.withValues(alpha: c.a * 0.16));
@@ -642,7 +590,7 @@ class _LayerPainter {
               ..color =
                   Color.lerp(c, Colors.white, 0.25)!.withValues(alpha: c.a));
       case 'dash':
-        // Along the way it moves (tilt), a fast streak of rain / speed.
+
         final along = layer.motion == 'drift' || layer.motion == 'drift-left'
             ? const Offset(1, 0)
             : Offset(layer.tilt, 1) / math.sqrt(1 + layer.tilt * layer.tilt);
@@ -734,10 +682,8 @@ class _LayerPainter {
   }
 }
 
-/// Laid-out glyphs by text, size and colour (alpha in 16 steps): a moving
-/// row draws the same few every frame.
 class _TextCache {
-  // A map literal keeps insertion order: the oldest goes first.
+
   static final _cache = <String, TextPainter>{};
 
   static TextPainter get(String text, String? family, double s, Color c) {

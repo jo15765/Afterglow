@@ -15,7 +15,6 @@ import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/alpha_build.dart';
 
-/// One backup file in the backup folder.
 class BackupEntry {
   const BackupEntry({
     required this.id,
@@ -24,8 +23,6 @@ class BackupEntry {
     required this.size,
   });
 
-  /// A `content://` URI, a file path or `folder:<name>` (iOS backup folder)
-  /// — whatever [BackupService] needs to read or delete it again.
   final String id;
   final String name;
   final DateTime modified;
@@ -34,23 +31,6 @@ class BackupEntry {
   bool get isAuto => name.startsWith(BackupService.autoPrefix);
 }
 
-/// Settings > Backup & restore: the whole setup ([StorageService
-/// .exportForBackup] — playlists, every viewer's favourites, hidden groups,
-/// channel order, progress, Media Hub, Trakt/Simkl, settings) as one JSON
-/// file in Download/VesperTV on Android (`BackupStore.kt`, survives an
-/// uninstall) or Documents\VesperTV on Windows. Catalog/EPG caches aren't
-/// in it — they download again after a restore, as after a transfer.
-///
-/// Automatic backups (off by default) run at startup when the last one is
-/// older than the chosen interval ([intervalChoices], weekly by default;
-/// [maybeAutoBackup]); only the newest [keepAuto] of them are kept.
-/// Manual backups are never deleted by the app.
-///
-/// iPhone / iPad: backups go to the Files folder the viewer picked
-/// ([BackupFolder]: iCloud Drive, OneDrive, an SMB share…) when there is
-/// one. iPhone, iPad and Apple TV: with Also save to iCloud on, each backup
-/// (not the undo point a restore makes) also replaces this device's copy in
-/// iCloud ([ICloudBackups]).
 class BackupService {
   BackupService(this._storage, {BackupFolder? folder, ICloudBackups? icloud})
       : _folder = folder ?? (BackupFolder.supported ? BackupFolder() : null),
@@ -62,8 +42,6 @@ class BackupService {
 
   static const _folderId = 'folder:';
 
-  /// Why the last [create] couldn't also save to iCloud (the backup itself
-  /// was saved), or null.
   Object? lastICloudError;
 
   static const _channel = MethodChannel('com.nox.nox_iptv/backup');
@@ -72,15 +50,11 @@ class BackupService {
   static const _format = 'vespertv-backup';
   static const keepAuto = 5;
 
-  /// Settings > Backup & restore > How often: days between automatic
-  /// backups (a Reddit user, 2026-11-20: weekly only was too fixed).
   static const intervalChoices = [1, 3, 7, 14, 30];
 
   static bool get supported =>
       Platform.isAndroid || isDesktop || Platform.isIOS;
 
-  /// Where the files go, as the user would look for it. macOS keeps them in
-  /// the sandbox container (hidden from Finder): Export saves a copy.
   static String get locationLabel => Platform.isWindows
       ? r'Documents\Afterglow TV'
       : Platform.isLinux
@@ -89,19 +63,15 @@ class BackupService {
               ? tr('the app\'s own storage')
               : isAppleTv
                   ? tr('this Apple TV')
-                  // iOS: Documents is shared with the Files app
-                  // (UIFileSharingEnabled + LSSupportsOpeningDocumentsInPlace).
+
                   : Platform.isIOS
                       ? 'Files > On My iPhone > Afterglow TV > Afterglow TV'
                       : kAlphaBuild
                           ? 'Download/Afterglow TV Alpha'
                           : 'Download/Afterglow TV';
 
-  /// The chosen backup folder's name (iPhone / iPad), or null for the
-  /// usual place ([locationLabel]).
   Future<String?> folderName() async => await _folder?.name();
 
-  /// Where Back up now saves, as the viewer would look for it.
   Future<String> location() async {
     try {
       return await folderName() ?? locationLabel;
@@ -121,8 +91,6 @@ class BackupService {
     return Directory(p.join(docs.path, 'Afterglow TV')).create(recursive: true);
   }
 
-  /// Android 9 and older ask for storage access (once); everything else is
-  /// always true.
   Future<bool> ensurePermission({required bool write}) async {
     if (!Platform.isAndroid) return true;
     return await _channel
@@ -143,9 +111,6 @@ class BackupService {
         '${two(t.hour)}${two(t.minute)}${two(t.second)}';
   }
 
-  /// macOS: saves a backup of the current setup where the user chooses
-  /// (the sandbox keeps the regular backups out of Finder's reach). False
-  /// when cancelled.
   Future<bool> exportToFile() async {
     final now = DateTime.now();
     final location = await getSaveLocation(
@@ -156,10 +121,6 @@ class BackupService {
     return true;
   }
 
-  /// Writes a backup of the current setup and returns it. [cloud]: also
-  /// replace this device's copy in iCloud when the viewer turned that on
-  /// (false for the undo point a restore makes); a failure there leaves the
-  /// backup saved and is kept in [lastICloudError].
   Future<BackupEntry> create({bool auto = false, bool cloud = true}) async {
     final now = DateTime.now();
     final content = await _content(now);
@@ -190,8 +151,6 @@ class BackupService {
         id: id, name: name, modified: now, size: utf8.encode(content).length);
   }
 
-  /// Replaces this device's backup in iCloud: [content], or the current
-  /// setup.
   Future<void> saveToICloud([String? content]) async {
     final icloud = _icloud;
     if (icloud == null) throw StateError('iCloud is not on this system');
@@ -212,7 +171,6 @@ class BackupService {
     });
   }
 
-  /// Newest first.
   Future<List<BackupEntry>> list() async {
     final entries = <BackupEntry>[];
     final folder = await folderName() == null ? null : _folder;
@@ -256,8 +214,6 @@ class BackupService {
     return entries;
   }
 
-  /// The setup stored in [entry], ready for [StorageService.importForBackup].
-  /// Throws [FormatException] for a file that isn't a VesperTV backup.
   Future<Map<String, Object?>> load(BackupEntry entry) async {
     final raw = entry.id.startsWith(_folderId)
         ? await _folder!.read(entry.id.substring(_folderId.length))
@@ -268,17 +224,9 @@ class BackupService {
     return decode(raw);
   }
 
-  /// A backup in iCloud ([ICloudBackups.list]), ready for
-  /// [StorageService.importForBackup].
   Future<Map<String, Object?>> loadFromICloud(ICloudBackupEntry entry) async =>
       decode(await _icloud!.read(entry.id));
 
-  /// Android: a backup picked with the system file picker (after a
-  /// reinstall on Android 11+, where [list] can't see the old files). Null
-  /// when cancelled; a [PlatformException] `NO_PICKER` when the device has
-  /// no picker (Fire TV).
-  /// macOS: the open panel (the only way past the sandbox to a file).
-  /// iOS: the Files picker (iCloud Drive, another app's folder…).
   Future<Map<String, Object?>?> pickAndLoad() async {
     if (Platform.isMacOS || Platform.isIOS) {
       final file = await openFile(acceptedTypeGroups: const [_jsonFiles]);
@@ -324,14 +272,10 @@ class BackupService {
     }
   }
 
-  /// Startup hook: an automatic backup when the switch is on and the last
-  /// one is older than the chosen interval. Never prompts — on Android 9- without storage
-  /// access (granted when the switch was turned on) it just skips.
   Future<void> maybeAutoBackup() async {
     if (!supported || !_storage.getAutoBackup()) return;
     final last = _storage.getLastAutoBackup();
-    // An hour of slack, so "every day" still runs when the box starts a
-    // little earlier than yesterday.
+
     final interval =
         Duration(days: _storage.getAutoBackupDays()) - const Duration(hours: 1);
     if (last != null && DateTime.now().difference(last) < interval) return;

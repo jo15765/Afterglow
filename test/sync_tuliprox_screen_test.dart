@@ -16,7 +16,6 @@ const _home = SyncServer('https://tv.example.com/admin/api/v1/me/vesper-sync',
     user: 'viewer1',
     pass: 'x');
 
-/// Settings > Sync with a Tuliprox that keeps the sync (3.3.215+).
 class _Sync extends CloudSyncService {
   _Sync(super.storage);
   SyncStatus state = SyncStatus.off;

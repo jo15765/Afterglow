@@ -10,31 +10,12 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * What a download may do right now (lib/services/recording_service.dart
- * sends it): the speed limit, and which provider accounts the app is
- * playing from. Saved, because an overnight download starts from an alarm
- * with the app closed.
- *
- * - One connection: a download never takes a connection the app needs.
- *   While the player (or a Multiview tile, or a recording) uses the
- *   account's last connection, the download lets go and waits.
- * - Wi-Fi: while anything plays from the network, a download is held to
- *   [WHILE_PLAYING] so the stream keeps its bandwidth.
- */
 object DownloadPolicy {
     private const val PREFS = "vesper_download_policy"
-    const val WHILE_PLAYING = 625_000L // 5 Mbit/s
+    const val WHILE_PLAYING = 625_000L
 
-    /** "watch" (about the movie's own bitrate), "10" / "25" / "50" Mbit/s, "none". */
     @Volatile var speed = "watch"
 
-    /**
-     * Network streams the app is playing, per provider account ("" = not
-     * an IPTV account). Dart re-sends it every minute while a download
-     * runs; an older one is ignored, so a dead app can't hold a download
-     * back all night.
-     */
     @Volatile private var playing: Map<String, Int> = emptyMap()
     @Volatile private var playingAt = 0L
     val streams: Map<String, Int>
@@ -60,17 +41,15 @@ object DownloadPolicy {
             .putString("speed", value).apply()
     }
 
-    /** Bytes per second for [d]; Long.MAX_VALUE = no limit. */
     fun rate(d: Download): Long {
-        // A copy from the network folder: the home network, no provider.
+
         if (d.fromNetwork) return Long.MAX_VALUE
         var r = when (speed) {
             "none" -> Long.MAX_VALUE
             "10" -> 1_250_000L
             "25" -> 3_125_000L
             "50" -> 6_250_000L
-            // Like watching: the file's average bitrate with some headroom,
-            // so the provider sees about what a viewer would pull.
+
             else -> if (d.total > 0 && d.durationSec > 60) {
                 maxOf(500_000L, d.total / d.durationSec * 5 / 4)
             } else {
@@ -81,7 +60,6 @@ object DownloadPolicy {
         return r
     }
 
-    /** Why [d] must wait (a note for the Recordings tab), or null. */
     fun blocked(d: Download): String? {
         if (d.account.isEmpty()) return null
         val limit = if (d.maxConnections > 0) d.maxConnections else 1
@@ -91,13 +69,6 @@ object DownloadPolicy {
     }
 }
 
-/**
- * One movie / episode download: a plain HTTP GET written to [path] (a
- * local file or the network folder), resumed with a Range request after a
- * drop, a pause or a reboot. Runs on its own thread; downloads go one at a
- * time ([RecorderService.turnOf]). State goes to [statusPath] like a
- * recording's: queued / downloading / paused / done / stopped / failed.
- */
 class Download(
     private val context: Context,
     item: JSONObject,
@@ -119,10 +90,8 @@ class Download(
         h.keys().asSequence().associateWith { h.optString(it) }
     } ?: emptyMap()
 
-    /** Title, poster… written beside a finished file in the network folder. */
     private val details: String? = item.optString("details", "").ifEmpty { null }
 
-    /** Copying a file from the network folder to this device. */
     val fromNetwork = NetworkFolder.isSmb(url)
 
     @Volatile var bytes = 0L
@@ -138,10 +107,8 @@ class Download(
     val finished get() = state == "done" || state == "stopped" || state == "failed"
     val thread = Thread({ run() }, "dl-$id")
 
-    /** Thrown to close the connection and wait (policy says no). */
     private class Pause : IOException()
 
-    /** A problem retrying won't fix. */
     private class Fatal(msg: String) : IOException(msg)
 
     fun stop(reason: String) {
@@ -181,7 +148,7 @@ class Download(
                 state = "done"
                 break
             } catch (_: Pause) {
-                // Back to the top: waits until the connection is free.
+
             } catch (e: Fatal) {
                 error = e.message ?: "failed"
                 state = "failed"
@@ -196,13 +163,12 @@ class Download(
                     e is IOException && !e.message.isNullOrBlank() -> e.message!!
                     else -> e.toString()
                 }
-                // Only failures in a row count: a link that drops every few
-                // minutes but keeps delivering never gives up.
+
                 if (bytes > bytesAtFailure) failures = 0
                 bytesAtFailure = bytes
                 failures++
                 Log.w(RecorderService.TAG, "$id: ${e.javaClass.simpleName} ${e.message} (try $failures)")
-                // A dropped link or a NAS that went to sleep: retry for ~20 min.
+
                 if (failures > 40) {
                     state = "failed"
                     break
@@ -223,7 +189,6 @@ class Download(
         false
     }
 
-    /** Status left by an earlier run (bytes, total) — resumes from there. */
     private fun readStatus() {
         try {
             val f = File(statusPath)
@@ -233,7 +198,6 @@ class Download(
         } catch (_: Exception) {}
     }
 
-    /** Opens [url] from [from], following redirects (http <-> https too). */
     private fun open(from: Long): HttpURLConnection {
         var target = URL(url)
         repeat(8) {
@@ -257,11 +221,6 @@ class Download(
         throw IOException("too many redirects")
     }
 
-    /**
-     * A file in the network folder to this device: read from where the
-     * copy stopped. The share going away (left home, PC asleep) is a drop,
-     * retried like one.
-     */
     private fun copyFromNetwork(target: RecTarget): Boolean {
         var (input, size) = try {
             NetworkFolder.input(context, url, bytes)
@@ -270,7 +229,7 @@ class Download(
         }
         var append = bytes > 0
         if (bytes > size) {
-            // A different file under the same name: start over.
+
             input.close()
             bytes = 0
             append = false
@@ -290,7 +249,6 @@ class Download(
         return true
     }
 
-    /** One connection's worth; true when the whole file is written. */
     private fun transfer(target: RecTarget): Boolean {
         bytes = try { target.length() } catch (e: IOException) { throw e } catch (e: Throwable) {
             throw IOException(NetworkFolder.describe(e))
@@ -304,15 +262,13 @@ class Download(
             var append = bytes > 0
             when {
                 code == 416 -> {
-                    // Asked past the end: the file is already complete (an
-                    // earlier run finished just before it was cut).
+
                     if (bytes > 0 && (total == 0L || bytes >= total)) return true
                     append = false
                 }
-                code == 200 -> append = false // the server ignored Range: start over
+                code == 200 -> append = false
                 code == 206 -> {}
-                // Often "too many connections" (another device watching on
-                // the account): retried like a drop, failed after ~20 min.
+
                 code == 401 || code == 403 || code == 458 || code == 509 ->
                     throw IOException("The provider refused the download (HTTP $code)")
                 code == 404 || code == 410 -> throw Fatal("The file is gone at the provider (HTTP $code)")
@@ -324,8 +280,7 @@ class Download(
             total = Regex("/(\\d+)$").find(range ?: "")?.groupValues?.get(1)?.toLongOrNull()
                 ?: if (length > 0) bytes + length else total
             val type = (c.contentType ?: "").lowercase()
-            // A page or an error reply, not a video. Some servers label a
-            // real file text/plain: only a small or unsized reply counts.
+
             val page = (type.startsWith("text/") || type.contains("json")) &&
                 (total <= 0 || total < 5L * 1024 * 1024)
             if (page || type.contains("mpegurl")) {
@@ -337,13 +292,13 @@ class Download(
                     else "The link sent a page, not a video" + (if (text.isNotBlank()) ": " + text.replace(Regex("<[^>]*>"), " ").trim().take(120) else "")
                 )
             }
-            // A debrid "being downloaded" clip is ~0.1 MB; no film is under 5 MB.
+
             if (total in 1 until 5L * 1024 * 1024) {
                 throw Fatal("The source sent a short clip, not the file. Try again later or pick another stream.")
             }
             if (total > 0) {
                 val left = total - bytes
-                // maxBytes counts this file's own bytes so far (Dart's cap room).
+
                 if (maxBytes in 1 until total) throw Fatal("Bigger than the space left for recordings")
                 val free = target.freeBytes()
                 if (free != Long.MAX_VALUE && free - left < minFreeBytes) throw Fatal("Not enough storage space")
@@ -370,7 +325,7 @@ class Download(
             if (n == 0) continue
             out.write(buf, 0, n)
             bytes += n
-            // Speed limit: sleep off whatever ran ahead of the rate.
+
             val r = DownloadPolicy.rate(this)
             if (r != rate) {
                 rate = r

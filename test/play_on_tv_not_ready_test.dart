@@ -12,9 +12,6 @@ import 'package:nox_iptv/services/play_on_tv/play_on_tv_receiver.dart';
 import 'package:nox_iptv/services/play_on_tv/play_on_tv_sender.dart';
 import 'package:nox_iptv/widgets/play_on_tv_sheet.dart';
 
-/// A phone asking while the TV is still on its splash or on Who's watching?
-/// (cillfog, test build, 2026-12-07): it counted as the viewer saying no, so
-/// that phone was refused until VesperTV was closed (or 10 minutes passed).
 void main() {
   group('the TV', () {
     const item = PlayOnTvItem(
@@ -111,7 +108,6 @@ void main() {
       expect(played, isEmpty);
       expect(notices, ['Pixel 8'], reason: 'one notice, not one per try');
 
-      // A profile picked: the same phone is asked as if nothing happened.
       ready = true;
       expect(await send(p), PlayOnTvResult.playing);
       expect(asked, ['Pixel 8']);
@@ -133,7 +129,7 @@ void main() {
         () async {
       await start();
       final p = await phone();
-      // More times than the TV asks in 10 minutes: none of them count.
+
       for (var i = 0; i < 6; i++) {
         ready = true;
         answer = () async {
@@ -173,7 +169,7 @@ void main() {
     expect(playOnTvResultText(PlayOnTvResult.notready, 'Den'),
         'Pick a profile on the TV first, then try again.');
     expect(PlayOnTvResult.parse('notready'), PlayOnTvResult.notready);
-    // What a build without this code does with it.
+
     expect(PlayOnTvResult.parse('a-result-it-never-heard-of'),
         PlayOnTvResult.failed);
   });

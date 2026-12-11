@@ -5,8 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/speed_test.dart';
 
-/// MPEG-TS packets on PID 0x100 with a PCR every [pcrEvery] packets, at
-/// [mbps]: [seconds] of the stream's clock starting at [startSec].
 Uint8List tsStream(
     {required double seconds,
     double mbps = 2,
@@ -21,9 +19,9 @@ Uint8List tsStream(
     out[o + 1] = 0x01;
     out[o + 2] = 0x00;
     if (n % pcrEvery == 0) {
-      out[o + 3] = 0x30; // adaptation + payload
+      out[o + 3] = 0x30;
       out[o + 4] = 7;
-      out[o + 5] = 0x10; // PCR flag
+      out[o + 5] = 0x10;
       final pcr = ((startSec + n * perPacket) * 27e6).round();
       final base = pcr ~/ 300;
       final ext = pcr % 300;
@@ -34,7 +32,7 @@ Uint8List tsStream(
       out[o + 10] = ((base & 1) << 7) | 0x7E | ((ext >> 8) & 1);
       out[o + 11] = ext & 0xFF;
     } else {
-      out[o + 3] = 0x10; // payload only
+      out[o + 3] = 0x10;
     }
   }
   return out;
@@ -101,9 +99,9 @@ void main() {
         receivedMbps: 1,
         pace: pace,
         steadyPace: steady);
-    expect(r(3, 1).verdict, ProviderVerdict.keepsUp); // burst, then real time
+    expect(r(3, 1).verdict, ProviderVerdict.keepsUp);
     expect(r(1.5, 0.9).verdict, ProviderVerdict.barely);
-    expect(r(2, 0.6).verdict, ProviderVerdict.tooSlow); // burst hid it
+    expect(r(2, 0.6).verdict, ProviderVerdict.tooSlow);
     expect(
         const ProviderResult(format: StreamFormat.other, receivedMbps: 5)
             .verdict,
@@ -116,7 +114,7 @@ void main() {
     expect(InternetTier.of(10), InternetTier.hd);
     expect(InternetTier.of(4), InternetTier.sd);
     expect(InternetTier.of(1), InternetTier.slow);
-    // Cloudflare's two Server-Timing headers (2026-11-30).
+
     const cloudflare = [
       'cfSpeedEdge;dur=4, cfSpeedWorker;dur=41',
       'cfL4;desc="?proto=TCP&rtt=14875&min_rtt=14634&rtt_var=5969"',
@@ -132,10 +130,9 @@ void main() {
     late String base;
     final seen = <String, String?>{};
 
-    // A live MPEG-TS channel: [pace] = seconds of picture sent per second.
     Future<void> sendTs(HttpResponse res, double pace) async {
       res.headers.contentType = ContentType('video', 'mp2t');
-      // An opening burst like Tuliprox's, then [pace] by the wall clock.
+
       res.add(tsStream(seconds: 1));
       var clock = 1.0;
       final sw = Stopwatch()..start();
@@ -148,7 +145,7 @@ void main() {
           await res.flush();
         }
       } catch (_) {
-        // The test hung up.
+
       }
     }
 
@@ -162,7 +159,7 @@ void main() {
         switch (req.uri.path) {
           case '/__down':
             final n = int.parse(req.uri.queryParameters['bytes'] ?? '0');
-            // Two headers, like Cloudflare: one used to throw.
+
             res.headers.add('server-timing', 'cfSpeedEdge;dur=1');
             res.headers.add('server-timing',
                 'cfL4;desc="?proto=TCP&rtt=900&min_rtt=700&rtt_var=50"');
@@ -208,7 +205,7 @@ void main() {
             break;
           default:
             if (req.uri.path.startsWith('/hls/s')) {
-              // 1 s of a 2 Mbit/s stream.
+
               res.add(Uint8List(250000));
             } else {
               res.statusCode = 404;
@@ -234,7 +231,7 @@ void main() {
       final r = await make().internet(onProgress: (p) => stages.add(p.stage));
       expect(r, isNotNull);
       expect(r!.mbps, greaterThan(1));
-      expect(r.pingMs, 1); // 0.7 ms from cfL4, shown as at least 1
+      expect(r.pingMs, 1);
       expect(stages, containsAll([SpeedStage.ping, SpeedStage.download]));
     });
 

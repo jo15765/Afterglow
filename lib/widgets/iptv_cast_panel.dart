@@ -10,8 +10,6 @@ import '../screens/movie_detail_screen.dart';
 import '../screens/series_detail_screen.dart';
 import 'archive_discovery_panel.dart';
 
-/// Reuses Media Hub's portraits, person credits and remote navigation, while
-/// resolving selected credits only against the viewer's IPTV playlists.
 class IptvCastPanel extends StatelessWidget {
   const IptvCastPanel(
       {super.key,

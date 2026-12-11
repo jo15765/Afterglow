@@ -6,11 +6,6 @@ import '../services/archive_service.dart';
 import '../services/stream_badges.dart';
 import 'gold_tag.dart';
 
-/// One Media Hub source's badges: the saved pack's pictures
-/// ([StreamBadges]), or VesperTV's own gold format tags
-/// ([archiveStreamFormats]) without a pack, while it can't be read, or when
-/// none of its badges match. One line of [height]; [wrap] lets extra
-/// badges go to more lines, otherwise they are cut at the edge.
 class StreamBadgeRow extends StatelessWidget {
   const StreamBadgeRow({
     super.key,
@@ -25,11 +20,8 @@ class StreamBadgeRow extends StatelessWidget {
   final double height;
   final bool wrap;
 
-  /// Smaller gold tags (the source drawer's narrow rows).
   final bool compact;
 
-  /// Only the pack's quality groups ([streamBadgeQualityGroup]); the gold
-  /// tags when none of them match (the player's OK popup).
   final bool qualityOnly;
 
   @override
@@ -54,7 +46,6 @@ class StreamBadgeRow extends StatelessWidget {
     );
   }
 
-  /// Null = the pack is still matching this source (keep the row's height).
   List<Widget>? _children(StreamBadges badges) {
     List<Widget> builtIn() => [
           for (final f in archiveStreamFormats(option))
@@ -82,10 +73,6 @@ class StreamBadgeRow extends StatelessWidget {
   }
 }
 
-/// One pack badge as Nuvio draws it: a rounded pill in the badge's own
-/// colours (tag fill, 1 px border) holding its picture, or its name as text.
-/// A picture on a clear fill sits edge to edge (most packs draw the whole
-/// badge in the picture).
 class StreamBadgeChip extends StatelessWidget {
   const StreamBadgeChip({super.key, required this.badge, this.height = 20});
 

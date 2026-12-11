@@ -96,7 +96,7 @@ void main() {
         await storage.setStartSection(page);
         await storage.setFastStartup(fast);
         await tester.pumpWidget(app());
-        // No settle or second pump: post-frame navigation cannot paint yet.
+
         expect(find.text('Page $page').hitTestable(), findsOneWidget);
         if (page != 'tv') {
           expect(find.text('Page tv').hitTestable(), findsNothing);
@@ -118,8 +118,6 @@ void main() {
     }
   }
 
-  // Owner's phone (LOG-DV98CB): Open on V-Musik, the app swiped away a few
-  // seconds after each launch, and every other launch opened Live TV.
   testWidgets('leaving the app within 15 s is not a crash: same start next',
       (tester) async {
     await storage.setStartSection('sports');
@@ -130,7 +128,7 @@ void main() {
     await tester.pump();
     expect(storage.getStartSectionPending(), isFalse);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    // The next launch opens on it again.
+
     await tester.pumpWidget(const SizedBox());
     startup.dispose();
     startup = StartupRoutes();
@@ -191,8 +189,7 @@ void main() {
       await tester.pumpWidget(app());
       expect(find.text('Page home').hitTestable(), findsOneWidget);
       await tester.pump(pickAfter);
-      // Who's watching replaces the app; picking a viewer builds it again
-      // (main.dart _finishProfileSelection).
+
       await tester.pumpWidget(const SizedBox());
       startup.reopen(storage);
       await tester.pumpWidget(app());
@@ -283,8 +280,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  // Home's mini player (on by default) keeps the live channel playing;
-  // with it off Home parks it like the browse pages.
   for (final (page, mini) in [
     ('home', true),
     ('home', false),

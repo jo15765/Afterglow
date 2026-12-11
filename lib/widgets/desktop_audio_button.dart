@@ -13,10 +13,6 @@ import '../services/storage_service.dart';
 import 'audio_delay_adjuster.dart';
 import 'tv_menu_tile.dart';
 
-/// The Windows player bar's Audio button: the file's audio tracks (when it
-/// has two or more, same labels as the Android picker) and Audio sync. A
-/// movie / episode remembers the picked track for next time
-/// ([DesktopAudio.remember]).
 class DesktopAudioButton extends StatefulWidget {
   const DesktopAudioButton(
       {super.key, required this.player, required this.channel, this.tile});
@@ -24,9 +20,6 @@ class DesktopAudioButton extends StatefulWidget {
   final mk.Player player;
   final Channel channel;
 
-  /// The TV options row's tile, given the picker to open; shown only when
-  /// the file has two or more tracks (Android's Audio tile; Audio sync is
-  /// its own tile there).
   final Widget Function(VoidCallback open)? tile;
 
   @override
@@ -40,7 +33,7 @@ class _DesktopAudioButtonState extends State<DesktopAudioButton> {
   @override
   void initState() {
     super.initState();
-    // The track list fills once the file's header is read.
+
     _tracksSub = widget.player.stream.tracks.listen((_) {
       if (!mounted) return;
       if (!_logged && DesktopAudio.tracksOf(widget.player).isNotEmpty) {
@@ -61,7 +54,7 @@ class _DesktopAudioButtonState extends State<DesktopAudioButton> {
     final tracks = DesktopAudio.tracksOf(widget.player);
     final currentId = widget.player.state.track.audio.id;
     final delay = context.read<AppPreferences>().audioDelayMs;
-    // An mk.AudioTrack, or 'sync'.
+
     final chosen = await showModalBottomSheet<Object>(
       context: context,
       backgroundColor: const Color(0xFF1A1A1A),
@@ -71,7 +64,7 @@ class _DesktopAudioButtonState extends State<DesktopAudioButton> {
         child: ConstrainedBox(
           constraints:
               BoxConstraints(maxHeight: MediaQuery.of(sheet).size.height * 0.8),
-          // Not lazy: autofocus needs the selected track's tile built.
+
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,

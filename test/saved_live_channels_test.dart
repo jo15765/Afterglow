@@ -12,10 +12,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// A live channel's id comes from the provider (EPG id, stream id, M3U line
-/// position), so it changes when the provider changes those; saved
-/// channels (Favourites, own groups) then fell out after an update
-/// (Discord, Kal-el23, 2026-11-16). They now follow their channel.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -127,7 +123,7 @@ void main() {
     });
 
     test('never guesses', () {
-      // Two of that name in its group.
+
       expect(
           rescue({
             'p::old': const SavedLiveKey('', 'ESPN', 'SPORTS'),
@@ -136,7 +132,7 @@ void main() {
             _ch('b', 'ESPN'),
           ]),
           isEmpty);
-      // Its group is still there without it: gone, not renamed.
+
       expect(
           rescue({
             'p::old': const SavedLiveKey('', 'ESPN', 'SPORTS'),
@@ -145,7 +141,7 @@ void main() {
             _ch('b', 'ESPN', group: 'BACKUP'),
           ]),
           isEmpty);
-      // Two saved ids would land on the same channel.
+
       expect(
           rescue({
             'p::old1': const SavedLiveKey('', 'ESPN', 'SPORTS'),
@@ -246,8 +242,6 @@ void main() {
       await manager.moveChannelToGroup(channel('RDS'), picks);
       final oldCnn = channel('CNN').id;
 
-      // The provider's update: TSN 1 and RDS get new EPG ids, a channel is
-      // added on top (every line without a tvg-id moves down one).
       await write([
         '#EXTINF:-1 tvg-id="new" group-title="NEWS",CTV News',
         'http://x/live/u/pw/100.ts',

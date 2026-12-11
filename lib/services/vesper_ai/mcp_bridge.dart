@@ -12,17 +12,6 @@ import 'phone_mic_server.dart' show askFromPhone;
 import 'vesper_ai.dart';
 import 'vesper_tools.dart';
 
-/// Settings > Vesper AI > AI apps: the viewer's own AI app (any MCP
-/// client) drives VesperTV through the relay
-/// (tools/pair_relay/ai_link.py). The app adds the connector URL
-/// [connectorUrl]; while VesperTV is open and the link is on, this polls the
-/// relay for the app's requests, runs them with [VesperToolbox] (as
-/// [VesperCaller.remoteApp]: plays and changes are confirmed on the TV) and
-/// posts the answers back. The phone page on the relay ([phoneUrl]) uses
-/// the same link with `vesper/say`.
-///
-/// Only the link's SHA-256 is known to the relay; the secret stays on this
-/// device (never transferred or synced). Reset makes a new one.
 class McpBridge {
   McpBridge._();
   static final instance = McpBridge._();
@@ -32,10 +21,8 @@ class McpBridge {
   bool _running = false;
   int _generation = 0;
 
-  /// For Settings: when the relay last answered a poll (null = never).
   final lastContact = ValueNotifier<DateTime?>(null);
 
-  /// The last AI-app tool calls (Settings shows them), newest first.
   final activity = ValueNotifier<List<String>>(const []);
 
   @visibleForTesting
@@ -62,8 +49,6 @@ class McpBridge {
         : '$kPairRelayBase/ai#$s';
   }
 
-  /// Settings > Media Hub sources > Manage from phone: the relay's sources
-  /// page ([HubRemote]) on the same link.
   String? get hubUrl {
     final s = _secret;
     return s == null || !(enabled || phoneLinkActive)
@@ -71,17 +56,11 @@ class McpBridge {
         : '$kPairRelayBase/hub#$s';
   }
 
-  /// Starts (or extends) the phone-only link for the sources page; returns
-  /// its URL.
   Future<String?> startHubLink() async {
     await startPhoneLink();
     return hubUrl;
   }
 
-  /// Phone-only link: the relay phone page without AI apps turned on (a TV
-  /// on a VPN can't serve the same-Wi-Fi page, owner 2026-11-07). Only
-  /// `vesper/say` is answered in this mode; it ends an hour after the last
-  /// use, like the same-Wi-Fi server.
   static const phoneIdleLimit = Duration(hours: 1);
   DateTime? _phoneUntil;
 
@@ -90,7 +69,6 @@ class McpBridge {
     return until != null && DateTime.now().isBefore(until);
   }
 
-  /// Starts (or extends) the phone-only link; returns the phone page URL.
   Future<String?> startPhoneLink() async {
     final storage = _storage;
     if (storage == null) return null;
@@ -120,7 +98,7 @@ class McpBridge {
       await storage.setAiLinkSecret(newSecret());
     }
     await storage.setAiLinkEnabled(on);
-    // Off with the phone-only link in use: it keeps polling until idle.
+
     if (on || phoneLinkActive) {
       start();
     } else {
@@ -128,7 +106,6 @@ class McpBridge {
     }
   }
 
-  /// A new secret: every AI app / phone using the old address stops working.
   Future<void> reset() async {
     final storage = _storage;
     if (storage == null) return;
@@ -149,8 +126,6 @@ class McpBridge {
     _generation++;
   }
 
-  /// Pauses while the app is in the background (the long-poll would keep the
-  /// radio awake); [resume] picks it up again.
   void pause() => stop();
   void resume() {
     if (enabled || phoneLinkActive) start();
@@ -162,7 +137,7 @@ class McpBridge {
       final secret = _secret;
       if (secret == null) break;
       if (!enabled && !phoneLinkActive) {
-        // The phone-only link went idle: stop polling the relay.
+
         _running = false;
         break;
       }
@@ -178,7 +153,7 @@ class McpBridge {
         if (res.statusCode == 200) {
           final item = jsonDecode(utf8.decode(res.bodyBytes));
           if (item is Map && item['id'] is String && item['msg'] is Map) {
-            // Answered in the background: the next poll starts at once.
+
             unawaited(_answer(secret, item['id'] as String,
                 (item['msg'] as Map).cast<String, Object?>()));
           }
@@ -189,7 +164,7 @@ class McpBridge {
         failures++;
       }
       if (failures > 0) {
-        // Offline or relay down: back off up to a minute.
+
         await Future<void>.delayed(
             Duration(seconds: min(60, 2 << min(failures, 5))));
       }
@@ -226,20 +201,19 @@ class McpBridge {
     activity.value = list.take(8).toList();
   }
 
-  /// One JSON-RPC request from the relay -> `{"result"}` or `{"error"}`.
   @visibleForTesting
   Future<Map<String, Object?>> handle(Map<String, Object?> msg) async {
     final method = msg['method'];
     final params = msg['params'] is Map
         ? (msg['params'] as Map).cast<String, Object?>()
         : const <String, Object?>{};
-    // The sources page (Manage from phone): answered in phone-only mode too.
+
     if (method is String && HubRemote.handles(method)) {
       _touchPhone();
       if (method != 'hub/list') _log('${_clock()} sources');
       return HubRemote.instance.handle(method, params);
     }
-    // Phone-only link (AI apps off): the phone pages, nothing else.
+
     if (!enabled && method != 'vesper/say') {
       return {
         'error': {
@@ -287,7 +261,7 @@ class McpBridge {
           }
         };
       case 'vesper/say':
-        // The relay phone page (not a tool: AI apps never see it).
+
         final text = '${params['text'] ?? ''}'.trim();
         if (text.isEmpty || text.length > 500) {
           return {

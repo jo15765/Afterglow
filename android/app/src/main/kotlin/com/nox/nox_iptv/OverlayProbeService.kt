@@ -26,7 +26,6 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Synthetic capability probe only: no scores, network, saved watches or restart. */
 class OverlayProbeService : Service() {
     companion object {
         private const val TEST = "com.nox.nox_iptv.OVERLAY_PROBE"
@@ -70,7 +69,7 @@ class OverlayProbeService : Service() {
             session?.stop() ?: finishProbe()
             return START_NOT_STICKY
         }
-        // Duplicate requests never reset the 10s/6s deadline.
+
         if (session != null) return START_NOT_STICKY
         val keys = listOf("title", "message", "waiting", "channelName", "cancel")
         val text = keys.associateWith { intent.getStringExtra(it) ?: "" }
@@ -181,7 +180,7 @@ class OverlayProbeService : Service() {
                 gravity = Gravity.TOP or Gravity.RIGHT
                 x = dp(24)
                 y = dp(24)
-                // Touch-through on Android 12+ must obey the obscuring-opacity limit.
+
                 alpha = if (Build.VERSION.SDK_INT >= 31) minOf(0.8f,
                     getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch)
                     else 0.8f
@@ -202,7 +201,7 @@ class OverlayProbeService : Service() {
         handler.removeCallbacksAndMessages(null)
         overlay?.let {
             try { getSystemService(WindowManager::class.java).removeViewImmediate(it) }
-            catch (_: RuntimeException) { /* Already detached or permission revoked. */ }
+            catch (_: RuntimeException) {  }
         }
         overlay = null
         if (outcome == null) outcome = if (shown) "completed" else "cancelled"

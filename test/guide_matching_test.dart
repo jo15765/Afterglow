@@ -44,7 +44,7 @@ void main() {
     expect(best('CA | TSN 2 HD'), 'TSN2.ca');
     expect(sure('CA: TSN 2'), isTrue);
     expect(best('ESPN 2'), 'ESPN2.us');
-    // ESPN 2 is never offered as plain ESPN with any confidence.
+
     final espn = matcher.suggest('ESPN');
     expect(
         espn.where((s) => s.entry.id == 'ESPN2.us' && s.score >= 0.9), isEmpty);
@@ -76,7 +76,7 @@ void main() {
   test('the region picks between same-name ids', () {
     expect(best('CA: CNN'), 'CNN.ca');
     expect(best('US: CNN'), 'CNN.us');
-    // No region: two equal ids, so not sure.
+
     expect(sure('CNN'), isFalse);
   });
 

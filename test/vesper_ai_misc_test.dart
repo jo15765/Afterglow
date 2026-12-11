@@ -74,7 +74,7 @@ void main() {
     final storage = StorageService();
     await storage.init();
     final bridge = McpBridge.instance;
-    // Never reach the real relay; a slow empty poll keeps the loop calm.
+
     bridge.client = MockClient((_) async {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       return http.Response('', 204);
@@ -85,7 +85,7 @@ void main() {
     final url = await bridge.startPhoneLink();
     expect(bridge.phoneLinkActive, isTrue);
     expect(url, '$kPairRelayBase/ai#${storage.getAiLinkSecret()}');
-    // AI apps stay off: an AI app using the same link gets nothing.
+
     for (final method in ['tools/list', 'tools/call']) {
       final out = await bridge.handle({'method': method});
       expect('${(out['error'] as Map)['message']}', contains('AI apps are off'),

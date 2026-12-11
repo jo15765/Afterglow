@@ -10,11 +10,6 @@ import 'package:nox_iptv/services/channel_numbers.dart';
 import 'package:nox_iptv/services/m3u_parser.dart';
 import 'package:nox_iptv/services/xtream_api_service.dart';
 
-// di5cord20 (Discord, 2026-12-02): "honour channel numbers from providers
-// ... key them in to change channels". The owner's Tuliprox sends a distinct
-// `num` on every live channel of its Xtream output (17,320 on trex_1, with
-// gaps like 81 -> 454); its M3U output has no tvg-chno.
-
 Channel _ch(String id, {int? number, String playlist = 'pl'}) => Channel(
     id: '$playlist::$id',
     rawId: id,
@@ -65,8 +60,6 @@ const _digits = [
   (LogicalKeyboardKey.digit9, PhysicalKeyboardKey.digit9),
 ];
 
-/// Presses and releases each digit of [number]; true when every press was
-/// taken.
 bool _type(String number) {
   var taken = true;
   for (final d in number.split('')) {
@@ -177,7 +170,7 @@ http://h/m.mp4
           454);
       expect(ChannelNumbers.shown(plain, 1, provider: true, positions: false),
           2);
-      // Off: today's row count, or nothing.
+
       expect(
           ChannelNumbers.shown(numbered, 1, provider: false, positions: true),
           2);
@@ -223,7 +216,7 @@ http://h/m.mp4
               _down(LogicalKeyboardKey.select, PhysicalKeyboardKey.select)),
           isTrue);
       expect(target.played.single.rawId, 'c');
-      // Its release too: it must not press what is focused.
+
       expect(
           ChannelNumberKeys.instance.handle(
               _up(LogicalKeyboardKey.select, PhysicalKeyboardKey.select)),
@@ -280,7 +273,7 @@ http://h/m.mp4
               body: TextField(
                   autofocus: true,
                   controller: controller,
-                  // tv-text-field-gate: exempt — a test field.
+
                   decoration: const InputDecoration()))));
       await tester.pump();
       expect(_type('4'), isFalse);
@@ -304,7 +297,7 @@ http://h/m.mp4
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       expect(seen, isEmpty);
       expect(target.played.single.rawId, 'a');
-      // Without digits typed, OK goes where it always did.
+
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       expect(seen, [LogicalKeyboardKey.select]);
     });

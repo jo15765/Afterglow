@@ -1,22 +1,6 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// Search's programmes on a big guide, not part of the normal test run.
-// 2026-12-08: opening Search read every title of the next 7 days
-// (`SELECT DISTINCT title`): 4.6 s per open on the owner's Homatics
-// (LOG-R9AZZH), 241 s on a Fire Stick with a 715k-programme guide while a
-// guide update wrote (LOG-JREGT4). Now the database sieves titles with LIKE
-// as the viewer types (`programmeSievePatterns`, `EpgDatabase.titlesMatching`).
-//
-// Builds a ~700k-programme guide in WAL on disk, then:
-//   1. the old read (every title, folded) vs each keystroke's new query,
-//      for a 24 h and a 7 day window;
-//   2. a guide update writing 1000-row batches on its own isolate and
-//      connection (Android's writer vs its read connection) with and
-//      without a search every 300 ms: how long its batches take.
-//
-//   BENCH_SCALE=0.25   - a quarter of the guide (quick runs)
-//   flutter test test/benchmarks/programme_search_benchmark.dart
+
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -90,7 +74,7 @@ final _words = [
 String _title(math.Random r) {
   final n = 1 + r.nextInt(3);
   final words = [for (var i = 0; i < n; i++) _words[r.nextInt(_words.length)]];
-  // Many distinct titles, as a real guide: episode names, numbers.
+
   if (r.nextInt(3) == 0) words.add('${r.nextInt(400)}');
   return words.join(' ');
 }
@@ -130,8 +114,6 @@ Future<Database> _open(String path) async {
   return db;
 }
 
-/// A guide update on its own isolate: [batches] of 1000 rows, each its own
-/// transaction; sends each batch's ms back.
 Future<void> _writer((String, int, SendPort) args) async {
   final (path, batches, port) = args;
   sqfliteFfiInit();
@@ -178,7 +160,7 @@ void main() {
     final path = '${dir.path}/guide.db';
     final now = DateTime.now().millisecondsSinceEpoch;
     final db = await _open(path);
-    // A guide saved before 2026-12-08: (stop, start) only.
+
     await EpgDatabase.createSchema(db);
     await db.execute('DROP INDEX idx_programme_stop_start_title');
     await db.execute(
@@ -186,7 +168,7 @@ void main() {
     await _fill(db, (2800 * scale).round(), now);
     final guide = EpgDatabase(database: db);
     const queries = [
-      'hoc', 'hock', 'hockey', 'hockey night', 'news', 'telematin', //
+      'hoc', 'hock', 'hockey', 'hockey night', 'news', 'telematin',
       'новини', 'meteo', 'xyzzy',
     ];
 

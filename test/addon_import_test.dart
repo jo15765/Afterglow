@@ -5,8 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nox_iptv/services/addon_import.dart';
 
-/// Settings > Media Hub sources: many links pasted at once, and Import
-/// from Stremio (sign-in code, then the account's add-on list).
 void main() {
   group('linksIn', () {
     test('one per line, spaces, stremio:// and duplicates', () {

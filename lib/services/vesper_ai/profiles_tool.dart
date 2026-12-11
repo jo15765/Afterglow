@@ -1,20 +1,9 @@
 part of 'vesper_tools.dart';
 
-// `profiles` and `parental`: viewer profiles and kids-profile limits from
-// Vesper AI. The AI gets the power the profile on screen already has in
-// Settings, never more:
-// - On a kids profile every change (switching away included) needs the
-//   parental PIN typed on the TV's own pad, as the TV's Settings do.
-// - Loosening a kids profile (allowing groups, deleting it, a new PIN) asks
-//   for the PIN on the TV from any profile: a kid can talk to the AI too.
-// - The PIN never passes through the AI: no tool takes or returns digits,
-//   and there is no "remove the PIN" or "make this profile unrestricted".
-
 VesperProfileControl _profileControl(VesperToolbox box) =>
     box.profiles ??
     (throw VesperToolError('Profiles are not available on this device.'));
 
-/// The PIN on the TV, or an error saying nothing changed.
 Future<void> _needPin(VesperProfileControl p) async {
   if (!p.pinSet) return;
   if (!await p.askPin()) {
@@ -23,8 +12,6 @@ Future<void> _needPin(VesperProfileControl p) async {
   }
 }
 
-/// The profile named [said] (its id, then its name), or an error listing
-/// them.
 ViewerProfile _findProfile(VesperProfileControl p, String said) {
   if (said.isEmpty) throw VesperToolError('Say which profile.');
   final folded = TitleSearch.fold(said);
@@ -105,8 +92,7 @@ final _profilesTool = VesperTool(
             caller,
             'An AI app wants to switch to the profile {name}.',
             {'name': target.displayName});
-        // Leaving a kids profile or opening a locked one: the PIN, like
-        // the TV's own switcher.
+
         final pin = onKids || target.isLocked;
         if (pin) await _needPin(p);
         if (!await p.switchTo(target.id, unlocked: pin)) {
@@ -129,7 +115,7 @@ final _profilesTool = VesperTool(
                 : 'An AI app wants to create the profile {name}.',
             {'name': name});
         if (onKids) await _needPin(p);
-        // A kids profile needs a PIN to get out of it: set one on the TV.
+
         if (kids && !p.pinSet && !await p.newPin()) {
           throw VesperToolError('A kids profile needs a parental PIN, set '
               'on the TV. It was not set, so nothing was created.');
@@ -164,8 +150,7 @@ final _profilesTool = VesperTool(
           throw VesperToolError('This profile is on screen; switch to '
               'another one first.');
         }
-        // Always asked on the TV, from any caller: its favourites and
-        // history go with it.
+
         if (!await box.host.confirm(
             'Delete the profile {name}? Its favourites and history are '
             'deleted too.',
@@ -182,7 +167,6 @@ final _profilesTool = VesperTool(
   },
 );
 
-/// Groups (every tab, or one) whose names hold [words], per playlist.
 List<(String, String)> _groupsNamed(
     VesperToolbox box, String words, String tab) {
   final search = TitleSearch(words);
@@ -279,8 +263,7 @@ final _parentalTool = VesperTool(
         if (words.isEmpty) throw VesperToolError('Say which groups.');
         await box.playlist.ensureLiveChannelsLoaded();
         final found = _groupsNamed(box, words, _str(args, 'tab').toLowerCase());
-        // Adult-named groups stay hidden on a kids profile whatever its
-        // allowlist says (PlaylistSession's _KidsHiddenGroups).
+
         final adult = [
           if (allow)
             for (final (_, title) in found)
@@ -331,7 +314,7 @@ final _parentalTool = VesperTool(
               'count': changes.length,
               'words': words
             });
-        // Loosening, from any profile; tightening, only from the kid's own.
+
         if (allow || p.active.isRestricted) await _needPin(p);
         final byPlaylist = <String, List<String>>{};
         for (final (pl, title) in changes) {
@@ -342,7 +325,7 @@ final _parentalTool = VesperTool(
           allow ? shown.addAll(e.value) : shown.removeAll(e.value);
           await box.storage.setShownGroupsFor(target.id, e.key, shown);
         }
-        // The kid on screen sees it now; another profile's at its switch.
+
         if (target.id == p.active.id) box.playlist.applyActiveViewer();
         return {
           allow ? 'allowed' : 'blocked': names.take(60).toList(),

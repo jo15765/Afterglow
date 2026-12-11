@@ -5,15 +5,6 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../services/live_timeshift.dart';
 
-// Overlays both TV players draw over the picture (Android's PlayerScreen
-// and the Apple TV player, DesktopPlayerScreen): the same card and cue on
-// both, so the two TV apps look the same (owner, 2026-11-20).
-
-/// A Netflix-style "Up Next" card in the corner of the screen once an
-/// episode is close to ending — [PlaybackService] already auto-advances
-/// at 30 seconds remaining; this surfaces that instead of letting it
-/// happen silently, and lets the user jump immediately or cancel it for
-/// this episode. Reads the position once a second ([progress]).
 class UpNextBubble extends StatelessWidget {
   const UpNextBubble({
     super.key,
@@ -24,11 +15,8 @@ class UpNextBubble extends StatelessWidget {
     required this.onDismiss,
   });
 
-  /// [StorageService.getUpNextMode]: early / end / off (no bubble).
   final String mode;
 
-  /// Where the player is (Android's controller, the Apple TV player's
-  /// mpv): both players share this card.
   final ({Duration position, Duration duration}) Function() progress;
   final Channel? nextChannel;
   final VoidCallback onPlayNow;
@@ -37,18 +25,6 @@ class UpNextBubble extends StatelessWidget {
   static const _showAt = Duration(seconds: 45);
   static const _autoAdvanceAt = Duration(seconds: 30);
 
-  // Every branch below returns a `Positioned`, never a bare widget — this
-  // sits directly in PlayerScreen's Stack (not wrapped in Positioned at
-  // the call site), and Stack's sizing rule is "size to fill the available
-  // space only if EVERY child is Positioned; otherwise size to fit the
-  // non-positioned children instead". A single bare `SizedBox.shrink()`
-  // here (the "nothing to show" case, which is most of the time) used to
-  // demote the whole Stack to a non-positioned-children layout, and since
-  // that shrink box's natural size is zero, the entire Stack — video
-  // included — collapsed to 0x0 and painted nothing. This was the actual
-  // cause of the black fullscreen screen; confirmed via a LayoutBuilder +
-  // RenderBox size dump (NOX_DIAG) showing bounded incoming constraints
-  // but a 0x0 resulting Stack size.
   static const _hidden = Positioned(
       right: 24, bottom: 110, width: 0, height: 0, child: SizedBox.shrink());
 
@@ -60,8 +36,7 @@ class UpNextBubble extends StatelessWidget {
     final next = nextChannel;
     if (next == null || mode == 'off') return _hidden;
     final atEnd = mode == 'end';
-    // Once a second, not on every 100 ms position change: it stays hidden
-    // until the last minutes, and each change was a frame drawn.
+
     return StreamBuilder<void>(
       stream: _ticks,
       builder: (context, _) {
@@ -69,7 +44,7 @@ class UpNextBubble extends StatelessWidget {
         final duration = value.duration;
         if (duration <= Duration.zero) return _hidden;
         final remaining = duration - value.position;
-        // When the episode ends: the last 15 s count down to the end.
+
         if (remaining > (atEnd ? const Duration(seconds: 15) : _showAt) ||
             remaining < Duration.zero) {
           return _hidden;
@@ -102,7 +77,7 @@ class UpNextBubble extends StatelessWidget {
                           ? CachedNetworkImage(
                               imageUrl: next.logoUrl!,
                               fit: BoxFit.cover,
-                              // A small logo: decoded small, not at the file's size (NOTES.md §10 (6)).
+
                               memCacheWidth: 192,
                               errorWidget: (_, __, ___) =>
                                   const _FallbackIcon(),
@@ -178,24 +153,17 @@ class _FallbackIcon extends StatelessWidget {
   }
 }
 
-/// Where the remote's Fast-forward / Rewind will land: the target time
-/// and the jump (movies, episodes, catch-up), or how far back from now
-/// (live rewind).
-/// Live pause & rewind: where the gathered skip presses land ("−1:15"
-/// behind live, or LIVE), until the jump.
 class TimeshiftCue extends StatelessWidget {
   const TimeshiftCue({super.key, required this.target, required this.from});
 
-  /// Behind live after the jump.
   final Duration target;
 
-  /// Behind live now.
   final Duration from;
 
   @override
   Widget build(BuildContext context) {
     final back = target > from;
-    // Only a move ahead lands at live (a small skip back stays back).
+
     final live = !back && target <= TimeshiftState.liveEdge;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),

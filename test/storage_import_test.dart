@@ -64,8 +64,7 @@ void main() {
   });
 
   test('a backup on storage is recognised, other JSON is not', () async {
-    // Boxes with no file picker restore from USB (Android 11+ hides the
-    // old Download/VesperTV backups after a reinstall).
+
     final backup = File('${temp.path}/VesperTV-backup.json');
     await backup.writeAsString(jsonEncode({
       'format': 'vespertv-backup',
@@ -85,7 +84,7 @@ void main() {
         await importer
             .readBackup(StorageItem(uri: backup.uri, name: 'list.m3u')),
         isNull);
-    // No scratch copies left behind.
+
     expect(
         temp
             .listSync(recursive: true)

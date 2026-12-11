@@ -9,17 +9,6 @@ import 'package:flutter/foundation.dart';
 
 import 'desktop_stream_setup.dart' show kDesktopStreamUserAgent;
 
-/// Windows' side of [RecordingService]'s recorder calls, for downloads only
-/// (owner, 2026-11-10: Windows up to par with Android; recording stays
-/// Android, owner 2026-11-05). Same method names, replies and `.status`
-/// files as Android's RecorderService / Downloader.kt / NetworkFolder.kt,
-/// so RecordingService, the Recordings tab and the download sheet stay
-/// shared. Runs while VesperTV runs (minimized counts): a download due
-/// while the app is closed starts at the next launch.
-///
-/// The network folder is the Windows share itself: `smb://host/share/…`
-/// paths become `\\host\share\…`, which Windows opens with the signed-in
-/// account, or with the folder's user / password through `net use`.
 class DesktopRecorder {
   DesktopRecorder({String? videosDir}) : _videosDirOverride = videosDir;
 
@@ -31,19 +20,17 @@ class DesktopRecorder {
   Map<String, dynamic>? _network;
   String? _connected;
 
-  // What the app plays (RecordingService 'policy'), per provider account.
   String _speed = 'watch';
   Map<String, int> _streams = const {};
   DateTime _streamsAt = DateTime(0);
 
   static const scheme = 'smb://';
-  static const whilePlaying = 625000; // 5 Mbit/s
+  static const whilePlaying = 625000;
   static const _video = {'mkv', 'mp4', 'm4v', 'avi', 'ts', 'webm', 'mov'};
   static const detailsDir = '.vespertv';
 
   static bool isNetwork(String path) => path.startsWith(scheme);
 
-  /// `smb://host/share/a/b.mkv` -> `\\host\share\a\b.mkv`; a local path as is.
   static String localPath(String path) => isNetwork(path)
       ? '\\\\${path.substring(scheme.length).replaceAll('/', '\\')}'
       : path;
@@ -96,13 +83,11 @@ class DesktopRecorder {
       case 'yield':
         await _yield(args['account'] as String? ?? '');
         return null;
-      // teePort, askNotifications: recording only.
+
       default:
         return null;
     }
   }
-
-  // ------------------------------------------------------------- storage
 
   String get videosDir =>
       _videosDirOverride ??
@@ -118,8 +103,6 @@ class DesktopRecorder {
     return {'path': dir.path, 'free': free, 'total': total, 'removable': false};
   }
 
-  /// Free and total bytes of the disk holding [path] (a UNC share too);
-  /// (-1, -1) when unknown.
   static (int, int) diskSpace(String path) {
     if (!Platform.isWindows) return (-1, -1);
     try {
@@ -147,16 +130,11 @@ class DesktopRecorder {
     }
   }
 
-  // ------------------------------------------------------ network folder
-
   static String _uncBase(Map<String, dynamic> c) {
     final folder = '${c['folder'] ?? ''}'.replaceAll('/', '\\');
     return '\\\\${c['host']}\\${c['share']}${folder.isEmpty ? '' : '\\$folder'}';
   }
 
-  /// Signs in to the share with the folder's user name (Windows keeps the
-  /// session until it logs off); nothing to do without one. The error in
-  /// plain words, or null.
   Future<String?> _connect(Map<String, dynamic> c, {bool force = false}) async {
     final user = '${c['user'] ?? ''}'.trim();
     if (user.isEmpty) return null;
@@ -173,8 +151,7 @@ class DesktopRecorder {
         '/persistent:no',
       ]).timeout(const Duration(seconds: 30));
       final out = '${r.stdout} ${r.stderr}';
-      // 1219: already signed in to this computer (with this or another
-      // user); Windows uses that session.
+
       if (r.exitCode == 0 || out.contains('1219')) {
         _connected = key;
         return null;
@@ -189,7 +166,6 @@ class DesktopRecorder {
     }
   }
 
-  /// A short reason for the user (never the password).
   static String? describeCode(int? code) => switch (code) {
         5 => 'Wrong user name or password, or no access to this folder',
         86 || 1326 || 2202 => 'Wrong user name or password',
@@ -263,15 +239,12 @@ class DesktopRecorder {
     }
   }
 
-  /// `.vespertv/<name>.json` beside [path] (NetworkFolder.detailsUrl).
   static String detailsPath(String path) {
     final slash = path.lastIndexOf('/');
     return '${path.substring(0, slash)}/$detailsDir/'
         '${path.substring(slash + 1)}.json';
   }
 
-  /// Every video in the network folder (3 folders deep) with the details
-  /// file another device wrote: `{files: json}` or `{error: reason}`.
   Future<Map<String, Object?>> _list() async {
     final c = _network;
     if (c == null) return {'error': 'No network folder'};
@@ -331,14 +304,11 @@ class DesktopRecorder {
     }
   }
 
-  // ------------------------------------------------------------ downloads
-
   Map<String, int> get streams =>
       DateTime.now().difference(_streamsAt) > const Duration(minutes: 3)
           ? const {}
           : _streams;
 
-  /// Bytes per second for [j]; null = no limit (DownloadPolicy.rate).
   int? _rateOf(_Job j) {
     if (j.fromNetwork) return null;
     int? r = switch (_speed) {
@@ -346,7 +316,7 @@ class DesktopRecorder {
       '10' => 1250000,
       '25' => 3125000,
       '50' => 6250000,
-      // Like watching: the file's own average bitrate with some headroom.
+
       _ => j.total > 0 && j.durationSec > 60
           ? math.max(500000, j.total ~/ j.durationSec * 5 ~/ 4)
           : 1500000,
@@ -355,8 +325,6 @@ class DesktopRecorder {
     return r;
   }
 
-  /// Why [j] must wait, or null: the app plays from its account's last
-  /// connection (DownloadPolicy.blocked; Windows has no recordings).
   String? _blocked(_Job j) {
     if (j.account.isEmpty) return null;
     final limit = j.maxConnections > 0 ? j.maxConnections : 1;
@@ -384,8 +352,6 @@ class DesktopRecorder {
     pump();
   }
 
-  /// Starts the earliest due download (one at a time) and wakes up for the
-  /// next scheduled one.
   void pump() {
     _wake?.cancel();
     _wake = null;
@@ -429,18 +395,13 @@ class DesktopRecorder {
   }
 }
 
-/// Waits: the connection is needed by the player.
 class _Pause implements Exception {}
 
-/// A problem retrying won't fix.
 class _Fatal implements Exception {
   _Fatal(this.message);
   final String message;
 }
 
-/// One movie / episode download (Downloader.kt's `Download`): a plain HTTP
-/// GET written to a local file or the network folder, resumed with Range
-/// after a drop, a pause or a restart.
 class _Job {
   _Job(this.owner, Map<String, dynamic> m)
       : id = '${m['id']}',
@@ -477,7 +438,6 @@ class _Job {
   bool _queuedWritten = false;
   HttpClient? _client;
 
-  /// Ends the running transfer (stop / yield): cancels the reads.
   void Function()? _abort;
   Completer<void>? _nap;
   final int _startedAt = DateTime.now().millisecondsSinceEpoch;
@@ -485,7 +445,6 @@ class _Job {
 
   bool get finished => state == 'done' || state == 'stopped' || state == 'failed';
 
-  /// Shown as running in the Recordings tab (Android: has a thread).
   bool get active =>
       !finished &&
       (running || startAt <= DateTime.now().millisecondsSinceEpoch);
@@ -499,7 +458,6 @@ class _Job {
     }
   }
 
-  /// Closes the connection now (stop, or the player needs it).
   void interrupt() {
     _client?.close(force: true);
     _abort?.call();
@@ -553,14 +511,14 @@ class _Job {
           state = 'done';
           break;
         } on _Pause {
-          // Back to the top: waits until the connection is free.
+
         } on _Fatal catch (e) {
           error = e.message;
           state = 'failed';
           break;
         } catch (e) {
           if (_stopReason != null) break;
-          // The player took the connection back (yield): a pause.
+
           if (owner._blocked(this) != null) continue;
           error = DesktopRecorder.isNetwork(path) || fromNetwork
               ? DesktopRecorder.describe(e)
@@ -569,13 +527,12 @@ class _Job {
                   : e is SocketException
                       ? e.message
                       : '${e.runtimeType}';
-          // Only failures in a row count (a link that drops but keeps
-          // delivering never gives up).
+
           if (bytes > bytesAtFailure) failures = 0;
           bytesAtFailure = bytes;
           failures++;
           debugPrint('DesktopDownload: $id ${e.runtimeType} (try $failures)');
-          // A dropped link or a sleeping NAS: retry for ~20 min.
+
           if (failures > 40) {
             state = 'failed';
             break;
@@ -655,14 +612,14 @@ class _Job {
       final code = res.statusCode;
       var append = bytes > 0;
       if (code == 416) {
-        // Asked past the end: complete already.
+
         if (bytes > 0 && (total == 0 || bytes >= total)) {
           await res.drain<void>().catchError((_) {});
           return;
         }
         append = false;
       } else if (code == 200) {
-        append = false; // the server ignored Range: start over
+        append = false;
       } else if (code != 206) {
         await res.drain<void>().catchError((_) {});
         if (const {401, 403, 458, 509}.contains(code)) {
@@ -680,8 +637,7 @@ class _Job {
       total = int.tryParse(RegExp(r'/(\d+)$').firstMatch(range)?.group(1) ?? '') ??
           (length > 0 ? bytes + length : total);
       final type = (res.headers.value('content-type') ?? '').toLowerCase();
-      // A page or an error reply, not a video (a real file labelled
-      // text/plain is big or unsized).
+
       final page = (type.startsWith('text/') || type.contains('json')) &&
           (total <= 0 || total < 5 * 1024 * 1024);
       if (page || type.contains('mpegurl')) {
@@ -699,7 +655,7 @@ class _Job {
             : 'The link sent a page, not a video'
                 '${clean.isEmpty ? '' : ': ${clean.substring(0, math.min(120, clean.length))}'}');
       }
-      // A debrid "being downloaded" clip is ~0.1 MB; no film is under 5 MB.
+
       if (total > 0 && total < 5 * 1024 * 1024) {
         throw _Fatal('The source sent a short clip, not the file. Try again '
             'later or pick another stream.');
@@ -721,14 +677,13 @@ class _Job {
     }
   }
 
-  /// A file from the network folder to this computer, from where it stopped.
   Future<void> _copyFromNetwork(File target) async {
     final src = File(DesktopRecorder.localPath(url));
     if (!await src.exists()) {
       throw _Fatal('The file is no longer in the network folder');
     }
     final size = await src.length();
-    if (bytes > size) bytes = 0; // another file under the same name
+    if (bytes > size) bytes = 0;
     total = size;
     if (bytes >= total) return;
     _checkSpace(total - bytes);
@@ -755,7 +710,7 @@ class _Job {
         if (owner._blocked(this) != null) throw _Pause();
         await out.writeFrom(chunk);
         bytes += chunk.length;
-        // Speed limit: sleep off whatever ran ahead of the rate.
+
         final r = owner._rateOf(this);
         if (r != rate) {
           rate = r;

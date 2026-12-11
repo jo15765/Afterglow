@@ -26,7 +26,6 @@ void main() {
     expect(backup.keys, isNot(contains(AppConstants.keyEpgCache)));
     expect(backup.keys, isNot(contains(AppConstants.keyLastAutoBackup)));
 
-    // Same file format BackupService writes, read back through decode.
     final file = jsonEncode({'format': 'vespertv-backup', 'data': backup});
     final values = BackupService.decode(file);
 
@@ -78,7 +77,7 @@ void main() {
 
     await storage.clearCache();
     expect(await storage.readCacheFile('recently_played'), isNull);
-    // The new box: its own recordings list and USB folder.
+
     await recordings.writeAsString(jsonEncode({
       'items': [
         {'id': 'new-box'}
@@ -88,7 +87,7 @@ void main() {
     await storage.importForTransfer(payload);
     expect(await storage.readCacheFile('recently_played'), '["main"]');
     expect(await storage.readCacheFile('recently_played_vp_kid1'), '["kid"]');
-    // Only history files: other caches never come back from a payload.
+
     expect(await storage.readCacheFile('live_channels_x'), isNull);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey('vesper_history_files'), isFalse);
@@ -129,7 +128,7 @@ void main() {
     final transfer = storage.exportForTransfer();
     expect(transfer.keys, contains(AppConstants.keyStartSection));
     expect(transfer.keys, contains(AppConstants.keyLaunchWithProfiles));
-    // Owner rule: Fast startup never transfers; layout is the device's.
+
     expect(transfer.keys, isNot(contains(AppConstants.keyFastStartup)));
     expect(transfer.keys, isNot(contains(AppConstants.keyLayoutMode)));
     final sync = storage.exportForSync();
@@ -158,14 +157,13 @@ void main() {
       expect(out[AppConstants.keyDispatcharr], {'t': 's', 'v': dispatcharr});
       expect(out[AppConstants.keyTuliprox], {'t': 's', 'v': tuliprox});
     }
-    // A backup brings them back.
+
     await storage.setDispatcharr('');
     await storage.setTuliprox('');
     await storage.importForBackup(backup);
     expect(storage.getDispatcharr(), dispatcharr);
     expect(storage.getTuliprox(), tuliprox);
-    // An older backup or a transfer from an older version has none: this
-    // device stays signed in.
+
     await storage.importForBackup({
       AppConstants.keyStartSection: {'t': 's', 'v': 'home'}
     });
@@ -174,7 +172,7 @@ void main() {
     await storage.importForTransfer({});
     expect(storage.getDispatcharr(), dispatcharr);
     expect(storage.getTuliprox(), tuliprox);
-    // One with another sign-in replaces it.
+
     const other = '{"server":"http://e:9191","apiKey":"k2","username":"v"}';
     await storage.importForTransfer({
       AppConstants.keyDispatcharr: {'t': 's', 'v': other}

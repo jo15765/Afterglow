@@ -1,27 +1,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- User-granted access for the explicit, one-shot TV overlay test. -->
+    
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
-    <!-- Lets the in-app "Check for Updates" feature (Settings) trigger the
-         system installer on a downloaded APK. Android 8+ additionally
-         requires the user to grant this app "install unknown apps" access
-         once, from Settings — this permission alone doesn't skip that. -->
+    
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 
-    <!-- Settings > Backup & restore (BackupStore.kt): Android 9 and older write
-         Download/VesperTV directly; Android 10 reads backups another install left
-         there (requestLegacyExternalStorage). Android 11+ needs neither. -->
+    
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
 
-    <!-- Sports Trak recording (RecorderService.kt): a foreground service with
-         a wake/Wi-Fi lock records with the screen off; exact alarms start
-         timed recordings while the app is closed (USE_EXACT_ALARM is granted
-         on 13+, SCHEDULE_EXACT_ALARM by default on 12); boot re-arms them. -->
+    
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
-    <!-- V-Musik playing with the screen off / another app in front (MusicService.kt). -->
+    
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
@@ -29,25 +21,17 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
-    <!-- Vesper AI: the remote's / phone's microphone through Android's speech
-         recognizer (asked for only when the viewer first talks to it). -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-
-    <!-- Settings > Remote buttons > Buttons your box keeps (RemoteKeysLink.kt): the
-         accessibility service is the separate "VesperTV remote buttons" add-on
-         (android/remotebuttons). Play Protect blocks a sideloaded app that declares
-         one, so VesperTV never does again. Signature permission = only our key links. -->
+    
     <permission
         android:name="com.nox.nox_iptv.permission.REMOTE_KEYS"
         android:protectionLevel="signature"/>
     <uses-permission android:name="com.nox.nox_iptv.permission.REMOTE_KEYS"/>
-    <!-- The "VesperTV Sports helper" add-on's FetchProvider (SportsHelperLink.kt); declared here too
-         so the order the two apps are installed in doesn't matter. -->
+    
     <permission
         android:name="com.nox.nox_iptv.permission.SPORTS_FETCH"
         android:protectionLevel="signature"/>
     <uses-permission android:name="com.nox.nox_iptv.permission.SPORTS_FETCH"/>
-    <!-- Not TV-only: phones/tablets can still install and run this fine. -->
+    
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
@@ -62,75 +46,55 @@
         android:largeHeap="true"
         android:extractNativeLibs="true"
         android:requestLegacyExternalStorage="true">
-        <!-- Impeller (Vulkan) crashes on startup on several budget Amlogic/Mali
-             GPU drivers found in Firesticks and Android STBs — those devices
-             have no Dart-level stack trace to catch since the crash happens
-             below the Flutter engine, it just silently fails to launch. The
-             OpenGLES-based Skia renderer this falls back to is slower but
-             far more broadly compatible. -->
+        
         <meta-data
             android:name="io.flutter.embedding.android.EnableImpeller"
             android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:label="${appLabel}"
+            android:icon="${appIcon}"
+            android:banner="${appBanner}"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
-            <!-- Specifies an Android theme to apply to this Activity as soon as
-                 the Android process has started. This theme is visible to the user
-                 while the Flutter UI initializes. After that, this theme continues
-                 to determine the Window background behind the Flutter UI. -->
+            
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
-            <!-- Every link this activity takes (launcher cards, play, sync,
-                 ytm, shared videos) is read by our own Kotlin bridges.
-                 Flutter's own deep linking (on by default since 3.27) also
-                 pushed each warm link as a named route: an unknown route error
-                 for a link with a query, a second TV home for a bare one
-                 (vespertv://play). -->
+            
             <meta-data
               android:name="flutter_deeplinking_enabled"
               android:value="false"
               />
+            
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
-                <!-- Required for Fire TV / Android TV launchers to list and
-                     launch the app at all — without this it can install
-                     silently and simply never appear or start. -->
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
-            <!-- A card in the TV launcher's Watch Next row or our Favourites
-                 channel (LauncherChannels.kt). Cards name MainActivity
-                 already; this only helps a launcher that drops the
-                 component. Not BROWSABLE: web pages can't open it. -->
+            
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="${linkScheme}" android:host="launcher"/>
             </intent-filter>
-            <!-- A link that plays one live channel, from another app, a remote
-                 or an automation: vespertv://play?stream_id=123 or ?channel=Name
-                 (lib/services/play_link.dart). Looked up for the viewer in
-                 use; hidden and PIN-locked channels never play. -->
+            
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="${linkScheme}" android:host="play"/>
             </intent-filter>
-            <!-- Sync > Link a device's QR, scanned with a phone's camera:
-                 https://pair.vespertv.app/sync#<16-digit code> opens the app
-                 (verified by the relay's /.well-known/assetlinks.json), and
-                 that page's "Open VesperTV" button sends vespertv://sync?c=.
-                 The app asks before joining (SyncLinkBridge.kt). -->
+            
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -144,33 +108,20 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="${linkScheme}" android:host="sync"/>
             </intent-filter>
-            <!-- V-Musik > YouTube Music account > Use your phone: the page the
-                 TV serves on the Wi-Fi opens this app on the phone with
-                 vespertv://ytm?h=&t=&k=&n= (YtmLinkBridge.kt). -->
+            
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="${linkScheme}" android:host="ytm"/>
             </intent-filter>
-            <!-- The TV launcher's search (LauncherSearchProvider.kt, res/xml/searchable.xml):
-                 Android TV's global search lists VesperTV's titles; a picked one comes back as
-                 the VIEW link above, "search in VesperTV" as SEARCH (LauncherChannels.kt opens
-                 the app's Search with the text). -->
+            
             <intent-filter>
                 <action android:name="android.intent.action.SEARCH"/>
             </intent-filter>
             <meta-data
                 android:name="android.app.searchable"
                 android:resource="@xml/searchable"/>
-            <!-- Vesper AI as the device's assistant (opt-in, set by the user:
-                 adb shell settings put secure assistant
-                 com.nox.nox_iptv/.MainActivity). See VoiceBridge.onIntent. -->
-            <intent-filter>
-                <action android:name="android.intent.action.ASSIST"/>
-                <action android:name="android.intent.action.VOICE_ASSIST"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-            </intent-filter>
         </activity>
         <service
             android:name=".RecorderService"
@@ -180,8 +131,7 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Recording a live TV channel the user scheduled (DVR)"/>
         </service>
-        <!-- V-Musik's media session: notification, lock screen, headset and Bluetooth buttons;
-             a media library for Android Auto (MusicCar.kt). -->
+        
         <service
             android:name=".MusicService"
             android:exported="true"
@@ -192,11 +142,11 @@
                 <action android:name="android.media.browse.MediaBrowserService"/>
             </intent-filter>
         </service>
-        <!-- Android Auto: V-Musik is a car music app (res/xml/automotive_app_desc.xml). -->
+        
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc"/>
-        <!-- Synthetic 16-second capability test, not background score monitoring. -->
+        
         <service
             android:name=".OverlayProbeService"
             android:exported="false"
@@ -206,8 +156,7 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-requested live sports goal notifications for subscribed games; overlapping games share one bounded session with a Stop action."/>
         </service>
-        <!-- V-Musik server (Dart): keeps the box awake and its Wi-Fi on while its switch is on
-             (MusicServerService.kt; wake lock, Wi-Fi state and special-use permissions above). -->
+        
         <service android:name=".MusicServerService" android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
@@ -215,37 +164,29 @@
         </service>
         <receiver android:name=".SportsAlarmReceiver" android:exported="false"/>
         <receiver android:name=".RecorderAlarmReceiver" android:exported="false"/>
-        <!-- Add-on installs through an install session (SessionInstall.kt). -->
+        
         <receiver android:name=".SessionInstallReceiver" android:exported="false"/>
-        <!-- Clears the launcher's "Live now in Sports" row once the app stops
-             refreshing it (LauncherLiveExpiry.kt). -->
+        
         <receiver android:name=".LauncherLiveExpiry" android:exported="false"/>
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                <!-- Some boxes' fast boot sends this instead. -->
+                
                 <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
-        <!-- The network time arriving after a boot: background jobs scheduled while the box was
-             still on its firmware's date are scheduled again (WorkClock.kt). -->
+        
         <receiver android:name=".WorkClockReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.TIME_SET"/>
             </intent-filter>
         </receiver>
-        <!-- Don't delete the meta-data below.
-             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- Grants the system installer temporary read access to a
-             downloaded APK sitting in our own app-private storage — Android
-             blocks a bare file:// URI to installer/other apps outright
-             (a "FileUriExposedException"), a content:// URI via FileProvider
-             is the only sanctioned way to hand another app one specific file
-             without opening up the whole directory. See AppUpdateService. -->
+        
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -256,38 +197,29 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- The pictures of the launcher's live game cards (LauncherArt.kt).
-             Exported: the launcher (Projectivy, Android TV home) loads them
-             by their content:// address, as VLC's TV channels do. Read
-             only, and only the drawn cards (scores and team logos). -->
+        
         <provider
             android:name=".LauncherArtProvider"
             android:authorities="${applicationId}.launcherart"
             android:exported="true" />
-        <!-- The TV launcher's search over VesperTV's titles (LauncherSearchProvider.kt). Exported:
-             the system's search app asks it; the provider itself answers only that app (it holds
-             GLOBAL_SEARCH), adb's shell and VesperTV. Read only. -->
+        
         <provider
             android:name=".LauncherSearchProvider"
             android:authorities="${applicationId}.search"
             android:exported="true" />
-        <!-- The covers in Android Auto's V-Musik lists (the car loads pictures only from the phone). -->
+        
         <provider
             android:name=".MusicArtProvider"
             android:authorities="${applicationId}.vmusikart"
             android:exported="true" />
     </application>
-    <!-- Required to query activities that can process text, see:
-         https://developer.android.com/training/package-visibility and
-         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
-
-         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    
     <queries>
-        <!-- The remote buttons add-on (RemoteKeysLink.kt). -->
+        
         <package android:name="com.nox.nox_iptv.remotebuttons"/>
-        <!-- The Sports helper add-on (SportsHelperLink.kt). -->
+        
         <package android:name="com.nox.nox_iptv.sportshelper"/>
-        <!-- Android TV's TvProvider (LauncherChannels.kt). -->
+        
         <provider android:authorities="android.media.tv" />
         <intent>
             <action android:name="android.settings.action.MANAGE_OVERLAY_PERMISSION" />
@@ -297,7 +229,7 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
-        <!-- SpeechRecognizer.isRecognitionAvailable on Android 11+. -->
+        
         <intent>
             <action android:name="android.speech.RecognitionService"/>
         </intent>
@@ -308,8 +240,7 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
-        <!-- Settings > Playback > Play in another app: the player apps that
-             open a video link (ExternalPlayerBridge.kt). -->
+        
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:mimeType="video/*"/>

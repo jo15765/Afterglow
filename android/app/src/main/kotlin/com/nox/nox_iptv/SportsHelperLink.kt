@@ -12,16 +12,6 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
-/**
- * Sports Trak through the "VesperTV Sports helper" add-on (android/sportshelper, 2026-12-03): ESPN
- * refuses most VPN servers, and VPN apps split traffic per app, so the viewer leaves the helper out
- * of the VPN and Sports Trak's score requests go through it (Dart `SportsHelperClient`). The
- * helper's FetchProvider answers only VesperTV (signature permission + caller check) and only for
- * the score sites.
- *
- * Channel `vespertv/sports_helper`: `status` -> {installed, version}; `fetch` {url} ->
- * {status, retryAfter, body} or an error (Dart then asks the site itself).
- */
 object SportsHelperLink {
     private const val TAG = "VesperSportsHelper"
     const val ADDON = "com.nox.nox_iptv.sportshelper"
@@ -72,7 +62,7 @@ object SportsHelperLink {
         val input = context.contentResolver.openInputStream(uri)
             ?: throw IllegalStateException("no stream")
         input.use { stream ->
-            // First line: "<status> <Retry-After or ->".
+
             val head = StringBuilder()
             while (true) {
                 val b = stream.read()

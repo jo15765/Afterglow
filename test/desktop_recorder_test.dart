@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/desktop_recorder.dart';
 
-/// A small file server with Range support, like a provider's VOD link.
 class _Server {
   _Server(this.body);
   final Uint8List body;
@@ -177,7 +176,7 @@ void main() {
     final paused = await _waitFor(status, (m) => m['state'] == 'paused');
     expect(paused['note'], 'connection');
     expect(server.ranges, isEmpty);
-    // The player stopped: it carries on.
+
     await recorder.invoke('policy', {'speed': 'none', 'streams': {}});
     await _waitFor(status, (m) => m['state'] == 'done');
     expect(await File('${dir.path}/dl1.mkv').readAsBytes(), body);
@@ -187,7 +186,7 @@ void main() {
     final server = _Server(body);
     await server.start();
     addTearDown(() => server.server.close(force: true));
-    // Slow enough to stop before the end.
+
     await recorder.invoke('policy', {'speed': '10', 'streams': {}});
     await recorder.invoke(
         'schedule', {'items': jsonEncode([item(server.url)])});

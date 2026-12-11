@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,9 +11,6 @@ import 'package:nox_iptv/widgets/setting_row.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Settings > Playback > Player bar / Options row transparency (owner,
-/// 2026-11-21: one per menu, so the options row can be darker than the info
-/// bar). 0 % = solid, 15 % = the old look, 100 % = clear.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late StorageService storage;
@@ -40,7 +36,7 @@ void main() {
       expect(playerMenuAlpha(base, 5), greaterThan(base));
       expect(playerMenuAlpha(base, 50), lessThan(base));
     }
-    // The options pill has no fill at 15 % (as before), solid at 0 %.
+
     expect(playerMenuAlpha(0, 15), 0);
     expect(playerMenuAlpha(0, 0), 1);
   });

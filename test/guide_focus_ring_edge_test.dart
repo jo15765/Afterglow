@@ -19,9 +19,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// A programme that started before the guide's view: its focus ring was cut
-/// by the channel column (owner photo, Fire Stick, 2026-11-29: "The
-/// highlight is being cut"). The whole box now starts where the view does.
 final _full = Channel(
     id: 'p::full.ca',
     rawId: 'full.ca',
@@ -55,8 +52,6 @@ class _Playlist extends PlaylistManager {
   List<Channel> catchupLiveChannels() => const [];
 }
 
-/// Half-hour programmes around the clock on the full channel; the event
-/// channel has one game, 3 to 4 h from now.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
@@ -182,9 +177,9 @@ void main() {
             matching: find.byWidgetPredicate((w) =>
                 w is Scrollable && w.axisDirection == AxisDirection.right))
         .first);
-    // The block itself starts left of the view (it began hours ago)...
+
     expect(tester.getRect(focus).left, lessThan(view.left - 20));
-    // ...its drawn box (fill, outline, focus ring) starts where the view does.
+
     final box = find.descendant(
         of: focus,
         matching: find.byWidgetPredicate((w) =>
@@ -192,7 +187,7 @@ void main() {
             w.decoration is BoxDecoration &&
             (w.decoration as BoxDecoration).border != null));
     expect(box, findsOneWidget);
-    // (1 px: the block's own side padding.)
+
     expect(
         tester.getRect(box).left, inInclusiveRange(view.left, view.left + 2));
     expect(tester.takeException(), isNull);

@@ -5,38 +5,22 @@ import 'package:flutter/material.dart';
 import '../services/app_preferences.dart';
 import '../services/storage_service.dart';
 
-/// Resolves the selected destination before the Navigator's first frame.
-/// Overlay pages keep the normal TV root underneath for Back navigation.
 class StartupRoutes {
   bool _generated = false;
   bool _rootClaimed = false;
   String section = 'tv';
 
-  /// Home opens as the TV root's own Home tab, not a page over it: a
-  /// portrait phone, where Home is the bottom pill's first tab (an overlay
-  /// page hid the pill, owner 2026-11-13). Set by [generate].
   bool homeInRoot = false;
   Timer? _guardTimer;
 
-  /// Ends the crash guard when the app leaves the screen (Home, recents,
-  /// another app): a section that crashed the app never gets that far.
   AppLifecycleListener? _leaveListener;
 
-  /// Who's watching took the app's place (Back at the root with the
-  /// selector on, a locked profile coming back): the viewer picked next
-  /// opens on Startup > Open on again, like a launch. It opened on TV
-  /// (wile.e.coyote, 2026-11-24: Home set, TV after picking the profile).
-  /// A start section still in its crash-guard window counts as opened.
   void reopen(StorageService storage) {
     if (_guardTimer?.isActive ?? false) _guardDone(storage);
     _generated = false;
     _rootClaimed = false;
   }
 
-  /// The start section opened fine (15 s up, or the viewer left the app):
-  /// the next launch opens on it again. Leaving within 15 s used to count
-  /// as a crash: Open on V-Musik, the app swiped away after 4 s, and every
-  /// other launch opened Live TV (owner's phone, LOG-DV98CB, 2026-12-07).
   void _guardDone(StorageService storage) {
     _guardTimer?.cancel();
     _guardTimer = null;
@@ -46,8 +30,6 @@ class StartupRoutes {
     unawaited(storage.setStartSectionPending(false));
   }
 
-  /// Only the first root consumes the startup choice. Viewer/language
-  /// remounts retain the existing behavior of returning to TV.
   String takeRootSection() {
     if (_rootClaimed) {
       return 'tv';
@@ -65,8 +47,7 @@ class StartupRoutes {
   }) {
     final first = !_generated;
     if (first) {
-      // Sports Mode and Music only own the root themselves, with no
-      // duplicate startup overlay.
+
       final ownRoot = preferences.sportsMode || AppPreferences.musicOnly;
       section = ownRoot ? 'tv' : preferences.effectiveStartSection;
       if (ownRoot && storage.getStartSectionPending()) {
@@ -77,8 +58,7 @@ class StartupRoutes {
       }
       if (section != 'tv') {
         if (storage.getStartSectionPending()) {
-          // Home is the safe recovery page when TV is hidden; retrying the
-          // first visible browse tab could repeat the startup crash.
+
           final chosen = section;
           section = preferences.hideLiveTv ? 'home' : 'tv';
           debugPrint('StartupRoute: the last start on $chosen ended within '

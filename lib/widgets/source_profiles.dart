@@ -8,19 +8,12 @@ import 'glass_menu.dart';
 import 'pin_pad.dart';
 import 'setting_row.dart';
 
-/// Which profiles get a Media Hub source (owner, 2026-11-24: people
-/// sharing a box use different add-ons / Stremio accounts). The "For" row
-/// when adding (a link, Import from Stremio) and a source's Profiles row;
-/// each profile's own Enabled underneath (`ArchiveService.setSourceProfiles`).
-/// Not shown with one profile.
 class SourceProfiles {
   SourceProfiles._();
 
   static bool shown(ViewerProfileService viewers) =>
       viewers.profiles.length > 1;
 
-  /// The usual choice when adding: every regular profile, and the kids
-  /// profile in use (one added there is on there).
   static Set<String> usual(ViewerProfileService viewers) => {
         for (final p in viewers.profiles)
           if (!p.isRestricted || p.id == viewers.active.id) p.id,
@@ -39,7 +32,6 @@ class SourceProfiles {
     return on.map((p) => p.displayName).join(', ');
   }
 
-  /// The picker, starting from [current]; null = cancelled.
   static Future<Set<String>?> pick(BuildContext context, Set<String> current) =>
       showGlassMenu<Set<String>>(
         context: context,
@@ -47,7 +39,6 @@ class SourceProfiles {
       );
 }
 
-/// The row that shows the choice and opens the picker.
 class SourceProfilesRow extends StatelessWidget {
   const SourceProfilesRow({
     super.key,
@@ -59,14 +50,13 @@ class SourceProfilesRow extends StatelessWidget {
 
   final String title;
 
-  /// Null = the usual choice ([SourceProfiles.usual]).
   final Set<String>? profileIds;
   final ValueChanged<Set<String>> onChanged;
   final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
-    // No profile service (a page on its own in a test) = one profile.
+
     final viewers = context.watch<ViewerProfileService?>();
     if (viewers == null || !SourceProfiles.shown(viewers)) {
       return const SizedBox.shrink();
@@ -98,8 +88,6 @@ class _SourceProfilesDialog extends StatefulWidget {
 class _SourceProfilesDialogState extends State<_SourceProfilesDialog> {
   late final Set<String> _ids = {...widget.current};
 
-  /// A kids profile gets a source only from a parent: the PIN, unless a
-  /// kids profile is in use (its sources page already asked it).
   Future<bool> _mayTurnOnKids() async {
     final viewers = context.read<ViewerProfileService>();
     if (viewers.isActiveRestricted) return true;

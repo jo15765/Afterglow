@@ -21,8 +21,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The Vesper AI `hub_rows` tool: Customize Media Hub's switches for an AI
-/// (owner, 2026-11-11: "tell my AI app to hide anything I don't want").
 class _Host implements VesperHost {
   @override
   Future<bool> confirm(String question, Map<String, Object?> args) async =>

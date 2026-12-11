@@ -9,11 +9,6 @@ import '../l10n/l10n.dart';
 import '../services/skip_segments.dart';
 import '../services/watch_tracker.dart';
 
-/// Follows the playing episode's position and says which intro / recap /
-/// credits range it's in ([visible]). Like Nuvio: the button shows when the
-/// range starts, hides itself after [autoHide], and comes back while the
-/// player bar is showing. Notifies only when that answer changes, not on
-/// every position tick.
 class SkipSegmentWatcher extends ChangeNotifier {
   SkipSegmentWatcher({SkipSegments? source})
       : _source = source ?? SkipSegments.instance;
@@ -21,12 +16,10 @@ class SkipSegmentWatcher extends ChangeNotifier {
   final SkipSegments _source;
   static const autoHide = Duration(seconds: 10);
 
-  /// Not worth a button with less than this left of the range.
   static const _minLeft = Duration(milliseconds: 1500);
 
   VideoPlayerHdrController? _controller;
 
-  /// Windows: the mpv player ([attachDesktop]) instead of [_controller].
   Player? _desktop;
   StreamSubscription<Duration>? _desktopTicks;
   String? _channelId;
@@ -39,18 +32,12 @@ class SkipSegmentWatcher extends ChangeNotifier {
   bool _autoHidden = false;
   Timer? _hideTimer;
 
-  /// The range to offer now, or null ([controlsVisible]: the player bar is
-  /// showing, which brings an auto-hidden button back).
   SkipSegment? visibleWith(bool controlsVisible) =>
       _active != null && (!_autoHidden || controlsVisible) ? _active : null;
 
-  /// For change checks: the answer with the bar hidden or shown.
   (SkipSegment?, SkipSegment?) get _state =>
       (visibleWith(false), visibleWith(true));
 
-  /// Called on every player build: the playing controller and channel.
-  /// Off ([enabled] false), a live channel or a channel without episode ids
-  /// = no button.
   void attach(VideoPlayerHdrController? controller, String channelId,
       {required bool enabled,
       required bool episodeCandidate,
@@ -64,7 +51,6 @@ class SkipSegmentWatcher extends ChangeNotifier {
         enabled: enabled, episodeCandidate: episodeCandidate, tmdbKey: tmdbKey);
   }
 
-  /// Windows ([DesktopPlayerScreen]): the same button over the mpv player.
   void attachDesktop(Player player, String channelId,
       {required bool enabled,
       required bool episodeCandidate,
@@ -88,8 +74,7 @@ class SkipSegmentWatcher extends ChangeNotifier {
       required bool episodeCandidate,
       String? tmdbKey}) {
     if (channelId != _channelId) {
-      // Called from the player's build: no notify (the button below is
-      // rebuilt in the same pass anyway).
+
       _channelId = channelId;
       _requested = false;
       _missingLogged = false;
@@ -101,11 +86,9 @@ class SkipSegmentWatcher extends ChangeNotifier {
     }
     if (_requested || !enabled || !episodeCandidate) return;
     final item = WatchTracker.instance.itemFor(channelId);
-    // Ids are registered when the series page / Media Hub starts the
-    // episode; until then later builds try again.
+
     if (item == null || !item.isEpisode) {
-      // Send log: an IPTV show without a TMDB id (or episode numbers) is
-      // never registered, so it never asks IntroDB.
+
       if (!_missingLogged) debugPrint('SkipIntro: no episode ids (yet)');
       _missingLogged = true;
       return;
@@ -148,7 +131,7 @@ class SkipSegmentWatcher extends ChangeNotifier {
     final before = _state;
     _active = segment;
     if (segment != null && segment != _shownFor) {
-      // A new range (or the same one entered again after leaving it).
+
       _shownFor = segment;
       _autoHidden = false;
       _hideTimer?.cancel();
@@ -164,8 +147,6 @@ class SkipSegmentWatcher extends ChangeNotifier {
     if (_state != before) notifyListeners();
   }
 
-  /// Jumps past [segment]: credits with a next episode queued play it
-  /// ([playNext]); otherwise the end of the range.
   Future<void> skip(SkipSegment segment, {VoidCallback? playNext}) async {
     final controller = _controller;
     final desktop = _desktop;
@@ -182,7 +163,7 @@ class SkipSegmentWatcher extends ChangeNotifier {
         target > duration - const Duration(milliseconds: 500)) {
       target = duration - const Duration(milliseconds: 500);
     }
-    // Never offered again for this episode (the seek lands a moment later).
+
     _skipped.add(segment);
     _setActive(null);
     if (desktop != null) {
@@ -201,15 +182,8 @@ class SkipSegmentWatcher extends ChangeNotifier {
   }
 }
 
-/// The remote hint on the pill: none (touch), OK (it takes OK now) or Up
-/// (the player bar has the focus; Up from the bar reaches the pill).
 enum SkipHint { none, ok, up }
 
-/// The white "Skip intro ⏭" pill above the player bar. Always returns a
-/// `Positioned` (it sits straight in the player's Stack; see `_UpNextBubble`
-/// for why a bare widget there collapsed the whole player). A TV remote
-/// uses OK (the player maps it while this shows and nothing else has the
-/// focus), or Up from the player bar to [focusNode]; a touch screen taps it.
 class SkipSegmentButton extends StatelessWidget {
   const SkipSegmentButton({
     super.key,
@@ -229,12 +203,9 @@ class SkipSegmentButton extends StatelessWidget {
   final SkipHint hint;
   final ValueChanged<SkipSegment> onSkip;
 
-  /// Focused from the player bar (Up). OK skips, Down goes back to the bar
-  /// ([onDown]), Left/Right/Up stay.
   final FocusNode? focusNode;
   final VoidCallback? onDown;
 
-  /// Up from the pill (the Watch game pill above it); null = stay.
   final VoidCallback? onUp;
 
   static const _hidden = Positioned(
@@ -255,7 +226,7 @@ class SkipSegmentButton extends StatelessWidget {
         if (segment == null) return _hidden;
         return Positioned(
           right: 24,
-          // Above the player bar and the Up Next card.
+
           bottom: 200,
           child: Focus(
             focusNode: focusNode,

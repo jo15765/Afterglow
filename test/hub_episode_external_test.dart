@@ -16,10 +16,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// Media Hub episodes have no link before a stream is picked: hold OK >
-/// Open in external player goes through the page's
-/// `playEpisodeExternally` (owner, 2026-12-03: "Media hub doesn't offer the
-/// external player anywhere but through the option bar").
 void main() {
   late StorageService storage;
   late AppPreferences prefs;

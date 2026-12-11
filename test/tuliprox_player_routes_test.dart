@@ -6,10 +6,6 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/tuliprox.dart';
 
-/// Tuliprox's Player API (`feature/player_user_api`, 2026-11-23): Sources and
-/// "drop the previous stream on a channel change" as the playlist user
-/// itself, not the admin. Fixtures follow the branch's docs/src/player-api.md
-/// and what the owner's server answered for the lab user.
 const _base = 'https://tv.example.com/admin';
 const _url = 'https://tv.example.com/live/labuser/labpass/949.ts';
 
@@ -28,7 +24,7 @@ void main() {
   late List<Map<String, Object?>> ownStreams;
   late http.Response Function(http.Request) switchAnswer;
   late List<int> deleted;
-  // The admin route for the same stream (input names), 404 = not asked.
+
   late http.Response Function() adminMembers;
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
@@ -38,7 +34,7 @@ void main() {
     playerRoutes = true;
     deleted = [];
     ownStreams = [
-      // This box, just now.
+
       {
         'uid': 2,
         'virtual_id': 593860,
@@ -94,7 +90,7 @@ void main() {
                   'virtual_id': 1043,
                   'title': 'Movies 2',
                   'protocol': 'ts',
-                  'requires_free_slot': true, // costs a slot: not offered
+                  'requires_free_slot': true,
                 },
               ]),
               200);
@@ -199,7 +195,7 @@ void main() {
         200);
     final g = (await Tuliprox.instance.groupFor(_channel(_url)))!;
     expect([for (final m in g.members) m.input], ['silver', 'gold-backup']);
-    // Still the player list: its health, its switch route.
+
     expect(g.player, isNotNull);
     expect(g.members.first.quality, '1080p · H.264 · 5.5 Mbit/s');
     expect(g.members.last.failing, isTrue);
@@ -231,7 +227,6 @@ void main() {
     expect(await Tuliprox.instance.switchTo(row), 'UK| SKY SPORT NEWS');
     expect(calls, contains('POST /admin/api/v1/me/streams/2/failover-switch'));
 
-    // Others on the same shared stream: refused, said plainly.
     switchAnswer = (_) => http.Response('shared_stream_switch_refused', 409);
     Object? error;
     try {
@@ -248,9 +243,7 @@ void main() {
   });
 
   test('a source switches with only the playlist login (no admin)', () async {
-    // Discord (DONFLIX): no Settings > Tuliprox sign-in. switchTo returned
-    // null before asking the server, and Sources still said "Changing
-    // source" for a switch that never happened.
+
     Tuliprox.instance.login.value = null;
     Tuliprox.instance.noteServer('https://tv.example.com', '/admin');
     addTearDown(
@@ -292,7 +285,7 @@ void main() {
         reason: 'the stream is found after the start');
     await Tuliprox.instance.release(ch);
     expect(deleted, [2]);
-    // Twice is nothing more.
+
     await Tuliprox.instance.release(ch);
     expect(deleted, [2]);
   });
@@ -308,8 +301,7 @@ void main() {
 
   test('the same channel started again while its old stream ends is kept',
       () async {
-    // Search / History clear the preview, then open its channel full screen:
-    // the release must not end (or forget) the new stream.
+
     Tuliprox.instance.ownLookupDelay = const Duration(hours: 1);
     final ch = _channel(_url);
     Tuliprox.instance.noteStarted(ch);
@@ -318,7 +310,7 @@ void main() {
     Tuliprox.instance.noteStarted(ch);
     await leaving;
     expect(deleted, isEmpty);
-    // The new start is still known: leaving it later ends it.
+
     await Tuliprox.instance.release(ch);
     expect(deleted, [2]);
   });
@@ -329,7 +321,7 @@ void main() {
         'uid': 7,
         'virtual_id': 593860,
         'group_virtual_id': 949,
-        'started_at': now - 3600, // the bedroom TV, an hour ago
+        'started_at': now - 3600,
       },
     ];
     final ch = _channel(_url);
@@ -340,7 +332,7 @@ void main() {
   });
 
   test('a refusal names its reason and the channels ready to join', () async {
-    // What ExoPlayerEventListener.describeCause writes for a 502 slate.
+
     const raw = 'ExoPlaybackException: Source error [HTTP 502 Bad Gateway] '
         '[Tuliprox provider_connections_exhausted] '
         '[ERROR_CODE_IO_BAD_HTTP_STATUS]';
@@ -358,12 +350,12 @@ void main() {
     expect(text, contains('Sports 1 HD'));
     expect(text, isNot(contains('Movies 2')));
     expect(Tuliprox.instance.fallbackNotice.value?.url, ch.url);
-    // Another channel's list is not this one's.
+
     expect(
         Tuliprox.instance
             .joinableFor(_channel('https://tv.example.com/live/a/b/1.ts')),
         isEmpty);
-    // A new start of the channel forgets it.
+
     Tuliprox.instance.noteStarted(ch);
     expect(Tuliprox.instance.fallbackOf(ch), isNull);
     expect(tuliproxFallbackText('something_new'), isNull);
@@ -372,13 +364,13 @@ void main() {
 
   test('Sources on the busy video read the channels to join themselves',
       () async {
-    // Tuliprox serves its busy video: no stream of this viewer is open.
+
     ownStreams = [];
     final ch = _channel(_url);
     expect(await Tuliprox.instance.groupFor(ch), isNull);
     expect(calls, contains('GET /admin/api/v1/me/streams/joinable'));
     expect(Tuliprox.instance.joinableFor(ch).map((j) => j.virtualId), [1042]);
-    // A new start of the channel forgets them.
+
     Tuliprox.instance.noteStarted(ch);
     expect(Tuliprox.instance.joinableFor(ch), isEmpty);
     await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -386,7 +378,7 @@ void main() {
 
   test('Sources opened as the busy video is found wait for its list', () async {
     final ch = _channel(_url);
-    // The fallback's read is still running when Sources ask.
+
     final read =
         Tuliprox.instance.noteFallback(ch, 'provider_connections_exhausted');
     expect(Tuliprox.instance.joinableFor(ch), isEmpty);
@@ -400,17 +392,17 @@ void main() {
     Tuliprox.instance.login.value = null;
     final ch = _channel(_url);
     expect(Tuliprox.instance.refOf(ch), isNull);
-    // server_info.player_api_path (Tuliprox e5704880).
+
     Tuliprox.instance.noteServer('https://tv.example.com', '/admin');
     expect(Tuliprox.instance.refOf(ch)?.base, _base);
     final g = await Tuliprox.instance.groupFor(ch);
     expect(g?.uid, 2);
     expect(signIns, {'labuser': 'labpass'});
     expect(calls, isNot(contains('GET /admin/api/v1/streams')));
-    // Root path: the host itself.
+
     Tuliprox.instance.noteServer('https://tv.example.com', '/');
     expect(Tuliprox.instance.refOf(ch)?.base, 'https://tv.example.com');
-    // No field any more: forgotten.
+
     Tuliprox.instance.noteServer('https://tv.example.com', null);
     expect(Tuliprox.instance.refOf(ch), isNull);
   });
@@ -419,7 +411,7 @@ void main() {
     Tuliprox.instance.ownLookupDelay = const Duration(milliseconds: 30);
     final ch = _channel(_url);
     Tuliprox.instance.noteStarted(ch);
-    Tuliprox.instance.noteOwnUid(ch, 77); // X-Tuliprox-Stream-Uid
+    Tuliprox.instance.noteOwnUid(ch, 77);
     await Future<void>.delayed(const Duration(milliseconds: 80));
     expect(calls, isNot(contains('GET /admin/api/v1/me/streams')));
     await Tuliprox.instance.release(ch);

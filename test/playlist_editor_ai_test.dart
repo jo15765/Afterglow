@@ -43,7 +43,7 @@ void main() {
         ..hidden.add('h')
         ..rules.add(EditRule(type: 'replace', find: 'CA: '));
       final diff = EditsDiff.between(before, after);
-      // The viewer then renamed x again by hand and added a rule.
+
       final later = copy(after)
         ..names['x'] = 'Viewer name'
         ..rules.add(EditRule(type: 'hide', find: 'Adult'));

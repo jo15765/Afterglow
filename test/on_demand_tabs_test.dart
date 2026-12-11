@@ -23,11 +23,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Settings > Appearance > Look > Main tabs = Top pill (owner, 2026-11-29:
-/// "our left tab becomes a top pill style (similar to our bottom one on
-/// phone) with all our left tab options sitting at the top"): no tabs
-/// column, the pill on top; Down / Up / Back between the pill and the
-/// groups; Vesper AI and Exit in its More.
 final _full = Channel(
     id: 'p::full.ca',
     rawId: 'full.ca',
@@ -61,8 +56,6 @@ class _Playlist extends PlaylistManager {
   List<Channel> catchupLiveChannels() => const [];
 }
 
-/// Half-hour programmes around the clock on the full channel; the event
-/// channel has one game, 3 to 4 h from now.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
@@ -102,12 +95,6 @@ class _Platform extends VideoPlayerPlatform {
   Future<void> dispose(int id) async {}
 }
 
-// The On Demand tab (owner, 2026-12-08): the main tabs are Home · Search ·
-// Multiview · Sports Trak · TV · On Demand · Media Hub · V-Musik · More in
-// both Main tabs styles ("users prefer having TV separated to keep it easier
-// and more natural. So TV its own button and On Demand for movies and
-// series"). "Making sure focus doesn't get lost from up down left right":
-// every remote path.
 void main() {
   setUp(() {
     final previousPlatform = VideoPlayerPlatform.instance;
@@ -127,11 +114,9 @@ void main() {
   late ValueNotifier<int> viewerKey;
   late WidgetTester tester;
 
-  /// A slot / row's focus node, from its label.
   FocusNode nodeOf(String label) =>
       Focus.of(tester.element(find.text(label).first));
 
-  /// On Demand's slot / row (its own node, or the only choice's).
   FocusNode onDemandNode() => nodeOf('On Demand');
 
   Future<void> pumpHome(WidgetTester t,
@@ -184,8 +169,7 @@ void main() {
         ],
         child: MaterialApp(
             navigatorObservers: [appRouteObserver],
-            // A profile switch remounts the TV home (main.dart keys it by
-            // viewer).
+
             home: ValueListenableBuilder<int>(
                 valueListenable: viewerKey,
                 builder: (_, n, __) => TvHomeScreen(
@@ -237,7 +221,6 @@ void main() {
 
   bool onOnDemand() => onDemandNode().hasFocus;
 
-  /// The pill slot [label] is lit (selected).
   bool selected(String label) => find
       .byWidgetPredicate((w) =>
           w is Semantics &&
@@ -259,20 +242,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Up until [done] (the page's top edge and beyond).
   Future<void> upUntil(bool Function() done) async {
     for (var i = 0; i < 6 && !done(); i++) {
       await key(tester, LogicalKeyboardKey.arrowUp);
     }
   }
 
-  /// A main pill slot's node by its id.
   FocusNode slot(String id) => Focus.of(tester.element(find
       .descendant(
           of: find.byKey(ValueKey('top-pill-$id')), matching: find.byType(Icon))
       .first));
 
-  /// Hold OK, then the menu's [item].
   Future<void> holdMenu(String item) async {
     await hold(tester);
     expect(find.text(item), findsOneWidget, reason: 'menu item $item');
@@ -319,7 +299,7 @@ void main() {
           2;
       expect((subCentre - anchor.dx).abs(), lessThan(4));
       expect(tester.getTopLeft(sub('Movies')).dy, greaterThan(anchor.dy));
-      // An overlay: the pill (and so the page under it) keeps its size.
+
       expect(tester.getSize(find.byType(TvTopPill)).height, pillHeight);
       expect(tester.takeException(), isNull);
     });
@@ -330,24 +310,23 @@ void main() {
       await focus(onDemandNode());
       await key(tester, LogicalKeyboardKey.select);
       expect(sub('Movies'), findsOneWidget);
-      // Up: On Demand, closed.
+
       await key(tester, LogicalKeyboardKey.arrowUp);
       expect(onOnDemand(), isTrue);
       expect(sub('Movies'), findsNothing);
-      // Down from On Demand: open again, on the current choice.
+
       await key(tester, LogicalKeyboardKey.arrowDown);
       expect(focused(), 'tv-tab-Movies');
       expect(sub('Movies'), findsOneWidget);
-      // Down from the sub-pill: the page, closed.
+
       await key(tester, LogicalKeyboardKey.arrowDown);
       expect(focusedScope(), startsWith('tv-col'));
       expect(sub('Movies'), findsNothing);
-      // Up from the page's top: On Demand's slot, still closed.
+
       await upUntil(() => focusedScope() == 'tv-tabs');
       expect(onOnDemand(), isTrue);
       expect(sub('Movies'), findsNothing);
-      // Left / Right along the main pill from the open sub-pill's anchor:
-      // a move away closes it too.
+
       await key(tester, LogicalKeyboardKey.arrowDown);
       await key(tester, LogicalKeyboardKey.arrowUp);
       await key(tester, LogicalKeyboardKey.arrowRight);
@@ -525,7 +504,7 @@ void main() {
       viewerKey.value++;
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      // The new TV home starts on TV: OK on On Demand opens Movies again.
+
       await focus(onDemandNode());
       await key(tester, LogicalKeyboardKey.select);
       expect(focused(), 'tv-tab-Movies', reason: 'the sub-pill');
@@ -551,12 +530,12 @@ void main() {
       await key(tester, LogicalKeyboardKey.arrowLeft);
       await key(tester, LogicalKeyboardKey.arrowLeft);
       expect(leftOf('search'), lessThan(leftOf('Home')), reason: 'first');
-      // Not saved until OK.
+
       expect(prefs.tabOrder.first, 'Home');
       await key(tester, LogicalKeyboardKey.select);
       expect(prefs.tabOrder.first, 'search');
       expect(storage.getTabOrder(), contains('"search"'));
-      // Right to the end: never past More.
+
       await focus(slot('search'));
       await holdMenu('Move');
       for (var i = 0; i < 12; i++) {
@@ -571,7 +550,7 @@ void main() {
     testWidgets('Move ends and saves when the remote is taken elsewhere',
         (tester) async {
       await pumpHome(tester);
-      // The Guide button / a remote button / an AI app opens a section.
+
       await focus(slot('search'));
       await holdMenu('Move');
       await key(tester, LogicalKeyboardKey.arrowRight);
@@ -581,7 +560,7 @@ void main() {
       expect(find.byIcon(Icons.chevron_left), findsNothing);
       expect(prefs.tabOrder.indexOf('search'),
           greaterThan(prefs.tabOrder.indexOf('multiview')));
-      // A page opened over the home.
+
       await focus(slot('search'));
       await holdMenu('Move');
       await key(tester, LogicalKeyboardKey.arrowLeft);
@@ -613,7 +592,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('top-pill-ondemand')));
       await tester.pumpAndSettle();
       expect(sub('Movies'), findsOneWidget);
-      // A choice itself is still tappable.
+
       await tester.tap(sub('TV Shows'));
       await tester.pumpAndSettle();
       expect(selected('Series'), isTrue);
@@ -655,7 +634,7 @@ void main() {
       expect(find.byKey(const ValueKey('top-pill-multiview')), findsNothing);
       expect(prefs.moreTabs, contains('multiview'));
       expect(slot('sports').hasFocus, isTrue, reason: 'the tab beside it');
-      // In More, right after Settings.
+
       await focus(slot('more'));
       await key(tester, LogicalKeyboardKey.select);
       final settingsY = tester.getTopLeft(find.text('Settings')).dy;
@@ -663,8 +642,7 @@ void main() {
       expect(multiviewY, greaterThan(settingsY));
       expect(tester.getTopLeft(find.text('Update Content')).dy,
           greaterThan(multiviewY));
-      // Hold on it in More: Move to tabs (back before More, the remote on
-      // it, the menu closed).
+
       Focus.of(tester.element(find.text('Multiview'))).requestFocus();
       await tester.pumpAndSettle();
       await holdMenu('Move to tabs');
@@ -672,7 +650,7 @@ void main() {
       expect(prefs.tabOrder.last, 'multiview');
       expect(leftOf('multiview'), greaterThan(leftOf('ondemand')));
       expect(slot('multiview').hasFocus, isTrue);
-      // Reset tab order: the default again.
+
       await holdMenu('Reset tab order');
       expect(prefs.tabLayoutIsDefault, isTrue);
       expect(leftOf('multiview'), lessThan(leftOf('sports')));
@@ -711,7 +689,7 @@ void main() {
         expect(focusedScope(), 'tv-col1');
         await key(tester, LogicalKeyboardKey.arrowUp);
         expect(focused(), 'tv-tab-TV');
-        // From the guide, Left to the groups, Up: the same.
+
         await key(tester, LogicalKeyboardKey.arrowDown);
         await key(tester, LogicalKeyboardKey.arrowRight);
         await key(tester, LogicalKeyboardKey.arrowLeft);
@@ -724,10 +702,7 @@ void main() {
       testWidgets(
           '$tabs after the left column (its Sort groups button was built): '
           'Up from the top group row = the TV slot', (tester) async {
-        // Owner, 1244: "Up from the top groups doesn't go back to the top
-        // pill". The column's Sort groups button had been built; its node
-        // kept its context after the switch, and the groups' Up handler
-        // sent Up to it (nothing moved).
+
         await pumpHome(tester, tabs: 'column');
         await focus(nodeOf('TV'));
         await key(tester, LogicalKeyboardKey.arrowRight);
@@ -780,13 +755,10 @@ void main() {
         .evaluate()
         .isNotEmpty;
 
-    /// The column's row labelled [label] (not a row that only shows the
-    /// word, like On Demand's section line).
     Finder row(String label) => find.byWidgetPredicate((w) =>
         w.runtimeType.toString() == '_SelectableRow' &&
         (w as dynamic).label == label);
 
-    /// The tabs column's rows (their own tab nodes), top to bottom.
     List<String> tabRows() {
       final rows = find
           .byWidgetPredicate((w) =>
@@ -816,9 +788,7 @@ void main() {
         if (music) 'V-Musik',
         'More',
       ]);
-      // No blank spacer rows: the same gap between every row (the test
-      // font wraps some labels, so rows differ in height), and only More's
-      // thin line before More.
+
       final labels = tabRows();
       final rects = [for (final l in labels) tester.getRect(row(l).first)];
       final gap = rects[1].top - rects[0].bottom;
@@ -842,19 +812,19 @@ void main() {
       expect(row('Series'), findsOneWidget);
       expect(tester.getTopLeft(row('Movies').first).dx,
           greaterThan(tester.getTopLeft(row('On Demand').first).dx));
-      // Up past the first: On Demand, folded.
+
       await key(tester, LogicalKeyboardKey.arrowUp);
       expect(onOnDemand(), isTrue);
       expect(row('Series'), findsNothing);
-      // The section open is marked on On Demand's row.
+
       expect(
           find.descendant(
               of: row('On Demand').first, matching: find.text('Movies')),
           findsOneWidget);
-      // Down from On Demand (folded): the next tab.
+
       await key(tester, LogicalKeyboardKey.arrowDown);
       expect(focused(), 'tv-tab-#hub');
-      // OK again, Down to Series, Down past it: Media Hub, folded.
+
       await focus(onDemandNode());
       await key(tester, LogicalKeyboardKey.select);
       await key(tester, LogicalKeyboardKey.arrowDown);
@@ -886,7 +856,7 @@ void main() {
       await key(tester, LogicalKeyboardKey.arrowRight);
       await back();
       expect(onOnDemand(), isTrue);
-      // Back on an unfolded choice: On Demand, folded.
+
       await key(tester, LogicalKeyboardKey.select);
       expect(focused(), 'tv-tab-TV Shows');
       await back();
@@ -981,7 +951,7 @@ void main() {
     await storage.setActiveViewerId(AppConstants.mainViewerId);
     prefs.reloadPaletteForViewer();
     expect(prefs.onDemandDefault, 'TV Shows');
-    // The ids not listed come back where the default has them.
+
     expect(prefs.tabOrder.take(3).toList(), ['TV', 'search', 'ondemand']);
     expect(
         prefs.tabOrder, containsAll(['multiview', 'sports', 'hub', 'music']));

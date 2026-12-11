@@ -7,8 +7,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// An add-on reconfigured in its web page gets a new install link; titles
-// played under the old link must stay in Recently watched / Continue watching.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

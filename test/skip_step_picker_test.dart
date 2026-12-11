@@ -6,7 +6,6 @@ import 'package:nox_iptv/widgets/skip_step_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Owner, 2026-11-25: the Skip buttons choice in the player's options row.
 void main() {
   testWidgets('options row > Skip saves the step and tells the tile',
       (tester) async {
@@ -35,7 +34,7 @@ void main() {
     for (final s in SkipStep.choices) {
       expect(find.text('$s s'), findsOneWidget);
     }
-    // The current one (10 s) is ticked.
+
     expect(
         find.descendant(
             of: find.ancestor(

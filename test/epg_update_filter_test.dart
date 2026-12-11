@@ -14,13 +14,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The owner's Homatics (2026-11-30): a guide update ran ~7 minutes and he
-/// suspected it stored his hidden channels too. (1) The channel filter is
-/// read once the live lists loaded (an update built before them stored the
-/// whole guide); a guide whose playlist has no list yet is skipped, one
-/// whose channels are all hidden too. (2) A stall limit replaces the
-/// 10-minute cap: a slow guide that keeps coming finishes, a stalled one
-/// stops.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -91,8 +84,6 @@ void main() {
     return {for (final r in rows) r['channel_id'] as String};
   }
 
-  /// One update of [sources] with [body] for every request (a String or
-  /// a byte stream).
   Future<EpgService> update(
     List<EpgSource> sources,
     Object Function() body, {
@@ -124,7 +115,7 @@ void main() {
 
   group('the channel filter', () {
     test('is read once the live lists loaded', () async {
-      // Built when the update was asked for, before the list: empty.
+
       var listLoaded = false;
       final s = await update(
         [(url: guide, knownChannelIds: const <String>{})],
@@ -203,7 +194,7 @@ void main() {
     test('a slow guide that keeps coming is never cut off', () async {
       final bytes = utf8.encode(feed(['a.us', 'b.us']));
       Stream<List<int>> trickle() async* {
-        // 1.2 s in all, never 300 ms without a chunk.
+
         const parts = 12;
         final size = (bytes.length / parts).ceil();
         for (var i = 0; i < bytes.length; i += size) {
@@ -228,7 +219,7 @@ void main() {
       final bytes = utf8.encode(feed(['a.us', 'b.us']));
       Stream<List<int>> stalls() async* {
         yield bytes.sublist(0, bytes.length ~/ 3);
-        await Completer<void>().future; // nothing more, never done
+        await Completer<void>().future;
       }
 
       final watch = Stopwatch()..start();
@@ -298,8 +289,7 @@ void main() {
       final before = m.guideFilters();
       expect(before.containsKey(guide), isTrue);
       if (before[guide] != null) {
-        // The list may already be in (addPlaylist loads small files at
-        // once): then both channels are shown.
+
         expect(before[guide], {'news.ca', 'sports.ca'});
       }
       await m.loadPlaylist('p');

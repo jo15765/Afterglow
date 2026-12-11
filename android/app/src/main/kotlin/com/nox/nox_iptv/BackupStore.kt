@@ -19,20 +19,8 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
 
-/**
- * Settings > Backup & restore (Dart side: `BackupService`). Backups are JSON
- * files in the public Download/VesperTV folder, so they survive an
- * uninstall or "Clear data" and any file manager can copy them off the box.
- *
- * Android 10+ writes through MediaStore (no permission needed); Android 9
- * and older (Fire OS 7 sticks) write the file directly, which needs
- * WRITE_EXTERNAL_STORAGE. Scoped storage only lets an app list the files
- * *it* created, so after a reinstall on Android 11+ the old backups are
- * invisible to [list] — "Restore from a file" ([pick], the system file
- * picker) is the way back in there.
- */
 class BackupStore(private val activity: Activity) {
-    /** Download/VesperTV; the alpha build beside it keeps its own (Download/VesperTV Alpha). */
+
     private val folder = if (AppLinks.isAlpha(activity)) "VesperTV Alpha" else FOLDER
 
     companion object {
@@ -64,9 +52,6 @@ class BackupStore(private val activity: Activity) {
     private fun legacyDir(): File =
         File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), folder)
 
-    /** Android 9-: writing (and reading) the folder directly. Android 10:
-     *  reading another install's files via `requestLegacyExternalStorage`.
-     *  Android 11+: nothing to ask — MediaStore for ours, the picker for others. */
     private fun missingPermissions(write: Boolean): List<String> {
         val needed = when {
             Build.VERSION.SDK_INT <= Build.VERSION_CODES.P -> listOf(Manifest.permission.WRITE_EXTERNAL_STORAGE)
@@ -149,7 +134,7 @@ class BackupStore(private val activity: Activity) {
                 }
             }
         }
-        // Android 9- (and files another install left behind, where readable).
+
         try {
             legacyDir().listFiles()
                 ?.filter { it.isFile && it.name.startsWith("vespertv-") && it.name.endsWith(".json") && it.canRead() }
@@ -187,8 +172,6 @@ class BackupStore(private val activity: Activity) {
             false
         }
 
-    /** System file picker; null when cancelled, error NO_PICKER when the
-     *  device has none (Fire TV, some Android TV boxes). */
     private fun pick(result: MethodChannel.Result) {
         if (pendingPick != null) {
             result.success(null)

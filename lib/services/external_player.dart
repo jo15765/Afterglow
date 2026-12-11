@@ -19,9 +19,6 @@ import 'storage_service.dart';
 import 'tuliprox.dart';
 import 'watch_tracker.dart';
 
-/// Settings > Playback > Player > Open in the external player automatically
-/// (stored by name, see `StorageService.getExternalPlayerMode`). Off = only
-/// the streams the viewer picks.
 enum ExternalPlayerMode {
   off,
   live,
@@ -39,12 +36,8 @@ enum ExternalPlayerMode {
       };
 }
 
-/// What a full-screen play is, for [ExternalPlayerMode]: a live channel
-/// (catch-up included) or a movie / episode.
 enum ExternalPlayKind { live, vod }
 
-/// A player app installed on this device (Android's answer to "who opens
-/// a video link"), VesperTV itself left out.
 class ExternalPlayerApp {
   const ExternalPlayerApp(this.package, this.label);
 
@@ -52,8 +45,6 @@ class ExternalPlayerApp {
   final String label;
 }
 
-/// What the other app said when it closed (the Kotlin side reads VLC's
-/// and MX Player's extras into one shape, see ExternalPlayerBridge.kt).
 class ExternalPlayResult {
   const ExternalPlayResult(
       {this.code,
@@ -74,38 +65,17 @@ class ExternalPlayResult {
     );
   }
 
-  /// VLC refused VesperTV at its playback service (no storage access): its
-  /// place couldn't be read (`VlcProgressWatch`).
   final bool vlcRefused;
 
-  /// The Activity result code; null = VesperTV came back without one.
   final int? code;
   final Duration? position;
   final Duration? duration;
 
-  /// MX Player / Just Player: `user` or `playback_completion`.
   final String? endBy;
 
   bool get completed => endBy == 'playback_completion';
 }
 
-/// Hands a full-screen play to another player app (VLC, MX Player, Just
-/// Player...) instead of VesperTV's own player. Android only. Two ways:
-/// - every stream of a kind, when Settings > Playback > Player > Open in the
-///   external player automatically covers it (off by default): the
-///   full-screen entry points call [handOff];
-/// - one stream the viewer picks (owner, 2026-12-03: "per stream - open in
-///   external player"): Open in external player in the hold menus and the
-///   player's External player tile call [handOff] with `force`.
-///
-/// Why (owner, 2026-12-03): a viewer on a VPN with ESPN blocking it wanted
-/// VesperTV out of the VPN (Sports Trak) while the video still goes through
-/// it in another app.
-///
-/// Never: the guide's preview / Home's mini player, Multiview, trailers,
-/// Sports Trak's preview, recordings and downloads (files on the device),
-/// DRM streams (only VesperTV's player has the keys), VesperTV's own local
-/// links (usenet engine), anything off Android ([kindOf]).
 class ExternalPlayer {
   ExternalPlayer._();
 
@@ -113,17 +83,13 @@ class ExternalPlayer {
 
   static const methodChannel = MethodChannel('vespertv/external_player');
 
-  /// VLC's package: Settings' note on its storage access.
   static const vlcPackage = 'org.videolan.vlc';
 
-  /// The one gate for every part of this (Settings rows, hold menus, the
-  /// player tile, the arrows' choice); tests replace it.
   static bool Function() onAndroid = () => Platform.isAndroid;
 
   StorageService? _storage;
   PlaybackService? _playback;
 
-  /// Set by the app (main.dart) once its services exist.
   void attach(StorageService storage, PlaybackService? playback) {
     _storage = storage;
     _playback = playback;
@@ -137,49 +103,38 @@ class ExternalPlayer {
     _opening = false;
   }
 
-  /// Whether [storage]'s setting sends live channels elsewhere: the startup
-  /// resume then shows its pill instead of opening another app by itself.
   static bool takesLiveTv(StorageService storage) =>
       onAndroid() &&
       ExternalPlayerMode.fromName(storage.getExternalPlayerMode())
           .takes(ExternalPlayKind.live);
 
-  /// The viewer uses another player: a Player app chosen in Settings (an
-  /// app or Ask each time), or streams opening there automatically. The
-  /// player's External player tile shows then; never touched = no tile.
   static bool inUse(StorageService storage) =>
       onAndroid() &&
       (storage.externalPlayerAppChosen() ||
           ExternalPlayerMode.fromName(storage.getExternalPlayerMode()) !=
               ExternalPlayerMode.off);
 
-  /// The player's options row has its External player tile for [channel].
   static bool showsPlayerButton(Channel channel, StorageService storage) =>
       inUse(storage) && kindOf(channel) != null;
 
-  /// [showsPlayerButton] with this device's settings.
   bool showsPlayerButtonFor(Channel channel) {
     final storage = _storage;
     return storage != null && showsPlayerButton(channel, storage);
   }
 
-  /// "Open in external player" can be offered for [channel] (a hold menu):
-  /// Android, and a stream another app can open ([kindOf]).
   bool canOpen(Channel channel) =>
       _storage != null && onAndroid() && kindOf(channel) != null;
 
-  /// What [channel] is for [ExternalPlayerMode], or null when it always
-  /// plays in VesperTV.
   static ExternalPlayKind? kindOf(Channel channel) {
-    // Trailers (and anything else marked one-off).
+
     if (channel.transientPlayback) return null;
-    // Recordings and the network folder: files VesperTV opens itself.
+
     if (Channel.isRecordingId(channel.rawId)) return null;
-    // DRM (#KODIPROP keys / license): only VesperTV's player has them.
+
     if (channel.httpHeaders.containsKey(StreamDrm.headerKey)) return null;
     final url = channel.url;
     final hubLive = Channel.isHubLiveId(channel.rawId);
-    // A Media Hub Live TV channel gets its link when it plays.
+
     if (url.isEmpty && !hubLive) return null;
     if (url.isNotEmpty && !_networkLink(url)) return null;
     if (channel.isLive || hubLive || Channel.isCatchupId(channel.rawId)) {
@@ -188,9 +143,6 @@ class ExternalPlayer {
     return ExternalPlayKind.vod;
   }
 
-  /// A link another app can open: not a file on the device (downloads),
-  /// not VesperTV's own loopback servers (usenet engine sessions close
-  /// when VesperTV's player leaves them).
   static bool _networkLink(String url) {
     if (url.startsWith('/')) return false;
     final uri = Uri.tryParse(url);
@@ -200,7 +152,6 @@ class ExternalPlayer {
     return host != '127.0.0.1' && host != 'localhost' && host != '::1';
   }
 
-  /// The one decision: does this full-screen play go to another app?
   static bool shouldHandle(Channel channel, ExternalPlayerMode mode,
       {required bool android}) {
     if (!android || mode == ExternalPlayerMode.off) return false;
@@ -208,7 +159,6 @@ class ExternalPlayer {
     return kind != null && mode.takes(kind);
   }
 
-  /// [shouldHandle] with this device's setting.
   bool wants(Channel channel) {
     final storage = _storage;
     return storage != null &&
@@ -217,11 +167,6 @@ class ExternalPlayer {
             android: onAndroid());
   }
 
-  /// The headers VesperTV's own player would send: the playlist's / app's
-  /// ([Channel.httpHeaders], DRM entry removed), the playlist's User-Agent
-  /// choice when the channel names none ([PlaylistUserAgent]), else
-  /// VesperTV's ([PlayerUserAgent]). MX Player sends them; VLC and Just
-  /// Player take no headers from an intent (ExternalPlayerBridge.kt).
   static Map<String, String> headersFor(Channel channel, {String? userAgent}) {
     final headers = {
       ...StreamDrm.withoutDrm(
@@ -236,12 +181,8 @@ class ExternalPlayer {
 
   List<ExternalPlayerApp>? _apps;
 
-  /// The installed player apps from the last [loadApps] (null = not asked
-  /// yet). Settings' Player app row lists them.
   List<ExternalPlayerApp>? get apps => _apps;
 
-  /// Asks Android which apps open a video link (Settings, each time it
-  /// opens: a player installed since shows up).
   Future<List<ExternalPlayerApp>> loadApps() async {
     if (!onAndroid()) return _apps = const [];
     try {
@@ -256,34 +197,20 @@ class ExternalPlayer {
     } on PlatformException catch (e) {
       debugPrint('ExternalPlayer: apps failed (${e.code})');
     } on MissingPluginException {
-      // A build without the bridge.
+
     }
     return _apps = const [];
   }
 
   bool _opening = false;
 
-  /// The full-screen entry points call this before opening VesperTV's
-  /// player. True = [channel] went to the viewer's player app (or a
-  /// recording question was answered Cancel): the caller opens nothing.
-  /// False = VesperTV's own player as usual: the setting doesn't cover it,
-  /// a DRM / local stream, not Android, or the other app couldn't be
-  /// opened (a short notice says so).
-  ///
-  /// Completes when the other app closes; a movie's / episode's place is
-  /// saved then (resume, Continue Watching, Trakt / Simkl, Tuliprox).
-  ///
-  /// [force]: this one stream, whatever the automatic setting says (Open in
-  /// external player, the player's tile); every other check stays ([kindOf],
-  /// Android, the app still there). [from]: where to start (the player's
-  /// tile: the place it was at), instead of the saved place / the preview's.
   Future<bool> handOff(Channel channel,
       {bool force = false, Duration? from}) async {
     final storage = _storage;
     if (storage == null || !(force ? canOpen(channel) : wants(channel))) {
       return false;
     }
-    // A second press while the first one is starting the other app.
+
     if (_opening) return true;
     _opening = true;
     try {
@@ -297,7 +224,7 @@ class ExternalPlayer {
       Channel channel, StorageService storage, Duration? startAt) async {
     final playback = _playback;
     var ch = channel;
-    // Media Hub Live TV: the link comes from its add-on now.
+
     if (ch.url.isEmpty) {
       final resolve = playback?.resolveLive;
       final resolved = resolve == null ? null : await resolve(ch);
@@ -308,9 +235,7 @@ class ExternalPlayer {
     if (kind == null) return false;
     final app = storage.getExternalPlayerApp();
     final url = LiveStreamFormat.urlFor(ch.url);
-    // The chosen app still installed and able to open this link, before
-    // anything stops: else VesperTV's player takes it as if nothing
-    // happened.
+
     try {
       await methodChannel
           .invokeMethod<void>('check', {'url': url, 'package': app});
@@ -320,38 +245,33 @@ class ExternalPlayer {
     } on MissingPluginException {
       return false;
     }
-    // A recording holding the playlist's only connection asks first (Stop
-    // recording / Cancel), and a download on it lets go.
+
     final confirm = PlaybackService.confirmOpen;
     if (confirm != null && !await confirm(ch)) return true;
     final catchup = Channel.isCatchupId(ch.rawId);
     var from = startAt ?? Duration.zero;
-    // Catch-up playing in the guide's preview (OK again = full screen):
-    // the other app carries on where the preview is.
+
     if (startAt == null && catchup && playback?.currentChannel?.id == ch.id) {
       final c = playback!.controller;
       if (c != null && c.value.isInitialized) from = c.value.position;
     }
-    // The preview / mini player stops, as VesperTV's player would replace
-    // it: the provider's connection is free and a movie's place is saved.
+
     if (playback != null &&
         (playback.currentChannel != null || playback.controller != null)) {
       await playback.stop();
     }
     if (startAt == null && kind == ExternalPlayKind.vod) {
       final saved = storage.getLastPosition(ch.id);
-      // A Trakt / Simkl fraction needs the length the other app knows.
+
       if (saved > 0 && !storage.isResumeFraction(ch.id)) {
         from = Duration(milliseconds: saved);
       }
     }
-    // Something plays now: the launch's Hold > to resume pill has nothing
-    // left to offer (as a play in VesperTV's player clears it).
+
     if (playback?.pendingResumeChannel != null) {
       playback!.setPendingResumeChannel(null);
     }
-    // The channel being recorded: the recorder's local copy, one
-    // connection for both (it serves as long as the recording runs).
+
     final openUrl = LiveStreamFormat.urlFor(
         await PlaybackService.openUrlFor?.call(ch) ?? ch.url);
     debugPrint('ExternalPlayer: ${kind.name}${catchup ? ' (catch-up)' : ''} '
@@ -377,7 +297,7 @@ class ExternalPlayer {
         'position ${result.position?.inSeconds}, '
         'duration ${result.duration?.inSeconds}, end ${result.endBy})');
     await _afterPlay(ch, kind, catchup, result, storage, playback);
-    // Once: VLC keeps the place only with its storage access.
+
     if (result.vlcRefused &&
         kind != ExternalPlayKind.live &&
         !storage.getExternalPlayerVlcTold()) {
@@ -388,7 +308,6 @@ class ExternalPlayer {
     return true;
   }
 
-  /// The short message when the other app couldn't be opened.
   void _notice(String code, StorageService storage) {
     debugPrint('ExternalPlayer: not opened ($code)');
     final name = storage.getExternalPlayerAppLabel() ??
@@ -404,9 +323,6 @@ class ExternalPlayer {
     });
   }
 
-  /// What a play in VesperTV's player records: History / Continue
-  /// Watching, the last live channel (startup resume), and a movie's /
-  /// episode's place as the other app reported it.
   Future<void> _afterPlay(
       Channel ch,
       ExternalPlayKind kind,
@@ -420,16 +336,14 @@ class ExternalPlayer {
       await storage.setLastChannelId(ch.id);
       return;
     }
-    // A Trakt / Simkl fraction keeps its scale as the "length" until a real
-    // one is known.
+
     final fraction = storage.isResumeFraction(ch.id);
     var duration = result.duration;
     if (duration == null && !fraction) {
       final known = storage.getLastDuration(ch.id);
       if (known > 0) duration = Duration(milliseconds: known);
     }
-    // MX Player / Just Player leave the position out at the end; VLC can
-    // say 0 there: a 0 never wipes the place saved before.
+
     final position = result.completed ? duration : result.position;
     if (position == null || position <= Duration.zero) return;
     if (fraction && duration == null) return;
@@ -440,13 +354,12 @@ class ExternalPlayer {
     unawaited(Tuliprox.instance
         .noteVodProgress(ch, position, duration, done: true)
         .catchError((Object _) {}));
-    // Trakt / Simkl: the start (registers a provider movie by its TMDB id)
-    // and where it stopped (80 % and more = watched).
+
     unawaited(() async {
       try {
         await WatchTracker.instance.startedChannel(ch);
         await WatchTracker.instance.stopped(ch.id, position, duration!);
-      } catch (_) {/* No tracker, or it failed: nothing to tell. */}
+      } catch (_) {}
     }());
   }
 }

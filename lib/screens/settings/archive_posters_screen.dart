@@ -11,8 +11,6 @@ import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'phone_link_screen.dart';
 
-/// Settings > Media Hub > Custom posters: the [ArchivePosters] URL pattern.
-/// Same field/Save layout as `TmdbSettingsScreen`.
 class ArchivePostersScreen extends StatefulWidget {
   const ArchivePostersScreen({super.key});
 
@@ -44,8 +42,6 @@ class _ArchivePostersScreenState extends State<ArchivePostersScreen> {
     super.dispose();
   }
 
-  /// Down out of the field (EditableText keeps arrow keys); see
-  /// `TmdbSettingsScreen._handleApiKeyFieldEscapeKey`.
   bool _handleFieldEscapeKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -55,8 +51,6 @@ class _ArchivePostersScreenState extends State<ArchivePostersScreen> {
     return true;
   }
 
-  /// "From phone": the address is pasted on the phone and lands in the
-  /// field, Save focused (a long URL with a remote is painful).
   Future<void> _fromPhone() async {
     final link = await PhoneLinkScreen.open(context,
         title: tr('Custom posters'), kind: PairingKind.poster);
@@ -92,7 +86,7 @@ class _ArchivePostersScreenState extends State<ArchivePostersScreen> {
     return SettingsScaffold(
       title: tr('Custom posters'),
       body: ListView(
-        // Sized to its rows: a floating panel hugs them.
+
         shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [

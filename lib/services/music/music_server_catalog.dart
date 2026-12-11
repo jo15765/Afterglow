@@ -17,16 +17,6 @@ import 'music_player.dart';
 import 'music_proof.dart';
 import 'music_wire.dart';
 
-/// V-Musik's music from a V-Musik server: a box or computer at home with
-/// V-Musik settings > V-Musik server on, added in Media Hub as a Jellyfin
-/// server (owner, 2026-12-06: "They log that login into media hub jellyfin
-/// server and media hub shows a new media tab for music"). Apple builds'
-/// only music ([MusicCatalog.current]); dev-notes/vmusik-server.md.
-///
-/// Asks the box's `/VesperMusic/v1/` calls with the Jellyfin token Media Hub
-/// signed in with; songs play from the box's own copy
-/// (`/Audio/<id>/main.m3u8`, [audio]), since the music's links only answer
-/// the address that asked for them.
 class ServerMusicCatalog implements MusicCatalog {
   ServerMusicCatalog({
     required String base,
@@ -53,17 +43,11 @@ class ServerMusicCatalog implements MusicCatalog {
     return b.endsWith('/') ? b.substring(0, b.length - 1) : b;
   }
 
-  /// A box that isn't there (its home address away from home) is given up
-  /// on after [_connectTimeout], not the whole request's [_timeout]: the
-  /// next address gets its turn sooner.
   static http.Client _newClient() =>
       IOClient(HttpClient()..connectionTimeout = _connectTimeout);
 
   static const _connectTimeout = Duration(seconds: 6);
 
-  /// An address typed in Media Hub (Second address) as the catalog keeps
-  /// it: `http://` when it has no scheme, the source's own port ([like])
-  /// when it names none. Null when it isn't an address.
   static String? normalizeAddress(String typed, {required String like}) {
     var text = typed.trim();
     if (text.isEmpty) return null;
@@ -85,22 +69,17 @@ class ServerMusicCatalog implements MusicCatalog {
         .toString());
   }
 
-  /// The server Apple's V-Musik asks now (Media Hub's enabled V-Musik server
-  /// for the profile in use), or null.
   static ServerMusicCatalog? get active => changes.value;
 
-  /// [active], for the tab and screens that follow it.
   static final changes = ValueNotifier<ServerMusicCatalog?>(null);
 
-  /// Makes [catalog] the one asked (null: none); the same server and token
-  /// keep the one already in use (its kept song addresses).
   static void use(ServerMusicCatalog? catalog) {
     final now = changes.value;
     if (catalog != null &&
         now != null &&
         now.primary == catalog.primary &&
         now.token == catalog.token) {
-      // Its addresses may have changed (Second address, the box's own).
+
       now._addOthers(catalog._bases.skip(1));
       now.onAddresses = catalog.onAddresses;
       now.onIdentity = catalog.onIdentity;
@@ -109,13 +88,10 @@ class ServerMusicCatalog implements MusicCatalog {
       return;
     }
     changes.value = catalog;
-    // Whether the box's profile is signed in (Home, Library, likes).
+
     if (catalog != null) unawaited(catalog.info());
   }
 
-  /// The app root's wiring on Apple: a song liked in V-Musik is liked on
-  /// the box's account too, a counted play goes into its history (the box's
-  /// own History switch decides), when the box's profile is signed in.
   static void wireAccount() {
     MusicLibrary.onLiked = (track, liked) {
       final box = active;
@@ -131,50 +107,33 @@ class ServerMusicCatalog implements MusicCatalog {
     };
   }
 
-  /// The server's address as Media Hub keeps it (`http://host:8097`).
   final String primary;
 
-  /// The address asked now: [primary], or another of [addresses] after it
-  /// stopped answering (owner, 2026-12-07: the home address away from home,
-  /// the Tailscale one there).
   String get base => _bases[_at];
 
-  /// [primary] first, then its other addresses
-  /// ([MediaServerLogin.addresses]).
   final List<String> _bases = [];
   int _at = 0;
 
   List<String> get addresses => List.unmodifiable(_bases);
 
-  /// Addresses the box named that the source didn't keep yet: the source
-  /// keeps them ([ArchiveService.setMusicServerAddresses], main.dart).
   void Function(List<String> others)? onAddresses;
 
-  /// The box's id ([MediaServerLogin.serverId]): another address is only
-  /// used once it is this box ([_sameBox]).
   String? serverId;
 
-  /// The box proves itself ([MusicProof]); once seen, an address that
-  /// doesn't is never used ([MediaServerLogin.proves]).
   bool proves;
 
-  /// The id / proof support learned from the box: kept with the source.
   void Function(String? serverId, bool proves)? onIdentity;
 
   final String token;
 
-  /// The server's name ("V-Musik (Living room)").
   final String name;
 
   final String _deviceId;
   final http.Client _client;
   final DateTime Function() _now;
 
-  /// What the server said last: its profile has a signed-in account.
   bool _signedIn = false;
 
-  /// The box refused this sign-in (a New password there): V-Musik's screens
-  /// say to add it again in Media Hub.
   bool signedOut = false;
 
   static const _timeout = Duration(seconds: 15);
@@ -233,16 +192,9 @@ class ServerMusicCatalog implements MusicCatalog {
     return _answer(response, path);
   }
 
-  /// No address answered: requests fail at once until then ([_send]), not
-  /// after a connect timeout and a look at every address each time.
   DateTime? _noneUntil;
   static const _noneFor = Duration(seconds: 30);
 
-  /// [request] on the address in use; no answer with another address known
-  /// = the first other address that proves to be this box ([_sameBox])
-  /// takes over and the request goes again there. A [post] (a like, a
-  /// playlist) goes again only when it never reached the box (no
-  /// connection): one whose answer was lost may have been done already.
   Future<http.Response> _send(String path,
       Future<http.Response> Function(String on) request, Duration timeout,
       {bool post = false}) async {
@@ -277,19 +229,13 @@ class ServerMusicCatalog implements MusicCatalog {
     throw const MusicUnavailable('no connection');
   }
 
-  /// No connection was made (nothing reached the box): the connect itself
-  /// failed or timed out. A response that never came is a timeout, not this.
   static bool _notConnected(Object e) =>
       e is SocketException || e is http.ClientException || e is HttpException;
 
-  /// How long another address gets to answer ([_moveFrom], [recheck]).
   static const _probeTimeout = Duration(seconds: 5);
 
   Future<bool>? _moving;
 
-  /// [failed] gave no answer: the first other address that proves to be
-  /// this box takes over (one look at a time; a request that failed on the
-  /// old address after another already moved just goes again).
   Future<bool> _moveFrom(String failed) {
     if (base != failed) return Future.value(true);
     return _moving ??= () async {
@@ -311,8 +257,6 @@ class ServerMusicCatalog implements MusicCatalog {
     }();
   }
 
-  /// Back on screen (main.dart): the first address that proves to be this
-  /// box now (the iPhone may have left the home Wi-Fi, or come back to it).
   Future<void> recheck() async {
     if (_bases.length < 2) return;
     final found = await _firstSameBox(_bases);
@@ -321,7 +265,6 @@ class ServerMusicCatalog implements MusicCatalog {
     if (found != base) _useAddress(found, 'proved first');
   }
 
-  /// The first of [bases] that proves to be this box ([_sameBox]), or null.
   Future<String?> _firstSameBox(List<String> bases) {
     if (bases.isEmpty) return Future.value();
     final done = Completer<String?>();
@@ -336,12 +279,6 @@ class ServerMusicCatalog implements MusicCatalog {
     return done.future;
   }
 
-  /// [b] is this box, asked without this sign-in's token (it never goes to
-  /// an address before that address is proven): the box answers
-  /// `/VesperMusic/v1/prove` with an HMAC keyed by the token
-  /// ([MusicProof]). A box from before the proof (401 / 404 there, and none
-  /// ever seen: [proves]) is taken by its public id, the one kept at
-  /// sign-in, and only on a home network / Tailscale address.
   Future<bool> _sameBox(String b) async {
     final nonce = MusicProof.newNonce();
     final http.Response r;
@@ -400,7 +337,7 @@ class ServerMusicCatalog implements MusicCatalog {
     final i = _bases.indexOf(b);
     if (i < 0 || i == _at) return;
     _at = i;
-    // Song links name the old address.
+
     _audio.clear();
     _audioMissUntil.clear();
     debugPrint('MusicServer: address ${i + 1} of ${_bases.length} '
@@ -409,7 +346,6 @@ class ServerMusicCatalog implements MusicCatalog {
 
   static const _otherKind = 'a name or another address';
 
-  /// For the Send log (no address): Tailscale, home network or other.
   static String _kindOf(String base) {
     final host = Uri.tryParse(base)?.host ?? '';
     final parts = host.split('.').map(int.tryParse).toList();
@@ -434,8 +370,6 @@ class ServerMusicCatalog implements MusicCatalog {
 
   static Map _map(Object? json) => json is Map ? json : const {};
 
-  /// The server's own description (version, signed in, kids profile), or
-  /// null when it isn't a V-Musik server.
   Future<Map?> info() async {
     try {
       final json = await _get('info');
@@ -448,9 +382,6 @@ class ServerMusicCatalog implements MusicCatalog {
     }
   }
 
-  /// The address in use answered this sign-in: it is the box. Its id (a
-  /// source added before ids were kept) and that it proves itself
-  /// (`info` v2) are kept ([onIdentity]).
   Future<void> _learnIdentity(Map info) async {
     final v = info['v'];
     final provesNow = v is int && v >= 2;
@@ -476,9 +407,6 @@ class ServerMusicCatalog implements MusicCatalog {
     if (changed) onIdentity?.call(serverId, proves);
   }
 
-  /// The addresses the box answers on (its home network, Tailscale): the
-  /// ones this sign-in didn't know are kept ([onAddresses]), so leaving
-  /// the house needs nothing typed.
   void _learn(Object? addrs) {
     if (addrs is! List) return;
     final before = _bases.length;
@@ -615,20 +543,14 @@ class ServerMusicCatalog implements MusicCatalog {
     try {
       await _post('history', {'v': videoId});
     } on MusicUnavailable {
-      // A counted play that didn't reach the box: nothing to tell.
+
     }
   }
-
-  // --- The songs ---------------------------------------------------------------
 
   final _audio = <String, MusicAudioStream>{};
   final _audioMissUntil = <String, DateTime>{};
   final _audioPending = <String, Future<MusicAudioStream?>>{};
 
-  /// What a player opens for [videoId]: the box's copy of the song (its HLS
-  /// audio playlist, every piece fetched by the box), with the song's
-  /// loudness levelling. Kept until shortly before the box's links run
-  /// out; "none" 2 minutes; one lookup per song at a time.
   Future<MusicAudioStream?> audio(String videoId) {
     final kept = _audio[videoId];
     if (kept != null && kept.until.isAfter(_now())) return Future.value(kept);
@@ -654,8 +576,6 @@ class ServerMusicCatalog implements MusicCatalog {
     }).whenComplete(() => _audioPending.remove(videoId));
   }
 
-  /// The box's answer as what the players open: its playlist links with
-  /// this sign-in's token (the players add no headers).
   MusicAudioStream? _streamOf(Map json) {
     Uri? link(Object? path) {
       if (path is! String || path.isEmpty) return null;
@@ -681,9 +601,6 @@ class ServerMusicCatalog implements MusicCatalog {
     );
   }
 
-  /// A song whose copy stopped working: the next [audio] asks the box
-  /// again. A song the box couldn't give stays missed its 2 minutes (the
-  /// player's retry would wait another timeout on a box that's off).
   void forgetAudio(String videoId) {
     _audio.remove(videoId);
   }

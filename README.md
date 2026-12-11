@@ -4,7 +4,7 @@ Afterglow TV is a fork of [VesperTV](https://github.com/NoXqc/VesperTV) by NoXqc
 
 Upstream copyright notices stay in the tree. The VesperTV name and logo are trademarks and are not covered by the GPL. See [FORK.md](FORK.md), [TRADEMARKS.md](TRADEMARKS.md), [LICENSE](LICENSE), and [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
-Package name in `pubspec.yaml` is still `nox_iptv` (version 1.0.76+1246). Saved preference keys still use the upstream `vesper` and `nox` names on purpose. Renaming them would orphan settings on an existing install.
+Package name in `pubspec.yaml` is still `nox_iptv` (version 1.0.76+1254). Saved preference keys still use the upstream `vesper` and `nox` names on purpose. Renaming them would orphan settings on an existing install.
 
 ## What the project does
 
@@ -50,6 +50,8 @@ Movies and shows are still loaded from the local catalog on each playlist's own 
 The programme guide is a separate pull. The worker reads the provider XMLTV file and stores the window the app can show (2 hours back, 36 hours ahead) in `cloud_epg`, marked `source = xmltv`. It does that on the same 15-minute cycle as the channel list, including when the channel list itself did not change. `GET /api/catalog/epg` returns that window, prefers those XMLTV rows over the older auto-parsed titles, and answers `304` when the body is unchanged. The app asks for it as soon as guide refresh starts, then every 15 minutes, and stores it locally as `cloud://catalog`. A gzip body is decoded before it is parsed. A later XMLTV download on the device skips channels that copy already filled.
 
 That catalog copy is often a placeholder (the channel name on a four-hour block). After it, the app asks the playlist for each live stream's short guide (`get_short_epg`) and stores those rows under the guide channel id the stream reports. It then reads the panel's full guide at `/output/epg` (no login). When a live channel's name matches a guide channel that lists episode titles (`S7.E3 · Debbie`), the app points that channel at the episode list. A name match needs the same show after a leading `24/7` or `CM:` and a trailing `HD` or `FHD` are removed, and at least three episode titles, with one winner. A hand-picked guide link is left alone. Channels the full guide does not list as episodes stay on the short guide, which is often an hourly "show 24/7" block.
+
+A station is not treated as a 24/7 show. A one-word name (ESPN), or a name that includes TV, News, Network, or Channel, and whose saved titles are only that name, is pointed at the same-name guide channel that has at least three real programmes. Peachtree TV is that case. A name that starts with `24/7` or `CM:` is not a station, so Futurama and Brooklyn Nine-Nine stay on the episode list. On a row that also has a real programme, a title that is only the channel name is hidden. A full-guide pass that finds no episode or station winners leaves the episode rows already stored. The catalog guide, the short guide, and `/output/epg` start together. Favorites are the first short-guide requests. The grid's left edge is the current 30-minute slot. "Loading guide…" clears when the first listings are saved.
 
 If the catalog secret is missing, live lists fall back to talking to the playlist server directly, which is the upstream path.
 
@@ -140,6 +142,16 @@ These are the edits that are in the tree and not yet pushed. The catalog API and
 
 **GitHub Actions.** The iOS, Linux, macOS, and test workflows no longer start on push or pull request. Each still runs with `workflow_dispatch`. That change takes effect only after it is pushed.
 
+**Live TV opens on Favorites.** Choosing the Live TV tab selects the Favorites group.
+
+**Back returns to that group.** Opening a channel remembers the group that was on screen. Back from the player, and back from the guide to the group list, highlights that group.
+
+**Startup.** The first screen no longer waits to read the movie and show category files. Those load after Live TV is up. The groups column uses the saved live categories. The full live list still loads from the saved file, off the UI isolate, and replaces that first view when it finishes.
+
+**Playback.** Full screen opens with no route animation. A second play of the channel that is already starting joins that playback instead of restarting it. The picture is attached as soon as the player exists.
+
+**Release APK.** The installable build is `flutter build apk --release --target-platform android-arm,android-arm64`. It contains `armeabi-v7a` and `arm64-v8a` only. It is signed with the Afterglow TV upload key on this machine. `android/app/upload-keystore.jks` and `android/key.properties` are gitignored. Install that APK over the copy already on the device. Do not uninstall first.
+
 **Playback packages.** Android playback stays on `video_player_hdr`, now 2.1.0. The copy in `third_party/video_player_hdr` has `kotlin-android` removed from its Gradle file so the Android Gradle Plugin's built-in Kotlin compiles it and the old Kotlin Gradle Plugin warning is gone. Call sites use the 2.1.0 API: `viewType` is a constructor argument, `initialize()` takes no arguments, and `textureId` is `playerId`. Desktop window code imports `package:window_manager/legacy.dart` for `window_manager` 0.7. Direct dependencies that had a newer release were raised with it (`xml` 7.2.0, `cupertino_icons` 2.0.0, `cached_network_image` 4.1.1, `flutter_lints` 6.0.0). The Android build uses Gradle 9.5.0, Android Gradle Plugin 9.3.1, and Kotlin 2.4.20.
 
 ## Where the new code lives
@@ -167,10 +179,10 @@ The catalog API and worker are not in this repository. They run as the `olympus-
 ## Build
 
 ```text
-flutter build apk --release
+flutter build apk --release --target-platform android-arm,android-arm64
 ```
 
-Install that build on every TV that should create or enter a setup code, and on every TV that should show Jellyseerr. An older install does not have those screens.
+The release APK is `build/app/outputs/flutter-apk/app-release.apk`. Copy it where the set-top box downloads it, then install over the existing Afterglow TV. The upload key is the one in `android/key.properties`. An older install does not have the guide, Favorites, or device-setup behavior described above.
 
 `dart analyze` is the check used on these edits. `flutter test` needs Windows Developer Mode (symlink support) and was not run here.
 

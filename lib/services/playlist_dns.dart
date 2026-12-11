@@ -13,58 +13,36 @@ import 'playlist_user_agent.dart';
 import 'playlist_wireguard.dart';
 import 'storage_service.dart';
 
-/// What a background isolate needs to send one playlist's requests the way
-/// the app does (`HttpOverrides.global` is per isolate): its DNS choice and
-/// its WireGuard tunnel's running engine. Plain values, so it can be sent.
 typedef PlaylistNetRoute = ({
   String playlistId,
   String? dns,
   Map<String, Object?>? tunnel,
 });
 
-/// Which DNS finds a playlist's provider (owner, 2026-12-04, from Nuvio
-/// One's list: "DNS choice"; his answers: per playlist, this device only,
-/// and System asks Cloudflare / Google when the provider's name isn't
-/// found).
 enum PlaylistDnsChoice { system, cloudflare, google }
 
-/// A playlist's DNS: its loads and guides (Dart's HttpClient,
-/// [PlaylistDnsOverrides]) and its streams (Android: the player's
-/// `StreamDns.java`, through [streamHeaders]; Apple TV / iPhone: mpv and
-/// AetherEngine open them through the app's loopback relay,
-/// `PlaylistDnsRelay`). Every other connection is untouched.
 class PlaylistDns {
   PlaylistDns._();
   static final instance = PlaylistDns._();
 
-  /// Where a playlist's DNS works: Android, Apple TV and iPhone (Apple TV's
-  /// Dart VM says iOS too). Not computers yet.
   static bool get supported =>
       debugSupported ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
 
-  /// Tests: [supported] on any platform.
   @visibleForTesting
   static bool? debugSupported;
 
-  /// Tests: whose way [host] goes.
   @visibleForTesting
   String? debugPlaylistOn(String host) => _playlistOn(host);
 
-  /// The reserved header the Android player takes out (StreamDns.java).
   static const header = 'X-VesperTV-DNS';
 
   StorageService? _storage;
   Map<String, PlaylistDnsChoice> _choices = const {};
 
-  /// Host -> the playlists on it: servers, M3U and guide links, streams
-  /// played. Two playlists can share a server ([_playlistOn] picks).
   final Map<String, Set<String>> _hosts = {};
 
-  /// Playlist hosts the system's DNS didn't find while Cloudflare / Google
-  /// did, until when (they ask the system again after that).
   final Map<String, DateTime> _systemMissed = {};
 
-  /// How long a host the system missed goes to Cloudflare / Google first.
   static const _missedFor = Duration(minutes: 10);
 
   bool _missed(String host) {
@@ -75,9 +53,6 @@ class PlaylistDns {
     return false;
   }
 
-  /// The playlist whose way [host] goes: one with a WireGuard tunnel first
-  /// (nothing of it may go direct), then one with its own DNS choice, else
-  /// the first seen.
   String? _playlistOn(String host) {
     final ids = _hosts[host];
     if (ids == null || ids.isEmpty) return null;
@@ -92,21 +67,16 @@ class PlaylistDns {
     return ids.first;
   }
 
-  /// [installPlaylistDns] ran in this isolate (Android).
   bool _installed = false;
 
-  /// A background isolate loading one playlist ([installRoute]): every host
-  /// there is that playlist's (a redirect too).
   String? _isolatePlaylist;
 
   final Map<String, (List<InternetAddress>, DateTime)> _answers = {};
 
-  /// Tests: what Cloudflare / Google answer.
   @visibleForTesting
   Future<(List<InternetAddress>, Duration)> Function(
       PlaylistDnsChoice service, String host)? debugAsk;
 
-  /// Tests: the system's answer.
   @visibleForTesting
   Future<List<InternetAddress>> Function(String host)? debugSystemLookup;
 
@@ -121,7 +91,6 @@ class PlaylistDns {
             if (c != PlaylistDnsChoice.system) e.key: c
       };
 
-  /// Remembers which hosts are [playlists]' (servers, M3U, guides).
   void notePlaylists(Iterable<PlaylistProfile> playlists) {
     for (final p in playlists) {
       for (final link in [
@@ -136,8 +105,6 @@ class PlaylistDns {
     }
   }
 
-  /// A link's host; addresses too (a WireGuard tunnel carries them, the
-  /// DNS choice skips them in [connect]).
   static String? _hostOf(String? link) {
     if (link == null || link.isEmpty) return null;
     final host = Uri.tryParse(link.trim())?.host.toLowerCase() ?? '';
@@ -166,15 +133,9 @@ class PlaylistDns {
     debugPrint('PlaylistDns: a playlist uses ${choice.name}');
   }
 
-  /// [channel]'s headers for the Android player: its own, its playlist's
-  /// User-Agent when it names none (`PlaylistUserAgent`), and the
-  /// playlist's DNS, or `auto` once the system didn't find its server in
-  /// this run. Every Android stream of a playlist opens with these (first
-  /// play, reload, backup servers, a native zap, Multiview tiles).
   Map<String, String> streamHeaders(Channel channel) {
     final own = PlaylistUserAgent.instance.channelHeaders(channel);
-    // The playlist's WireGuard tunnel first (StreamTunnel.java): its DNS
-    // is the tunnel's.
+
     final tunnel =
         PlaylistWireGuard.instance.streamHeaderFor(channel.playlistId);
     if (tunnel != null) {
@@ -186,9 +147,6 @@ class PlaylistDns {
     return {...own, header: value};
   }
 
-  /// [channel]'s stream DNS: `cloudflare` / `google`, `auto` once the system
-  /// didn't find its server in this run, else null (the system's, as
-  /// before). Its host becomes the playlist's ([connect]).
   String? streamChoiceFor(Channel channel) {
     final host = _noteStreamHost(channel);
     return switch (choiceFor(channel.playlistId)) {
@@ -206,13 +164,8 @@ class PlaylistDns {
     return host;
   }
 
-  /// [installPlaylistDns] ran in this isolate.
   bool get installed => _installed;
 
-  /// `PlaylistDnsRelay`'s connections (Apple TV / iPhone streams): every
-  /// host of [playlistId]'s stream (its server, a redirect's, the segments')
-  /// by the playlist's DNS, as Android's StreamDns.java does for a whole
-  /// stream; System = the system first, then Cloudflare / Google.
   Future<ConnectionTask<Socket>> connectAs(
       String playlistId, Uri uri, SecurityContext? context) async {
     final secure = uri.isScheme('https');
@@ -224,37 +177,30 @@ class PlaylistDns {
     return _lookingUp(choiceFor(playlistId), host, port, secure, context);
   }
 
-  /// [PlaylistDnsOverrides]' connection factory: a playlist's host through
-  /// its DNS; anything else exactly as Dart's HttpClient would.
   Future<ConnectionTask<Socket>> connect(Uri uri, String? proxyHost,
       int? proxyPort, SecurityContext? context) async {
     final secure = uri.isScheme('https');
     final host = uri.host.toLowerCase();
     final port = uri.hasPort ? uri.port : (secure ? 443 : 80);
-    // Through a proxy: the client talks to it (its own tunnel for https).
+
     if (proxyHost != null) return Socket.startConnect(proxyHost, proxyPort!);
     final playlist = _playlistOn(host) ?? _isolatePlaylist;
     if (playlist == null || _loopback(host)) {
       return _plain(host, port, secure, context);
     }
-    // The playlist's WireGuard tunnel (PlaylistWireGuard): through it, never
-    // direct (a tunnel that can't fails the connection).
+
     final tunnel = PlaylistWireGuard.instance.tunnelFor(playlist);
     if (tunnel != null && PlaylistWireGuard.supported) {
       return _throughTunnel(tunnel, host, port, secure, context);
     }
-    // An address needs no DNS.
+
     if (InternetAddress.tryParse(host) != null) {
       return _plain(host, port, secure, context);
     }
-    // The lookups happen inside the connection's socket future, so the
-    // client's connectionTimeout and cancel cover them too.
+
     return _lookingUp(choiceFor(playlist), host, port, secure, context);
   }
 
-  /// A connection to [host] by [choice]: System = the system first (Dart's
-  /// own connection when it finds the name), Cloudflare / Google for a
-  /// name it doesn't; else the chosen service.
   ConnectionTask<Socket> _lookingUp(PlaylistDnsChoice choice, String host,
       int port, bool secure, SecurityContext? context) {
     ConnectionTask<Socket>? inner;
@@ -273,13 +219,11 @@ class PlaylistDns {
         try {
           found = await (debugSystemLookup ?? InternetAddress.lookup)(host);
         } on SocketException {
-          // Not found by the system: Cloudflare, then Google.
+
         }
         if (found.isNotEmpty) return plain();
         final addresses = await resolve(host, choice);
-        // Nobody knew it (no network yet, at boot or on wake): the
-        // system's own error, as before, and the system is asked again
-        // next time.
+
         if (addresses.isEmpty) return plain();
         _systemMissed[host] = DateTime.now().add(_missedFor);
         debugPrint("PlaylistDns: the system didn't find a playlist's server: "
@@ -299,8 +243,6 @@ class PlaylistDns {
     });
   }
 
-  /// [host]:[port] through [tunnel]'s relay port; the certificate is still
-  /// checked against [host].
   Future<ConnectionTask<Socket>> _throughTunnel(WireGuardTunnel tunnel,
       String host, int port, bool secure, SecurityContext? context) async {
     Future<Socket> open() async {
@@ -332,7 +274,7 @@ class PlaylistDns {
         final raw = await Socket.connect(address, port,
             timeout: const Duration(seconds: 8));
         if (!secure) return raw;
-        // The certificate is checked against the name, not the address.
+
         return await SecureSocket.secure(raw, host: host, context: context);
       } catch (e) {
         last = e;
@@ -341,9 +283,6 @@ class PlaylistDns {
     throw last ?? SocketException('No address for $host');
   }
 
-  /// [host]'s IPv4 addresses from Cloudflare / Google ([choice]'s first,
-  /// the other if it can't answer: Android 7-8 don't trust Cloudflare's
-  /// certificate). Kept for the answer's TTL (1 min to 1 h).
   Future<List<InternetAddress>> resolve(
       String host, PlaylistDnsChoice choice) async {
     final cached = _answers[host];
@@ -365,7 +304,6 @@ class PlaylistDns {
     return const [];
   }
 
-  /// DNS over HTTPS (JSON) to the service's own address: no lookup for it.
   static Future<(List<InternetAddress>, Duration)> _ask(
       PlaylistDnsChoice service, String host) async {
     final name = Uri.encodeQueryComponent(host);
@@ -391,10 +329,6 @@ class PlaylistDns {
     }
   }
 
-  /// [playlistId]'s route for a background isolate ([installRoute]): its DNS
-  /// choice, and its tunnel's engine (started now; throws when it can't, so
-  /// the load fails instead of going direct). Null where the app has no
-  /// such routing (not Android).
   Future<PlaylistNetRoute?> routeFor(String playlistId) async {
     if (!_installed) return null;
     Map<String, Object?>? tunnel;
@@ -416,9 +350,6 @@ class PlaylistDns {
     );
   }
 
-  /// In a background isolate: [route]'s playlist goes its way there (its DNS,
-  /// its tunnel through the main isolate's engine), and so does every other
-  /// host the isolate reaches (it loads only that playlist).
   static void installRoute(PlaylistNetRoute? route) {
     if (route == null) return;
     final dns = instance;
@@ -435,7 +366,6 @@ class PlaylistDns {
     HttpOverrides.global = PlaylistDnsOverrides();
   }
 
-  /// Tests: as if [installPlaylistDns] had run here.
   @visibleForTesting
   set debugInstalled(bool value) => _installed = value;
 
@@ -452,7 +382,6 @@ class PlaylistDns {
   }
 }
 
-/// A DNS-over-HTTPS JSON answer's A records and how long to keep them.
 @visibleForTesting
 (List<InternetAddress>, Duration) dohAnswer(String body) {
   final json = jsonDecode(body);
@@ -470,9 +399,6 @@ class PlaylistDns {
   return (out, Duration(seconds: ttl.clamp(60, 3600)));
 }
 
-/// Android, Apple TV, iPhone: [storage]'s playlists' DNS for every
-/// HttpClient made from now (the app at start, Android's closed-app update
-/// engine).
 void installPlaylistDns(StorageService storage) {
   PlaylistDns.instance
     .._installed = true
@@ -481,9 +407,6 @@ void installPlaylistDns(StorageService storage) {
   HttpOverrides.global = PlaylistDnsOverrides();
 }
 
-/// Every HttpClient made in the app goes through [PlaylistDns.connect]
-/// (main.dart where [PlaylistDns.supported]): a playlist's host by its DNS,
-/// the rest unchanged.
 class PlaylistDnsOverrides extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) {

@@ -2,16 +2,6 @@ import 'dart:convert';
 
 import '../utils/constants.dart';
 
-/// On the first join, independently added copies of the same provider must
-/// adopt the server's playlist id before [mergeSync]. Only a unique remote
-/// account matches: mode + server URL + exact username, or the full M3U URL.
-/// Passwords, names, EPG URLs and backup hosts never determine identity.
-///
-/// [playlistSource] supplies still-loaded old definitions while a prior join
-/// is held until cold start; the values being merged remain [local].
-/// This transforms a snapshot, never storage or either input. Only known
-/// reference fields are rewritten; a title, URL or token that happens to
-/// contain an old id stays byte-for-byte intact. Use on first join or while that identity migration remains held.
 Map<String, Object?> matchSyncPlaylists(
     Map<String, Object?> local, Map<String, Object?> remote,
     {Map<String, Object?>? playlistSource}) {
@@ -40,10 +30,6 @@ Map<String, Object?> matchSyncPlaylists(
       : _SyncPlaylistRemap(ids).rewrite(local, definitions);
 }
 
-/// The provider account a playlist definition ([PlaylistProfile.toJson])
-/// stands for, the way [matchSyncPlaylists] matches them across devices:
-/// "mode|server or M3U URL|user", or null. Play on TV hashes it to find
-/// the same playlist on the TV under another id.
 String? syncPlaylistAccount(Map<String, Object?> p) {
   final account = _syncPlaylistAccount(p);
   return account == null ? null : '${account.$1}|${account.$2}|${account.$3}';
@@ -60,8 +46,7 @@ String? syncPlaylistAccount(Map<String, Object?> p) {
     return null;
   }
   var url = uri.normalizePath().toString();
-  // A trailing slash is immaterial for a server root, but can distinguish
-  // M3U resources. Preserve the full query (including credential casing).
+
   if (mode == 'xtream' && !uri.hasQuery && !uri.hasFragment) {
     url = url.replaceFirst(RegExp(r'/+$'), '');
   }
@@ -125,8 +110,7 @@ class _SyncPlaylistRemap {
   Map<String, Object?> rewrite(
       Map<String, Object?> local, List<Map<String, Object?>> playlists) {
     final out = <String, Object?>{};
-    // Existing canonical keys win scalar collisions. Additional copies add
-    // their list members through the same join rule as remote/local lists.
+
     final entries = local.entries.toList()
       ..sort((a, b) {
         final ac = key(a.key) == a.key ? 0 : 1;
@@ -192,15 +176,13 @@ class _SyncPlaylistRemap {
               : _json(bare, decoded);
           if (!syncValuesEqual(decoded, mapped)) changed = jsonEncode(mapped);
         } catch (_) {
-          // Malformed preferences remain intact for their normal reader.
+
         }
       }
     }
     return syncValuesEqual(raw, changed) ? value : {...value, 'v': changed};
   }
 
-  /// A `UserGroups` group reference: only a provider group (`p:<playlist
-  /// id>` + NUL + title) holds a playlist id; own groups (`o:`) stay as is.
   String _groupRef(String raw) {
     final at = raw.indexOf('\u0000');
     if (!raw.startsWith('p:') || at < 3) return raw;
@@ -234,8 +216,6 @@ class _SyncPlaylistRemap {
         }
       : data;
 
-  // Channel.toJson() history files now travel through sync too. Only their
-  // identity fields change; stream URLs, raw provider ids and labels do not.
   Object? _history(Object? data) => data is List
       ? [
           for (final row in data)
@@ -252,7 +232,7 @@ class _SyncPlaylistRemap {
       : data;
 
   Object? _json(String bare, Object? data) {
-    // The watch list: the playlist ids inside its movies and shows.
+
     if (bare == AppConstants.keyVesperWatchList && data is List) {
       Object? title(Object? t) => t is Map ? (_history([t]) as List).single : t;
       return [
@@ -299,11 +279,9 @@ class _SyncPlaylistRemap {
     if (bare == AppConstants.keyMyGroups) {
       return {
         ...data,
-        // Only when there: a `"moves": null` added here made every remap
-        // look like a change of the user's own groups.
+
         if (data['moves'] is Map) 'moves': _mapKeys(data['moves']),
-        // Editor Move / Copy: channel ids as keys, playlist ids inside the
-        // provider-group references (`p:<playlist id>\u0000<title>`).
+
         if (data['pmoves'] is Map)
           'pmoves': {
             for (final e in (data['pmoves'] as Map).entries)
@@ -325,8 +303,7 @@ class _SyncPlaylistRemap {
             for (final e in (data['order'] as Map).entries)
               e.key: _list(e.value),
           },
-        // A provider group's order (Move Up / Down after a Move / Copy):
-        // a group reference as the key, channel ids inside.
+
         if (data['porder'] is Map)
           'porder': {
             for (final e in (data['porder'] as Map).entries)
@@ -400,22 +377,11 @@ class _SyncPlaylistRemap {
           ],
       };
     }
-    // Per-playlist raw ids/group names, Media Hub sources, search text and
-    // playlist edit labels are deliberately not arbitrary string-replaced.
+
     return data;
   }
 }
 
-/// The merge behind cloud sync (dev-notes/cloud-sync.md), done on the
-/// device: the server only ever holds ciphertext.
-///
-/// Values are `StorageService`'s type-tagged transfer form
-/// (`{"t": "s"|"b"|"i"|"d"|"l", "v": ...}` per preference key). Each key
-/// also has a stamp (ms since epoch): when a device first saw it change.
-
-/// One synced state: tagged values plus each key's stamp. A key missing
-/// from [values] is absent (removed); its stamp can stay to date the
-/// removal.
 class SyncSnapshot {
   const SyncSnapshot(this.values, this.stamps);
 
@@ -442,17 +408,6 @@ class SyncSnapshot {
   }
 }
 
-/// Lists the app never removes: "none" is saved as an empty list, so a sync
-/// finding one missing reads "not known", never "removed" (GitHub #29: a
-/// Mac and an Android TV on one sync lost every hidden group after an
-/// update; a build that sent its settings without a list, like the
-/// non-Android builds before 1.0.74 whose export dropped every list, made
-/// each device delete its own copy at its next sync). Hidden / shown groups
-/// (a kids profile's allowlist), hidden channels, starred groups and
-/// favourites. The only real removals are a deleted viewer profile's keys
-/// (`StorageService.deleteViewerData`): a key of a viewer not in
-/// [viewerIds] is removed as before. A deleted playlist never removes its
-/// keys.
 bool keepSyncListWhenMissing(String key, Set<String> viewerIds) {
   final at = key.indexOf(AppConstants.viewerKeySuffix);
   final bare = at < 0 ? key : key.substring(0, at);
@@ -463,8 +418,7 @@ bool keepSyncListWhenMissing(String key, Set<String> viewerIds) {
         AppConstants.keyShownGroups,
         AppConstants.keyHiddenChannels,
         AppConstants.keyFavoritedGroups,
-        // A parent's locks must not vanish because an older version on
-        // another device left the key out (taking one off saves [] instead).
+
         AppConstants.keyGroupLocks,
       ].any((prefix) => bare.startsWith('${prefix}_'));
   if (!kept) return false;
@@ -473,7 +427,6 @@ bool keepSyncListWhenMissing(String key, Set<String> viewerIds) {
           .contains(key.substring(at + AppConstants.viewerKeySuffix.length));
 }
 
-/// The viewer profiles a synced snapshot's [values] hold (Main always).
 Set<String> syncViewerIds(Map<String, Object?> values) => {
       AppConstants.mainViewerId,
       for (final p in _idList(values[AppConstants.keyViewerProfiles]) ??
@@ -481,10 +434,6 @@ Set<String> syncViewerIds(Map<String, Object?> values) => {
         if (p['id'] is String) p['id'] as String,
     };
 
-/// Dates this device's own changes: every key that differs from [base]
-/// keeps its earlier stamp in [pending], or gets [now] when first seen.
-/// Run on every sync attempt (also offline), so a change made while the
-/// server was down still carries roughly when it happened.
 Map<String, int> stampLocalChanges(SyncSnapshot? base,
     Map<String, Object?> local, Map<String, int> pending, int now) {
   final baseValues = base?.values ?? const {};
@@ -496,21 +445,6 @@ Map<String, int> stampLocalChanges(SyncSnapshot? base,
   return out;
 }
 
-/// Three-way merge of this device's [local] values with the server's
-/// [remote] snapshot, against [base] (the last snapshot both agreed on;
-/// null = this device is joining the sync). [pending] dates the local
-/// changes (see [stampLocalChanges]).
-///
-/// Per key: changed only here → ours; changed only on the server (or
-/// unchanged) → theirs; changed on both → string lists merge as sets,
-/// JSON lists of `{"id": …}` objects merge per id, anything else goes to
-/// the newer stamp. Joining: lists merge in, every other value is the
-/// server's.
-///
-/// [newestFirst]: keys holding a history (Continue Watching, Media Hub
-/// Recently watched: newest entry first). Their entries merge per id the
-/// same way, but the side that changed last goes first, so a title watched
-/// here a minute ago stays at the front instead of under the server's list.
 SyncSnapshot mergeSync({
   required SyncSnapshot? base,
   required Map<String, Object?> local,
@@ -553,17 +487,6 @@ SyncSnapshot mergeSync({
   return SyncSnapshot(values, stamps);
 }
 
-/// A held key (`SyncState.deferred`: written at the next launch) the user
-/// has since edited here: their edit applied on top of the value the sync
-/// meant to write ([merged], the base), not instead of it. [held] is what
-/// this device had when the key was held. Lists keep every merged entry
-/// the edit didn't remove; JSON objects (own groups, editor edits, guide
-/// links) take only the fields the edit changed ([_rebaseObject]);
-/// anything else is the edit. Treating the edited list itself as the
-/// change made every entry other devices had added look removed here: one
-/// starred channel on a just-linked TV emptied a viewer's favourites on
-/// all his devices (LOG-CGEYUG, Kal-el23). A new own group there replaced
-/// the other TV's groups the same way (2026-11-20).
 Object? rebaseHeldEdit(Object? held, Object? local, Object? merged,
     {String? key}) {
   final lists = (_stringList(local) != null && _stringList(merged) != null) ||
@@ -575,15 +498,12 @@ Object? rebaseHeldEdit(Object? held, Object? local, Object? merged,
   final bare = key?.split(AppConstants.viewerKeySuffix).first;
   if (bare == AppConstants.keySavedLiveKeys ||
       bare == AppConstants.keySavedLineKeys) {
-    // A saved channel's identity is one value ([stream, name, group]):
-    // merged as a string set, two edits made a 5-entry list nobody reads.
+
     return _tag('s', jsonEncode(_rebaseEntries(h, lo, mo)));
   }
   return _tag('s', jsonEncode(_rebaseObject(h, lo, mo)));
 }
 
-/// [_rebaseObject] with every entry whole: the entries the edit added,
-/// changed or removed since [h] go on top of [m] as they are.
 Map<String, Object?> _rebaseEntries(Map h, Map l, Map m) {
   final out = <String, Object?>{for (final e in m.entries) '${e.key}': e.value};
   for (final key in {...h.keys, ...l.keys}) {
@@ -598,7 +518,6 @@ Map<String, Object?> _rebaseEntries(Map h, Map l, Map m) {
   return out;
 }
 
-/// A tagged string holding a JSON object, decoded; else null.
 Map<String, Object?>? _jsonObject(Object? tagged) {
   if (tagged is! Map || tagged['t'] != 's') return null;
   final v = tagged['v'];
@@ -611,9 +530,6 @@ Map<String, Object?>? _jsonObject(Object? tagged) {
   }
 }
 
-/// [l] is [h] edited here, [m] what the sync meant to write: the fields
-/// the edit added, changed or removed since [h] go on top of [m]; the
-/// rest stays [m]'s. Nested objects the same way, string lists by entry.
 Map<String, Object?> _rebaseObject(Map h, Map l, Map m) {
   final out = <String, Object?>{for (final e in m.entries) '${e.key}': e.value};
   for (final key in {...h.keys, ...l.keys}) {
@@ -625,8 +541,7 @@ Map<String, Object?> _rebaseObject(Map h, Map l, Map m) {
       out[k] = _rebaseValue(hv, lv, m[key]);
       continue;
     }
-    // Gone here: a map or list empties of what the edit removed only
-    // (UserGroups drops a map once its last entry goes).
+
     final mv = m[key];
     final rest = hv is Map && mv is Map
         ? _rebaseObject(hv, const {}, mv)
@@ -653,8 +568,7 @@ Object? _rebaseValue(Object? h, Object? l, Object? m) {
   final ms = [for (final x in m as List) x as String];
   final hSet = hs.toSet(), lSet = ls.toSet();
   if (hs.isNotEmpty && hSet.length == lSet.length && hSet.containsAll(lSet)) {
-    // Reordered here (Move Up / Down): this order, without what the others
-    // removed, then what they added.
+
     return [
       for (final x in ls)
         if (ms.contains(x)) x,
@@ -671,7 +585,6 @@ Object? _rebaseValue(Object? h, Object? l, Object? m) {
   ];
 }
 
-/// A joining device's value: lists combined, otherwise the server's.
 Object? _join(Object? l, Object? r) {
   if (r == null) return l;
   if (l == null) return r;
@@ -688,7 +601,6 @@ Object? _join(Object? l, Object? r) {
   return r;
 }
 
-/// Both sides changed the key since [b].
 Object? _both(Object? b, Object? l, Object? r, bool localNewer,
     {bool recency = false}) {
   final ls = _stringList(l), rs = _stringList(r);
@@ -711,9 +623,6 @@ Object? _both(Object? b, Object? l, Object? r, bool localNewer,
   return localNewer ? l : r;
 }
 
-/// Per id, the same rules as per key; an entry both sides changed goes to
-/// the newer side. The server's order first, then entries added here; with
-/// [recency], the newer side's order first (see [mergeSync]).
 List<Map<String, Object?>> _mergeById(List<Map<String, Object?>> b,
     List<Map<String, Object?>> l, List<Map<String, Object?>> r, bool localNewer,
     {bool recency = false}) {
@@ -723,8 +632,7 @@ List<Map<String, Object?>> _mergeById(List<Map<String, Object?>> b,
   final out = <Map<String, Object?>>[];
   final (first, second) = recency && localNewer ? (l, r) : (r, l);
   final order = {
-    // A history: what either side watched since the base comes first
-    // (newer side, then the other), then the rest in the newer side's order.
+
     if (recency) ...[
       for (final e in [...first, ...second])
         if (!bm.containsKey(_entryId(e))) _entryId(e),
@@ -742,7 +650,7 @@ List<Map<String, Object?>> _mergeById(List<Map<String, Object?>> b,
     } else if (!remoteChanged) {
       pick = le;
     } else {
-      // Edited on one side, removed on the other: the edit keeps it.
+
       pick = le == null ? re : (re == null ? le : (localNewer ? le : re));
     }
     if (pick != null) out.add(pick);
@@ -758,16 +666,10 @@ List<String>? _stringList(Object? tagged) {
   return v is List ? [for (final s in v) '$s'] : null;
 }
 
-/// A synced key as the Send log names it. A viewer's keys end in its long
-/// id, which the log's redaction turns into `<token>` (LOG-LGX8TV: a
-/// profile's favourites showed as "<token>, <token>"): the id's last 4
-/// characters stay.
 String syncKeyLabel(String key) {
   final at = key.indexOf(AppConstants.viewerKeySuffix);
   var bare = at < 0 ? key : key.substring(0, at);
-  // A per-playlist key ends with the playlist's long id: the Send log
-  // turned `nox_hidden_groups_1795796151107415` (one 34-letter word) into
-  // `<token>` (GitHub #29).
+
   final playlist = RegExp(r'^(.+)_(\d{8,})$').firstMatch(bare);
   if (playlist != null) {
     final id = playlist[2]!;
@@ -779,9 +681,6 @@ String syncKeyLabel(String key) {
   return '$bare(profile ..$tail)';
 }
 
-/// For the Send log: how a synced id list changes, in total and per
-/// playlist (ids are `<playlist id>::…`), e.g.
-/// `154 -> 0 (+0 -154) 1792590634437724:154->0`.
 String syncListChange(Object? before, Object? after) {
   final b = _stringList(before) ?? const <String>[];
   final a = _stringList(after) ?? const <String>[];
@@ -803,8 +702,6 @@ String syncListChange(Object? before, Object? after) {
       '${playlists.map((p) => ' $p:${pb[p] ?? 0}->${pa[p] ?? 0}').join()}';
 }
 
-/// An entry's identity: its `id`, for a watch list entry the title it holds,
-/// or for a Media Hub history entry (no `id`) its source + title id.
 Object? _entryId(Map<String, Object?> e) {
   final id = e['id'];
   if (id is String) return id;
@@ -816,9 +713,6 @@ Object? _entryId(Map<String, Object?> e) {
   return meta is Map ? '${e['src']}|${meta['id']}' : null;
 }
 
-/// A saved watch list entry's title (`WatchListItem.id`). Without it the
-/// list was one value to the merge, so one device's copy replaced the other's
-/// and its titles were gone (GitHub #39).
 String? _watchListId(Map<String, Object?> e) {
   final series = e['series'], channel = e['channel'], hub = e['hub'];
   if (series is Map) {
@@ -832,9 +726,6 @@ String? _watchListId(Map<String, Object?> e) {
   return null;
 }
 
-/// A tagged string holding a JSON list of objects that all have an
-/// identity ([_entryId]: playlists, Media Hub sources, viewer profiles,
-/// histories), else null.
 List<Map<String, Object?>>? _idList(Object? tagged) {
   if (tagged is! Map || tagged['t'] != 's') return null;
   final v = tagged['v'];
@@ -855,7 +746,6 @@ List<Map<String, Object?>>? _idList(Object? tagged) {
   }
 }
 
-/// Deep equality of decoded JSON values (maps, lists, scalars).
 bool syncValuesEqual(Object? a, Object? b) {
   if (identical(a, b)) return true;
   if (a is Map && b is Map) {

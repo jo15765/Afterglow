@@ -11,16 +11,6 @@ import 'release_notes_view.dart';
 
 enum UpdatePromptChoice { update, later, skip }
 
-/// The launch-time "new version" popup (TvHomeScreen checks once per
-/// launch): version, the release notes, and Update / Later / Skip this
-/// version. Update leads to Settings > Check for Updates' own download +
-/// install flow.
-///
-/// The notes are the whole release's, formatted, in a box that scrolls:
-/// Up from the buttons enters it, Up / Down scroll, Down past the end is
-/// back on Update. It was five bullets cut to two lines each, and on a TV
-/// the last one ran under the buttons (Discord suggestion, owner's photo of
-/// test build 1170, 2026-12-04).
 class UpdatePromptDialog extends StatefulWidget {
   const UpdatePromptDialog({super.key, required this.update});
 
@@ -100,8 +90,7 @@ class _UpdatePromptDialogState extends State<UpdatePromptDialog> {
               'appName': AppConstants.appName,
               'version': widget.update.version,
             })),
-      // Wide enough for the three buttons on one line (stacked, they took
-      // the notes' room on a TV).
+
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: SizedBox(
@@ -110,7 +99,7 @@ class _UpdatePromptDialogState extends State<UpdatePromptDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Same string as Settings > Check for Updates.
+
               Text(
                 _currentVersion.isEmpty
                     ? tr('Current version: —')
@@ -133,9 +122,7 @@ class _UpdatePromptDialogState extends State<UpdatePromptDialog> {
                     child: ReleaseNotesText(notes),
                   ),
                 ),
-                // A remote has no scroll wheel: say where the rest is.
-                // Its room kept while the notes have the remote: the box
-                // doesn't jump.
+
                 if (tv && _notesOverflow)
                   Visibility(
                     visible: !_notesFocused,
@@ -157,10 +144,7 @@ class _UpdatePromptDialogState extends State<UpdatePromptDialog> {
           ),
         ),
       ),
-      // ModeButton, not TextButton: its focus look is clear on a TV. A
-      // ModeButton takes the whole width it's given, so the dialog's button
-      // bar always stacked them (three rows under the notes on a TV): one
-      // row of three wherever they fit, stacked on a phone.
+
       actions: [
         if (MediaQuery.sizeOf(context).width >= 600)
           Row(children: [

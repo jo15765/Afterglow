@@ -9,8 +9,6 @@ import 'vesper_commands.dart';
 import 'vesper_tools.dart';
 import 'voice_input.dart';
 
-/// What Vesper answered: the words for the screen, and whether it did
-/// something on the TV (the panel then gets out of the way).
 class VesperReply {
   const VesperReply(this.text, {this.acted = false, this.understood = true});
   final String text;
@@ -18,20 +16,14 @@ class VesperReply {
   final bool understood;
 }
 
-/// A line shown at the bottom of the TV for a few seconds ([VesperAi.bubble]).
 class VesperBubble {
   VesperBubble(this.text, {this.from});
   final String text;
 
-  /// Shown before the text ("Phone"...), or null.
   final String? from;
   final DateTime at = DateTime.now();
 }
 
-/// Vesper AI: what the viewer says (remote microphone, typing, the phone)
-/// goes to the built-in commands first ([parseVesperCommand]: free, works
-/// offline), then to the viewer's own AI when Settings > Vesper AI has one.
-/// AI apps linked over MCP call the same tools directly (`mcp_bridge.dart`).
 class VesperAi {
   VesperAi._();
   static final instance = VesperAi._();
@@ -39,10 +31,8 @@ class VesperAi {
   VesperToolbox? _box;
   StorageService? _storage;
 
-  /// The bottom-of-screen line (replies after the panel closed, AI apps).
   final bubble = ValueNotifier<VesperBubble?>(null);
 
-  /// Opens the listening panel (set by the app root; see VesperPanel).
   void Function({bool listen, String? text})? openPanelHandler;
 
   VesperToolbox? get toolbox => _box;
@@ -53,19 +43,14 @@ class VesperAi {
     _storage = box.storage;
   }
 
-  /// Opens the panel and starts listening ([listen]), or with [text] typed
-  /// already (the phone).
   void openPanel({bool listen = true, String? text}) =>
       openPanelHandler?.call(listen: listen, text: text);
 
-  /// [spoken]: what Read replies aloud says (default [text]; '' = nothing).
   void showBubble(String text, {String? from, String? spoken}) {
     bubble.value = VesperBubble(text, from: from);
     final say = spoken ?? text;
     if (say.isNotEmpty) unawaited(VoiceInput.instance.speakIfWanted(say));
   }
-
-  // ------------------------------------------------------------ the AI
 
   AiProvider? _provider;
   String? _providerSignature;
@@ -74,7 +59,6 @@ class VesperAi {
   @visibleForTesting
   AiProvider? debugProvider;
 
-  /// The viewer's own AI, or null (built-in commands only).
   AiProvider? get provider {
     if (debugProvider != null) return debugProvider;
     final s = _storage;
@@ -98,7 +82,6 @@ class VesperAi {
 
   bool get hasOwnAi => provider != null;
 
-  /// Something said or typed by the viewer.
   Future<VesperReply> ask(String text) async {
     final box = _box;
     final spoken = text.trim();
@@ -119,10 +102,10 @@ class VesperAi {
             '${result.containsKey('error') ? 'failed' : 'ok'}');
         return describeResult(command, result);
       }
-      // The built-in try failed (no such channel...): the AI may know better.
+
     }
     if (ai == null) {
-      // Last try without an AI: the words may be a channel or title name.
+
       final play = await box.call('play', {'name': spoken});
       if (!play.containsKey('error')) {
         return describeResult(VesperCommand('play', {'name': spoken}), play);
@@ -135,8 +118,6 @@ class VesperAi {
     return _askAi(ai, box, spoken);
   }
 
-  /// The channels of the game the viewer last asked about ("which channels
-  /// have the Habs game"): "play it on RDS" picks from them.
   ({String game, List<(String, String)> channels, DateTime at})? _feeds;
 
   void _rememberFeeds(
@@ -153,15 +134,11 @@ class VesperAi {
     _feeds = (game: '${game['game']}', channels: channels, at: DateTime.now());
   }
 
-  /// "play it on RDS": RDS among the game's channels just listed (for 20
-  /// minutes), else the channel called that.
   Future<VesperReply> _playFeed(VesperToolbox box, String name) async {
     final feeds = _feeds;
     if (feeds != null &&
         DateTime.now().difference(feeds.at) < const Duration(minutes: 20)) {
-      // The best-named one; among equally good names the first in the
-      // list's order (the viewer's quality / country / language
-      // preferences): "TSN 2" is the preferred copy, not the shortest.
+
       (String, String)? pick;
       int? best;
       for (final c in feeds.channels) {
@@ -216,8 +193,6 @@ class VesperAi {
   static String _weekday(DateTime t) =>
       const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][t.weekday - 1];
 
-  /// The instructions every provider gets (the same for each request, so
-  /// it caches).
   static String systemPrompt(String language) =>
       'You are Vesper, the assistant inside Afterglow TV, a TV app that plays '
       'the viewer\'s own IPTV playlists (live channels with a TV guide, '
@@ -251,7 +226,6 @@ class VesperAi {
       'playlist, read vesper_help topic "playlist_editor"; before filling '
       'in missing TV guide data, topic "epg_matching".';
 
-  /// The words for a built-in command's result.
   @visibleForTesting
   static VesperReply describeResult(
       VesperCommand command, Map<String, Object?> r) {
@@ -397,7 +371,6 @@ class VesperAi {
     return VesperReply(tr('Done'));
   }
 
-  /// "help" / "what can you do".
   static String helpText(bool withAi) => withAi
       ? tr(
           'Ask me anything about what\'s on: "play TSN 1", "what\'s on tonight", "put on the Habs game", "make me a movie night list for Friday", "hide every Turkish group", "go back 30 seconds".')
@@ -411,9 +384,6 @@ class VesperAi {
         _ => '${day ?? ''}',
       };
 
-  /// "Canadiens at Maple Leafs: TSN 2 · Sportsnet One · RDS (FR)": the
-  /// first game's channels, each name once, the language when it isn't the
-  /// app's own.
   static String _feedsText(List games) {
     if (games.isEmpty || games.first is! Map) return tr('Nothing found.');
     final game = games.first as Map;
@@ -434,8 +404,6 @@ class VesperAi {
     return '${game['game']}: ${names.join(' · ')}';
   }
 
-  /// "which subtitles / audio tracks": the names, the playing one first
-  /// marked, in one line.
   static String _trackList(bool subtitles, Map<String, Object?> r) {
     final tracks = [
       for (final t in (r['tracks'] as List?) ?? const [])

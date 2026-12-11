@@ -16,14 +16,10 @@ import '../utils/desktop_platform.dart';
 import 'glass_menu.dart';
 import 'tv_dialog_option.dart';
 
-/// Where "Channel link" is offered: Android, which opens these links, and
-/// computers, to copy one for an Android device. Not Apple.
 bool get offersChannelLink =>
     !isAppleTv &&
     (defaultTargetPlatform == TargetPlatform.android || isDesktopTarget);
 
-/// Channel > hold OK > Channel link: the link that plays [channel]
-/// ([PlayLink]), as text and a QR code, with Copy off the TV.
 Future<void> showChannelLinkDialog(
     BuildContext context, Channel channel) async {
   final playlist = context.read<PlaylistManager>();
@@ -52,8 +48,7 @@ Future<void> showChannelLinkDialog(
               Container(
                 color: Colors.white,
                 padding: const EdgeInsets.all(8),
-                // A fixed box: QrImageView asks for its parent's size, which
-                // a dialog can't measure.
+
                 child: SizedBox.square(
                     dimension: 150, child: QrImageView(data: link)),
               ),

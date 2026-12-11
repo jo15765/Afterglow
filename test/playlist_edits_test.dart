@@ -28,7 +28,7 @@ void main() {
     e.names['1'] = 'ESPN';
     e.apply([c]);
     expect(c.name, 'ESPN');
-    // copyWith keeps the override; JSON keeps the provider's name.
+
     expect(c.copyWith(url: 'u').name, 'ESPN');
     expect(c.toJson()['name'], 'US| ESPN FHD ᴿᴬᵂ');
   });
@@ -82,7 +82,7 @@ void main() {
     ];
     final e = PlaylistEdits(hideLowerCopies: true);
     expect(e.apply(list), {'b', 'c'});
-    // A tested-dead 4K loses to the FHD.
+
     e.probes['a'] =
         ProbeResult(ok: false, at: DateTime.now(), error: 'HTTP 404');
     expect(e.apply(list), {'a', 'c'});
@@ -96,16 +96,16 @@ void main() {
       ch('c', 'UK: Sky Sports Premier League RAW'),
     ];
     final e = PlaylistEdits(hideLowerCopies: true);
-    // Different provider prefixes: three separate channels.
+
     expect(e.apply(list), isEmpty);
     e.names.addAll({
       'a': 'SKY SPORTS PREMIER LEAGUE ᴴᴰ',
       'b': 'SKY SPORTS PREMIER LEAGUE ᴴᴰ',
       'c': 'SKY SPORTS PREMIER LEAGUE ᴿᴬᵂ',
     });
-    // One channel now: the 4K (by its source name) stays listed.
+
     expect(e.apply(list), {'a', 'c'});
-    // ...and the others are its automatic fallbacks.
+
     expect(ChannelCopyFallback.copiesOf(list[1], list).map((c) => c.rawId),
         ['a', 'c']);
   });
@@ -156,8 +156,6 @@ void main() {
   });
 }
 
-/// PAT + PMT (H.264 on PID 0x100) + video PES packets every 1800 ticks
-/// (50 fps), the first carrying a 1920x1080 High-profile SPS.
 Uint8List _fakeTs() {
   final out = BytesBuilder();
   List<int> packet(int pid, bool pusi, List<int> payload) {
@@ -172,10 +170,9 @@ Uint8List _fakeTs() {
     return p;
   }
 
-  // PAT: program 1 -> PMT PID 0x1000.
   out.add(packet(0, true,
       [0, 0x00, 0xB0, 13, 0, 1, 0xC1, 0, 0, 0, 1, 0xF0, 0x00, 0, 0, 0, 0]));
-  // PMT: PCR PID 0x100, stream type 0x1B on PID 0x100.
+
   out.add(packet(0x1000, true, [
     0,
     0x02,
@@ -200,7 +197,7 @@ Uint8List _fakeTs() {
     0,
     0
   ]));
-  // High profile 1920x1080 SPS (from a real encoder).
+
   const sps = [
     0,
     0,

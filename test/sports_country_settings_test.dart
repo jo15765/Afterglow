@@ -39,8 +39,7 @@ void main() {
       final entry =
           find.widgetWithText(SettingRow, 'Preferred channel countries');
       if (size.width >= 700) {
-        // The Sports Trak switch, Sports Mode, then the four Games rows,
-        // then countries.
+
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pumpAndSettle();
         for (var i = 0; i < 6; i++) {

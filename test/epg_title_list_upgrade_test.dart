@@ -30,9 +30,6 @@ void main() {
     await db.close();
   });
 
-  // A guide saved before the title list has no `title_list` table. Asking it
-  // there looked like a broken read connection: [EpgDatabase] dropped that
-  // connection for the whole run, and guide reads queued behind the updates.
   test('a guide from before the title list keeps its read connection',
       () async {
     final dir = await Directory.systemTemp.createTemp('vtv_titles_');
@@ -49,7 +46,6 @@ void main() {
     expect(await guide.checkTitleList(), isFalse);
     expect(guide.debugReaderOff, isFalse);
 
-    // Built later, the same run sees it.
     await main.insert('programme', {
       'channel_id': 'a',
       'start': 0,

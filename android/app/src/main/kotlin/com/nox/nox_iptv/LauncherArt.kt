@@ -27,13 +27,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/**
- * The pictures on the launcher's "Live now in Sports" cards: both teams' logos, the score, the
- * game clock, LIVE and the channel, drawn here (16:9) because no feed has a matchup picture.
- * Dart sends what to draw (`art`) and a hash of it (`v`); the PNG is `files/launcher_art/<v>.png`,
- * drawn once, and the card points at it through [LauncherArtProvider]. A new score = a new hash
- * = a new address, so the launcher loads the new picture instead of its cached one.
- */
 object LauncherArt {
     private const val TAG = "VesperLauncherArt"
     private const val W = 640
@@ -42,22 +35,16 @@ object LauncherArt {
     private val VERSION = Regex("^[0-9a-f]{12,40}$")
     private val NAME = Regex("^[0-9a-f]{12,40}\\.png$")
 
-    /** Team logos decoded this run, by address (they're drawn again at each score). */
     private val logos = object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
-    /** Logo addresses that failed (none, too big, not a picture): not tried again for 30 min. */
     private val failed = HashMap<String, Long>()
 
     fun dir(context: Context) = File(context.filesDir, "launcher_art")
 
     fun isArtName(name: String) = NAME.matches(name)
 
-    /**
-     * [m] with its "image" pointing at its drawn picture when it has one to draw ("art" + "v");
-     * the file's name goes into [used]. On any failure [m] as it was (the channel's logo).
-     */
     fun withArt(context: Context, m: Map<String, Any?>, used: MutableSet<String>): Map<String, Any?> {
         val art = m["art"] as? Map<*, *> ?: return m
         val version = m["v"] as? String ?: return m
@@ -76,10 +63,6 @@ object LauncherArt {
         return m + ("image" to uri.toString())
     }
 
-    /**
-     * Pictures no card uses any more. Kept 10 minutes: a launcher may still be loading the
-     * previous score's picture. Logos unused for 30 days go too.
-     */
     fun prune(context: Context, used: Set<String>) {
         val now = System.currentTimeMillis()
         dir(context).listFiles()?.forEach {
@@ -110,8 +93,7 @@ object LauncherArt {
         val w = W.toFloat()
         val h = H.toFloat()
         val teams = (art["teams"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.takeIf { it.size == 2 }
-        // Each side in its team's colour, dark, meeting in the middle; the brand's dark gold
-        // when a team has none (and for events).
+
         val base = 0xFF121216.toInt()
         val gold = 0xFF3B2F12.toInt()
         val left = teams?.let { teamColour(it[0]["color"]) } ?: gold
@@ -128,7 +110,6 @@ object LauncherArt {
             )
         })
 
-        // LIVE, broadcast red (as Home's pill), top left; the league top right.
         val live = (art["live"] as? String)?.takeIf { it.isNotBlank() } ?: "LIVE"
         val pill = text(22f, true, WHITE)
         val pillWidth = pill.measureText(live) + 24f
@@ -145,7 +126,7 @@ object LauncherArt {
             teams.forEachIndexed { i, t ->
                 val cx = if (i == 0) w * 0.2f else w * 0.8f
                 val cy = 150f
-                // A faint disc behind the logo: dark logos stay visible on the dark side.
+
                 c.drawCircle(cx, cy, 84f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF })
                 val name = (t["name"] as? String)?.trim() ?: ""
                 val logo = (t["logo"] as? String)?.let { logo(context, it) }
@@ -170,7 +151,7 @@ object LauncherArt {
                 c.drawText(fit(status, sp, 210f), w / 2f, 214f, sp)
             }
         } else {
-            // Golf, racing, a fight card: the league's logo and the event's name.
+
             val logo = (art["logo"] as? String)?.let { logo(context, it) }
             if (logo != null) drawFit(c, logo, RectF(w / 2f - 70f, 72f, w / 2f + 70f, 206f))
             val title = (art["event"] as? String)?.trim() ?: ""
@@ -199,7 +180,6 @@ object LauncherArt {
     private fun fit(s: String, p: TextPaint, width: Float) =
         TextUtils.ellipsize(s, p, width, TextUtils.TruncateAt.END).toString()
 
-    /** A team's colour ("e30526"), darkened so white text stays readable on it. */
     private fun teamColour(v: Any?): Int? {
         val hex = (v as? String)?.trim()?.removePrefix("#") ?: return null
         if (hex.length != 6) return null
@@ -216,7 +196,6 @@ object LauncherArt {
         c.drawBitmap(bmp, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     }
 
-    /** A team / league logo (public ESPN / TheSportsDB pictures), kept on disk for 30 days. */
     private fun logo(context: Context, url: String): Bitmap? {
         if (!url.startsWith("https://") && !url.startsWith("http://")) return null
         logos.get(url)?.let { return it }
@@ -231,7 +210,7 @@ object LauncherArt {
             logos.put(url, bmp)
             return bmp
         } catch (e: Exception) {
-            // SVG logos (BitmapFactory can't read them) end here too: the abbreviation instead.
+
             failed[url] = now
             file.delete()
             return null
@@ -268,7 +247,6 @@ object LauncherArt {
         }
     }
 
-    /** At most 256 px a side (ESPN's are 500). */
     private fun decode(file: File): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
@@ -282,10 +260,6 @@ object LauncherArt {
         MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 }
 
-/**
- * Serves [LauncherArt]'s pictures to the launcher: `content://<package>.launcherart/<hash>.png`,
- * read only, nothing else (no paths, no other files).
- */
 class LauncherArtProvider : ContentProvider() {
     override fun onCreate() = true
 

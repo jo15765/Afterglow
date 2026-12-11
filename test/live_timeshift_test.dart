@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,10 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catchup_back_to_now_test.dart' show CuStorage, CuPlaylist, FakePlayer;
 
-/// Live pause & rewind (owner + cillfog, Discord 2026-11-25): the native
-/// player keeps a rolling copy of a live channel on its one connection;
-/// Pause keeps it, the skip buttons jump in it. And the Skip buttons
-/// setting (-15/+15, -30/+30) for every skip.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -175,7 +170,7 @@ void main() {
     final player = players.last;
     await playback.togglePlayPause();
     expect(player.value.isPlaying, isFalse);
-    // 7 minutes: catch-up before; the copy keeps 30.
+
     clockNow = now.add(const Duration(minutes: 7));
     await playback.togglePlayPause();
     await settle(tester);
@@ -204,8 +199,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     playback.timeshiftNudge(const Duration(seconds: -15));
     await tester.pump(const Duration(milliseconds: 200));
-    // Where it will land: 30 s behind the viewer's live (the channel's own
-    // 1.5 s delay is live).
+
     expect(playback.timeshiftTarget.value, const Duration(seconds: 30));
     expect(calls('timeshiftJump'), isEmpty);
     await tester.pump(const Duration(milliseconds: 800));
@@ -222,7 +216,7 @@ void main() {
     await settle(tester);
     await tester.pump(const Duration(seconds: 1));
     playback.timeshiftNudge(const Duration(minutes: -20));
-    // The 10 minutes kept, less the channel's own 1.5 s delay.
+
     expect(playback.timeshiftTarget.value,
         const Duration(minutes: 10) - const Duration(milliseconds: 1500));
     await tester.pump(const Duration(seconds: 1));
@@ -248,7 +242,7 @@ void main() {
     await playback.play(plain);
     await settle(tester);
     await tester.pump(const Duration(seconds: 1));
-    // The viewer skips back 40 s.
+
     playback.timeshiftNudge(const Duration(seconds: -40));
     await tester.pump(const Duration(seconds: 1));
     nativeState = {...nativeState, 'behindMs': 41500};
@@ -258,9 +252,9 @@ void main() {
     playback.timeshiftNudge(const Duration(seconds: 60));
     expect(playback.timeshiftTarget.value, Duration.zero);
     await tester.pump(const Duration(seconds: 1));
-    // The channel's own delay (1.5 s) is under 3 s: the copy's live edge.
+
     expect(calls('timeshiftJump').single, contains('deltaMs: 86400000'));
-    // Landed 1 s behind the newest part (the fake copy forgets jumps).
+
     nativeState = {...nativeState, 'behindMs': 1000};
     await tester.pump(const Duration(seconds: 1));
     expect(playback.timeshift.value!.atLive, isTrue);
@@ -274,8 +268,7 @@ void main() {
   });
 
   group('the channel\'s own delay is live (owner, 2026-12-07)', () {
-    // "even if I don't go backward ... I see the live golden tag ... We want
-    // to hit live to go live, but now we lose the buffer" (Live buffer off).
+
     tsTest('a provider\'s start-up burst: no LIVE without a pause or a skip',
         (tester) async {
       nativeState = {...nativeState, 'behindMs': 12000};
@@ -308,15 +301,14 @@ void main() {
       expect(playback.timeshift.value!.atLive, isFalse);
       log.clear();
       await playback.timeshiftToLive();
-      // 28 s ahead: 12 s behind the newest part again, the cushion kept.
+
       expect(calls('timeshiftJump').single, contains('deltaMs: 28000'));
       expect(playback.timeshift.value!.atLive, isTrue);
       expect(playback.timeshift.value!.ownDelay, const Duration(seconds: 12));
     });
 
     tsTest('a small skip back still shows LIVE, until LIVE', (tester) async {
-      // Owner: "Live now should only appear when we purposely hit
-      // rewind/-10/seek backward": however small.
+
       nativeState = {...nativeState, 'behindMs': 12000};
       await playback.play(plain);
       await settle(tester);
@@ -375,8 +367,7 @@ void main() {
         {required int queued,
         required int behind,
         void Function()? onPicture}) async {
-      // The watch times its steps: the service's clock follows the test's
-      // simulated time here.
+
       final t0 = tester.binding.clock.now();
       playback.clock =
           () => clockNow.add(tester.binding.clock.now().difference(t0));
@@ -385,7 +376,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       queuedMs = queued;
       nativeState = {...nativeState, 'behindMs': behind};
-      // The once-a-second poll reads it before the switch.
+
       await tester.pump(const Duration(milliseconds: 1100));
       log.clear();
       watched = playback.watchSourceSwitch(onPicture: onPicture);
@@ -393,8 +384,6 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     }
 
-    // Owner's video (Homatics 1095): the new picture was on screen ~2 s
-    // before "Source changed to ..." replaced "Changing source to ...".
     tsTest('"Source changed" comes with the first new frames, before landed',
         (tester) async {
       var told = 0;
@@ -403,8 +392,7 @@ void main() {
           queued: 26000, behind: 27000, onPicture: () => told++);
       unawaited(watched!.then((v) => landed = v));
       expect(calls('timeshiftJump').single, contains('deltaMs: 86400000'));
-      // The jump comes 1.5 s after the switch; the first poll after it sees
-      // the new frames moving.
+
       expect(told, 1, reason: 'said with the first new frames');
       expect(landed, isFalse, reason: 'the watch still guards the picture');
       await tester.pump(const Duration(seconds: 3));
@@ -431,7 +419,7 @@ void main() {
         'the burst of the new source landing in the copy after the switch is '
         'not "behind on purpose"', (tester) async {
       await switchWith(tester, queued: 30000, behind: 31000);
-      // The new source's burst arrives: a fresh state now reads 49 s.
+
       nativeState = {...nativeState, 'behindMs': 49000};
       await tester.pump(const Duration(seconds: 2));
       expect(calls('timeshiftJump').single, contains('deltaMs: 86400000'));

@@ -36,10 +36,6 @@ import 'package:nox_iptv/widgets/tv_menu_tile.dart';
 
 import 'native_live_zap_test.dart' show ZapController, ZapStorage, ZapPlaylist;
 
-/// Game stats (Kal-el23, Discord, 2026-12-05: "add a Game Stats option to
-/// the bottom menu while watching a game? and the game options menu in
-/// Sports Trak? ... possibly have them displayed in full screen").
-
 const _league = SportsLeague(
     id: 'nhl',
     espnPath: 'hockey/nhl',
@@ -75,14 +71,12 @@ Channel _live(String rawId, String name) => Channel(
     group: 'Sports',
     url: 'https://example.com/$rawId');
 
-/// Scores without a network: the game and its summary.
 class _Feed extends SportsService {
   _Feed({this.games = const [], this.summary})
       : super.forTesting(MockClient((_) async => http.Response('{}', 200)));
   final List<SportsGame> games;
   final SportsGameSummary? summary;
 
-  /// Today's only: Sports Trak shows the next days in rows of their own.
   @override
   Future<List<SportsGame>> gamesForDay(
           List<SportsLeague> leagues, DateTime day) async =>
@@ -117,7 +111,6 @@ class _Controller extends ZapController {
   bool isAudioTrackSupportAvailable() => false;
 }
 
-/// Records what plays (no stream opens in a test).
 class _PlayerPlayback extends PlaybackService {
   _PlayerPlayback(super.storage, super.playlist);
   final List<Channel> plays = [];
@@ -125,7 +118,7 @@ class _PlayerPlayback extends PlaybackService {
   Future<void> play(Channel channel,
       {bool recordHistory = true, bool switchSource = false}) async {
     plays.add(channel);
-    // Never mid-build: PlayerScreen.initState plays its channel.
+
     await Future<void>.value();
     currentChannel = channel;
     notifyListeners();
@@ -153,13 +146,13 @@ void main() {
       expect(PlayingGame.on(tsn1.id)?.game.id, 'g1');
       expect(PlayingGame.on('p::other'), isNull);
       expect(ticks, 1, reason: 'a game appeared');
-      // Found again (a refresh): no tick, the players don't rebuild.
+
       PlayingGame.record(tsn1.id,
           (game: game, sources: [ChannelMatch(tsn1, MatchReason.pick, 1000)]));
       expect(ticks, 1);
-      // Too old for the caller: not offered.
+
       expect(PlayingGame.on(tsn1.id, maxAge: Duration.zero), isNull);
-      // The game went away.
+
       expect(PlayingGame.record(tsn1.id, null), isNull);
       expect(PlayingGame.on(tsn1.id), isNull);
       expect(ticks, 2);
@@ -191,18 +184,18 @@ void main() {
       final epg = EpgService(storage);
       PlayingGame.record(tsn1.id,
           (game: game, sources: [ChannelMatch(tsn1, MatchReason.pick, 1000)]));
-      // A fresh lookup is kept: nothing runs.
+
       await PlayingGame.check(tsn1,
           storage: storage, playlist: playlist, epg: epg);
       expect(PlayingGame.on(tsn1.id), isNotNull);
-      // An old one is looked up again.
+
       await PlayingGame.check(tsn1,
           storage: storage,
           playlist: playlist,
           epg: epg,
           maxAge: Duration.zero);
       expect(PlayingGame.on(tsn1.id), isNull);
-      // Movies are never looked up.
+
       final movie = Channel(
           id: 'p::vod',
           rawId: 'vod',
@@ -260,7 +253,7 @@ void main() {
             await card(tester, size, fullScreen: true, overStream: true);
         expect(tester.widget<Dialog>(find.byType(Dialog)).backgroundColor,
             const Color(0x9E101014));
-        // A computer: centred, at most 1280 wide (a 4K monitor).
+
         final side = isDesktop
             ? ((size.width - SportsGameDetailsDialog.fullScreenMaxWidth) / 2)
                 .clamp(16.0, double.infinity)
@@ -269,7 +262,7 @@ void main() {
         expect(full.right, moreOrLessEquals(size.width - side));
         expect(full.top, moreOrLessEquals(size.height * 0.04));
         expect(full.bottom, moreOrLessEquals(size.height * 0.96));
-        // The side panel's layout is unchanged: right of the panel.
+
         await tester.pumpWidget(const SizedBox());
         final beside =
             await card(tester, size, fullScreen: false, overStream: true);
@@ -349,7 +342,6 @@ void main() {
       await tester.pump();
     }
 
-    /// OK = the player bar, Down = the options row (its first tile focused).
     Future<void> optionsRow(WidgetTester tester) async {
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
@@ -368,7 +360,7 @@ void main() {
         .isNotEmpty;
 
     testWidgets('no tile while the channel carries no game', (tester) async {
-      // Looked up just now: no game on TSN 1.
+
       PlayingGame.record(tsn1.id, null);
       await open(tester, check: (playback, _) async {
         await optionsRow(tester);
@@ -392,13 +384,12 @@ void main() {
       await open(tester, hideScores: true, check: (playback, storage) async {
         await optionsRow(tester);
         expect(find.text('Game stats'), findsNothing);
-        // The side panel (or the player's own lookup) finds the game: the
-        // tile shows in the open row, after Sources.
+
         PlayingGame.record(tsn1.id, (game: game, sources: sources));
         await tester.pump();
         expect(find.text('Game stats').hitTestable(), findsOneWidget);
         expect(focusedTile('Channels'), isTrue);
-        // Reachable like its neighbours: Right, Right, OK.
+
         for (final label in ['Sources', 'Game stats']) {
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
           await tester.pump();
@@ -415,16 +406,16 @@ void main() {
         expect(stats.hideScores, isTrue, reason: 'Hide scores, as set');
         expect(find.text('Sources').hitTestable(), findsNothing,
             reason: 'the options row stepped aside');
-        // Its first Watch button has the remote.
+
         expect(FocusManager.instance.primaryFocus?.debugLabel,
             'sports-details-watch-0');
-        // The summary's first load and its one retry a second later.
+
         await tester.pump(const Duration(seconds: 2));
         await tester.tap(find.text('Watch on TSN 2'));
         await tester.pumpAndSettle();
         expect(find.byType(SportsGameDetailsDialog), findsNothing);
         expect(playback.plays.last.id, tsn2.id);
-        // Another source of the game becomes its pick, as in the side panel.
+
         expect(SportsChannelPicks.load(storage).channelIdFor(game), tsn2.id);
       });
     });
@@ -487,7 +478,7 @@ void main() {
 
     setUp(() async {
       L10n.code = 'en';
-      // As test/sports_mode_test.dart sets Sports Trak up.
+
       SharedPreferences.setMockInitialValues({
         AppConstants.keySportsMode: true,
         AppConstants.keySportsLeagues: [
@@ -572,8 +563,7 @@ void main() {
           w is InkWell && w.focusNode?.debugLabel == 'sports-card-nhl:game100');
       await tester.longPress(card);
       await tester.pumpAndSettle();
-      // On screen as the menu opens, right above Play here (focused): one
-      // Up away.
+
       final stats = find.text('Game stats').hitTestable();
       expect(stats, findsOneWidget);
       final play = find.text('Play here');
@@ -591,14 +581,14 @@ void main() {
           find.byType(SportsGameDetailsDialog));
       expect(dialog.game.id, 'game100');
       expect(dialog.fullScreen, isFalse, reason: 'centred, as from See all');
-      // The game's summary (the matchup panel behind shows it too).
+
       expect(
           find.descendant(
               of: find.byType(SportsGameDetailsDialog),
               matching: find.text('Shots on goal')),
           findsOneWidget);
       expect(playback.plays, isEmpty);
-      // Watch on its channel: the menu's watch (the hero here).
+
       await tester.tap(find.text('Watch on Test Sports 0'));
       await tester.pumpAndSettle();
       expect(find.byType(SportsGameDetailsDialog), findsNothing);

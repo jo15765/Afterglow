@@ -7,10 +7,6 @@ import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
 import '../../widgets/settings_scaffold.dart';
 
-/// Settings > General > Remote tips: a QR code to the site's cheat sheet
-/// (`docs/remote.html`) of every hold menu and hidden remote move — a TV
-/// can't open a link, a phone held next to it can (users asked for a
-/// how-to, 2026-10-21).
 class RemoteTipsScreen extends StatelessWidget {
   const RemoteTipsScreen({super.key});
 
@@ -22,7 +18,7 @@ class RemoteTipsScreen extends StatelessWidget {
     return SettingsScaffold(
       title: tr('Remote tips'),
       body: ListView(
-          // Sized to its rows: a floating panel hugs them.
+
           shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [

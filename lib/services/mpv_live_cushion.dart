@@ -6,24 +6,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
-/// Settings > Playback > Live buffer > **Gradual** on the computer / iPhone /
-/// Apple TV player (mpv), as Android's (`VideoPlayer.cushionTick` in the
-/// vendored player).
-///
-/// IPTV servers send live .ts in bursts with 3-9 s of silence between them
-/// (Blcktv measured on Android 2026-11-03; again 2026-11-28 from the owner's
-/// PC: a chunk every ~4 s, 7-8 s gaps) and only at real-time speed once
-/// they're at live, so the reserve a channel starts with never grows by
-/// itself and every long gap empties it. Apple TV 1058 (LOG-RH94RB): Sky
-/// Sports Football FHD drained 16 s -> 0 in its first minute, then froze;
-/// Gradual played there "as Off" until now.
-///
-/// While the lowest buffer seen over the last minute is under [low], the
-/// channel plays at [speed] (mpv keeps the pitch), which gains ~2.4 s of
-/// reserve a minute without a visible wait; once the whole last minute
-/// stayed above [ok], normal speed again. A stall counts as an empty buffer;
-/// a viewer's pause isn't sampled. Never with audio passthrough (the
-/// receiver can't change speed). Send log: `LiveCushion:`.
 class MpvLiveCushion {
   MpvLiveCushion({
     required this.read,
@@ -52,9 +34,6 @@ class MpvLiveCushion {
   static final _byPlayer = Expando<MpvLiveCushion>('MpvLiveCushion');
   static final _timers = Expando<Timer>('MpvLiveCushionTimer');
 
-  /// A channel opened on [player]: Gradual for a live one when the setting
-  /// says so, off otherwise. Every open starts over (a new channel has no
-  /// reserve yet).
   static void opened(Player player,
       {required bool live, required bool gradual, required String name}) {
     final native = player.platform;
@@ -79,7 +58,6 @@ class MpvLiveCushion {
     }
   }
 
-  /// Gradual on or off for the channel now playing.
   Future<void> start(bool on) async {
     _samples.clear();
     _on = on;
@@ -105,10 +83,9 @@ class MpvLiveCushion {
     }
   }
 
-  /// One sample (every second).
   Future<void> tick() async {
     if (!_on) return;
-    // Passthrough: the receiver plays the bitstream at its own speed.
+
     String spdif;
     try {
       spdif = (await read('audio-spdif')).trim();
@@ -119,7 +96,7 @@ class MpvLiveCushion {
       if (_slow) await _set(false, 'audio passthrough');
       return;
     }
-    // The viewer paused: nothing to sample.
+
     if (await _yes('pause')) return;
     final stalled = await _yes('paused-for-cache');
     final buffered = stalled ? 0.0 : await _num('demuxer-cache-duration');

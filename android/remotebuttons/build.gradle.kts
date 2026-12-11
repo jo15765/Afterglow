@@ -1,13 +1,6 @@
 import java.io.FileInputStream
 import java.util.Properties
 
-// "VesperTV remote buttons" add-on (2026-11-24): the accessibility service that catches the
-// remote buttons a box keeps for itself (TV, YouTube, Prime...). It lives in its own small app
-// because Play Protect blocks a sideloaded app that declares an accessibility service outright
-// (See61, Reddit: "App blocked to protect your device", no Install anyway). VesperTV itself
-// stays installable; only viewers who want those buttons install this. Signed with VesperTV's
-// key: the link between the two is a signature permission (RemoteKeysLink.kt / LinkService.kt).
-// Build: from android/, `./gradlew :remotebuttons:assembleRelease`.
 plugins {
     id("com.android.application")
 }
@@ -32,7 +25,7 @@ android {
         applicationId = "com.nox.nox_iptv.remotebuttons"
         minSdk = 24
         targetSdk = 36
-        // 2 (2026-11-27): Open by itself (AutoStartWatch). Bump on any change.
+
         versionCode = 3
         versionName = "1.2"
     }
@@ -69,6 +62,6 @@ kotlin {
 }
 
 dependencies {
-    // AutoStartPolicyTest (`./gradlew :remotebuttons:testDebugUnitTest`).
+
     testImplementation("junit:junit:4.13.2")
 }

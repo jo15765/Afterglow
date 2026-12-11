@@ -16,7 +16,6 @@ import 'desktop_player_screen.dart';
 import 'player_screen.dart';
 import '../utils/desktop_platform.dart';
 
-/// One row of Media Hub > Live TV: a TV add-on catalog, or one genre of it.
 class LiveTvRow {
   const LiveTvRow(this.source, this.title, this.metas);
   final ArchiveSource source;
@@ -24,9 +23,6 @@ class LiveTvRow {
   final List<ArchiveMeta> metas;
 }
 
-/// [catalog]'s channels as rows: one per genre the manifest offers (in its
-/// order; a channel can sit in several), then all of them. A catalog
-/// without genre options (or with one row's worth) stays a single row.
 List<LiveTvRow> liveTvRowsFor(
     ArchiveSource source, ArchiveCatalog catalog, List<ArchiveMeta> metas) {
   if (metas.isEmpty) return const [];
@@ -41,14 +37,6 @@ List<LiveTvRow> liveTvRowsFor(
   ];
 }
 
-/// Media Hub > Live TV (owner, 2026-11-05): the channels of the user's TV
-/// add-ons ([ArchiveSource.isLiveTv]: Stremio `tv`/`channel` types, or the
-/// "TV add-on" switch), as rows of channel tiles. OK plays full screen as a
-/// live channel: Up/Down zap through the row, no resume or history.
-///
-/// One focus target with a virtual cursor (row, column) instead of a node
-/// per tile: a TV add-on can list well over a thousand channels, and lazy
-/// rows can't focus a tile they haven't built (NOTES.md §10).
 class ArchiveLiveTvScreen extends StatefulWidget {
   const ArchiveLiveTvScreen({super.key});
 
@@ -67,8 +55,6 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
   final Map<int, ScrollController> _horizontal = {};
   String? _starting;
 
-  /// Bumped on every cursor step: the tiles and row titles redraw their
-  /// highlight, not the whole grid (frame-cost audit, 2026-11-13).
   final _cursor = ValueNotifier<int>(0);
 
   @override
@@ -80,9 +66,6 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
 
   late final PlaybackService _playback;
 
-  /// Leaving the player (or this screen) turns a Live TV channel off: this
-  /// screen has no preview for it, and it used to carry on into the main
-  /// player behind the TV home (owner, 2026-11-05).
   void _stopLiveTv() {
     final current = _playback.currentChannel;
     if (current != null && Channel.isHubLiveId(current.rawId)) {
@@ -128,7 +111,6 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
   ScrollController _hFor(int row) =>
       _horizontal.putIfAbsent(row, () => ScrollController());
 
-  /// Jumps (never animates, NOTES.md §10) so the cursor's tile is on screen.
   void _reveal() {
     void keep(ScrollController c, double start, double extent) {
       if (!c.hasClients) return;
@@ -197,8 +179,7 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
             SnackBar(content: Text(tr('No playable stream for this title.'))));
         return;
       }
-      // The add-on's first stream, like a TV channel; others are in the
-      // player's Sources (options row).
+
       final picked = options.first;
       final channel = await ArchiveService.withLiveStream(target, picked);
       if (!mounted) return;
@@ -223,7 +204,7 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
             builder: (_) =>
                 DesktopPlayerScreen(channel: channel, sources: sources)));
       } else if (!await ExternalPlayer.instance.handOff(channel)) {
-        // (Settings > Playback > external player took it otherwise.)
+
         await playback.play(channel);
         if (!mounted) return;
         await Navigator.of(context).push(PlayerPageRoute(

@@ -20,11 +20,6 @@ import 'play_on_tv_sender.dart';
 export 'play_on_tv_protocol.dart';
 export 'play_on_tv_sender.dart' show PlayOnTvTv;
 
-/// The app's Play on TV (play_on_tv_protocol.dart has the design): one per
-/// app. On a TV box, an Apple TV or a computer it runs the
-/// [PlayOnTvReceiver] while VesperTV is in front (Settings > Backup &
-/// devices > Play on TV; on by default on TVs, off on computers). On a
-/// phone or an iPhone it sends ([sender], the Play on TV sheet).
 class PlayOnTv extends ChangeNotifier {
   PlayOnTv._();
   static final instance = PlayOnTv._();
@@ -37,27 +32,19 @@ class PlayOnTv extends ChangeNotifier {
   String _name = '';
   String? _lanHost;
 
-  /// Plays what a message asks for (play_on_tv_host.dart, set by the app).
   PlayOnTvHandler? handler;
 
-  /// "Allow <phone> to play on this TV?" (play_on_tv_host.dart).
   PlayOnTvAsk? askAllow;
 
-  /// Whether VesperTV can play now (past the splash, a profile chosen), and
-  /// what to do when a phone asks while it can't. Set by the app.
   bool Function()? ready;
   void Function(String phoneName)? onNotReady;
 
-  /// A TV box, an Apple TV or a computer: listens for phones.
   static bool get canReceive =>
       DeviceTypeService.television || isAppleTv || isDesktop;
 
-  /// An Android phone / tablet or an iPhone / iPad: sends to TVs.
   static bool get canSend =>
       !DeviceTypeService.television && !isAppleTv && !isDesktop;
 
-  /// The receiver switch: on by default on a TV, off on a computer (a
-  /// listening app there brings up the firewall's question).
   bool get enabled =>
       canReceive &&
       (_storage?.getPlayOnTvOn() ??
@@ -88,7 +75,6 @@ class PlayOnTv extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Forgets every allowed phone: each asks again next time.
   Future<void> forgetAllowed() async {
     await _storage?.setPlayOnTvAllowed(null);
     debugPrint('PlayOnTv: allowed phones forgotten');
@@ -97,7 +83,6 @@ class PlayOnTv extends ChangeNotifier {
 
   void _changed() => notifyListeners();
 
-  /// The app went to the background: nothing listens or polls.
   void pause() {
     _foreground = false;
     unawaited(_receiver?.stop());
@@ -131,16 +116,14 @@ class PlayOnTv extends ChangeNotifier {
     _lanHost = await _localAddress();
     await _identity();
     await receiver.start();
-    // The sync label now says where this TV listens.
+
     unawaited(_sync?.refreshPlayOnTvLabel());
   }
 
-  /// This device's place on its sync; null = not syncing.
   Future<PlayOnTvSyncAccess?> _access() async => await _sync?.playOnTvAccess();
 
   void _syncChanged() => _receiver?.syncChanged();
 
-  /// Music only where V-Musik is, and only while its tab is shown.
   List<String> _features() => [
         if (playOnTvMusicHere(hidden: _storage?.getHideMusic() ?? false))
           kPlayOnTvMusicFeature
@@ -177,7 +160,6 @@ class PlayOnTv extends ChangeNotifier {
         return PlayOnTvIdentity.fromSeed(id, seed);
       }();
 
-  /// The phone side, built on first use.
   PlayOnTvSender get sender => _sender ??= PlayOnTvSender(
         identity: _identity,
         name: () => _name.isEmpty ? 'Phone' : _name,
@@ -186,7 +168,6 @@ class PlayOnTv extends ChangeNotifier {
         appHeaders: kRelayAppHeaders,
       );
 
-  /// Refreshes this phone's name (the sheet opens before [attach] read it).
   Future<void> ensureName() async {
     if (_name.isEmpty) _name = await _sync?.deviceName() ?? '';
   }
@@ -211,8 +192,6 @@ class PlayOnTv extends ChangeNotifier {
     ];
   }
 
-  /// The TV's address on its home network (the label's): the first private
-  /// IPv4 address.
   static Future<String?> _localAddress() async {
     try {
       final interfaces = await NetworkInterface.list(
@@ -241,9 +220,5 @@ class _Trust implements PlayOnTvTrust {
   }
 }
 
-/// V-Musik plays on this device, for Play on TV (a phone sending, a TV
-/// taking music): its own V-Musik (Android, computers), or an iPhone /
-/// Apple TV while a V-Musik server is added in Media Hub
-/// ([MusicCatalog.available]); never while its tab is hidden ([hidden]).
 bool playOnTvMusicHere({bool hidden = false}) =>
     MusicCatalog.available && !hidden;

@@ -8,7 +8,6 @@ import 'tv_menu_tile.dart';
 
 import 'glass_menu.dart';
 
-/// Android TV-only settings. Native owns both timers, even after this unmounts.
 class GoalOverlayProbeSettings extends StatefulWidget {
   const GoalOverlayProbeSettings({super.key});
 
@@ -41,7 +40,7 @@ class _GoalOverlayProbeSettingsState extends State<GoalOverlayProbeSettings>
     setState(() => _status = status);
     _completion?.cancel();
     if (status.running && _active) {
-      // Capability status only: score/network polling is deliberately absent.
+
       _completion = Timer(const Duration(seconds: 2), _refresh);
     }
   }

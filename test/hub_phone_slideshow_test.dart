@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -19,10 +18,6 @@ import 'package:nox_iptv/widgets/hub_spotlight.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Owner, 2026-12-01 (his phone, 1118): "No slide show": Media Hub left the
-/// What's New slideshow out on phones ("phones have no hero"), so the
-/// phone's Trailer button never showed either. Now: "Yes and a toggle to
-/// turn it on or off".
 class _Cache extends ArchiveCache {
   @override
   Future<List<ArchiveMeta>> read(
@@ -55,7 +50,6 @@ class _Hub extends ArchiveService {
       ];
 }
 
-/// A list-only add-on with a few rows (an empty Media Hub shows "Add a source").
 const _aio = ArchiveSource(
   manifestUrl: 'https://aio.example/x/manifest.json',
   name: 'AIOMetadata',
@@ -135,7 +129,7 @@ void main() {
     expect(spot.compact, isTrue);
     expect(spot.height, inInclusiveRange(240, 340));
     expect(find.text('Film 1'), findsWidgets);
-    // In the rows' list: it scrolls away with them.
+
     expect(find.ancestor(of: slideshow(), matching: find.byType(ListView)),
         findsWidgets);
     final top = tester.getTopLeft(slideshow()).dy;

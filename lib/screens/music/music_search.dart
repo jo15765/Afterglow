@@ -17,8 +17,6 @@ import 'music_menus.dart';
 import 'music_page_screen.dart';
 import 'music_widgets.dart';
 
-/// Search: words completing what's typed while typing, then everything
-/// YouTube Music finds (top result, songs, albums, artists, playlists).
 class MusicSearchTab extends StatefulWidget {
   const MusicSearchTab({
     super.key,
@@ -35,10 +33,8 @@ class MusicSearchTab extends StatefulWidget {
   final VoidCallback? onUpTop;
   final VoidCallback? onDownEnd;
 
-  /// Down from the tabs lands on the search field.
   final MusicFirstRow? firstRow;
 
-  /// Tests: the music asked (else [MusicCatalog.current]).
   @visibleForTesting
   final MusicCatalog? ytm;
 
@@ -54,10 +50,6 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
 
   MusicCatalog get _ytm => widget.ytm ?? MusicCatalog.current;
 
-  // One counter per kind of request: with one for all three, typing while
-  // a search or a filter loaded dropped its answer and left its spinner on
-  // until the next search (alpha 1195 review). A new search outdates all
-  // three (suggestions and filters belong to the words before it).
   int _suggestAsked = 0;
   int _searchAsked = 0;
   int _filterAsked = 0;
@@ -69,7 +61,6 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
   bool _failed = false;
   String _query = '';
 
-  /// A filter chip picked (null = Everything) and what it found.
   ({String label, String params})? _filter;
   MusicSearchResults? _filtered;
   bool _filtering = false;
@@ -95,7 +86,6 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
     }
   }
 
-  /// Everything + YouTube Music's own chips (their names in its language).
   (String, Widget) _filterChips(MusicSearchResults results) {
     final filters = [null, ...results.filters];
     final handle = _rows.row('filters')..count = filters.length;
@@ -141,7 +131,6 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
     );
   }
 
-  /// A filter's answer: one list of that kind.
   List<(String, Widget)> _filteredRows(MusicSearchResults found) {
     final items = <Object>[
       ...found.songs,
@@ -218,7 +207,7 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
               (words: s.words, items: MusicSearchFilter(typed).items(s.items)));
         }
       } on MusicUnavailable {
-        // The search itself says so.
+
       }
     });
   }
@@ -425,8 +414,7 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
             ('albums', tr('Albums'), results.albums),
             ('artists', tr('Artists'), results.artists),
             ('playlists', tr('Playlists'), results.playlists),
-            // Only videos that share the words typed: YouTube Music pads a
-            // vague search's Videos with unrelated popular ones.
+
             (
               'videos',
               tr('Videos'),
@@ -490,7 +478,6 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
   }
 }
 
-/// An album / artist / playlist in a filtered search: a row that opens it.
 class _CollectionRow extends StatelessWidget {
   const _CollectionRow({required this.item, required this.focusNode});
 

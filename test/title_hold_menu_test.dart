@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/title_hold_menu.dart';
 
 void main() {
-  /// Opens the menu; the returned future completes when it closes.
+
   Future<Future<TitleHoldAction?>> open(WidgetTester tester,
       {required bool isFavorite, bool? watched}) async {
     late BuildContext ctx;

@@ -5,7 +5,6 @@ import 'package:nox_iptv/services/aether/aether_timeshift.dart';
 import 'package:nox_iptv/services/aether/player_engine.dart';
 import 'package:nox_iptv/services/desktop_timeshift.dart';
 
-/// Which engine plays full screen on Apple 18+ (dev-notes/aether-engine.md).
 void main() {
   setUp(PlayerEngine.debugReset);
   tearDown(PlayerEngine.debugReset);
@@ -54,7 +53,7 @@ void main() {
     PlayerEngine.noteFailed(failed);
     expect(PlayerEngine.useAetherFor(failed), isFalse);
     expect(PlayerEngine.useAetherFor(other), isTrue);
-    // AetherEngine only: no switch, the link stays on it.
+
     PlayerEngine.choice = PlayerEngineChoice.aether;
     expect(PlayerEngine.shouldFallBack(decoderTrouble), isFalse);
     expect(PlayerEngine.useAetherFor(failed), isTrue);

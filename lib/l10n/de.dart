@@ -1,7 +1,3 @@
-/// German UI strings, keyed by the English text in the code (see l10n.dart).
-///
-/// Informal "du". Machine-authored, not native-reviewed. Keep every
-/// `{placeholder}` exactly as in the key.
 const Map<String, String> kDe = {
   'Channel link':
       'Kanal-Link',
@@ -2155,7 +2151,7 @@ const Map<String, String> kDe = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "M3U-Playlists und Media-Hub-Quellen von USB oder externem Speicher hinzufügen",
   "Choose a folder": "Ordner wählen",
-  // Add Playlist > File (2026-12-05).
+
   "This file is empty.": "Diese Datei ist leer.",
   "This file is too big (over {mb} MB).":
       "Diese Datei ist zu groß (über {mb} MB).",
@@ -2302,7 +2298,7 @@ const Map<String, String> kDe = {
   "When a reminded game is about to start, a Watch game button shows in the player for 10 minutes. Press Up from the player bar to reach it, then OK to switch to the game on its best channel. Set a reminder with a hold on the game. {app} must be open. Saved for this viewer.":
       "Wenn ein Spiel mit Erinnerung gleich beginnt, erscheint im Player 10 Minuten lang eine Taste Spiel ansehen. Mit Oben von der Player-Leiste erreichen, dann OK, um auf seinem besten Sender zum Spiel zu wechseln. Erinnerung per OK gedrückt halten auf dem Spiel setzen. {app} muss geöffnet sein. Für dieses Profil gespeichert.",
   "Watch game": "Spiel ansehen",
-  // The player's Game stats option and Sports Trak's game menu (2026-12-05).
+
   "Game stats": "Spielstatistik",
   "When the next episode starts by itself":
       "Wann die nächste Folge von selbst startet",
@@ -2599,7 +2595,6 @@ const Map<String, String> kDe = {
   "For PCs where video stays black":
       "Für PCs, auf denen das Video schwarz bleibt",
 
-  // Cloud sync settings.
   "Sync": "Synchronisierung",
   "Keep your setup and watch progress together across devices":
       "Einrichtung und Wiedergabefortschritt auf allen Geräten abgleichen",
@@ -2641,7 +2636,6 @@ const Map<String, String> kDe = {
   "Link code": "Verknüpfungscode",
   "Join sync": "Mit Synchronisierung verbinden",
 
-  // Sync device limit and reset.
   "This sync already has {max} devices. Stop syncing on one of them, then try again. A device unused for 30 days frees its place on its own.":
       "Diese Synchronisierung hat bereits {max} Geräte. Beende die Synchronisierung auf einem davon und versuche es erneut. Ein 30 Tage lang ungenutztes Gerät gibt seinen Platz automatisch frei.",
   "Resetting the sync code removes all your encrypted data from the server. Every other device stops syncing and must be linked again with a new code. Save the new recovery code.":
@@ -2659,7 +2653,6 @@ const Map<String, String> kDe = {
   "0% is solid; 100% is clear.":
       "0 % ist undurchsichtig; 100 % ist durchsichtig.",
 
-  // Collapsible league bank sports.
   "Football 🏈": "Football 🏈",
   "Football ⚽": "Fußball ⚽",
   "Hockey 🏒": "Eishockey 🏒",
@@ -2681,7 +2674,6 @@ const Map<String, String> kDe = {
       "Entfernt Sports Trak aus der Navigation und deaktiviert den Sportmodus.",
   "Choose which tabs to show.": "Wähle aus, welche Tabs angezeigt werden.",
 
-  // Native outside-app overlay capability test.
   "Alerts over other apps (beta)": "Meldungen über anderen Apps (Beta)",
   "Checking overlay access…": "Overlay-Berechtigung wird geprüft…",
   "Overlay access granted": "Overlay-Berechtigung erteilt",
@@ -2720,7 +2712,6 @@ const Map<String, String> kDe = {
   "For sound that is ahead of or behind the picture. Also in the player: Audio sync.":
       "Für Ton, der dem Bild voraus ist oder hinterherhinkt. Auch im Player: Audio-Sync.",
 
-  // Android phone sports notifications.
   "Phone notifications": "Telefonbenachrichtigungen",
   "Game reminders": "Spielerinnerungen",
   "Goal alerts": "Torbenachrichtigungen",
@@ -2743,7 +2734,7 @@ const Map<String, String> kDe = {
   "◀ Catch-up": "◀ Catch-up",
   "Sound ahead of the picture? Press Right. Sound late? Press Left. Hold to go faster. OK when it matches.":
       "Ton vor dem Bild? Rechts drücken. Ton zu spät? Links drücken. Gedrückt halten geht schneller. OK, wenn es passt.",
-  // Subtitle sync (player, per title).
+
   "Subtitle sync": "Untertitel-Sync",
   "{value} · subtitles later": "{value} · Untertitel später",
   "{value} · subtitles earlier": "{value} · Untertitel früher",
@@ -2774,7 +2765,7 @@ const Map<String, String> kDe = {
       "{name} wird für schnellere Starts vorbereitet. Nur dieses eine Mal... {p} %",
   "Goal disallowed after review": "Tor nach Überprüfung aberkannt",
   "Score overturned after review": "Punkte nach Überprüfung aberkannt",
-  // Vesper AI
+
   "I did not hear anything.": "Ich habe nichts gehört.",
   "I did not understand \"{text}\". Try \"play TSN 1\", \"what's on\" or \"open the movies\". Add your own AI in Settings > Vesper AI for anything else.":
       "„{text}“ habe ich nicht verstanden. Versuche „spiel TSN 1“, „was läuft“ oder „öffne die Filme“. Für alles andere füge in Einstellungen > Vesper AI deine eigene KI hinzu.",
@@ -3003,7 +2994,7 @@ const Map<String, String> kDe = {
   "Cinema zoom": "Kino-Zoom",
   "Fit": "Einpassen",
   "Fill": "Füllen",
-  // Vesper AI
+
   "Your watch list is empty.": "Deine Merkliste ist leer.",
   "Added {title} to your watch list": "{title} zur Merkliste hinzugefügt",
   "{title} is already on your watch list":
@@ -3088,7 +3079,7 @@ const Map<String, String> kDe = {
       "Weiterschauen und deine Merkliste in der Watch-Next-Reihe des Launchers, dazu eine Reihe mit deinen Lieblingssendern. Für Android-TV-Launcher wie Projectivy.",
   "Continue watching and favourites on the TV launcher":
       "Weiterschauen und Favoriten im TV-Launcher",
-  // iPhone picture-in-picture (2026-11-09).
+
   "Picture-in-picture": "Bild-in-Bild",
   "Picture-in-picture isn't available for this stream. It works with live channels from Xtream playlists and MP4 files.":
       "Bild-in-Bild ist für diesen Stream nicht verfügbar. Es funktioniert mit Live-Sendern aus Xtream-Playlists und MP4-Dateien.",
@@ -3099,7 +3090,7 @@ const Map<String, String> kDe = {
   "Watch here": "Hier ansehen",
   "VesperTV may not use the microphone. Allow Microphone and Speech Recognition in Settings > VesperTV, or type instead.":
       "VesperTV darf das Mikrofon nicht verwenden. Erlaube Mikrofon und Spracherkennung unter Einstellungen > VesperTV oder tippe stattdessen.",
-  // Downloads and the network folder (recording_service.dart).
+
   "Like watching": "Wie beim Ansehen",
   "No limit": "Kein Limit",
   "{n} Mbit/s": "{n} Mbit/s",
@@ -3239,7 +3230,7 @@ const Map<String, String> kDe = {
       "Wird heruntergeladen. Er erscheint unter Downloads.",
   "VesperTV has to be open then (minimized is fine).":
       "VesperTV muss dann geöffnet sein (minimiert reicht).",
-  // Series recording (2026-11-10).
+
   "Record this show": "Diese Sendung aufnehmen",
   "Record series…": "Serie aufnehmen…",
   "Record series": "Serie aufnehmen",
@@ -3268,11 +3259,11 @@ const Map<String, String> kDe = {
   "{count} scheduled": "{count} geplant",
   "Next: {when}": "Nächste: {when}",
   "No repeats": "Ohne Wiederholungen",
-  // Compact UI (2026-11-10).
+
   "Compact UI": "Kompakte Oberfläche",
   "Smaller tabs, groups and channel rows so more fit on screen. Just for this profile.":
       "Kleinere Tabs, Gruppen und Senderzeilen, damit mehr auf den Bildschirm passt. Nur für dieses Profil.",
-  // Settings rework (2026-11-10).
+
   "Playlists & sources": "Playlists & Quellen",
   "Where your channels, movies and shows come from.":
       "Woher deine Sender, Filme und Serien kommen.",
@@ -3331,7 +3322,7 @@ const Map<String, String> kDe = {
   "Type a word, like subtitles, clock or Atmos. OK on a result changes it right there.":
       "Gib ein Wort ein, etwa Untertitel, Uhr oder Atmos. OK auf einem Ergebnis ändert es direkt dort.",
   "No setting matches \"{query}\".": "Keine Einstellung passt zu „{query}“.",
-  // Media Hub sources as one list, Manage from phone, row eye (2026-11-11).
+
   "Streams": "Streams",
   "Media servers": "Medienserver",
   "Manage from phone": "Vom Handy verwalten",
@@ -3436,12 +3427,12 @@ const Map<String, String> kDe = {
       "{name} ist aus. Einstellungen > Media-Hub-Quellen > Sammlungen schaltet sie wieder ein.",
   "Streaming is on. Turn on the other collections here when you want them.":
       "Streaming ist an. Schalte die anderen Sammlungen hier ein, wenn du sie willst.",
-  // Interface size (2026-11-11).
+
   "Interface size": "Größe der Oberfläche",
   "Compact": "Kompakt",
   "Compact fits more on screen. Large has bigger text and rows, easier to read. Just for this profile.":
       "Kompakt zeigt mehr auf dem Bildschirm. Groß vergrößert Text und Zeilen zum besseren Lesen. Nur für dieses Profil.",
-  // Remote buttons (Settings > Backup & devices > Remote)
+
   "Play / Pause": "Wiedergabe / Pause",
   "Stop playback": "Wiedergabe stoppen",
   "Full screen on the playing channel": "Vollbild auf dem laufenden Sender",
@@ -3528,7 +3519,7 @@ const Map<String, String> kDe = {
       "Alle Tasten vergessen und die Pfeile zurücksetzen",
   "Forget every button you set and put the player's arrows back as they were?":
       "Alle eingestellten Tasten vergessen und die Pfeile des Players wie vorher einstellen?",
-  // Vesper AI: TV guide (EPG) matching confirms.
+
   "An AI app wants to add a TV guide to {playlist}.":
       "Eine KI-App möchte {playlist} einen TV-Guide hinzufügen.",
   "An AI app wants to remove a TV guide from {playlist}.":
@@ -3543,7 +3534,7 @@ const Map<String, String> kDe = {
   "Wait before showing a goal, so the popup doesn't come before you see it. Streams in HLS often run 20 to 30 seconds behind. Saved for this viewer.":
       "Vor dem Anzeigen eines Tores warten, damit der Hinweis nicht kommt, bevor Sie es sehen. HLS-Streams laufen oft 20 bis 30 Sekunden hinterher. Für dieses Profil gespeichert.",
   "{n} seconds": "{n} Sekunden",
-  // Hold menu on movie / show posters (2026-11-13).
+
   "Mark every episode watched": "Alle Folgen als gesehen markieren",
   "Mark every episode unwatched": "Alle Folgen als ungesehen markieren",
   "Mark as watched": "Als gesehen markieren",
@@ -3552,15 +3543,15 @@ const Map<String, String> kDe = {
   "{count} episodes marked as watched": "{count} Folgen als gesehen markiert",
   "{count} episodes marked as unwatched":
       "{count} Folgen als ungesehen markiert",
-  // Multiview: a recording beside live channels
+
   "Add a recording": "Aufnahme hinzufügen",
   "Play a recording here": "Aufnahme hier abspielen",
   "Back 30 s": "30 s zurück",
   "Forward 30 s": "30 s vor",
-  // Vesper AI on the iPhone / computer player
+
   "Closed captions are not available in this player.":
       "Untertitel für Hörgeschädigte gibt es in diesem Player nicht.",
-  // App Store build (media servers and Trakt / Simkl only)
+
   "Reads your sources again": "Liest Ihre Quellen neu ein",
   "A media server or Trakt / Simkl": "Ein Medienserver oder Trakt / Simkl",
   "Your own media server, or your Trakt / Simkl lists.":
@@ -3572,7 +3563,7 @@ const Map<String, String> kDe = {
   "Give this code to the developer with what happened, so your log can be found.":
       "Geben Sie diesen Code mit einer Beschreibung des Problems an den Entwickler weiter, damit Ihr Protokoll gefunden wird.",
   "From your media server": "Von Ihrem Medienserver",
-  // App Store build: collections for the viewer's server
+
   "Bring your own collections for your server":
       "Eigene Sammlungen für Ihren Server",
   "Bring your own collections for your server: rows of tiles on the Media Hub tab, each opening a page of your server's libraries.":
@@ -3586,14 +3577,14 @@ const Map<String, String> kDe = {
       "Keiner ihrer Kataloge ist bisher eine Bibliothek auf Ihrem Server.",
   "This tile's catalogs aren't libraries on your server yet.":
       "Die Kataloge dieser Kachel sind noch keine Bibliotheken auf Ihrem Server.",
-  // Minimalist (Settings > Appearance)
+
   "Minimalist": "Minimalistisch",
   "A plain IPTV player: the classic compact guide, groups that fold away, no Refined finish, and no Home, profiles, Sports Trak or Media Hub. Turn it off to put everything back as it was. Tabs can also be turned back on one by one.":
       "Ein schlichter IPTV-Player: der klassische kompakte Guide, einklappende Gruppen, keine Verfeinerte Optik und kein Start, keine Profile, Sports Trak oder Media Hub. Ausschalten stellt alles wieder her. Tabs lassen sich auch einzeln wieder einschalten.",
   "Removes the Home tab.": "Entfernt den Tab Start.",
   "Press Menu again to go to the Apple TV Home screen.":
       "Drücke erneut Menü, um zum Home-Bildschirm des Apple TV zurückzukehren.",
-  // Vesper AI settings tool + guide order (2026-11-14).
+
   "Hide Home": "Start ausblenden",
   "An AI app wants to change the order of the TV guides of {playlist}.":
       "Eine KI-App möchte die Reihenfolge der TV-Guides von {playlist} ändern.",
@@ -3606,7 +3597,7 @@ const Map<String, String> kDe = {
   "Type a channel name.": "Gib einen Sendernamen ein.",
   "Showing the first {n}. Type more to narrow it down.":
       "Nur die ersten {n}. Tippe mehr, um einzugrenzen.",
-  // Stream badges (2026-11-16).
+
   "Stream badges": "Quellen-Badges",
   "Picture badges on Media Hub sources (4K, HDR, Atmos…)":
       "Bild-Badges an Media-Hub-Quellen (4K, HDR, Atmos…)",
@@ -3704,7 +3695,7 @@ const Map<String, String> kDe = {
       "Dispatcharr hat die Anmeldung abgelehnt (HTTP {code}).",
   "Your password works, but your server refused to hand over your API key (HTTP {code}). Paste your API key instead.":
       "Dein Passwort funktioniert, aber dein Server hat die Herausgabe deines API-Schlüssels verweigert (HTTP {code}). Füge stattdessen deinen API-Schlüssel ein.",
-  // Tuliprox (2026-11-19)
+
   "Tuliprox refused the saved sign-in. Sign in again.":
       "Tuliprox hat die gespeicherte Anmeldung abgelehnt. Bitte erneut anmelden.",
   "Tuliprox doesn't answer right now.": "Tuliprox antwortet gerade nicht.",
@@ -3785,12 +3776,12 @@ const Map<String, String> kDe = {
   "Which streams Sources lists for a Tuliprox channel":
       "Welche Streams Quellen für einen Tuliprox-Sender listet",
   "Fallback": "Ersatz",
-  // TV launcher "Live now in Sports" row (2026-11-21).
+
   "Live games on the TV home screen": "Live-Spiele auf dem TV-Startbildschirm",
   "Live now in Sports": "Jetzt live im Sport",
   "A \"Live now in Sports\" row with the games on now in your Sports Trak leagues that one of your channels carries. A card plays the game's channel.":
       "Eine Reihe „Jetzt live im Sport“ mit den laufenden Spielen Ihrer Sports-Trak-Ligen, die einer Ihrer Sender überträgt. Eine Karte spielt den Sender des Spiels ab.",
-  // Update channel (2026-11-21).
+
   "Test build {version} is available": "Testversion {version} verfügbar",
   "Update channel": "Update-Kanal",
   "Stable": "Stabil",
@@ -3805,7 +3796,7 @@ const Map<String, String> kDe = {
       "Die Senderinfoleiste unten und die Leiste für Filme / Folgen. 0 % ist deckend, 15 % wie bisher, 100 % ist durchsichtig.",
   "The row of buttons you open with Down (Channels, Subtitles, Multiview...). 0% is solid, 15% as before, 100% is clear.":
       "Die Tastenreihe, die sich mit Runter öffnet (Sender, Untertitel, Multiview...). 0 % ist deckend, 15 % wie bisher, 100 % ist durchsichtig.",
-  // Silo connector (2026-11-21).
+
   "Connect a media server": "Medienserver verbinden",
   "Jellyfin, Emby or Plex": "Jellyfin, Emby oder Plex",
   "Connect Silo": "Silo verbinden",
@@ -3835,13 +3826,13 @@ const Map<String, String> kDe = {
       "Der Server kann diese Datei nicht abspielen: {reason}",
   "The server can't play this file right now.":
       "Der Server kann diese Datei gerade nicht abspielen.",
-  // Apple TV touch surface (2026-11-21).
+
   "Touch surface": "Touch-Oberfläche",
   "How lightly a swipe on the Siri Remote moves the selection. This device only.":
       "Wie leicht ein Wischen auf der Siri Remote die Auswahl bewegt. Nur dieses Gerät.",
   "Less sensitive": "Weniger empfindlich",
   "Very sensitive": "Sehr empfindlich",
-  // First launch > From another device (2026-11-22).
+
   "From another device": "Von einem anderen Gerät",
   "Already use VesperTV on another device? Bring your playlists, favourites and settings here.":
       "Du nutzt VesperTV schon auf einem anderen Gerät? Hol dir hier deine Playlists, Favoriten und Einstellungen.",
@@ -3853,7 +3844,7 @@ const Map<String, String> kDe = {
   "Restore a backup": "Sicherung wiederherstellen",
   "From a backup file VesperTV saved":
       "Aus einer von VesperTV gespeicherten Sicherungsdatei",
-  // Backup folder (iPhone / iPad) + iCloud backups (2026-11-22).
+
   "this Apple TV": "diesem Apple TV",
   "Sign in to iCloud in this device's Settings to keep backups in iCloud.":
       "Melde dich in den Einstellungen dieses Geräts bei iCloud an, um Sicherungen in iCloud zu behalten.",
@@ -3989,21 +3980,21 @@ const Map<String, String> kDe = {
   "Deleted from the network folder.": "Aus dem Netzwerkordner gelöscht.",
   "Couldn't delete it from the network folder.":
       "Konnte nicht aus dem Netzwerkordner gelöscht werden.",
-  // Hold OK on a group > Colour… (2026-11-25).
+
   "Orange": "Orange",
   "Purple": "Lila",
   "Pink": "Rosa",
   "No colour": "Keine Farbe",
   "Colour…": "Farbe…",
   "Group colour": "Gruppenfarbe",
-  // Sports Trak > Find games in hidden groups (2026-11-25).
+
   "Find games in hidden groups": "Spiele in ausgeblendeten Gruppen finden",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Kanäle für Spiele können auch aus den Live-Gruppen kommen, die du ausgeblendet hast: Eine Gruppe, die du für ein aufgeräumtes TV ausgeblendet hast, liefert weiter ihre Spiele. Einzeln ausgeblendete Kanäle bleiben außen vor. Nie in einem Kinderprofil. Für diesen Zuschauer gespeichert.",
-  // Settings > Appearance > Column lines (2026-11-25).
+
   "White": "Weiß",
   "Column lines": "Spaltenlinien",
-  // Column lines > Transparent (2026-11-29).
+
   "Transparent": "Transparent",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Die Farbe der Linien zwischen den Spalten und im Programmführer. Nur für dieses Profil.",
@@ -4011,7 +4002,7 @@ const Map<String, String> kDe = {
   "Ahead {seconds} s": "{seconds} s vor",
   "◀ Rewind": "◀ Zurück",
   "Skip buttons": "Sprungtasten",
-  // Player > Speed (movies, episodes, recordings, catch-up).
+
   "Speed": "Tempo",
   "Playback speed": "Wiedergabegeschwindigkeit",
   "Surround passthrough sends this sound to your receiver as it is, so the speed can't change. Turn it off in Settings > Playback to change speed.": "Surround-Passthrough gibt diesen Ton unverändert an Ihren Receiver weiter, daher lässt sich das Tempo nicht ändern. Schalten Sie es unter Einstellungen > Wiedergabe aus, um das Tempo zu ändern.",
@@ -4035,11 +4026,6 @@ const Map<String, String> kDe = {
   "My groups": "Meine Gruppen",
   "Skip": "Sprung",
 
-  // Media Hub: a source that found torrent links only (no debrid service).
-
-  // Trailers: YouTube's bot check refused this connection (a VPN).
-
-  // Live group styles + the Favourites / History / Catch-up hold menu (2026-11-26).
   "Live styles…": "Animierte Stile…",
   "Live styles": "Animierte Stile",
   "Live style for {count} groups": "Animierter Stil für {count} Gruppen",
@@ -4051,7 +4037,6 @@ const Map<String, String> kDe = {
   "Clear favourites…": "Favoriten leeren…",
   "Delete watched history…": "Gesehenen Verlauf löschen…",
 
-  // Your live styles (import your own, 2026-11-27).
   "Your live styles": "Deine animierten Stile",
   "Moving group backgrounds you make yourself: bring them in by link or from your phone, then pick them in Colour… > Live styles….":
       "Selbst gemachte bewegte Hintergründe für Gruppen: per Link oder vom Handy hinzufügen, dann unter Farbe… > Animierte Stile… auswählen.",
@@ -4081,7 +4066,7 @@ const Map<String, String> kDe = {
   "Your styles": "Deine Stile",
   "OK on a style removes it.": "OK auf einem Stil entfernt ihn.",
   "Your own styles…": "Eigene Stile…",
-  // Trakt & Simkl: an account per profile; the phone's Connect window.
+
   "Connected as {name} ({profiles}) — press OK for options":
       "Verbunden als {name} ({profiles}) – OK für Optionen drücken",
   "Each profile can have its own account: connect it while that profile is in use.":
@@ -4099,11 +4084,10 @@ const Map<String, String> kDe = {
       "Code kopieren",
   "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
       "Noch nichts auf dem Tuliprox-Server. Halte OK auf einem Live-Sender und wähle Auf dem Server aufnehmen.",
-  // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
+
   "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
       "Live-Sender behalten beim Zuschauen im Vollbild ihre letzten Minuten auf diesem Gerät, über dieselbe Verbindung: Pause hält das Bild an, nicht den Stream, und Wiedergabe macht dort weiter, wo du angehalten hast. Die Zurück- / Vor-Tasten bewegen sich darin, LIVE springt zu jetzt; mit einer Fernbedienung führt Hoch von den Tasten zur Zeitleiste (Links / Rechts, dann OK). Belegt beim Zuschauen Speicher: die Kopie wächst, solange der Sender läuft (etwa 3 GB pro Stunde bei einem HD-Sender), bis zu {gb} GB auf diesem Gerät, dann öffnet sich der Sender kurz neu bei live. Sie wird beim Senderwechsel oder Stoppen gelöscht. Gilt ab dem nächsten Sender.",
 
-  // Multiview presets (2026-11-28).
   "Presets": "Voreinstellungen",
   "Multiview presets": "Multiview-Voreinstellungen",
   "Save these screens as a preset":
@@ -4125,10 +4109,10 @@ const Map<String, String> kDe = {
       "Die Sender dieser Voreinstellung wurden nicht gefunden",
   "1 screen": "1 Bildschirm",
   "{n} screens": "{n} Bildschirme",
-  // Search: one result per movie / show, its copies in "Choose a source".
+
   "Choose a source · {n} available":
       "Quelle wählen · {n} verfügbar",
-  // Subtitle style (2026-11-29).
+
   "Subtitle style":
       "Untertitelstil",
   "Subtitle background":
@@ -4151,14 +4135,14 @@ const Map<String, String> kDe = {
       "Festbreitenschrift",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Text-Untertitel und Closed Captions, auf diesem Gerät. Bild-Untertitel (DVB, PGS) behalten ihr eigenes Aussehen. Auch im Untertitel-Menü des Players.",
-  // Media Hub: Search again (Discord, 2026-11-27).
+
   "Search again":
       "Erneut suchen",
   "Slow add-ons often answer the second time.":
       "Langsame Add-ons antworten oft beim zweiten Mal.",
   "OK: search again · Back: close":
       "OK: erneut suchen · Zurück: schließen",
-  // Open by itself (Settings > Startup, 2026-11-27).
+
   "Open by itself":
       "Von selbst öffnen",
   "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
@@ -4201,7 +4185,7 @@ const Map<String, String> kDe = {
       "Noch ein Schritt",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Diese Box versteckt die Android-Seite „Über anderen Apps einblenden“. Das kostenlose Add-on „{name}“ öffnet {app} stattdessen: Einstellungen > Sicherung & Geräte > Fernbedienungstasten.",
-  // Settings > Sync > Devices on this sync (2026-11-29).
+
   "Devices on this sync":
       "Geräte in dieser Synchronisierung",
   "{used} of {max} places used. A device unused for 30 days frees its place on its own.":
@@ -4220,7 +4204,7 @@ const Map<String, String> kDe = {
       "Ein anderes Gerät hat dieses aus der Synchronisierung entfernt. Verknüpfe es erneut, um zu synchronisieren.",
   "Last synced: {time}":
       "Zuletzt synchronisiert: {time}",
-  // Settings > Appearance > Look > Main tabs (2026-11-29).
+
   "Main tabs":
       "Hauptreiter",
   "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
@@ -4231,7 +4215,7 @@ const Map<String, String> kDe = {
       "Pille oben",
   "Top pill, slides away":
       "Pille oben, fährt weg",
-  // Group Management > Use your phone.
+
   "Use your phone":
       "Handy verwenden",
   "Sort the groups on your phone":
@@ -4244,13 +4228,13 @@ const Map<String, String> kDe = {
       "Wenn Sie fertig sind, drücken Sie hier Bestätigen, um die Playlist zu speichern und die behaltenen Gruppen herunterzuladen.",
   "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
       "Gleiches WLAN oder Netzwerk wie dieses Gerät. Das Handy bleibt verbunden, bis Sie die Gruppenverwaltung verlassen.",
-  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+
   "Unlimited": "Unbegrenzt",
   "Faster downloads":
       "Schnellere Downloads",
   "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
       "Filme und Folgen laden über bis zu 3 Verbindungen gleichzeitig, wenn eine allein langsamer ist als die Wiedergabe: große Dateien (4K-Remuxe) immer, andere sobald der Download zurückfällt, und nur wenn die Quelle mehr als eine Verbindung erlaubt. So friert ein langsamer Server das Bild nicht ein.",
-  // Data pool overlay (Settings > Advanced).
+
   "Data pool overlay":
       "Datenpool-Einblendung",
   "Download speed and stream numbers in a corner":
@@ -4305,7 +4289,7 @@ const Map<String, String> kDe = {
       "(Durchschnitt der Datei)",
   "(declared)":
       "(angegeben)",
-  // Data pool overlay: the player's button + size.
+
   "Hide overlay":
       "Einblendung ausblenden",
   "Show overlay":
@@ -4318,10 +4302,10 @@ const Map<String, String> kDe = {
       "Wie groß der Text der Einblendung ist: 100 % ist die übliche Größe.",
   "Show / hide the Data pool overlay":
       "Datenpool-Einblendung zeigen / ausblenden",
-  // Media Hub > Movies > What's New (digital releases).
+
   "Movies out on digital in the last 30 days":
       "Filme, die in den letzten 30 Tagen digital erschienen sind",
-  // What's New spotlight (Media Hub / Home).
+
   "TV Show":
       "Serie",
   "New series":
@@ -4338,7 +4322,7 @@ const Map<String, String> kDe = {
       "Die Neuheiten-Diashow des Media Hub oben auf der Startseite: Filme, die gerade digital erschienen sind (Leihen, Kaufen oder Streaming), und Serien mit einer neuen Staffel, die meistgesehenen zuerst. Wiedergabe oder Mehr Infos bei jedem; sie spielen über Ihre Stream-Add-ons im Media Hub.",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.":
       "Die Neuheiten-Diashow des Media Hub oben auf der Startseite: Filme, die gerade digital erschienen sind (Leihen, Kaufen oder Streaming), und Serien mit einer neuen Staffel, die meistgesehenen zuerst. Wiedergabe oder Mehr Infos bei jedem; sie spielen von Ihrem eigenen Medienserver.",
-  // Select… > Hide + the History group switch.
+
   "History group":
       "Verlauf-Gruppe",
   "The TV tab's History row (the channels you watched last). Each profile has its own.":
@@ -4349,9 +4333,9 @@ const Map<String, String> kDe = {
       "Diese Sender ausblenden",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "{count} ausgeblendet – du findest sie wieder unter Einstellungen > Playlist-Manager > Ausgeblendete Sender",
-  // Catch-up picked again in the guide: where it was left.
+
   "Resumed at {time}": "Weiter ab {time}",
-  // Free guides by country (epgshare01).
+
   "Up to {count} extra guides per playlist.":
       "Bis zu {count} zusätzliche Guides pro Playlist.",
   "Remove this guide from the playlist? The channels it filled go back to no guide.":
@@ -4404,7 +4388,7 @@ const Map<String, String> kDe = {
       "Ihr Anbieter hat diesen Sender abgelehnt (HTTP {code}). Das Konto wird vielleicht auf einem anderen Gerät genutzt, ist abgelaufen oder gesperrt. Verbindung wird weiter versucht…",
   "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
       "Ihr Anbieter hat diesen Sender nicht mehr (HTTP {code}). Verbindung wird weiter versucht…",
-  // Speed test (2026-11-30).
+
   "Speed test":
       "Geschwindigkeitstest",
   "How fast your internet and your provider are":
@@ -4477,12 +4461,12 @@ const Map<String, String> kDe = {
   "No trailer found for this title.":
       "Kein Trailer für diesen Titel gefunden.",
   "On digital {date}": "Digital seit {date}",
-  // What's New slideshow switch (Media Hub, phones too).
+
   "What's New slideshow":
       "Neuheiten-Diashow",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
       "Die Diashow mit neuen Filmen und Serien oben in Filme und Serien im Media Hub. Aus: Sie öffnen sich bei ihren Reihen.",
-  // Sync on your own Tuliprox (Tuliprox 3.3.215+).
+
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Dein Tuliprox-Server ({host}) war nicht erreichbar. Prüfe die Internetverbindung dieses Geräts und versuche es erneut.",
   "Your Tuliprox server ({host}) turned Vesper sync off for this playlist user. Move the sync back to VesperTV's server, or ask the server's owner to turn it on again.":
@@ -4515,7 +4499,7 @@ const Map<String, String> kDe = {
       "Bis zu {max} Geräte.",
   "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
       "{used} Geräte in dieser Synchronisierung. Dein Tuliprox-Server hat kein Gerätelimit. Ein Gerät, das 30 Tage nicht genutzt wird, fällt von selbst heraus.",
-  // Network folder on Apple TV / iPhone (2026-12-01).
+
   "Watch what another device records or downloads to a shared folder":
       "Sehen, was ein anderes Gerät in einem freigegebenen Ordner aufnimmt oder herunterlädt",
   "No folder with that name in the shared folder":
@@ -4531,8 +4515,6 @@ const Map<String, String> kDe = {
   "Folder inside it":
       "Ordner darin",
 
-  // Media Hub usenet streams (UsenetStreams).
-  // Data pool: Rebuffers (GitHub #32).
   "Rebuffers": "Puffer-Stopps",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Wie oft das Bild auf diesem Sender zum Puffern anhielt, und wie lange",
@@ -4540,17 +4522,17 @@ const Map<String, String> kDe = {
       "Nur in diesem Profil ({name}). Jedes Profil hat seinen eigenen Schalter; in allen Profilen aus, gibt sie den Stream-Platz des Kontos frei.",
   "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
       "Diese Playlist ist für dieses Profil deaktiviert – aktiviere sie unter Einstellungen > Playlist-Manager, um zu schauen.",
-  // Settings > Appearance > Live TV > Your provider's channel numbers.
+
   "Your provider's channel numbers": "Kanalnummern Ihres Anbieters",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
       "Die Nummern, die Ihr Anbieter oder Server (etwa Tuliprox oder Dispatcharr) seinen Sendern gibt, im Guide. Geben Sie eine mit den Zifferntasten der Fernbedienung ein, um den Sender zu wechseln. Eine Liste ohne Nummern zählt ihre Zeilen.",
   "No channel {n}": "Kein Sender {n}",
-  // Catch-up group: the day button beside the guide's search button.
+
   "Go to a day": "Zu einem Tag springen",
   "{day}: pick a time": "{day}: Uhrzeit wählen",
-  // Radio screen (a channel with sound and no picture).
+
   "Radio": "Radio",
-  // Sync on a Dispatcharr (2026-12-02).
+
   "Couldn't reach your Dispatcharr server ({host}). Check this device's internet connection and try again.":
       "Dein Dispatcharr-Server ({host}) war nicht erreichbar. Prüfe die Internetverbindung dieses Geräts und versuche es erneut.",
   "Your Dispatcharr server ({host}) has no app data storage: it needs Dispatcharr 0.33 or newer. Update Dispatcharr, or keep the sync on VesperTV's server.":
@@ -4573,7 +4555,7 @@ const Map<String, String> kDe = {
       "{used} Geräte in dieser Synchronisierung. Dein Dispatcharr-Server hat kein Gerätelimit. Jedes Gerät zeigt, wann es zuletzt eine Änderung gesendet hat.",
   "Your Dispatcharr server ({host}) doesn't let this device's network in (Dispatcharr's Network Access settings). Allow it there, or keep the sync on VesperTV's server.":
       "Dein Dispatcharr-Server ({host}) lässt das Netzwerk dieses Geräts nicht herein (Network-Access-Einstellungen von Dispatcharr). Erlaube es dort oder lass die Synchronisierung auf dem VesperTV-Server.",
-  // Settings > Playback > Live TV > Connection check (2026-12-02).
+
   "Connection check":
       "Verbindungsprüfung",
   "Before a live channel opens, VesperTV asks your provider how many of the account's connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.":
@@ -4586,22 +4568,22 @@ const Map<String, String> kDe = {
       "{active} von {max}",
   "{active} (no limit)":
       "{active} (unbegrenzt)",
-  // Playlist selector: connections in use (2026-12-02).
+
   "{active} of {max} connections in use":
       "{active} von {max} Verbindungen belegt",
   "{active} connections in use (no limit)":
       "{active} Verbindungen belegt (unbegrenzt)",
-  // Search: Row / List per category (2026-12-02).
+
   "Row": "Reihe",
   "List": "Liste",
   "Grid": "Raster",
   "Showing {shown} of {total}: type more to narrow it down": "{shown} von {total} angezeigt: tippe mehr, um einzugrenzen",
-  // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
+
   "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
       "Neue digitale Veröffentlichungen von Filmen und Serien im Media Hub. Sie spielen von Ihrem eigenen Medienserver.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Die Nummern, die Ihr Anbieter oder Server (etwa Tuliprox oder Dispatcharr) seinen Sendern gibt, im Guide. Eine Liste ohne Nummern zählt ihre Zeilen.",
-  // Settings > Playback > Player app, Open in external player (2026-12-03).
+
   "Player app": "Player-App",
   "The app that opens streams with Open in external player (hold OK on a channel, movie or episode): one on this device that opens video links (install VLC, MX Player... to see it here), or Ask each time for Android's list. Once one is chosen, the player's options row has an External player button.":
       "Die App, die Streams mit In externem Player öffnen abspielt (OK auf einem Sender, Film oder einer Episode halten): eine auf diesem Gerät, die Videolinks öffnet (installieren Sie VLC, MX Player..., um sie hier zu sehen), oder Jedes Mal fragen für die Android-Liste. Sobald eine gewählt ist, hat die Optionsleiste des Players eine Schaltfläche Externer Player.",
@@ -4626,11 +4608,11 @@ const Map<String, String> kDe = {
   "No other app can play this. Playing in VesperTV.":
       "Keine andere App kann das abspielen. Wiedergabe in VesperTV.",
   "Play with": "Abspielen mit",
-  // Settings > Appearance > Look > Frosted tab bar (phones, 2026-12-03).
+
   "Frosted tab bar": "Milchglas-Reiterleiste",
   "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
       "Die Reiterleisten unten am Bildschirm (Hauptreiter, Media Hub) werden zu durchsichtigem Milchglas: Die Seite scrollt verschwommen darunter weiter. Nur für dieses Profil.",
-  // Settings > Playback > Video player (AetherEngine, iOS / tvOS 18+).
+
   "Video player": "Videoplayer",
   "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
       "Automatisch: Vollbild spielt mit AetherEngine, über Apples eigenen Videoplayer: Dolby Vision und HDR schalten den Modus des Fernsehers um, und Dolby Atmos erreicht deinen Receiver. Ein Stream, den er nicht öffnen kann, läuft stattdessen mit mpv. AetherEngine: wechselt nie zu mpv (zum Ausprobieren). mpv: der Player, den VesperTV schon immer hatte. Vorschau, Mini-Player und Multiview nutzen immer mpv. Gilt ab dem nächsten Sender oder Film.",
@@ -4642,7 +4624,7 @@ const Map<String, String> kDe = {
       "Stream-Infos zeigen",
   "Hide stream info":
       "Stream-Infos ausblenden",
-  // V-Musik (2026-12-04).
+
   "Play next":
       "Als Nächstes abspielen",
   "Add to queue":
@@ -4821,8 +4803,7 @@ const Map<String, String> kDe = {
       "V-Musik ausblenden",
   "Hides V-Musik (music).":
       "Blendet V-Musik (Musik) aus.",
-  // V-Musik (2026-12-04).
-  // V-Musik (2026-12-04).
+
   "About":
       "Über",
   "MORE":
@@ -4835,7 +4816,7 @@ const Map<String, String> kDe = {
       "Deine Mediathek durchsuchen",
   "Artists you follow":
       "Künstler, denen du folgst",
-  // Player > Sleep timer; Settings > TV guide (EPG) > Guide times.
+
   "Sleep timer": "Einschlaf-Timer",
   "Timer off": "Kein Timer",
   "{n} minutes": "{n} Minuten",
@@ -4855,7 +4836,7 @@ const Map<String, String> kDe = {
       "Programmzeit gespeichert. Das Programm wird aktualisiert…",
   "Guide's own times": "Eigene Zeiten des Programms",
   "{h} h": "{h} Std.",
-  // Hold OK on a group > Lock with PIN (groups locked with the parental PIN).
+
   "Lock again now": "Jetzt wieder sperren",
   "Remove the PIN lock": "PIN-Sperre entfernen",
   "The PIN lock is off for {group}.":
@@ -4871,7 +4852,7 @@ const Map<String, String> kDe = {
       "Dieser Sender gehört zu einer mit der PIN gesperrten Gruppe. Öffne die Gruppe mit der PIN, um ihn zu sehen.",
   "Groups opened with the PIN lock again at the same time.":
       "Mit der PIN geöffnete Gruppen werden zur selben Zeit wieder gesperrt.",
-  // Sports Trak > a finished game > Highlights.
+
   "Highlights": "Highlights",
   "Condensed game": "Kompaktes Spiel",
   "Recap": "Zusammenfassung",
@@ -4881,13 +4862,13 @@ const Map<String, String> kDe = {
       "Noch keine Highlights. Die Ligen stellen sie meist wenige Stunden nach dem Spiel online.",
   "This video could not be opened.":
       "Dieses Video konnte nicht geöffnet werden.",
-  // Settings > Playlist Manager > a playlist > DNS.
+
   "DNS": "DNS",
   "System": "System",
   "DNS for this provider": "DNS für diesen Anbieter",
   "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
       "System: das DNS deines Internetanbieters, dann Cloudflare / Google, wenn es diesen Anbieter nicht findet. Cloudflare oder Google: immer deren DNS, für einen Anbieter, den dein Internetanbieter sperrt. Für Listen, Programme und Sender dieses Anbieters, nur auf diesem Gerät. Gilt ab dem nächsten Sender.",
-  // Settings > Playlist Manager > a playlist > User agent (2026-12-07).
+
   "User agent": "User-Agent",
   "User agent for this provider": "User-Agent für diesen Anbieter",
   "Sends: {agent}": "Sendet: {agent}",
@@ -4897,7 +4878,7 @@ const Map<String, String> kDe = {
   "Logos only": "Nur Logos",
   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
       "Der Guide zeigt das Logo jedes Senders ohne seinen Namen, größer, in einer schmaleren Spalte, die den Sendungen mehr Platz lässt. Ein Sender ohne Logo behält seinen Namen.",
-  // Settings > Appearance > Live TV > Channel name width; Release notes.
+
   "Channel name width": "Breite der Sendernamen",
   "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
       "Wie breit die Senderspalte der Timeline ist. Breiter passt für lange Sendernamen; die Sendungen bekommen weniger Platz.",
@@ -4909,7 +4890,7 @@ const Map<String, String> kDe = {
   "Test build {version}": "Testversion {version}",
   "Installed": "Installiert",
   "No release notes found.": "Keine Versionshinweise gefunden.",
-  // WireGuard per playlist (2026-12-04).
+
   "A key in the WireGuard file is not valid.":
       "Ein Schlüssel in der WireGuard-Datei ist ungültig.",
   "A playlist through a WireGuard tunnel (VPN), on this device only":
@@ -4990,7 +4971,7 @@ const Map<String, String> kDe = {
       "Kein Tunnel",
   "Scan this code with your phone camera on the same Wi-Fi, then paste or pick the WireGuard file there. It comes straight to this TV over your Wi-Fi, for you to check and import.":
       "Scanne diesen Code mit der Kamera deines Telefons im selben WLAN und füge die WireGuard-Datei dort ein oder wähle sie aus. Sie kommt über dein WLAN direkt auf diesen Fernseher, damit du sie prüfen und importieren kannst.",
-  // V-Musik settings: the YouTube Music account, merged bars (2026-12-05).
+
   "Google didn't sign you in. Try again.":
       "Google hat dich nicht angemeldet. Versuche es erneut.",
   "Signed in as {name}.":
@@ -5033,10 +5014,10 @@ const Map<String, String> kDe = {
       "VesperTV öffnen",
   "VesperTV isn't on this phone. Install it, or use Sign in on this TV.":
       "VesperTV ist nicht auf diesem Handy. Installiere es oder verwende Auf diesem TV anmelden.",
-  // Startup > Open on: V-Musik (2026-12-05).
+
   "No channel plays at start: music and live TV never play together.":
       "Beim Start läuft kein Sender: Musik und Live-TV laufen nie gleichzeitig.",
-  // V-Musik: Import from Spotify, Open VesperTV on V-Musik (2026-12-05).
+
   "Open VesperTV on V-Musik":
       "VesperTV in V-Musik öffnen",
   "This device only (never synced). No channel plays at start.":
@@ -5085,11 +5066,11 @@ const Map<String, String> kDe = {
       "Gesendet. Mach am Fernseher weiter.",
   "It didn't arrive. Is this phone on the same Wi-Fi?":
       "Es ist nicht angekommen. Ist dieses Handy im selben Wi-Fi?",
-  // Settings > Appearance > Tabs > Favourites (2026-12-05).
+
   "Adds a tab with your favourite movies and shows.":
       "Fügt einen Tab mit deinen Lieblingsfilmen und -serien hinzu.",
   "Favourites tab": "Tab Favoriten",
-  // Sports Trak > Highlights page (2026-12-05).
+
   "Last 3 days": "Letzte 3 Tage",
   "Last 7 days": "Letzte 7 Tage",
   "Last 30 days": "Letzte 30 Tage",
@@ -5290,7 +5271,7 @@ const Map<String, String> kDe = {
       "Video ansehen",
   "Couldn't play the video.":
       "Das Video konnte nicht abgespielt werden.",
-  // V-Musik server: this device shares its V-Musik (2026-12-06).
+
   "V-Musik server is on":
       "V-Musik-Server ist an",
   "Phones and Apple TVs can play V-Musik from this device.":
@@ -5335,7 +5316,7 @@ const Map<String, String> kDe = {
       "Der Server konnte nicht starten: Port {port} ist belegt.",
   "Play this V-Musik on an iPhone, iPad or Apple TV":
       "Dieses V-Musik auf einem iPhone, iPad oder Apple TV abspielen",
-  // V-Musik server: this device shares its V-Musik (2026-12-06).
+
   "The V-Musik server signed this device out. Add it again in Media Hub with its new password.":
       "Der V-Musik-Server hat dieses Gerät abgemeldet. Füge ihn im Media Hub mit dem neuen Passwort erneut hinzu.",
   "The V-Musik server didn't answer. Check that it's on and reachable, then try again.":
@@ -5358,12 +5339,11 @@ const Map<String, String> kDe = {
       "Entfernt den Tab V-Musik (Musik von deinem V-Musik-Server).",
   "Sound, look and storage":
       "Ton, Aussehen und Speicher",
-  // Settings > Interface > Search from the TV home screen (2026-12-07).
+
   "Search from the TV home screen": "Über den TV-Startbildschirm suchen",
   "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
       "Die Suche des Fernsehers findet deine Sender, Filme und Serien und öffnet sie in VesperTV. Ausgeblendete Sender und Gruppen, mit der PIN gesperrte Gruppen und Erwachsenengruppen erscheinen dort nie. Nur Android-TV-Startbildschirme: Die Suche von Google TV und Fire TV zeigt nur Apps ihrer Partner.",
-  // Moved out of the Streams map (2026-12-07): App Store builds never read it.
-  // Dispatcharr DVR (2026-12-03)
+
   "Dispatcharr records it, even with this box off.":
       "Dispatcharr nimmt es auf, auch wenn diese Box aus ist.",
   "Record every episode on the server":
@@ -5388,7 +5368,7 @@ const Map<String, String> kDe = {
       "Eine Aufnahme auf dem Dispatcharr-Server hat vorzeitig aufgehört. Was sie aufgenommen hat, ist unter Aufnahmen.",
   "A recording on the Dispatcharr server failed.":
       "Eine Aufnahme auf dem Dispatcharr-Server ist fehlgeschlagen.",
-  // Dispatcharr weekly recording + DVR Access (2026-12-03)
+
   "For 1 month":
       "1 Monat lang",
   "For 3 months":
@@ -5403,14 +5383,14 @@ const Map<String, String> kDe = {
       "Die Uhr des Servers stimmt nicht mit der dieses Geräts überein, eine wöchentliche Aufnahme würde zur falschen Zeit beginnen.",
   "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
       "Aufnehmen auf dem Dispatcharr-Server braucht „DVR Access: Manage“. Frag den Admin deines Dispatcharr.",
-  // TV guide: Every hour + the Updating cue (2026-12-03).
+
   "Updating TV guide…": "TV-Guide wird aktualisiert…",
   "Updating TV guide… {n} of {total}":
       "TV-Guide wird aktualisiert… {n} von {total}",
   "Loading guide…": "Guide wird geladen…",
   "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
       "Jedes Update lädt den ganzen Guide neu und liest ihn ein, stündlich fordert das die Box also stärker. Auf einer langsamen Box wähle 3 Stunden oder mehr. Ist VesperTV geschlossen, aktualisiert sich der Guide höchstens alle 3 Stunden.",
-  // Play on TV (2026-12-07).
+
   "Play on TV": "Auf dem TV abspielen",
   "Looking for TVs…": "Suche nach TVs…",
   "No TV found. Open VesperTV on your TV, on the same Wi-Fi or linked with Sync.":
@@ -5441,7 +5421,7 @@ const Map<String, String> kDe = {
   "Forget allowed phones": "Zugelassene Handys vergessen",
   "Each phone asks again next time":
       "Jedes Handy fragt beim nächsten Mal erneut",
-  // Multiview 9 screens (2026-12-07).
+
   "9 screens":
       "9 Bildschirme",
   "9 screens means 9 video decoders and 9 connections to your providers at once: your playlists must allow that many (see Max connections in Playlist Manager).\n\nChannels in 720p or 1080p work best. A weaker box may not keep up: screens can stutter, and some take a moment to reconnect.":
@@ -5452,7 +5432,7 @@ const Map<String, String> kDe = {
       "Dieser Bildschirm konnte nicht abspielen. Drücke OK für Neu laden oder Sender wechseln.",
   "Only 4 screens fit this layout: the others were closed.":
       "In dieses Layout passen nur 4 Bildschirme: Die anderen wurden geschlossen.",
-  // V-Musik server: Second address (Media Hub sources).
+
   "Second address": "Zweite Adresse",
   "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Wird verwendet, wenn die erste Adresse nicht antwortet, etwa die Tailscale-Adresse der Box unterwegs. Die Box fügt sie selbst hinzu, wenn sie kann.",
   "That isn't a server address.": "Das ist keine Serveradresse.",
@@ -5463,7 +5443,7 @@ const Map<String, String> kDe = {
       'Wähle zuerst ein Profil auf dem Fernseher und versuch es dann noch einmal.',
   '{phone} wants to play something. Pick a profile first.':
       '{phone} möchte etwas abspielen. Wähle zuerst ein Profil.',
-  // Programme pictures from TMDB (2026-12-07).
+
   "Programme pictures from TMDB": "Sendungsbilder von TMDB",
   "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
       "Das Vorschaufenster zeigt das Bild der Sendung statt des Senderlogos, wenn nichts läuft, ebenso die Aufnahmen auf dem Dispatcharr-Server. Gefunden mit deinem TMDB-Schlüssel, über den genauen Titel der Sendung.",
@@ -5474,7 +5454,7 @@ const Map<String, String> kDe = {
   'Best match': 'Beste Übereinstimmung',
   'Newest first': 'Neueste zuerst',
   'Oldest first': 'Älteste zuerst',
-  // V-Musik settings > App > Music only (2026-12-09).
+
   "Music only":
       "Nur Musik",
   "VesperTV opens on V-Musik alone: no live TV, movies, shows or guide updates. Profiles, sync and the V-Musik server keep working.":
@@ -5489,7 +5469,7 @@ const Map<String, String> kDe = {
       "VesperTV-Einstellungen",
   "Profiles, sync, backups and updates":
       "Profile, Synchronisierung, Sicherungen und Updates",
-  // V-Musik server: keep running on Windows (2026-12-09).
+
   "V-Musik server: playing":
       "V-Musik-Server: spielt",
   "V-Musik server: on":
@@ -5514,9 +5494,6 @@ const Map<String, String> kDe = {
       "Windows hat es nicht erlaubt. Versuche es erneut.",
 };
 
-/// The texts that name debrid, torrent, usenet or Stremio-style add-on
-/// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
-/// App Review 2.5.19, 2026-12-03).
 const Map<String, String> kDeStreams = {
   "Catalogs from Cinemeta": "Kataloge von Cinemeta",
   "Posters and episode details may still use Cinemeta when this is off.":
@@ -5563,7 +5540,7 @@ const Map<String, String> kDeStreams = {
   "Opening the usenet file…": "Usenet-Datei wird geöffnet…",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Neue digitale Veröffentlichungen von Filmen und Serien im Media Hub, mit jedem Add-on, das IMDb-Titel abspielt. Funktioniert mit oder ohne den Cinemeta-Katalog.",
-  // V-Musik's account and import, and Android-only YouTube texts.
+
   "On Fire TV sticks, a trailer that needs YouTube's own player plays full screen.":
       "Auf Fire-TV-Sticks wird ein Trailer, der den YouTube-Player braucht, im Vollbild abgespielt.",
   "On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.":

@@ -4,13 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/tv_top_pill.dart';
 
-/// Owner's Homatics photo (test build 1244, Main tabs = Top pill): the
-/// focused "On Demand" slot wrapped onto two lines, the slot grew, and the
-/// whole pill jumped up and down as the remote moved along it; every focused
-/// slot grew a little (its ring is 2 px, the rest border 1). A label stays on
-/// one line (shrunk to the slot, never "…") and focus changes nothing in the
-/// layout: the pill's rect and every slot's rect are the same on any focus.
-/// Home's pill is the same widget ([TvTopPill], `TopPillSpec`).
 void main() {
   const labels = {
     'English': ['TV', 'Movies', 'On Demand', 'Sports Trak', 'Media Hub'],
@@ -70,7 +63,7 @@ void main() {
               expect(slotOf(other), slotsAtRest[other],
                   reason: 'slot "$other" with the focus on "$n"');
             }
-            // One line: a paragraph of a single line's height.
+
             final text = find.text(n);
             final paragraph = tester.renderObject<RenderParagraph>(text);
             expect(
@@ -84,7 +77,7 @@ void main() {
                 reason: '"$n" fits its slot');
             expect(shown.right, lessThanOrEqualTo(slot.right + 0.5));
           }
-          // Left / Right along it, too.
+
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
           await tester.pumpAndSettle();
           expect(tester.getRect(find.byType(TvTopPill)), pillAtRest);

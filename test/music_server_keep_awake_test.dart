@@ -2,8 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/music_server/music_server_keep_awake.dart';
 
-/// The V-Musik server's keep-awake (MusicServerService.kt): what the Dart side
-/// sends on `vespertv/music_server` and how it reads the answers.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

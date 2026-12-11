@@ -5,15 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/startup_jobs.dart';
 import 'package:nox_iptv/services/startup_quiet.dart';
 
-/// The splash's length is fixed by what it does itself: it never waits for
-/// the guide's first read (20 s on a Fire Stick, LOG-XDMFCK).
 void main() {
   tearDown(StartupJobs.reset);
 
   testWidgets('a guide that never answers holds the pre-load 30 s, not more',
       (tester) async {
     var preloaded = false;
-    // Returns nothing: there is nothing for the splash to wait on.
+
     StartupJobs.preloadBehindUi(
         guide: () => Completer<void>().future,
         preload: () async => preloaded = true);

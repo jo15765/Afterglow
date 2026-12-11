@@ -20,19 +20,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.lang.ref.WeakReference
 
-/**
- * Settings > Remote buttons > "Buttons your box keeps" (owner, 2026-11-12). The accessibility
- * service that catches the buttons a box's firmware keeps (TV, YouTube, Prime...) lives in the
- * separate "VesperTV remote buttons" add-on since 2026-11-24 (android/remotebuttons): Play
- * Protect blocks a sideloaded app that declares an accessibility service outright ("App blocked
- * to protect your device", no Install anyway; See61 on Reddit, Homatics R Plus), so VesperTV
- * must not declare one.
- *
- * This binds the add-on's LinkService (signature permission: same key) and keeps it told
- * whether VesperTV is on screen, which buttons the viewer set ([taken]) and whether Settings is
- * learning one; the add-on sends the keys it takes back, and they go to [MainActivity] as if
- * the remote had sent them. Message numbers = the add-on's LinkService.
- */
 object RemoteKeysLink {
     private const val TAG = "VesperRemoteKeys"
     const val ADDON = "com.nox.nox_iptv.remotebuttons"
@@ -44,7 +31,6 @@ object RemoteKeysLink {
     private const val KEY = 3
     private const val STATUS = 4
 
-    /** VesperTV's activity while it is on screen (MainActivity onResume / onPause). */
     private var onScreen: WeakReference<MainActivity>? = null
     private var taken: IntArray = IntArray(0)
     private var learning = false
@@ -52,10 +38,8 @@ object RemoteKeysLink {
     private var remote: Messenger? = null
     private var bound = false
 
-    /** The add-on's accessibility service is running (it says so over the link). */
     private var connected = false
 
-    /** Open by itself's last decisions in the add-on (version 3+), for Send log. */
     private var addonNotes: List<String> = emptyList()
 
     private val incoming = Messenger(Handler(Looper.getMainLooper()) { m ->
@@ -86,7 +70,6 @@ object RemoteKeysLink {
             connected = false
         }
 
-        // The add-on was updated or removed: bind again on the next resume.
         override fun onBindingDied(name: ComponentName?) {
             remote = null
             connected = false
@@ -111,7 +94,6 @@ object RemoteKeysLink {
         pushState()
     }
 
-    /** Binds the add-on when it's installed; a no-op when bound or missing. */
     private fun bind(context: Context) {
         if (bound) return
         appContext = context
@@ -121,7 +103,7 @@ object RemoteKeysLink {
                 Intent().setComponent(linkComponent), connection, Context.BIND_AUTO_CREATE
             )
         } catch (e: SecurityException) {
-            // Not signed with VesperTV's key (a debug build, or someone else's add-on).
+
             Log.w(TAG, "add-on refused the link: ${e.message}")
             false
         }
@@ -160,18 +142,15 @@ object RemoteKeysLink {
             ).apply {
                 data = Bundle().apply {
                     putIntArray("taken", taken)
-                    // Open by itself (AutoStart.kt): the add-on (version 2+) keeps it and opens
-                    // VesperTV when the box wakes up or restarts; version 1 ignores it.
+
                     if (context != null) putString("autoStart", AutoStart.mode(context))
                 }
             }
         )
     }
 
-    /** Settings changed Open by itself: tell the add-on now (when it is linked). */
     fun refresh() = pushState()
 
-    /** `vespertv/remote_keys`, from Settings > Remote buttons (RemoteKeys in Dart). */
     fun handle(activity: Activity, call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "setTaken" -> {
@@ -202,8 +181,7 @@ object RemoteKeysLink {
             "openSettings" -> result.success(
                 open(activity, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             )
-            // Android 13+ blocks a sideloaded app's service ("restricted setting"): the
-            // add-on's App info is where it's allowed.
+
             "openAppInfo" -> result.success(
                 open(
                     activity,
@@ -222,7 +200,6 @@ object RemoteKeysLink {
         false
     }
 
-    /** The add-on's versionCode (2+ opens VesperTV by itself), 0 when unknown. */
     private fun version(context: Context): Long = try {
         val info = context.packageManager.getPackageInfo(ADDON, 0)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
@@ -242,7 +219,6 @@ object RemoteKeysLink {
         false
     }
 
-    /** Switched on in Android's Accessibility settings (it may still be blocked). */
     private fun enabled(context: Context): Boolean {
         val list = Settings.Secure.getString(
             context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES

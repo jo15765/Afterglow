@@ -17,10 +17,6 @@ import '../phone_pairing_service.dart' show privateLanIpv4;
 import 'ytm_account.dart';
 import 'ytm_client.dart';
 
-/// Checks a finished Google sign-in's [cookies] with YouTube Music (the
-/// account's name and picture) and keeps it for [viewerId] (else the profile
-/// in use). Null: YouTube Music answered them as signed out. Throws
-/// [MusicUnavailable] when it didn't answer.
 Future<YtmSignIn?> linkYouTubeMusic(Map<String, String> cookies,
     {String? viewerId,
     YtmClient? client,
@@ -37,17 +33,6 @@ Future<YtmSignIn?> linkYouTubeMusic(Map<String, String> cookies,
   return signIn;
 }
 
-// --- Use your phone: the TV's QR -> the phone app -> the TV, on the Wi-Fi -----
-//
-// Owner, 2026-12-05: "logging from phone as we usually do". A phone's web
-// browser can't hand a Google sign-in to another device, so the TV's page
-// opens VesperTV on the phone, which signs in to Google there and sends the
-// sign-in straight to the TV over the Wi-Fi, sealed with the key the QR held
-// after its `#` (browsers never send that part). Nothing goes through
-// VesperTV's server; the phone keeps nothing.
-
-/// What the TV's page hands the phone app: the TV's home-network address,
-/// the one-time path, the key the sign-in is sealed with and the TV's name.
 @immutable
 class YtmLinkCode {
   const YtmLinkCode({
@@ -57,7 +42,6 @@ class YtmLinkCode {
     required this.tvName,
   });
 
-  /// "10.0.0.64:8934".
   final String host;
   final String token;
   final List<int> key;
@@ -65,10 +49,6 @@ class YtmLinkCode {
 
   Uri get endpoint => Uri.parse('http://$host/y/$token/in');
 
-  /// `vespertv://ytm?h=<ip:port>&t=<token>&k=<key>&n=<name>`
-  /// (`YtmLinkBridge.kt`); null when it isn't one, or when it names
-  /// anything but a home-network address: the phone sends the sign-in
-  /// nowhere else.
   static YtmLinkCode? parse(String link) {
     final uri = Uri.tryParse(link);
     if (uri == null ||
@@ -99,7 +79,6 @@ class YtmLinkCode {
             name.isEmpty ? 'TV' : name.substring(0, name.length.clamp(0, 60)));
   }
 
-  /// "a.b.c.d:port" on a home network (10/8, 172.16/12, 192.168/16).
   static bool isHomeNetworkHost(String host) {
     final m = RegExp(r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$')
         .firstMatch(host);
@@ -114,8 +93,6 @@ class YtmLinkCode {
   }
 }
 
-/// The sign-in sealed for the TV with the QR's key (AES-GCM, the one-time
-/// path bound in): only that TV opens it.
 Future<String> sealSignIn(YtmLinkCode code, Map<String, String> cookies) async {
   final box = await AesGcm.with256bits().encrypt(
       utf8.encode(jsonEncode({'c': cookies})),
@@ -124,7 +101,6 @@ Future<String> sealSignIn(YtmLinkCode code, Map<String, String> cookies) async {
   return base64Url.encode([...box.nonce, ...box.cipherText, ...box.mac.bytes]);
 }
 
-/// The cookies in a [sealSignIn] box, or null (another key, damaged).
 Future<Map<String, String>?> openSignIn(
     List<int> key, String token, String sealed) async {
   try {
@@ -148,8 +124,6 @@ Future<Map<String, String>?> openSignIn(
   }
 }
 
-/// The TV answered the phone with something else than "kept": 403 = YouTube
-/// Music said the sign-in isn't signed in, 400 = not this TV's QR any more.
 class YtmLinkRefused implements Exception {
   const YtmLinkRefused(this.status);
 
@@ -161,9 +135,6 @@ class YtmLinkRefused implements Exception {
   String toString() => 'YtmLinkRefused($status)';
 }
 
-/// Phone: sends the sign-in to the TV of [code] over the Wi-Fi. The
-/// account's name once the TV kept it; throws [YtmLinkRefused], or a
-/// network error when the TV can't be reached.
 Future<String> sendSignInToTv(YtmLinkCode code, Map<String, String> cookies,
     {http.Client? client}) async {
   final sealed = await sealSignIn(code, cookies);
@@ -184,10 +155,6 @@ Future<String> sendSignInToTv(YtmLinkCode code, Map<String, String> cookies,
   }
 }
 
-/// TV: V-Musik settings > Use your phone. Serves the QR's page on the Wi-Fi,
-/// takes one sealed sign-in from the phone app, checks it with YouTube Music
-/// and keeps it for the profile that asked ([viewerId]). Stops after that,
-/// after 5 bad tries, or after 10 minutes.
 class YtmLinkServer {
   YtmLinkServer({
     required this.viewerId,
@@ -213,7 +180,6 @@ class YtmLinkServer {
   int _bad = 0;
   bool _busy = false;
 
-  /// The kept sign-in, or null when it stopped without one.
   Future<YtmSignIn?> get result => _done.future;
 
   @visibleForTesting
@@ -222,8 +188,6 @@ class YtmLinkServer {
   @visibleForTesting
   List<int> get debugKey => _key;
 
-  /// The QR's address, its key after the `#`; null when this device has no
-  /// home-network address (or the port can't be opened).
   Future<String?> start() async {
     final ip = await _lanAddress();
     if (ip == null) return null;
@@ -292,7 +256,7 @@ class YtmLinkServer {
           res.headers.contentType = ContentType.json;
           res.write(jsonEncode({'name': signIn.name ?? ''}));
           if (!_done.isCompleted) _done.complete(signIn);
-          // Once the answer is out.
+
           Timer(const Duration(seconds: 1), () => unawaited(stop()));
         } on MusicUnavailable {
           res.statusCode = HttpStatus.badGateway;
@@ -305,7 +269,7 @@ class YtmLinkServer {
     } catch (_) {
       try {
         res.statusCode = HttpStatus.internalServerError;
-      } catch (_) {/* Headers already sent. */}
+      } catch (_) {}
     } finally {
       await res.close();
     }
@@ -330,9 +294,6 @@ class YtmLinkServer {
     return utf8.decode(bytes, allowMalformed: true);
   }
 
-  /// The page the QR opens in the phone's browser: its button opens
-  /// VesperTV (this build's own app: the alpha opens the alpha) with the
-  /// link; without the app Chrome comes back here with `#noapp`.
   String _page() {
     const esc = HtmlEscape();
     final config = jsonEncode({
@@ -395,9 +356,6 @@ document.getElementById('plain').href=c.s+'://ytm?'+q;
   }
 }
 
-/// Phone: links from a TV's "Use your phone" page (`YtmLinkBridge.kt`).
-/// main.dart sets [open] and calls [openPending] once the screens are up,
-/// like [SyncLinks]. Android only.
 class YtmLinks {
   YtmLinks._();
   static final instance = YtmLinks._();
@@ -410,7 +368,6 @@ class YtmLinks {
 
   bool get _supported => !kIsWeb && Platform.isAndroid;
 
-  /// A link that arrives while the app runs opens at once.
   void attach() {
     if (_attached || !_supported) return;
     _attached = true;

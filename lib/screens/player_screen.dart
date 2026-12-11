@@ -64,14 +64,10 @@ import '../widgets/phone_picture_in_picture.dart';
 import '../widgets/player_touch_lock.dart';
 import '../utils/refined_finish.dart';
 
-/// The route every full-screen player opens with, except from the guide's
-/// preview with the native surface on ([PlayerGlideRoute]).
 class PlayerPageRoute<T> extends MaterialPageRoute<T> {
   PlayerPageRoute(
       {required super.builder, super.settings, this.instant = false});
 
-  /// No page transition: the launch's full-screen resume, which should
-  /// look like the app opened on the channel (TiviMate, owner 2026-11-19).
   final bool instant;
 
   @override
@@ -79,66 +75,37 @@ class PlayerPageRoute<T> extends MaterialPageRoute<T> {
       instant ? Duration.zero : super.transitionDuration;
 }
 
-/// Full screen from the Live list / Timeline guide preview while the native
-/// surface draws it: the playing picture grows out of the preview and, on
-/// Back, shrinks back into it, like Multiview's glide (owner, 2026-11-05).
-/// Same player, no reload.
-///
-/// A first try (dropped 2026-11-03) rode the page transition: the player's
-/// first build ate the first frames, and the native surface kept the
-/// unscaled size of a scaled hole (a black square). Here the page is only
-/// scaled (no relayout per frame), the glide starts once the page is built,
-/// and the native surface follows the player's hole and its scaled size
-/// ([NativeVideoSurface.gliding]). `PlayerGlide:` lines in Send log give
-/// each glide's frame count and worst frame.
 class PlayerGlideRoute<T> extends PageRoute<T> {
   PlayerGlideRoute(
       {required this.builder, required this.from, this.instant = false});
 
-  /// The launch's full-screen resume: already full screen ([from] is the
-  /// screen), no glide in; Back still shrinks it into the guide's preview
-  /// (the plain page's zoom-out read as a flash, owner 2026-11-19).
   final bool instant;
 
   final WidgetBuilder builder;
 
-  /// The preview on screen (logical pixels).
   final Rect from;
 
-  /// Completes once the picture is full screen.
   final glided = Completer<void>();
 
-  /// Into full screen, like TiviMate's (screen recordings on the Homatics,
-  /// 2026-11-13): a big first step that settles into full screen in ~200 ms.
-  /// Ours eased in over 280 ms and felt slow (~415 ms on the box).
   static const glide = Duration(milliseconds: 220);
   static const curve = Curves.easeOutCubic;
 
-  /// The way back, measured on TiviMate (owner's clip, 2026-11-05, 30 fps):
-  /// the shrink starts at full speed (a quarter of the way in its first
-  /// frame) and settles into the preview, ~220 ms. Ours eased in.
   static const backGlide = Duration(milliseconds: 220);
   static const backCurve = Curves.easeOutCubic;
 
-  /// The frames Back held for (ms each), and the slowest build / raster
-  /// from Back until a second later (`PlayerGlide: back frames`).
   final heldFrames = <int>[];
 
-  /// The glide out of [playback]'s preview, or the plain switch when the
-  /// native surface doesn't draw it or no preview of it is on screen.
   static PageRoute<void> open(PlaybackService playback, WidgetBuilder builder) {
     final c = playback.controller;
     final from = c != null && PlaybackService.drawsNativeSurface(c)
         ? NativeVideoSurface.holeRect(playerId: SubtitleTracks.playerIdOf(c))
         : null;
     if (from == null || from.width < 16 || from.height < 16) {
-      return PlayerPageRoute(builder: builder);
+      return PlayerPageRoute(builder: builder, instant: true);
     }
-    return PlayerGlideRoute(builder: builder, from: from);
+    return PlayerGlideRoute(builder: builder, from: from, instant: true);
   }
 
-  // Opaque only once the transition is done: the guide stays painted around
-  // the picture while it grows, and again while it shrinks.
   @override
   bool get opaque => true;
 
@@ -151,27 +118,17 @@ class PlayerGlideRoute<T> extends PageRoute<T> {
   @override
   String? get barrierLabel => null;
 
-  // The page's first frame plus the glide (which starts after it).
   @override
-  Duration get transitionDuration =>
-      instant ? Duration.zero : const Duration(milliseconds: 700);
+  Duration get transitionDuration => instant ? Duration.zero : glide;
 
   @override
   Duration get reverseTransitionDuration => glide;
 
-  /// Set by the glide: plays the glide back, then calls [_finishBack].
   VoidCallback? _onBack;
   bool _gone = false;
 
-  /// How long Back held the picture full screen (see [didPop]).
   int heldMs = 0;
 
-  /// Back: the guide below rebuilds on its first frame back (it skips
-  /// rebuilds while hidden), ~200 ms on the Formuler, and that frame ate
-  /// the glide back's first frames (5 frames of 17, LOG-3B5RGF). The picture
-  /// stays where it is until that frame is drawn and a frame is quick again
-  /// (the guide's post-frame focus work done; at most 600 ms), then glides
-  /// back whole.
   @override
   bool didPop(T? result) {
     final popped = super.didPop(result);
@@ -210,9 +167,6 @@ class PlayerGlideRoute<T> extends PageRoute<T> {
     return popped;
   }
 
-  /// Build vs raster of the guide's comeback: which side to make cheaper.
-  /// Release builds report frame timings in batches, so the line comes a
-  /// second and a half after Back.
   void _watchFrames() {
     var build = 0, raster = 0, slow = <String>[];
     void onTimings(List<FrameTiming> timings) {
@@ -234,7 +188,6 @@ class PlayerGlideRoute<T> extends PageRoute<T> {
     });
   }
 
-  /// The glide back is done: the route goes.
   void _finishBack() {
     if (!_gone) controller?.value = 0;
   }
@@ -268,21 +221,17 @@ class _PlayerGlide extends StatefulWidget {
 
 class _PlayerGlideState extends State<_PlayerGlide>
     with SingleTickerProviderStateMixin {
-  /// 0 = on the preview, 1 = full screen.
+
   final _t = ValueNotifier<double>(0);
   late final Ticker _ticker = createTicker(_tick);
   late final Animation<double> _page = widget.route.animation!;
 
-  /// Time-based, but one frame never moves the picture more than this much
-  /// time's worth: after a slow frame (startup work, the guide's comeback,
-  /// LOG-EPR56D) the glide slows for a moment instead of jumping ahead.
   static const _maxStepMs = 33;
 
   double _target = 1;
   Completer<void>? _run;
   Duration _lastTick = Duration.zero;
 
-  /// Going back, and where the preview is now.
   bool _back = false;
   Rect? _backTo;
 
@@ -300,8 +249,7 @@ class _PlayerGlideState extends State<_PlayerGlide>
       return;
     }
     NativeVideoSurface.gliding = widget.route;
-    // After the page's first frame and the one after it: that build is the
-    // heavy part, and the glide's clock must not count it.
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted || _back) return;
@@ -357,7 +305,6 @@ class _PlayerGlideState extends State<_PlayerGlide>
     widget.route._onBack = _glideBack;
   }
 
-  /// Once the guide is drawn again (its preview where it is now).
   Future<void> _glideBack() async {
     if (!mounted) return;
     _backTo = NativeVideoSurface.holeRect(skip: widget.route);
@@ -391,12 +338,11 @@ class _PlayerGlideState extends State<_PlayerGlide>
     final size = MediaQuery.sizeOf(context);
     return ValueListenableBuilder<double>(
       valueListenable: _t,
-      // Always the same Transform (identity once full screen): the player
-      // page below must keep its state.
+
       child: widget.child,
       builder: (context, t, child) {
         final from = _back ? _backTo ?? widget.route.from : widget.route.from;
-        // Back: t runs 1 -> 0, the curve over the shrink (1 - t).
+
         final k = _back
             ? 1 - PlayerGlideRoute.backCurve.transform(1 - t)
             : PlayerGlideRoute.curve.transform(t);
@@ -411,43 +357,6 @@ class _PlayerGlideState extends State<_PlayerGlide>
   }
 }
 
-/// Fullscreen playback screen. Pushed when a channel is tapped on a phone,
-/// or when the mini-player bar is tapped to expand back into fullscreen —
-/// either way it attaches to the same shared [PlaybackService] controller,
-/// so it never restarts playback that's already running.
-///
-/// Also owns the actual "fullscreen" behavior other apps mean by that word:
-/// landscape orientation + hidden system bars ([_cycleFit]) — but
-/// only the "hidden system bars" half of that on a TV-sized screen. A TV
-/// never physically rotates, so forcing an orientation there does nothing
-/// useful and can actively backfire: [AppPreferences.layoutMode] "auto"
-/// (see main.dart) picks the TV UI vs. phone UI based on
-/// `MediaQuery.size.width`, and forcing `portraitUp` on restore was
-/// observed to shrink that reported width enough to flip the *entire app*
-/// into the phone layout after leaving fullscreen on a TV box. Orientation
-/// is now only ever touched when [_isTvLayout] is false.
-///
-/// D-pad navigation is a small explicit state machine rather than default
-/// focus traversal, mirroring the fix applied to [TvHomeScreen]'s columns:
-/// - **Left** (live only, no bar focused) opens [PlayerSidePanel] — Last
-///   channels / Favourites / My Teams / Live now. It used to exit back to
-///   the list; the owner moved that to Back only (2026-10-14).
-/// - **Up** first reveals the top bar (back/search/fullscreen + the
-///   current/next EPG line for live channels); pressed again, it moves
-///   focus onto the back button so Left/Right can reach Search too.
-/// - **Down** does the same for the bottom bar (title/seek bar/play-pause);
-///   once focus is inside it with nowhere further to move, a further Down
-///   reveals `PlayerControls`'s own secondary action row (Recall/Reload/
-///   audio track/linked-channel) — see [_moreVisible].
-/// Both bars auto-hide after inactivity so they can't permanently trap the
-/// D-pad the way the seek bar used to.
-///
-/// **Remote (TV) flow since 2026-11-05 (owner, TiviMate-style):** no top
-/// bar. A: video only — Up/Down change channel on live (Fire Sticks have no
-/// CH+/CH-), OK = B. B: the player bar (focus on Play/Pause) + the channel
-/// info card; Up from the bar reaches the card's Channel schedule, Down = C.
-/// C: the options row ([PlayerControls.optionsRow]) replaces the bar; Up or
-/// Back = B. Back in B = A; 6 s without a key = A. Touch keeps the old bars.
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.channel, this.sources});
 
@@ -492,53 +401,29 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  /// Whether `PlayerControls`'s secondary ("more") action row — Recall,
-  /// Reload, audio track, linked-channel failover — is expanded. A second
-  /// Down press once focus is already inside the bottom bar with nowhere
-  /// further to move reveals it (see [_handleDown]) — found this exact
-  /// "press Down again" pattern on a competitor's player by accident, with
-  /// no visual cue it existed; [PlayerControls.onToggleMore]'s chevron
-  /// hint is what keeps that from being true here too. Reset alongside
-  /// [_topVisible]/[_bottomVisible] on auto-hide so the bar always starts
-  /// collapsed again next time it's revealed.
   bool _moreVisible = false;
   Timer? _hideTimer;
 
-  /// Remote only: the options row (state C), shown instead of the bar.
   bool _optionsVisible = false;
   final FocusScopeNode _optionsScope =
       FocusScopeNode(debugLabel: 'player-options');
 
-  /// The bar button focused when the options row opened (Up returns to it).
   FocusNode? _barFocusBeforeOptions;
 
-  /// Request counter for the independent Media Hub selected-file cue.
   final _fileInfoRequests = ValueNotifier<int>(0);
 
-  /// CH+/CH- info card ([LiveChannelInfoCard]) — separate from the top bar so a
-  /// zap shows what's on without moving focus or the bars.
   bool _zapInfoVisible = false;
   Timer? _zapInfoTimer;
 
-  /// Data pool card ([DataPoolCard]) under the info card — OK only, when
-  /// Settings > General > Data pool display is on. Stays 10 s (more to
-  /// read than the info card's 4 s); OK again hides both.
   bool _dataPoolVisible = false;
   Timer? _dataPoolTimer;
 
-  /// The picture mode just picked, named at the top for a moment
-  /// ([_cycleFit]); [_fitPill] keeps the last one while it fades out.
   bool _fitPillVisible = false;
   VideoFit _fitPill = VideoFit.fit;
   Timer? _fitPillTimer;
 
-  /// Skip intro / recap / credits on episodes (IntroDB, Settings >
-  /// Playback > Skip intro). OK skips while its button shows.
   final _skip = SkipSegmentWatcher();
 
-  /// The pill, focused by Up from the player bar (OK there reaches the
-  /// focused bar button, not the pill). Focus returns to the screen when
-  /// the pill goes away under it.
   final FocusNode _skipFocus = FocusNode(debugLabel: 'player-skip');
 
   bool get _skipShowing => _skip.visibleWith(_bottomVisible) != null;
@@ -547,14 +432,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (_skipFocus.hasFocus && !_skipShowing) _rootFocus.requestFocus();
   }
 
-  /// Watch game pill (Settings > Sports Trak > Watch game button): a
-  /// reminded game started. Up from the bar (or from the skip pill) reaches
-  /// it, OK switches; it never switches by itself (owner, 1.0.51).
   final FocusNode _watchFocus = FocusNode(debugLabel: 'player-watch-game');
 
-  /// Like the skip pill: 10 s when it arrives (once per game), then
-  /// only while the player bar shows or the pill has focus (owner, +544:
-  /// it stayed forever).
   WatchGameOffer? get _watchOffer {
     final offer = WatchGameOffer.current.value;
     if (offer == null || offer.expired) return null;
@@ -568,8 +447,6 @@ class _PlayerScreenState extends State<PlayerScreen>
   DateTime? _watchShownUntil;
   Timer? _watchTimer;
 
-  /// The bottom bar's measured height: the Watch game pill hugs its top
-  /// edge (owner, +546), and the bar is taller with a seek bar (VOD).
   final _bottomBarKey = GlobalKey();
   double _bottomBarHeight = 96;
 
@@ -590,13 +467,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  /// The options row's measured height: the Data pool overlay in a bottom
-  /// corner sits above it.
   final _optionsRowKey = GlobalKey();
   double _optionsRowHeight = 120;
 
-  /// The Data pool overlay's distance from the top: under the touch top
-  /// bar while it shows, under the clock in the top-right corner.
   double _dataOverlayTop(AppPreferences prefs, bool infoBarShown) {
     final pad = MediaQuery.paddingOf(context).top;
     if (_touch && _topVisible) return pad + 72;
@@ -607,7 +480,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     return pad + 12;
   }
 
-  /// ... and from the bottom: above the player bar / options row.
   double _dataOverlayBottom(bool infoBarShown) {
     if (_bottomVisible || infoBarShown) return _bottomBarHeight + 8;
     if (_optionsVisible) return _optionsRowHeight + 8;
@@ -626,9 +498,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     });
   }
 
-  /// The stream is Tuliprox's busy video, not the channel: say why, and
-  /// which channels already playing can be joined (in Sources). A refusal
-  /// shows the error screen instead.
   void _onTuliproxFallback() {
     final n = Tuliprox.instance.fallbackNotice.value;
     if (n == null ||
@@ -642,9 +511,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     TopNotice.show(text, duration: const Duration(seconds: 8));
   }
 
-  /// Something the Tuliprox server says about this channel (its event
-  /// stream: another device took it, the server moved it to another
-  /// source) or about a recording ([url] empty).
   void _onTuliproxEvent() {
     final n = Tuliprox.instance.eventNotice.value;
     final playing = _playback.currentChannel?.url;
@@ -669,12 +535,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     _zapTo(offer.channel);
   }
 
-  /// Game stats (options row; a phone's pill > More; Kal-el23, Discord,
-  /// 2026-12-05): the game Sports Trak finds on the live channel playing
-  /// ([PlayingGame], shared with the side panel's This game). Looked up 3 s
-  /// after a channel starts (a zap moves it on), and again when the bar or
-  /// the options row opens if that lookup is a minute old. No timer runs
-  /// while nothing changes.
   String? _gameChannelId;
   Timer? _gameLookup;
 
@@ -707,16 +567,12 @@ class _PlayerScreenState extends State<PlayerScreen>
         epg: context.read<EpgService>()));
   }
 
-  /// The game on [channel] when the Game stats option shows: live (not a
-  /// catch-up), Sports Trak on.
   PlayingGame? _statsGame(Channel channel) => channel.isLive &&
           _playback.catchup == null &&
           !context.read<StorageService>().getSportsOff()
       ? PlayingGame.on(channel.id)
       : null;
 
-  /// Phones: More > Play on TV. A movie / episode goes on at the same point
-  /// on the TV; once it plays there, it pauses here.
   Future<void> _playOnTv(Channel channel) async {
     final item =
         PlayOnTvItems.channel(context.read<PlaylistManager>(), channel);
@@ -732,9 +588,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  /// Game stats: the game's stats over the whole picture, see-through
-  /// ([showFullScreenGameStats]). Watch on a channel there plays it, as the
-  /// side panel's This game does (another source becomes the game's pick).
   Future<void> _openGameStats() async {
     final channel = _playback.currentChannel;
     if (channel == null || _sourceDrawerOpen) return;
@@ -787,28 +640,23 @@ class _PlayerScreenState extends State<PlayerScreen>
     _toggleInfoCard();
   }
 
-  /// Remote, state B: the player bar with Play/Pause focused, the channel
-  /// info card above it on live/catch-up, and the Data pool card when that
-  /// setting is on (what OK used to show on its own).
   void _openBar() {
     if (_panelOpen || _scheduleOpen) return;
     final current = _playback.currentChannel ?? widget.channel;
     if (current.mediaFileInfo != null) _fileInfoRequests.value++;
     final live = current.isLive || _playback.catchup != null;
     _zapInfoTimer?.cancel();
-    // No Data pool here: on TV it opens from the options row's Stream info
-    // only (owner, 2026-11-05).
+
     setState(() {
       _zapInfoVisible = live;
       _optionsVisible = false;
     });
     _resetHideTimer();
     _focusBottomBar();
-    // A game may have started since this channel was looked up.
+
     _checkGame();
   }
 
-  /// Remote, state C: the options row replaces the bar and the info card.
   void _openOptions() {
     _barFocusBeforeOptions = FocusManager.instance.primaryFocus;
     _dataPoolTimer?.cancel();
@@ -816,13 +664,12 @@ class _PlayerScreenState extends State<PlayerScreen>
       _optionsVisible = true;
       _bottomVisible = false;
       _zapInfoVisible = false;
-      // It sat over the row (owner photo, 2026-11-05); Stream info reopens it.
+
       _dataPoolVisible = false;
     });
     _resetHideTimer();
     _checkGame();
-    // Next frames: the row is ExcludeFocus'd until it's visible, then
-    // land on its first tile.
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_optionsVisible) return;
       _optionsScope.requestFocus();
@@ -836,7 +683,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     });
   }
 
-  /// Up / Back from the options row: the bar again, on the button it left.
   void _closeOptions() {
     if (!_optionsVisible) return;
     final current = _playback.currentChannel ?? widget.channel;
@@ -857,7 +703,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     });
   }
 
-  /// Remote, state A or a bar without focus: hide everything, focus the video.
   void _hideAll() {
     _hideTimer?.cancel();
     setState(() {
@@ -868,7 +713,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     _rootFocus.requestFocus();
   }
 
-  /// What Up/Down zap from (catch-up zaps from its live channel).
   bool get _zappable => (_playback.liveChannel ?? widget.channel).isLive;
 
   void _skipSegment(SkipSegment segment) {
@@ -878,16 +722,10 @@ class _PlayerScreenState extends State<PlayerScreen>
         playNext: next == null ? null : () => _playback.play(next));
   }
 
-  /// [PlayerSidePanel] showing (Left on a live channel). Back closes it
-  /// instead of leaving the player (see the PopScope in [build]).
   bool _panelOpen = false;
 
-  /// It was opened on its Favourites tab (an arrow set to Favourites in
-  /// Settings > Remote).
   bool _panelFavourites = false;
 
-  /// The screen's own key-catching Focus — focus goes back here when the
-  /// panel closes, so Up/Down/Left work again straight away.
   final FocusNode _rootFocus = FocusNode(debugLabel: 'player-root');
 
   void _openPanel({bool favourites = false}) {
@@ -908,12 +746,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     _rootFocus.requestFocus();
   }
 
-  /// "Channel schedule" control inside the info card: Up from the card
-  /// focuses it, OK opens [ChannelSchedulePanel] (owner, 2026-10-28).
   final FocusNode _scheduleChipFocus =
       FocusNode(debugLabel: 'player-schedule-chip');
 
-  /// [ChannelSchedulePanel] showing. Back closes it (PopScope).
   bool _scheduleOpen = false;
 
   void _focusScheduleChip() {
@@ -921,7 +756,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     _scheduleChipFocus.requestFocus();
   }
 
-  /// Down/Back on the chip: back to the video, the card hides as usual.
   void _leaveScheduleChip() {
     if (!_touch) {
       _focusBottomBar();
@@ -967,8 +801,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       if (event is KeyDownEvent) _leaveScheduleChip();
       return KeyEventResult.handled;
     }
-    // Up/Left/Right stay on the chip (the root would open the bars or the
-    // side panel under it).
+
     if (key == LogicalKeyboardKey.arrowUp ||
         key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.arrowRight) {
@@ -1004,8 +837,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       }
       await sources.remember(channel.id, selection.option);
       if (!mounted || _playback.currentChannel?.id != channel.id) return;
-      // Same title/episode ID, new URL: teardown saves its exact position
-      // before the replacement controller reads the normal resume point.
+
       await _playback.replaceStream(selection.channel);
     } catch (_) {
       if (mounted) {
@@ -1019,8 +851,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  /// The show's episodes (options row > Episodes, the phone's top bar):
-  /// another episode plays here, no trip back to the show page.
   Future<void> _openEpisodes() async {
     final episodes = _playback.episodeList;
     final channel = _playback.currentChannel;
@@ -1059,12 +889,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  /// A Tuliprox source switch reaches the screen after the buffer: the
-  /// player watches for it (and unsticks it), then says it changed. No
-  /// [name]: a refused switch the server undid (the same jump, no message).
   void _watchServerSwitch(String? name) {
-    // Said as soon as the new picture is on screen (the watch goes on
-    // guarding it), not after the 2 s of steady picture "landed" waits for.
+
     final ch = _playback.currentChannel?.id;
     unawaited(_playback.watchSourceSwitch(onPicture: () {
       if (!mounted || name == null || _playback.currentChannel?.id != ch) {
@@ -1074,9 +900,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     }));
   }
 
-  /// Live: the playing channel's other sources (quality copies, editor
-  /// fallbacks, the same channel in other playlists), picked by hand; the
-  /// last row adds one (a playlist editor fallback) and reopens the list.
   Future<void> _openLiveSources() async {
     final channel = _playback.currentChannel;
     if (channel == null || !channel.isLive || _sourceDrawerOpen) return;
@@ -1137,30 +960,14 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  /// Refreshed on every build (see [build]) and read from [_cycleFit]
-  /// / [_restoreChrome] / [dispose] — those don't call [build] themselves,
-  /// so this caches the last-known answer rather than doing a fresh
-  /// `context.watch`/`MediaQuery.of` lookup from places where that's
-  /// unsafe (dispose) or unnecessary (a plain button handler).
   bool _isTvLayout = false;
 
-  /// A touch device (phone/tablet), refreshed on every build like
-  /// [_isTvLayout] — unlike that one it stays true for a phone held
-  /// sideways, whose width can pass the TV-layout threshold.
   bool _touch = false;
 
-  /// Remote + a live channel: the one bottom info bar
-  /// ([PlayerControls.liveInfoBar]) is both the zap info and the bar; the
-  /// info card at the top stays for catch-up and touch. Refreshed on every
-  /// build like [_touch].
   bool _infoBar = false;
 
-  /// The rotate button forced an orientation (released on leaving).
   bool _rotated = false;
 
-  /// Touch devices: the orientation the system bars were last set for —
-  /// hidden in landscape (they sat over the video and the player bar,
-  /// Pixel 10 Pro XL, Discord 2026-10-28), shown in portrait unless Fill.
   Orientation? _barsFor;
   bool _barsHidden = false;
 
@@ -1182,23 +989,14 @@ class _PlayerScreenState extends State<PlayerScreen>
   final FocusScopeNode _bottomScope =
       FocusScopeNode(debugLabel: 'player-bottom');
 
-  /// The "Switch to linked channel" button VideoPlayerPane shows on a
-  /// playback error — owned here (not by that button itself) so Up/Down can
-  /// treat it as a third explicit zone. See
-  /// [VideoPlayerPane.switchButtonFocusNode]'s doc comment for why.
   final FocusNode _switchButtonFocus =
       FocusNode(debugLabel: 'player-switch-button');
 
-  /// Refreshed on every build, same pattern as [_isTvLayout] — read from
-  /// [_handleUp]/[_handleDown], which don't run during a build themselves.
   bool _hasSwitchButton = false;
 
   bool get _focusInBar =>
       _topScope.hasFocus || _bottomScope.hasFocus || _optionsScope.hasFocus;
 
-  /// Search from the player should land on the tab that matches what's
-  /// playing — inferred from the Xtream id prefix (see
-  /// XtreamApiService.getVodStreams/getSeriesEpisodes/getLiveStreams).
   String get _searchScope {
     final id = widget.channel.id;
     if (id.startsWith('xt_vod_')) return 'Movies';
@@ -1212,27 +1010,16 @@ class _PlayerScreenState extends State<PlayerScreen>
   void initState() {
     super.initState();
     _playback = context.read<PlaybackService>();
-    // Remote buttons' player actions (info, picture, last channel...).
+
     RemoteButtons.instance.registerPlayer(this);
-    // The remote's number keys on a live channel (when the setting is on).
+
     ChannelNumberKeys.instance.register(this);
-    // Vesper AI's media_hub tool switches streams through the same sources.
+
     _playback.hubSources = widget.sources;
     _playback.play(widget.channel);
-    // Read by LiveResumeHint — stops its hold-Right gesture from firing
-    // again on top of an already-showing fullscreen view, and hides its
-    // reminder text while this is showing. Deferred a frame: this is
-    // called from `initState`, itself running mid-build for the frame
-    // that's mounting this freshly-pushed route — `setFullscreenActive`'s
-    // `notifyListeners()` reaching another, already-mounted widget's
-    // `setState()` at that exact moment isn't a safe time to do it.
-    // Confirmed on real hardware as the cause of the reminder text
-    // sometimes not hiding when it should: a release build has no
-    // assertion for this (unlike debug), so the resulting rebuild just
-    // silently got lost instead of throwing.
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // Gliding out of the preview: after the glide, so the guide behind
-      // it doesn't rebuild mid-glide.
+
       final route = mounted ? ModalRoute.of(context) : null;
       if (route is PlayerGlideRoute) await route.glided.future;
       if (mounted) _playback.setFullscreenActive(true);
@@ -1250,8 +1037,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     _switchButtonFocus.addListener(_onBarFocusChange);
     _scheduleChipFocus.addListener(_onBarFocusChange);
     _resetHideTimer();
-    // Fill remembered from last time: hide the system bars again (no
-    // orientation lock — that only comes with pressing ⛶).
+
     if (context.read<AppPreferences>().videoFill &&
         !context.read<AppPreferences>().isTelevision) {
       _immersive = true;
@@ -1280,31 +1066,12 @@ class _PlayerScreenState extends State<PlayerScreen>
           if (remoteUi) _zapInfoVisible = false;
         });
         if (hadFocus) _rootFocus.requestFocus();
-        // An auto-hidden pill goes with the bar.
+
         _onSkipChanged();
       }
     });
   }
 
-  /// Once inside a bar (e.g. focus on the new favorite-star button next to
-  /// the seek bar), Up/Down always jumping straight to "reveal/focus the
-  /// scope" — instead of first trying to move to the *next* thing in that
-  /// bar (star → play/pause) — left nothing reachable past the star: the
-  /// exact "trapped, can't do anything else" bug the seek bar itself used
-  /// to have. Try the normal move first, same fallback pattern used
-  /// elsewhere this session; only fall back to the reveal/jump behavior
-  /// once there's nowhere further to go.
-  ///
-  /// [FocusNode.focusInDirection]'s geometric search isn't bounded to "the
-  /// bar you started in" the way that comment assumes, though — confirmed
-  /// directly, once the switch-to-linked-channel button existed as a third
-  /// focusable thing sitting between the two bars, as it jumping straight
-  /// from the bottom bar to the (differently-shaped, full-width) top bar
-  /// and skipping the button entirely. [_tryIntraBarMove] below keeps the
-  /// legitimate star→play/pause case working while rejecting exactly that:
-  /// a move is only accepted if it lands back inside the same bar it
-  /// started in, so escaping to somewhere else on screen is never mistaken
-  /// for "nothing further to move to in this bar".
   bool _tryIntraBarMove(FocusScopeNode scope, TraversalDirection direction) {
     final previous = FocusManager.instance.primaryFocus;
     final moved = previous?.focusInDirection(direction) ?? false;
@@ -1313,7 +1080,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     return false;
   }
 
-  /// Remote Up (see the class doc's flow). Always handles the key.
   void _remoteUp() {
     if (_sourceDrawerOpen) return;
     _resetHideTimer();
@@ -1349,7 +1115,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  /// Remote Down (see the class doc's flow). Always handles the key.
   void _remoteDown() {
     if (_sourceDrawerOpen) return;
     _resetHideTimer();
@@ -1380,7 +1145,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       _remoteUp();
       return;
     }
-    // Info card up: Up reaches its "Channel schedule" chip first.
+
     if (_zapInfoVisible &&
         !_focusInBar &&
         !_switchButtonFocus.hasFocus &&
@@ -1429,17 +1194,13 @@ class _PlayerScreenState extends State<PlayerScreen>
     _topScope.requestFocus();
   }
 
-  /// Shows the bottom bar with Play/Pause focused in one press. Showing it
-  /// alone, then focusing the bar's scope (no child), left nothing
-  /// highlighted: it took a second Down plus Left/Right to see where the
-  /// remote was (owner, 2026-10-18).
   void _focusBottomBar() {
     if (_bottomVisible && _playFocus.context != null) {
       _playFocus.requestFocus();
       return;
     }
     if (!_bottomVisible) setState(() => _bottomVisible = true);
-    // Next frame: the bar is ExcludeFocus'd until it's visible.
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_playFocus.context != null) {
@@ -1470,36 +1231,13 @@ class _PlayerScreenState extends State<PlayerScreen>
       return;
     }
     if (_bottomScope.hasFocus) {
-      // All the buttons are on one line now (no second row to reveal).
+
       _tryIntraBarMove(_bottomScope, TraversalDirection.down);
       return;
     }
     _focusBottomBar();
   }
 
-  /// `PlaybackService`'s own controller is deliberately kept alive in the
-  /// background for the normal "back out of fullscreen" case (the mobile
-  /// "island"/resume hint) — but here, the same channel is about to start
-  /// playing again from scratch as Multiview's own first cell, an entirely
-  /// separate decode session. Leaving the old one running underneath
-  /// doesn't serve that "resume where I left off" purpose at all in this
-  /// case, it just duplicates the stream — reported directly as its audio
-  /// bleeding through on top of whichever Multiview cell has focus, and on
-  /// hardware already close to its concurrent-decoder ceiling, an extra
-  /// background session is a real stability cost too. Same fix already
-  /// established for `TvHomeScreen`'s own "Multiview" sidebar entry —
-  /// this just applies it to this second entry point, which missed it.
-  ///
-  /// Since 2026-11-05 (owner: TiviMate shrinks the playing picture into its
-  /// Multiview, ours reloaded the channel) the playing player itself becomes
-  /// screen 1 when it can ([PlaybackService.releaseLive]): on the native
-  /// video surface it moves onto a tile surface, as a texture it is simply
-  /// shown in the grid. Back returns the screen with the sound to full
-  /// screen: this same player again without a reconnect, or that screen's
-  /// channel played anew. The platform-view player (native surface off, not
-  /// Compatibility video) can't be moved: stopped and reopened as before.
-  /// Live channels, and recordings (Discord, 2026-11-14: last night's game
-  /// beside a live fight); a recording carries on from where it was.
   static bool _multiviewable(Channel c) =>
       c.isLive || Channel.isRecordingId(c.rawId);
 
@@ -1508,8 +1246,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     final resumeAt = !channel.isLive && c != null && c.value.isInitialized
         ? c.value.position
         : null;
-    // The picture moves to its full-screen tile first (while this screen
-    // still shows it), then the controller is handed over: no black gap.
+
     final candidate =
         _playback.usesNativeSurface || PlaybackService.textureVideo
             ? _playback.liveHandover
@@ -1521,7 +1258,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 SubtitleTracks.playerIdOf(candidate)));
     var handover = movable ? _playback.releaseLive() : null;
     if (handover != null && handover.controller != candidate) {
-      // Zapped meanwhile: that player isn't on the tile.
+
       await handover.controller.dispose();
       handover = null;
     }
@@ -1534,9 +1271,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         initialChannel: handover == null ? channel : null,
         initialPosition: resumeAt,
         handover: handover);
-    // On a tile, Multiview's own glide is the transition: it opens on the
-    // same full-screen picture and closes on it, so the route switches
-    // instantly both ways (a page slide would move the picture twice).
+
     final glides = handover != null &&
         PlaybackService.drawsNativeSurface(handover.controller);
     final back = await Navigator.of(context).push<MultiviewReturn>(glides
@@ -1559,7 +1294,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _revealBottomOnTap() {
-    // Touch: a tap on the video beside the open side panel closes it.
+
     if (_panelOpen) {
       _closePanel();
       return;
@@ -1571,14 +1306,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     if ((_playback.currentChannel ?? widget.channel).mediaFileInfo != null) {
       _fileInfoRequests.value++;
     }
-    // Phone/tablet: a tap shows both bars (the top one holds the
-    // fullscreen button, which turns the phone landscape without the
-    // system rotation lock), and a second tap hides them again.
+
     if (_touch) {
       final show = !(_topVisible && _bottomVisible);
       if (show) {
         _resetHideTimer();
-        // The pill's More > Game stats: a game may have started since.
+
         _checkGame();
       } else {
         _hideTimer?.cancel();
@@ -1594,44 +1327,24 @@ class _PlayerScreenState extends State<PlayerScreen>
     setState(() => _bottomVisible = true);
   }
 
-  /// A remote's dedicated hardware Play/Pause button (or separate Play/
-  /// Pause keys, on remotes that split them) should just work regardless
-  /// of where D-pad focus currently is — requiring the user to navigate to
-  /// the on-screen button first defeats the entire point of a physical
-  /// media key existing. Bound alongside Up/Down below rather than gated
-  /// by `!_focusInBar` the way Left/Right are: this should fire no matter
-  /// which bar (if any) currently has focus, not just when none does. A
-  /// remote with no such key simply never sends this event — the on-screen
-  /// button (and D-pad navigation to it) keeps working exactly as before.
   void _handlePlayPause() {
     if (_playback.controller == null) return;
     _resetHideTimer();
-    // Through the service: pausing a live channel with catch-up is a
-    // timeshift (Play resumes from the pause).
+
     _playback.togglePlayPause();
   }
 
-  /// The remote's Fast-forward / Rewind skip like the bar's +10 / -10
-  /// (owner, 2026-10-28): on a movie, episode or catch-up each press (or
-  /// key repeat while held) moves a target that grows 10 s → 30 s → 1 → 2
-  /// → 5 min, one seek lands 700 ms after the last press ([_ScrubBar]'s
-  /// rule: each seek re-buffers). Fast-forward to a catch-up's end = live.
-  /// On a live channel with catch-up, Rewind goes back in minutes (a
-  /// timeshift through catch-up); Fast-forward does nothing there.
   void _handleFastForward() => _skipKey(1);
 
   void _handleRewind() => _skipKey(-1);
 
-  /// Seekable target ([_skipLive] false) or minutes back from now (true).
   Duration? _skipTarget;
   bool _skipLive = false;
   int _skipSteps = 0;
 
-  /// Movies: a tap is 10 s, a held key grows the step (see [ScrubSteps]).
   final _scrubSteps = ScrubSteps();
   Timer? _skipCommit;
 
-  /// Live rewind: past catch-up's 90 s live edge from the first press.
   static int _liveStepMinutes(int steps) => steps == 0
       ? 2
       : steps < 4
@@ -1650,8 +1363,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (seekable) {
       if (_skipLive) _skipTarget = null;
       _skipLive = false;
-      // The shortcut can't tell a held key's repeat from a new press:
-      // ScrubSteps guesses from the time between them.
+
       final step = _scrubSteps.next();
       if (step == null) return;
       final from = _skipTarget ?? controller.value.position;
@@ -1663,9 +1375,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               : next;
     } else if (_playback.catchup == null &&
         _playback.timeshift.value?.on == true) {
-      // Live pause & rewind: steps inside the copy (a tap = the Skip
-      // buttons setting, held = bigger), one jump 700 ms after the last
-      // press; past the copy, catch-up on a catch-up channel.
+
       final step = _scrubSteps.next();
       if (step == null) return;
       _playback.timeshiftNudge(step * sign);
@@ -1703,32 +1413,22 @@ class _PlayerScreenState extends State<PlayerScreen>
           toProgrammeEnd: false);
       return;
     }
-    // Fast-forward to the end of a catch-up: that's now, so live.
+
     if (_playback.catchup != null &&
         controller.value.duration - target < const Duration(seconds: 5)) {
       _playback.backToLive();
       return;
     }
-    // Catch-up past what's loaded = a new request from there (GitHub #31).
+
     unawaited(_playback.seekPlayer(controller, target));
   }
 
-  /// A remote's CH+/CH- (or Page Up/Down) keys: CH- = next channel (the
-  /// one below in the list), CH+ = previous (above) — matches the guide,
-  /// owner's call. Steps through the list the channel was picked from
-  /// ([PlaybackService.zapList], e.g. Favourites), else the channel's own
-  /// group; wraps at either end. Live only; a remote without these keys
-  /// (Fire Stick) never sends them. Reveals the top bar so the new
-  /// channel's name + now/next show.
   void _zapChannel(int step) {
     if (_panelOpen || _scheduleOpen || _sourceDrawerOpen) return;
-    // From catch-up, zapping steps from its live channel (and leaves it).
+
     final current = _playback.liveChannel ?? widget.channel;
     if (!current.isLive) return;
-    // A playlist can list the same channel twice (same id, e.g. a tvg-id
-    // used as the id): find the exact entry playing, and step past any
-    // copy with the same id — play() no-ops on it, which used to leave
-    // CH+/- stuck on a duplicate (owner, Favourites).
+
     int indexIn(List<Channel> l) {
       final exact = l.indexWhere((c) => identical(c, current));
       return exact >= 0 ? exact : l.indexWhere((c) => c.id == current.id);
@@ -1757,37 +1457,25 @@ class _PlayerScreenState extends State<PlayerScreen>
     _zapTo(target);
   }
 
-  /// When the last non-zap arrow action ran: a held arrow repeats, and
-  /// the side drawer / last channel / bar must run once per press.
   DateTime? _arrowAt;
 
-  /// An arrow on a live channel with nothing on screen: what Settings >
-  /// Backup & devices > Remote buttons > Player arrows says (default Left
-  /// = side drawer, Right = last channel, Up / Down = zap).
   void _runArrow(PlayerArrow arrow) {
-    // The Sources drawer (or its search) is opening or open: keys pressed
-    // meanwhile reached the player and changed the channel (owner, +816).
+
     if (_sourceDrawerOpen) return;
     final buttons = RemoteButtons.instance;
     if (buttons.arrowHold(arrow) != PlayerArrow.defaultHold) {
-      // A hold is set: press or hold is known at the release (or after
-      // _arrowHoldTime); the arrow's repeats meanwhile change nothing.
+
       if (_heldArrow != arrow) _startArrowHold(arrow);
       return;
     }
     final action = buttons.arrowAction(arrow);
-    // Runs on the key-down: a press held a little longer must not repeat
-    // into what it opened (Back to the guide stepped into catch-up). A
-    // zap keeps its repeats: a held Up / Down zaps on.
+
     if (action != 'channel_up' && action != 'channel_down') {
       HeldKeySwallow.restOfPress(_arrowKey(arrow));
     }
     _runArrowAction(action);
   }
 
-  /// Remote buttons > Hold Left / Right / Up / Down in the player (owner,
-  /// 2026-11-21: Left = guide, hold Left = side drawer). The arrow being
-  /// held, its timer, and whether its hold action already ran.
   static const _arrowHoldTime = Duration(milliseconds: 550);
   PlayerArrow? _heldArrow;
   Timer? _arrowHoldTimer;
@@ -1797,14 +1485,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     _endArrowHold();
     _heldArrow = arrow;
     _arrowHoldRan = false;
-    // Observes the release only (never handles it): the shortcuts that
-    // call _runArrow see key downs.
+
     HardwareKeyboard.instance.addHandler(_onArrowHoldKey);
     _arrowHoldTimer = Timer(_arrowHoldTime, () {
       if (!mounted || _heldArrow != arrow) return;
       _arrowHoldRan = true;
-      // The arrow is still down: its repeats and release must not reach
-      // what the hold opens (the guide stepped hours back into catch-up).
+
       HeldKeySwallow.restOfPress(_arrowKey(arrow));
       _runArrowAction(RemoteButtons.instance.arrowHold(arrow));
     });
@@ -1856,8 +1542,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       return;
     }
     if (PlayerArrow.optionTileOf(action) case final tile?) {
-      // The options row's own tile, as if OK was pressed on it (the row
-      // stays hidden; its sheet / drawer opens over the video).
+
       PlayerOptionsOrder.activate(tile);
       return;
     }
@@ -1865,21 +1550,18 @@ class _PlayerScreenState extends State<PlayerScreen>
       case 'panel':
         _openPanel();
       case 'favourites':
-        // The side drawer on its Favourites tab (Thefibertek, Discord
-        // 2026-12-05: browse the favourites and what's on, no guide).
+
         _openPanel(favourites: true);
       case 'last':
         _lastChannel();
       case 'bar':
         _openBar();
       case 'back':
-        // The Back button's own path: the PopScope decides (nothing is on
-        // screen here, so the player closes to the guide).
+
         unawaited(Navigator.of(context).maybePop());
     }
   }
 
-  // RemotePlayerTarget (Remote buttons).
   @override
   void lastChannel() => _lastChannel();
   @override
@@ -1899,11 +1581,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  /// Options row "External player" (owner, 2026-12-03): this stream in the
-  /// viewer's other player app (movies / episodes / catch-up where they are
-  /// now). VesperTV's playback stops and this page closes first, so the
-  /// viewer comes back from that app to where the player was opened; when
-  /// the app can't open it (its notice says so), the player opens again.
   Future<void> _openExternalPlayer() async {
     final channel = _playback.currentChannel ?? widget.channel;
     if (!ExternalPlayer.instance.canOpen(channel)) return;
@@ -1914,8 +1591,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     final nav = Navigator.of(context);
     final sources = widget.sources;
     _hideAll();
-    // Stopped here, not by the page's dispose (its own stop of a movie is
-    // deferred a frame and would run beside the hand-off's).
+
     await _playback.stop();
     if (!mounted) return;
     close();
@@ -1931,13 +1607,12 @@ class _PlayerScreenState extends State<PlayerScreen>
   void close() {
     final route = ModalRoute.of(context);
     if (!mounted || route == null || !route.isActive) return;
-    // pop, not maybePop: the PopScope would only hide the bars.
+
     final nav = Navigator.of(context);
     nav.popUntil((r) => r == route);
     nav.pop();
   }
 
-  // ChannelNumberTarget (Settings > Your provider's channel numbers).
   @override
   bool get takesNumbers {
     if (!mounted ||
@@ -1951,7 +1626,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     return (_playback.liveChannel ?? widget.channel).isLive;
   }
 
-  /// The list CH+ / CH- step through ([_zapChannel]).
   @override
   List<Channel> get numberedList {
     final current = _playback.liveChannel ?? widget.channel;
@@ -1973,8 +1647,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   @override
   void playNumbered(Channel channel) {
-    // Already on it (live): nothing to open again. From catch-up it goes
-    // back to live.
+
     if (_playback.catchup == null &&
         _playback.currentChannel?.id == channel.id) {
       return;
@@ -1982,8 +1655,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     _zapTo(channel);
   }
 
-  /// Right on a live channel: back to the channel watched before this one
-  /// (the side panel's Last channels list), so Right again flips back.
   void _lastChannel() {
     if (_panelOpen || _scheduleOpen || _sourceDrawerOpen) return;
     final current = _playback.liveChannel ?? widget.channel;
@@ -1995,9 +1666,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _zapTo(Channel target) {
-    // Info overlay stays up while the new stream connects, then for 3 s
-    // once it's started (owner's call) — counted from the start, not the
-    // key press, so a slow stream doesn't eat the whole window.
+
     _zapInfoTimer?.cancel();
     setState(() => _zapInfoVisible = true);
     _playback.play(target).whenComplete(() {
@@ -2008,12 +1677,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     });
   }
 
-  /// OK with no bar focused on a live channel: the CH+/CH- info card for
-  /// 4 s (owner, 2026-10-18); OK again hides it. With Data pool on, its
-  /// card too — and on movies/episodes (provider or Media Hub) the Data
-  /// pool card alone (owner, 2026-10-21: a user missed VOD stream specs).
-  /// Options row > Stream info (shown while Settings > Playback > Data pool
-  /// is on, the default): the Data pool card for 10 s.
   void _showDataPool() {
     _hideAll();
     _dataPoolTimer?.cancel();
@@ -2023,9 +1686,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     });
   }
 
-  /// Touch: the bar's Stream info button (phones had no OK and no options
-  /// row, so no way to the card). Opens it like the options row's tile
-  /// (the bars step aside for 10 s); pressed again while it shows, hides it.
   void _toggleTouchDataPool() {
     if (_dataPoolVisible) {
       _dataPoolTimer?.cancel();
@@ -2039,7 +1699,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (_panelOpen || _scheduleOpen) return;
     final current = _playback.currentChannel ?? widget.channel;
     if (current.mediaFileInfo != null) _fileInfoRequests.value++;
-    // Catch-up gets the same card, for the programme at the playhead.
+
     final live = current.isLive || _playback.catchup != null;
     final dataPool = context.read<AppPreferences>().dataPool;
     if (!live && !dataPool) return;
@@ -2068,12 +1728,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  /// The picture button: the next way to size the picture (Fit,
-  /// Stretched, Crop, Fit height, Fit width, Slight zoom, Cinema zoom;
-  /// remembered), named at the top for a moment (owner, 2026-11-11, like
-  /// Nuvio). Leaving Fit hides the system bars (a phone also turns
-  /// sideways); back to Fit brings them back. Owner: on his phone the old
-  /// ⛶ looked like it did nothing — it only toggled the system bars.
   Future<void> _cycleFit() async {
     final prefs = context.read<AppPreferences>();
     final wasFill = prefs.videoFill;
@@ -2106,8 +1760,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  /// Phone: flips between landscape and portrait without the system's
-  /// rotation lock (top bar's rotate button).
   Future<void> _toggleRotation() async {
     final toLandscape =
         MediaQuery.of(context).orientation == Orientation.portrait;
@@ -2120,11 +1772,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Future<void> _restoreChrome() async {
     if (!_isTvLayout) {
-      // Release the lock instead of forcing portraitUp specifically — a
-      // phone/tablet held sideways (or a tablet used in landscape as its
-      // normal orientation) shouldn't get snapped to portrait just because
-      // it watched a video fullscreen; letting go of the restriction lets
-      // the sensor/app defaults decide instead.
+
       await SystemChrome.setPreferredOrientations([]);
     }
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -2139,29 +1787,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (identical(_playback.hubSources, widget.sources)) {
       _playback.hubSources = null;
     }
-    // Deferred a frame for the same reason `initState` defers the
-    // opposite call — this runs mid-build for the frame that's tearing
-    // down this route, not a safe time for another widget's `setState`
-    // to land. `_playback` is a long-lived singleton, safe to touch
-    // after this widget's own disposal.
-    //
-    //
-    // Live TV deliberately keeps playing in the background (see
-    // LiveResumeHint) — channel-surfing while keeping a live stream "on
-    // standby" is a real pattern a live stream's own lack of a fixed
-    // endpoint supports. A movie/episode has a clear stop, and backing
-    // out was reported directly as leaving it audibly still playing with
-    // no way back short of manually finding and reselecting it — no
-    // resume prompt exists for VOD at all, unlike live. Stopping it here
-    // instead, with the exact position saved (see
-    // PlaybackService._teardown), means Continue Watching is the one,
-    // deliberate way back in, instead of a confusing background audio
-    // leak with no discoverable resume path. Bundled into the same
-    // deferred callback as setFullscreenActive below — stop() also calls
-    // notifyListeners(), the exact same "not safe mid-teardown" case that
-    // callback already exists for.
+
     final ch = _playback.currentChannel;
-    // Catch-up keeps playing behind the guide, like live.
+
     final shouldStopVod = ch != null && !ch.isLive && _playback.catchup == null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (shouldStopVod) unawaited(_playback.stop());
@@ -2195,8 +1823,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     _playFocus.dispose();
     _switchButtonFocus.dispose();
     _rootFocus.dispose();
-    // Defensive: never leave the whole app stuck in landscape/immersive
-    // mode if this screen is popped while _immersive was still on.
+
     if (_immersive || _rotated || _barsHidden) _restoreChrome();
     super.dispose();
   }
@@ -2218,17 +1845,12 @@ class _PlayerScreenState extends State<PlayerScreen>
         (dataOverlay && !DataOverlayOptions.isTop(prefs.dataOverlayCorner))) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _measureBottomBar());
     }
-    // Just to rebuild (and so the star reflects the current state) when
-    // toggled from this screen — widget.channel is the same object
-    // instance PlaylistManager.toggleFavorite mutates, not a copy.
+
     final playlist = context.watch<PlaylistManager>();
-    // Auto-advancing into the next episode (see PlaybackService's up-next
-    // queue) swaps `playback.currentChannel` without this screen being
-    // popped/re-pushed — everything below reflects whatever's *actually*
-    // playing, not just the episode this screen was originally opened for.
+
     final channel = playback.currentChannel ?? widget.channel;
     final storage = context.read<StorageService>();
-    // Options row / More > Game stats ([_openGameStats]).
+
     final statsGame = _statsGame(channel);
     _skip.attach(controller, channel.id,
         enabled: storage.getSkipSegments(),
@@ -2236,25 +1858,20 @@ class _PlayerScreenState extends State<PlayerScreen>
             !channel.transientPlayback &&
             playback.catchup == null,
         tmdbKey: storage.getTmdbApiKey());
-    // Catch-up: the guide line and the OK card follow the playhead.
+
     final session = playback.catchup;
     final catchupAt = session == null || controller == null
         ? null
         : session.playhead(controller.value.position);
-    // See PlayerControls.linkedChannel's doc comment. Resolved fresh on
-    // every build (not cached) — a link the user just set in Settings, or
-    // a channel that's disappeared from a refreshed catalog, should show
-    // up/go away here without needing to reopen this screen.
+
     final channelLink = playlist.channelLinkFor(channel);
     final linkedChannel =
         channelLink == null ? null : playlist.resolveChannelLink(channelLink);
-    // Read by [_handleUp]/[_handleDown] — kept in sync with whatever
-    // VideoPlayerPane below actually decides to show (playback.error != null
-    // && a linkedChannel to offer), same caching pattern as [_isTvLayout].
+
     _hasSwitchButton = playback.error != null && linkedChannel != null;
     _touch = !prefs.isTelevision;
     _infoBar = !_touch && channel.isLive;
-    // A zap shows the info bar too, display only (nothing in it focused).
+
     final infoBarShown =
         _infoBar && (_bottomVisible || (_zapInfoVisible && !_optionsVisible));
     final phoneTouch =
@@ -2270,8 +1887,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     final player = withTvThemeIfNeeded(
         context,
         (context) => PopScope(
-            // Back with the side panel / schedule open just closes it;
-            // on the schedule chip, it returns to the video.
+
             canPop: !_panelOpen &&
                 !_scheduleOpen &&
                 !_scheduleChipFocus.hasFocus &&
@@ -2286,7 +1902,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               } else if (_panelOpen) {
                 _closePanel();
               } else if (_optionsVisible && PlayerOptionsOrder.isMoving) {
-                // Back while a tile is being moved: done, the row stays.
+
                 PlayerOptionsOrder.endMove();
               } else if (_optionsVisible) {
                 _closeOptions();
@@ -2301,10 +1917,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   const SingleActivator(LogicalKeyboardKey.arrowUp): _handleUp,
                   const SingleActivator(LogicalKeyboardKey.arrowDown):
                       _handleDown,
-                  // Some remotes send a single combined key, others send separate
-                  // Play and Pause keys (e.g. a dedicated Pause button) — bound to
-                  // the same toggle handler either way, since it already checks
-                  // the actual current state rather than assuming.
+
                   const SingleActivator(LogicalKeyboardKey.mediaPlayPause):
                       _handlePlayPause,
                   const SingleActivator(LogicalKeyboardKey.mediaPlay):
@@ -2324,33 +1937,13 @@ class _PlayerScreenState extends State<PlayerScreen>
                   const SingleActivator(LogicalKeyboardKey.pageDown): () =>
                       _zapChannel(1),
                   if (!_focusInBar) ...{
-                    // Back is the only way out now; Left opens the side
-                    // panel on a live channel (a no-op on movies/episodes).
+
                     const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
                       if (channel.isLive || playback.catchup != null) {
                         _runArrow(PlayerArrow.left);
                       }
                     },
-                    // Right never had any established purpose here — it simply had
-                    // no handler at all, so with no bar focused (nothing else on
-                    // this screen to move to) it fell through to Flutter's
-                    // *default* directional focus search across every focusable
-                    // widget currently attached, including whatever's still
-                    // mounted (just covered, never torn down) on the route
-                    // underneath. If that was a big Movies/TV Shows catalog with
-                    // hundreds of poster cards, that geometric search over a huge
-                    // focus graph is expensive enough to hang weaker hardware —
-                    // confirmed on real hardware as a genuine ANR ("Input
-                    // dispatching timed out... Waited 5004ms for KeyEvent", CPU at
-                    // 186%), not a clean exception: the video kept playing (it's
-                    // driven independently of the Dart UI thread) while the UI
-                    // froze solid until Android force-killed the app. Consume
-                    // it even when no Media Hub sources exist;
-                    // Media Hub playback uses it to open its source drawer.
-                    // Live: Right = last channel (owner, 2026-10-29). No
-                    // repeats: the Right held to resume this player (the
-                    // "Hold > to resume" pill) recalled the last channel on
-                    // arrival (owner, +545).
+
                     const SingleActivator(LogicalKeyboardKey.arrowRight,
                         includeRepeats: false): () {
                       if (channel.isLive || playback.catchup != null) {
@@ -2359,8 +1952,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                         _openSources();
                       }
                     },
-                    // No repeats: the OK held to open this player must not
-                    // pop the card on arrival.
+
                     const SingleActivator(LogicalKeyboardKey.select,
                         includeRepeats: false): _onOk,
                     const SingleActivator(LogicalKeyboardKey.enter,
@@ -2372,8 +1964,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 child: Focus(
                   focusNode: _rootFocus,
                   autofocus: true,
-                  // Moving inside the bar or the options row (Left/Right)
-                  // keeps them up; only 6 s without a key hides them.
+
                   onKeyEvent: (_, event) {
                     if (event is! KeyUpEvent &&
                         (_bottomVisible || _optionsVisible)) {
@@ -2384,8 +1975,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _revealBottomOnTap,
-                    // Touch has no Left key: swipe right opens the side
-                    // panel on a live channel, swipe left closes it.
+
                     onHorizontalDragEnd: _touch
                         ? (d) {
                             final v = d.primaryVelocity ?? 0;
@@ -2399,26 +1989,11 @@ class _PlayerScreenState extends State<PlayerScreen>
                             }
                           }
                         : null,
-                    // No outer SafeArea here (deliberately — it was tried and
-                    // wasn't the fix; left off anyway since it's unneeded once the
-                    // real bug below is fixed). The top/bottom bars keep their own
-                    // narrow `SafeArea(bottom: false)` for their own content.
-                    //
-                    // Every entry in this Stack's children list must resolve to a
-                    // `Positioned` widget, with no exceptions — see [_UpNextBubble]
-                    // for why: Stack only sizes itself to fill the available space
-                    // (`constraints.biggest`) when *every* child is `Positioned`;
-                    // a single non-positioned child (even a zero-size
-                    // `SizedBox.shrink()`) makes Stack size itself to fit that
-                    // child instead, which was collapsing this entire Stack —
-                    // video included — to 0x0 whenever `_UpNextBubble` had nothing
-                    // to show (i.e. essentially always). That was the actual cause
-                    // of the black fullscreen screen.
+
                     child: Stack(
                       children: [
                         Positioned.fill(
-                          // See HomeScreen's identical fix for why this is
-                          // keyed to the channel rather than const.
+
                           child: VideoPlayerPane(
                             key: ValueKey(channel.id),
                             showControls: false,
@@ -2442,8 +2017,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                               ),
                             ),
                           ),
-                        // Settings > Advanced > Data pool overlay: under the
-                        // bars and menus, lifted over them.
+
                         if (dataOverlay)
                           DataPoolOverlay.positioned(
                             corner: prefs.dataOverlayCorner,
@@ -2461,20 +2035,12 @@ class _PlayerScreenState extends State<PlayerScreen>
                             ),
                           ),
                         if (!inPip) ...[
-                          // Top bar: back, current/next EPG line (live only), search,
-                          // fullscreen toggle. Positioned has to be the outermost
-                          // widget of this Stack entry — burying it under
-                          // ExcludeFocus/AnimatedOpacity (as an earlier draft of
-                          // this did) breaks Stack's "nearest RenderObjectWidget
-                          // ancestor" resolution for Positioned's parent data.
+
                           Positioned(
                             top: 0,
                             left: 0,
                             right: 0,
-                            // Hidden = not tappable either (an invisible back
-                            // button used to still catch taps up there).
-                            // Touch only: on TV its items moved to the
-                            // options row (owner, 2026-11-05).
+
                             child: IgnorePointer(
                               ignoring: !_topVisible || !_touch,
                               child: ExcludeFocus(
@@ -2485,8 +2051,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                   child: FocusTraversalGroup(
                                     child: FocusScope(
                                       node: _topScope,
-                                      // A fade, not a band (the iPhone
-                                      // player's look, owner 2026-11-09).
+
                                       child: Container(
                                         decoration: BoxDecoration(
                                           gradient: LinearGradient(
@@ -2511,10 +2076,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                 onPressed: () =>
                                                     Navigator.of(context).pop(),
                                               ),
-                                              // The title and the clock
-                                              // (moved up from the bar on
-                                              // touch), live: the programme
-                                              // on now under it.
+
                                               Expanded(
                                                 child: Column(
                                                   mainAxisSize:
@@ -2536,12 +2098,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                         style: const TextStyle(
                                                             color:
                                                                 Colors.white70),
-                                                        // epgId (rawId, or a
-                                                        // manual override),
-                                                        // not the composite
-                                                        // `id` — see
-                                                        // PlaylistManager
-                                                        // .knownChannelIdsFor.
+
                                                         child: EpgGuide(
                                                             channelId:
                                                                 channel.epgId,
@@ -2551,11 +2108,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                   ],
                                                 ),
                                               ),
-                                              // Media Hub: other files of
-                                              // this title (a remote uses
-                                              // Right; touch has no key).
-                                              // Live: the tab on the right
-                                              // edge (see below).
+
                                               if (playback.episodeList != null)
                                                 _TopBarIconButton(
                                                   icon: Icons
@@ -2569,10 +2122,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                   tooltip: tr('Sources'),
                                                   onPressed: _openSources,
                                                 )
-                                              // Live: the channel's other
-                                              // sources (a remote finds them
-                                              // in the Down options row;
-                                              // phones had no way in).
+
                                               else if (channel.isLive &&
                                                   playback.catchup == null)
                                                 _TopBarIconButton(
@@ -2624,11 +2174,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                             ),
                           ),
 
-                          // Touch: the top bar has its own clock.
                           if (prefs.playerClock)
                             PlayerClockPill(
                                 top: 6,
-                                // The info bar starts with its own clock.
+
                                 visible:
                                     !(_touch && _topVisible) && !infoBarShown),
                           if (channel.mediaFileInfo case final info?)
@@ -2641,7 +2190,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                               info: info,
                               requests: _fileInfoRequests,
                             ),
-                          // Touch: the top bar already names the title.
+
                           if (channel.mediaFileInfo != null && !_touch)
                             MediaTitleCue.forChannel(
                               key: ValueKey('title-cue-${channel.id}'),
@@ -2649,7 +2198,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                               name: channel.name,
                               requests: _fileInfoRequests,
                             ),
-                          // The schedule control stays inside the compact info card.
+
                           Positioned(
                             top: MediaQuery.paddingOf(context).top + 48,
                             left: 0,
@@ -2675,10 +2224,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                             ),
                           ),
 
-                          // One bottom layout keeps captions above the actual panel
-                          // height, including on phones and with larger text. Only
-                          // build the Data pool while visible (it polls the player).
-                          // Over the info bar while it shows.
                           if (controller != null)
                             AnimatedPositioned(
                               duration: const Duration(milliseconds: 200),
@@ -2720,7 +2265,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                               ),
                             ),
 
-                          // Bottom bar: title, seek bar, play/pause.
                           if (controller != null)
                             Positioned(
                               left: 0,
@@ -2744,11 +2288,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                         insetForSystemBars: true,
                                         controller: controller,
                                         title: channel.name,
-                                        // epgId (rawId, or a manual override), not the composite `id` —
-                                        // see PlaylistManager
-                                        // .knownChannelIdsFor's doc comment;
-                                        // Channel.isLiveId also documents
-                                        // that it expects rawId, not id.
+
                                         channelId: channel.epgId,
                                         isLive: channel.isLive,
                                         isFavorite: channel.isFavorite,
@@ -2807,9 +2347,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                               ),
                             ),
 
-                          // Touch: big round play/pause and -10 / +10 in
-                          // the middle of the picture, with the bars (the
-                          // iPhone player's look, owner 2026-11-09).
                           if (controller != null && _touch && !touchLocked)
                             Positioned.fill(
                               child: IgnorePointer(
@@ -2830,8 +2367,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                               ),
                             ),
 
-                          // Remote: the options row (Down from the bar),
-                          // shown instead of the bar.
                           if (controller != null && !_touch)
                             Positioned(
                               left: 0,
@@ -2851,8 +2386,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                         child: PlayerControls(
                                           active: _optionsVisible,
                                           optionsRow: true,
-                                          // TV only: the system-bar inset
-                                          // left a big gap under the row.
+
                                           insetForSystemBars: false,
                                           controller: controller,
                                           title: channel.name,
@@ -2893,8 +2427,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                   label: tr('Sources'),
                                                   onPressed: _openLiveSources,
                                                 ),
-                                              // While the channel shows a
-                                              // game Sports Trak knows.
+
                                               if (statsGame != null)
                                                 PlayerOption(
                                                   id: 'game_stats',
@@ -2912,9 +2445,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                 label: tr('Stream info'),
                                                 onPressed: _showDataPool,
                                               ),
-                                            // Only while Settings > Data pool
-                                            // overlay is on (owner): hides /
-                                            // shows it, the setting stays.
+
                                             if (prefs.dataOverlay)
                                               PlayerOption(
                                                 id: 'data_overlay',
@@ -2956,8 +2487,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                 );
                                               },
                                             ),
-                                            // Android, once a Player app is
-                                            // chosen (ExternalPlayer.inUse).
+
                                             if (ExternalPlayer.instance
                                                 .showsPlayerButtonFor(channel))
                                               PlayerOption(
@@ -2976,11 +2506,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                               ),
                             ),
 
-                          // Live pause & rewind: where gathered presses land.
                           ValueListenableBuilder<Duration?>(
                             valueListenable: playback.timeshiftTarget,
-                            // Always positioned: a bare non-positioned
-                            // child would size the whole Stack to itself.
+
                             builder: (context, target, _) => Positioned.fill(
                               child: IgnorePointer(
                                 child: target == null
@@ -2997,7 +2525,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                             ),
                           ),
 
-                          // Fast-forward / Rewind target until it lands.
                           if (_skipTarget case final target?
                               when controller != null)
                             Positioned(
@@ -3040,9 +2567,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                           if (!touchLocked)
                             WatchGameButton(
                               offer: _watchOffer,
-                              // Hugs the player bar (bottom corner while the
-                              // bar is hidden); above the skip pill when
-                              // both show.
+
                               bottom: _skipShowing
                                   ? 262
                                   : _bottomVisible || infoBarShown
@@ -3075,8 +2600,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                               onDismiss: playback.dismissAutoAdvance,
                             ),
 
-                          // Touch: a tab on the left edge while the bars show
-                          // opens the side panel (a remote uses Left).
                           if (_touch && channel.isLive)
                             Positioned(
                               left: 0,
@@ -3098,9 +2621,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                               ),
                             ),
 
-                          // Touch, live: the same tab on the right edge opens
-                          // the channel's Sources drawer (a remote has Sources
-                          // in the options row).
                           if (_touch &&
                               channel.isLive &&
                               playback.catchup == null)
@@ -3130,8 +2650,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                               ),
                             ),
 
-                          // Always Positioned (see the Stack comment above).
-                          // Narrower than 400 on a portrait phone.
                           Positioned(
                             left: 0,
                             top: 0,
@@ -3142,8 +2660,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                 : 0,
                             child: _panelOpen
                                 ? GestureDetector(
-                                    // Taps on the panel's empty space mustn't
-                                    // reach the video's tap-to-close.
+
                                     onTap: () {},
                                     child: PlayerSidePanel(
                                         current: channel,
@@ -3159,8 +2676,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                 channel: playback.liveChannel ?? channel,
                                 at: catchupAt,
                                 onClose: _closeSchedule,
-                                // A programme picked again carries on
-                                // where it was left (CatchupResume).
+
                                 onCatchup: (start) {
                                   final live = playback.liveChannel ?? channel;
                                   final reopened =
@@ -3184,8 +2700,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 ),
               ),
             )));
-    // The same wrapper stays mounted through lock, rotation and PiP changes;
-    // locking must never recreate the video/controller or intercept PiP's UI.
+
     return PlayerTouchLock(
       locked: touchLocked,
       onUnlock: () => _setTouchLocked(false),
@@ -3194,12 +2709,6 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 }
 
-/// Plain [IconButton]s gave no visible cue for which of the top bar's three
-/// buttons the D-pad cursor was actually on — Material's default focus
-/// highlight is too subtle to read at 10-foot distance, especially over a
-/// busy video background. Same highlight pattern as the rest of the TV UI
-/// (Material+InkWell+onFocusChange, e.g. TvHomeScreen's _SelectableRow): a
-/// solid filled circle behind the icon while focused.
 class _TopBarIconButton extends StatefulWidget {
   const _TopBarIconButton(
       {required this.icon, required this.onPressed, this.tooltip});
@@ -3218,20 +2727,14 @@ class _TopBarIconButtonState extends State<_TopBarIconButton> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // Every palette now gets the same contour + gradient-sheen treatment
-    // — see `TvHomeScreen._SelectableRow`'s doc comment for the full
-    // story.
+
     final button = Padding(
       padding: const EdgeInsets.all(4),
       child: Container(
-        // Always present (even with an empty shadow list) — see
-        // MinimalGlassFocus's doc comment elsewhere for why a focus
-        // widget's ancestor shape must stay stable across builds.
+
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          // A flat `black87` fill here photographed as more "filled" than
-          // the real diagonal sheen `_SelectableRow`/`_GroupRow` use for
-          // the exact same focus state — see their doc comment.
+
           gradient: _focused
               ? LinearGradient(
                   begin: Alignment.topLeft,
@@ -3263,10 +2766,7 @@ class _TopBarIconButtonState extends State<_TopBarIconButton> {
             onFocusChange: (f) => setState(() => _focused = f),
             child: Padding(
               padding: const EdgeInsets.all(10),
-              // `scheme.tertiary` — a dedicated icon/symbol-glyph accent,
-              // separate from the border/gradient accent
-              // (`focusForeground`) — see `buildPaletteColorScheme`'s own
-              // doc comment for why (Habs: white contour, blue icons).
+
               child: Icon(widget.icon,
                   color: _focused ? scheme.tertiary : Colors.white, size: 22),
             ),
@@ -3280,8 +2780,6 @@ class _TopBarIconButtonState extends State<_TopBarIconButton> {
   }
 }
 
-/// The picture mode's name over the video right after the picture button
-/// (Nuvio's look: a round icon and the name).
 class _FitPill extends StatelessWidget {
   const _FitPill({required this.fit});
 

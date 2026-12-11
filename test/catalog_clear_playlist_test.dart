@@ -54,7 +54,6 @@ void main() {
     expect(await episodes('b'), 30);
     expect(await catalog.getVodCategoryCount('b', 'Movies'), 30);
 
-    // The last playlist with episodes: the table is emptied at once.
     await catalog.clearForPlaylist('b');
     expect(await episodes('b'), 0);
     expect(await catalog.getVodCategoryCount('b', 'Movies'), 0);

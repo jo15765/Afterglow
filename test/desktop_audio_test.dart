@@ -3,8 +3,6 @@ import 'package:media_kit/media_kit.dart';
 import 'package:nox_iptv/services/audio_track_preferences.dart';
 import 'package:nox_iptv/services/desktop_audio.dart';
 
-/// Windows audio tracks (media_kit / mpv): the Android picker's labels and
-/// the same remembered choice (language + label, never a track id).
 void main() {
   test('labels: language and name, else Audio n, plus codec and layout', () {
     expect(
@@ -18,7 +16,7 @@ void main() {
             const AudioTrack('2', null, 'fre', codec: 'aac', channelscount: 2),
             1),
         'Français · AAC · Stereo');
-    // "MIS" / "UND" tell nobody anything: "Audio n" instead.
+
     expect(
         DesktopAudio.label(const AudioTrack('3', null, 'mis', codec: 'ac3'), 2),
         'Audio 3 · AC-3');
@@ -35,11 +33,11 @@ void main() {
         DesktopAudio.match(tracks, {'lang': 'eng', 'label': 'Commentary'})?.id,
         '2');
     expect(DesktopAudio.match(tracks, {'lang': 'spa'})?.id, '3');
-    // Same language, label gone: the first track in that language.
+
     expect(
         DesktopAudio.match(tracks, {'lang': 'en', 'label': 'Other'})?.id, '1');
     expect(DesktopAudio.match(tracks, {'lang': 'ger'}), isNull);
-    // The shared matcher Android uses gives the same answer.
+
     expect(
         AudioTrackPreferences.matchWith(
             tracks, {'lang': 'eng', 'label': 'Main'},

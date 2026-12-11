@@ -1,13 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/m3u_parser.dart';
 
-/// A movie / series group NAME doesn't take live channels out of Live TV
-/// (Dwayne, Discord 2026-12-06, LOG-YJRPX8: Group Management listed live
-/// groups like "UK| APPLE TV+ SERIES RAW" under TV Shows; the load said
-/// "shows 71 (71 episodes)").
 const _list = '#EXTM3U\n'
-    // Dwayne's shape: an Xtream panel's live links in groups named like
-    // series / shows / movies.
+
     '#EXTINF:-1 tvg-id="atv1" group-title="UK| APPLE TV+ SERIES RAW",UK| SEVERANCE 24/7\n'
     'http://panel.example:8080/user/pass/1001\n'
     '#EXTINF:-1 tvg-id="bbc1" group-title="UK| BBC IPLAYER SERIES RAW",UK| EASTENDERS 24/7\n'
@@ -16,10 +11,10 @@ const _list = '#EXTM3U\n'
     'http://panel.example:8080/live/user/pass/1003.m3u8\n'
     '#EXTINF:-1 group-title="UK| SKY MOVIES",UK| SKY CINEMA PREMIERE\n'
     'http://panel.example:8080/user/pass/1004\n'
-    // iptv-org style: a FAST "Movies" group of live HLS channels.
+
     '#EXTINF:-1 group-title="Movies",Pluto Action Movies\n'
     'https://fast.example/channels/action/master.m3u8?token=x\n'
-    // Real on-demand entries stay where they were.
+
     '#EXTINF:-1 group-title="EN Movies",Heat (1995)\n'
     'https://cdn.example/films/heat.mp4\n'
     '#EXTINF:-1 group-title="TV Shows",Some Show S01E02\n'
@@ -32,7 +27,7 @@ const _list = '#EXTM3U\n'
     'https://vod.example/third-show/1x04/index.m3u8\n'
     '#EXTINF:-1 group-title="Movies",Server Film\n'
     'http://media.example:8096/Videos/abc123/stream?static=true\n'
-    // A live group stays live.
+
     '#EXTINF:-1 group-title="UK| NEWS",BBC News\n'
     'http://panel.example:8080/user/pass/4001\n';
 
@@ -73,7 +68,7 @@ void main() {
     expect(list.groupsOf['vod']!.keys, ['EN Movies', 'VOD', 'Movies']);
     expect(list.groupsOf['series']!.keys,
         ['TV Shows', 'UK| SERIES', 'Series HLS']);
-    // Every entry lands on the tab its own flag says.
+
     for (final c in entries) {
       expect(list.byTab['tv']!.contains(c), c.isLive, reason: c.name);
     }
@@ -99,7 +94,7 @@ void main() {
     expect(M3uParser.liveLink('http://h.example/live/u/p/9.ts'), isTrue);
     expect(M3uParser.liveLink('https://f.example/a/master.m3u8?x=1'), isTrue);
     expect(M3uParser.liveLink('http://d.example/proxy/ts/stream/abc'), isTrue);
-    // Extension-less links that say nothing stay with their group.
+
     expect(M3uParser.liveLink('https://example.test/film'), isFalse);
     expect(M3uParser.liveLink('https://cdn.example/play/abc/def/ghi'), isFalse);
     expect(M3uParser.liveLink('http://h.example'), isFalse);

@@ -20,9 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'wide_guide_back_test.dart' show GuideEpg;
 
-/// The groups column with a group locked with the parental PIN (owner,
-/// 2026-12-04): listed with a lock, its channels replaced by a notice; OK
-/// asks the PIN, then the group opens.
 class _LockPlaylist extends PlaylistManager {
   _LockPlaylist(StorageService storage) : super(storage, CatalogDatabase());
 
@@ -146,17 +143,15 @@ void main() {
       await tester.pump();
     });
 
-    // Listed, with a closed lock and no count.
     expect(find.text('Adults'), findsOneWidget);
     expect(find.byIcon(Icons.lock), findsOneWidget);
 
-    // Pick it: the PIN pad first.
     Focus.of(tester.element(find.text('Adults'))).requestFocus();
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.text('Enter PIN'), findsOneWidget);
-    // A wrong PIN keeps it locked.
+
     for (final k in [
       LogicalKeyboardKey.digit9,
       LogicalKeyboardKey.digit9,
@@ -170,13 +165,12 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
     expect(playlist.opened, isFalse);
-    // Back closes the pad: still locked.
+
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Enter PIN'), findsNothing);
     expect(playlist.opened, isFalse);
 
-    // Again, with the right PIN.
     Focus.of(tester.element(find.text('Adults'))).requestFocus();
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

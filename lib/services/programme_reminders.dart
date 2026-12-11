@@ -65,7 +65,6 @@ class ProgrammeNotice {
           now.difference(reminder.early) <= const Duration(minutes: 1);
 }
 
-/// Viewer/device-local, foreground reminders. Never tunes a channel or takes focus.
 class ProgrammeReminders extends ChangeNotifier {
   ProgrammeReminders(this.storage, {DateTime Function()? now})
       : now = now ?? DateTime.now {
@@ -94,7 +93,7 @@ class ProgrammeReminders extends ChangeNotifier {
           }
         }
       }
-    } catch (_) {/* A stale/corrupt preference must not prevent startup. */}
+    } catch (_) {}
   }
 
   bool isSet(Channel channel, EpgProgram programme) {

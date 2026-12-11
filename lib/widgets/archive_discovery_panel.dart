@@ -142,9 +142,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
     if (count == 0) return;
     final i = index.clamp(0, count - 1);
     _indices[row] = i;
-    // Move the row only when the card would be off screen, and only by
-    // what it takes: jumping it to the left edge and then animating it to
-    // 65% across on focus made the row lurch on every press (owner photo).
+
     final c = _scrolls[row];
     if (c != null && c.hasClients) {
       const stride = PosterCard.width + 20;
@@ -340,11 +338,6 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
     _keepVisible(_rowKeys[row]?.currentContext);
   }
 
-  /// Scrolls the page (vertically, instantly) only as far as it takes to
-  /// show [target]; a horizontal row's own scroll is [_focus]'s.
-  /// [target] must sit directly in the page, not inside a row's own
-  /// scrollable: ScrollPosition.ensureVisible measures against the nearest
-  /// viewport, so a card made the page never move (+521).
   void _keepVisible(BuildContext? target) {
     final card = target?.findRenderObject();
     final page = Scrollable.maybeOf(context)?.position;
@@ -412,8 +405,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
                             : _failed
                                 ? tr('Retry recommendations')
                                 : tr('Explore more')),
-                    // Minimal scroll: pinning it 20% from the top scrolled the
-                    // page down when coming Up from a row (owner photo).
+
                     onFocusChange: (has) {
                       if (has) _keepVisible(widget.entryNode.context);
                     },
@@ -457,12 +449,10 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
             Text(tr('No credits found.')),
           if (key.isEmpty)
             TextButton.icon(
-                // Left-aligned: centred, a large font broke it into a
-                // ragged block with the icon at the bottom.
+
                 style: TextButton.styleFrom(alignment: Alignment.centerLeft),
                 icon: const Icon(Icons.movie_outlined),
-                // TextButton.icon already puts the label in a Flexible: a
-                // second one was a debug-build error (competing parent data).
+
                 label: Text(
                     tr('Add your TMDB key for collections and cast credits'),
                     textAlign: TextAlign.start),

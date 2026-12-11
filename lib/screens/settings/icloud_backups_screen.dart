@@ -12,14 +12,9 @@ import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_menu_tile.dart';
 import 'backup_screen.dart' show restoreBackup;
 
-/// Restore from iCloud ([ICloudBackups]): each Apple device's newest backup
-/// in the viewer's iCloud. From Settings > Backup & restore and from the
-/// first launch's From another device (an Apple TV restoring the iPhone's
-/// setup, BallerMC 2026-11-22).
 class ICloudBackupsScreen extends StatefulWidget {
   const ICloudBackupsScreen({super.key, this.icloud});
 
-  /// Tests.
   final ICloudBackups? icloud;
 
   @override

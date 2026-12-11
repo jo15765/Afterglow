@@ -2,9 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/mpv_live_cushion.dart';
 import 'package:nox_iptv/widgets/live_buffer_picker.dart';
 
-/// Live buffer > Gradual on mpv (Apple TV 1058, LOG-RH94RB: a provider
-/// channel's buffer drained to 0 in its first minute; Gradual was hidden on
-/// mpv and played as Off).
 void main() {
   late Map<String, String> props;
   late List<String> writes;
@@ -34,7 +31,7 @@ void main() {
     expect(cushion.slow, isTrue);
     expect(writes, ['speed=0.96']);
     expect(log.single, contains('plays at 96 %'));
-    // The low sample stays in the minute: still slow at 59 good seconds.
+
     props['demuxer-cache-duration'] = '4.0';
     for (var i = 0; i < 59; i++) {
       await cushion.tick();
@@ -71,7 +68,7 @@ void main() {
     props.remove('audio-spdif');
     await cushion.tick();
     expect(cushion.slow, isTrue);
-    // The next channel starts over at normal speed.
+
     await cushion.start(true);
     expect(cushion.slow, isFalse);
     expect(writes.last, 'speed=1');

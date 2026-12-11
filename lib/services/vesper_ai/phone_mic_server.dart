@@ -11,13 +11,6 @@ import '../phone_pairing_service.dart' show privateLanIpv4;
 import '../storage_service.dart';
 import 'vesper_ai.dart';
 
-/// "Talk from my phone" on the same Wi-Fi: the TV serves
-/// assets/vesper_ai/phone.html at `http://<tv-ip>:8931/v/<token>` and the
-/// phone POSTs what was said (typed, or the phone keyboard's microphone) to
-/// `/v/<token>/say`; the answer goes back to the phone and on the TV.
-///
-/// The token is kept per device so a bookmark keeps working; nothing
-/// leaves the home network. Stopped after an hour without use.
 class PhoneMicServer {
   PhoneMicServer._();
   static final instance = PhoneMicServer._();
@@ -32,7 +25,6 @@ class PhoneMicServer {
   Timer? _idle;
   bool _busy = false;
 
-  /// The phone address, or null when the TV has no Wi-Fi / LAN address.
   String? get url => _url;
 
   Future<String?> start(StorageService storage) async {
@@ -153,8 +145,6 @@ class PhoneMicServer {
   }
 }
 
-/// What the phone said, asked on the TV: shown there too, so whoever sits
-/// in front of the TV sees what changed and why.
 Future<String> askFromPhone(String text) async {
   final reply = await VesperAi.instance.ask(text);
   final shown = reply.text.isEmpty ? '"$text"' : '"$text" · ${reply.text}';

@@ -16,12 +16,6 @@ import 'guide_updating_cue.dart';
 import 'hold_to_activate.dart';
 import 'ink_layer.dart';
 
-/// Global Search's list view (owner, 2026-12-02: "A single row isn't great.
-/// Maybe add the options to view each categories as List and for channel
-/// show the EPG similar to the Live view guide"): a result per line, the
-/// channel's programme now (with its progress) and next, like the Live
-/// view's rows. OK opens, hold OK = the card's hold action (favourite /
-/// title menu), Left = the category's Row / List switch.
 class SearchListTile extends StatefulWidget {
   const SearchListTile({
     super.key,
@@ -40,7 +34,6 @@ class SearchListTile extends StatefulWidget {
     this.onLeft,
   });
 
-  /// Row heights at scale 1 (the screen's card scale multiplies them).
   static const double channelHeight = 72;
   static const double titleHeight = 72;
 
@@ -49,23 +42,18 @@ class SearchListTile extends StatefulWidget {
   final Widget leading;
   final String title;
 
-  /// Second line (a channel's programme now, a title's year · sources).
   final String? subtitle;
 
-  /// Third line (a channel's next programme).
   final String? detail;
 
-  /// The programme on now, 0-1 (null = no bar).
   final double? progress;
 
-  /// The playlist / source name at the end of the first line.
   final String? trailing;
   final bool starred;
   final VoidCallback onTap;
   final VoidCallback? onHold;
   final VoidCallback onFocusGained;
 
-  /// Left: the category's switch ([SearchViewSwitch]).
   final VoidCallback? onLeft;
 
   @override
@@ -82,8 +70,7 @@ class _SearchListTileState extends State<SearchListTile> {
       if (event is KeyDownEvent) widget.onLeft?.call();
       return KeyEventResult.handled;
     }
-    // Nothing to the right: Flutter's own search would jump to another
-    // category's card.
+
     if (key == LogicalKeyboardKey.arrowRight) return KeyEventResult.handled;
     return KeyEventResult.ignored;
   }
@@ -202,8 +189,6 @@ class _SearchListTileState extends State<SearchListTile> {
   }
 }
 
-/// A live channel's list line: logo, name, the programme now with its
-/// progress, and next (the Live view's guide line).
 class SearchChannelTile extends StatelessWidget {
   const SearchChannelTile({
     super.key,
@@ -281,8 +266,7 @@ class SearchChannelTile extends StatelessWidget {
           onFocusGained: onFocusGained,
           onLeft: onLeft,
         );
-    // No programme: "Loading guide…" while a full guide update runs. Only
-    // this line follows it (Search never rebuilds for it).
+
     final loading = epg?.loadingGuide;
     if (now != null || loading == null) return line(false);
     return ValueListenableBuilder<bool>(
@@ -290,8 +274,6 @@ class SearchChannelTile extends StatelessWidget {
   }
 }
 
-/// When a programme found by Search airs: "On now · 21:00–22:00", else its
-/// day and time ("Sun, Dec 6 21:00").
 String programmeWhen(EpgProgram p, {DateTime? now}) {
   final start = p.start.toLocal();
   if (programmeOnNow(p, now ?? DateTime.now())) {
@@ -301,9 +283,6 @@ String programmeWhen(EpgProgram p, {DateTime? now}) {
   return TimeFormat.dayTime(start);
 }
 
-/// A programme found by Search (Discord "Program search", like TiviMate's):
-/// its channel's logo, its title, when it airs (with its progress while it
-/// is on) and the channel.
 class SearchProgrammeTile extends StatelessWidget {
   const SearchProgrammeTile({
     super.key,
@@ -371,8 +350,6 @@ class SearchProgrammeTile extends StatelessWidget {
   }
 }
 
-/// A movie / show list line: its poster, title, and year · rating ·
-/// sources.
 class SearchTitleTile extends StatelessWidget {
   const SearchTitleTile({
     super.key,
@@ -394,7 +371,6 @@ class SearchTitleTile extends StatelessWidget {
   final double scale;
   final String? imageUrl;
 
-  /// "2025 · 7.4 · 4K" (null = none).
   final String? details;
   final String? source;
   final bool starred;
@@ -443,10 +419,6 @@ class SearchTitleTile extends StatelessWidget {
   }
 }
 
-/// A category heading's Row / List switch (Row / Grid for movies and shows,
-/// [grid]). OK (or a tap) flips it; Down =
-/// the category's first result, Up = the category above
-/// ([onUp] / [onDown]); the remote reaches it with Left from a result.
 class SearchViewSwitch extends StatefulWidget {
   const SearchViewSwitch({
     super.key,
@@ -461,10 +433,8 @@ class SearchViewSwitch extends StatefulWidget {
 
   final FocusNode focusNode;
 
-  /// Right: the heading's next control (Search's Sort chip), if any.
   final VoidCallback? onRight;
 
-  /// The second view: a list (false) or a poster grid (true) when [list].
   final bool list;
   final bool grid;
   final ValueChanged<bool> onChanged;

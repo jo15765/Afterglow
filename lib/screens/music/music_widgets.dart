@@ -19,8 +19,6 @@ import '../../utils/desktop_platform.dart';
 import '../../widgets/desktop_row_scroller.dart';
 import '../../widgets/hold_to_activate.dart';
 
-/// V-Musik's look (owner's Square screenshots, 2026-12-04): black, big
-/// titles, square artwork with soft corners, the app's gold for focus.
 class MusicStyle {
   MusicStyle._();
 
@@ -43,7 +41,6 @@ class MusicStyle {
       color: muted);
 }
 
-/// A song's / album's picture, decoded at the size it's shown.
 class MusicArt extends StatelessWidget {
   const MusicArt({
     super.key,
@@ -74,7 +71,7 @@ class MusicArt extends StatelessWidget {
     final image = link == null
         ? placeholder
         : CachedNetworkImage(
-            // Their own cache: V-Musik settings > Storage measures / clears it.
+
             cacheManager: MusicCovers.cache,
             imageUrl: _sized(link, (size * dpr).round()),
             width: size,
@@ -90,7 +87,6 @@ class MusicArt extends StatelessWidget {
         : ClipRRect(borderRadius: BorderRadius.circular(radius), child: image);
   }
 
-  /// YouTube Music's pictures come in any size by their link (`=w..-h..`).
   static String _sized(String url, int px) {
     final want = math.max(60, math.min(1200, px));
     final sized = RegExp(r'=w\d+-h\d+');
@@ -100,9 +96,6 @@ class MusicArt extends StatelessWidget {
   }
 }
 
-/// A remote / mouse / touch target with V-Musik's focus ring: OK or a tap
-/// runs [onTap], holding OK (or a long press) [onHold]. Brings itself on
-/// screen when the remote lands on it (a jump: NOTES.md §10).
 class MusicTile extends StatefulWidget {
   const MusicTile({
     super.key,
@@ -180,8 +173,6 @@ class _MusicTileState extends State<MusicTile> {
   }
 }
 
-/// A row's place in its page for the remote: its focus nodes and the card
-/// it was last on ([MusicRows] moves between rows to it).
 class MusicRowHandle {
   MusicRowHandle(this.key);
 
@@ -190,11 +181,8 @@ class MusicRowHandle {
   int last = 0;
   ScrollController? scroll;
 
-  /// Each card's width + gap, for a jump to a card not built yet.
   double extent = 0;
 
-  /// How many stops the row has, set by a lazy row (a shelf builds only
-  /// the cards on screen); else the stops built so far.
   int? count;
 
   FocusNode node(int i) =>
@@ -202,18 +190,13 @@ class MusicRowHandle {
 
   bool get hasFocus => _nodes.values.any((n) => n.hasFocus);
 
-  /// A node is on screen only while its widget is: Flutter never clears a
-  /// node's context when its widget goes (a card scrolled out of its lazy
-  /// row kept answering "built": NOTES.md §10, LOG-HH6T7J).
   static bool _built(FocusNode n) => n.context?.mounted ?? false;
 
-  /// Something on screen to land on (a text-only row has none).
   bool get canFocus => _nodes.values.any(_built);
 
   int get size =>
       count ?? (_nodes.isEmpty ? 0 : _nodes.keys.reduce(math.max) + 1);
 
-  /// The stop that has focus, if any.
   int? get focused {
     for (final e in _nodes.entries) {
       if (e.value.hasFocus) return e.key;
@@ -241,8 +224,7 @@ class MusicRowHandle {
       WidgetsBinding.instance.scheduleFrame();
       return;
     }
-    // A node that isn't in the tree would take focus whenever its widget
-    // comes back: a jump nobody asked for. The nearest one built instead.
+
     _nearestBuilt()?.requestFocus();
   }
 
@@ -259,10 +241,6 @@ class MusicRowHandle {
     return best;
   }
 
-  /// Left (-1) / Right (+1) along the row, from the stop with focus; the
-  /// ends keep the remote where it is (Flutter's own direction search went
-  /// on to the nearest card of another row: the Songs grid, "a random spot",
-  /// owner 2026-12-05). False when nothing of this row has focus.
   bool step(int by) {
     final at = focused;
     if (at == null) return false;
@@ -281,9 +259,6 @@ class MusicRowHandle {
   }
 }
 
-/// A page of rows (Home, an album page...): Up / Down go row to row, to the
-/// card each row was last on (Flutter's own direction search jumped across
-/// rows of different shapes). Up past the first row: [onUpTop] (the tabs).
 class MusicRows {
   final _rows = <String, MusicRowHandle>{};
   final _order = <String>[];
@@ -292,7 +267,6 @@ class MusicRows {
         return MusicRowHandle(key);
       });
 
-  /// Called every build with the rows on screen, top to bottom.
   void order(List<String> keys) {
     _order
       ..clear()
@@ -301,7 +275,6 @@ class MusicRows {
 
   bool get hasFocus => _rows.values.any((r) => r.hasFocus);
 
-  /// The first row with something to land on.
   MusicRowHandle? get first {
     for (final key in _order) {
       final row = _rows[key];
@@ -312,9 +285,6 @@ class MusicRows {
 
   MusicRowHandle? get lastRow => _order.isEmpty ? null : _rows[_order.last];
 
-  /// Up (-1) / Down (+1) from the focused row, past rows with nothing to
-  /// land on (a line of text: Down stopped dead on it, TV emulator
-  /// 2026-12-04); false at the ends.
   bool move(int step) {
     final at = _order.indexWhere((k) => _rows[k]?.hasFocus ?? false);
     if (at < 0) return false;
@@ -328,7 +298,6 @@ class MusicRows {
     return false;
   }
 
-  /// Left (-1) / Right (+1) inside the focused row ([MusicRowHandle.step]).
   bool side(int by) {
     for (final key in _order) {
       final row = _rows[key];
@@ -345,8 +314,6 @@ class MusicRows {
   }
 }
 
-/// What "focus the first row" means for the tab on screen (the shell asks
-/// it on Down from the tabs).
 class MusicFirstRow {
   bool Function()? _focus;
 
@@ -359,8 +326,6 @@ class MusicFirstRow {
   bool focus() => _focus?.call() ?? false;
 }
 
-/// The listen-only key handler of a [MusicRows] page (never a focus stop
-/// itself: NOTES.md §10).
 class MusicRowsKeys extends StatelessWidget {
   const MusicRowsKeys({
     super.key,
@@ -396,8 +361,7 @@ class MusicRowsKeys extends StatelessWidget {
             }
           } else if (key == LogicalKeyboardKey.arrowLeft ||
               key == LogicalKeyboardKey.arrowRight) {
-            // A row's own grid (Songs) moves first; any other row goes card
-            // by card and stops at its ends.
+
             if (rows.side(key == LogicalKeyboardKey.arrowRight ? 1 : -1)) {
               return KeyEventResult.handled;
             }
@@ -408,7 +372,6 @@ class MusicRowsKeys extends StatelessWidget {
       );
 }
 
-/// A shelf's title (and its small line above, Square's "STATION").
 class MusicShelfTitle extends StatelessWidget {
   const MusicShelfTitle(this.title, {super.key, this.kicker, this.tv = false});
 
@@ -433,8 +396,6 @@ class MusicShelfTitle extends StatelessWidget {
       );
 }
 
-/// One song in a list: picture, title, artist, length; the one playing is
-/// marked. Tap / OK [onTap]; hold: the song's menu.
 class SongRow extends StatelessWidget {
   const SongRow({
     super.key,
@@ -448,9 +409,6 @@ class SongRow extends StatelessWidget {
     this.onFocus,
   });
 
-  /// A row's height: the 52 px picture, 6 px padding above and below, the
-  /// 2.5 px focus ring (the Songs grid gave 64: its 4th row spilled 12 px
-  /// into the shelf under it).
   static const extent = 69.0;
 
   final MusicTrack song;
@@ -458,7 +416,6 @@ class SongRow extends StatelessWidget {
   final VoidCallback? onHold;
   final FocusNode? focusNode;
 
-  /// An album's track number in place of the picture.
   final int? number;
   final double? width;
   final Widget? trailing;
@@ -537,8 +494,7 @@ class SongRow extends StatelessWidget {
                       style: const TextStyle(
                           color: MusicStyle.muted, fontSize: 13.5)),
                 ),
-              // Touch / mouse: the song's menu (Square's ⋯). A remote holds
-              // OK instead (no extra stop on every row).
+
               if (onHold != null && !tv)
                 ExcludeFocus(
                   child: IconButton(
@@ -555,14 +511,12 @@ class SongRow extends StatelessWidget {
   }
 }
 
-/// "3:05", "1:02:03".
 String musicClock(Duration d) {
   final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
   String two(int v) => v.toString().padLeft(2, '0');
   return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
 }
 
-/// A square card: an album, playlist, song or (round) artist.
 class MusicCard extends StatelessWidget {
   const MusicCard({
     super.key,
@@ -630,7 +584,6 @@ class MusicCard extends StatelessWidget {
       );
 }
 
-/// A horizontal shelf of [MusicCard]s (one [MusicRows] row).
 class MusicCardShelf extends StatefulWidget {
   const MusicCardShelf({
     super.key,
@@ -650,7 +603,6 @@ class MusicCardShelf extends StatefulWidget {
   final double cardSize;
   final bool tv;
 
-  /// The card at i (its focus node and size given).
   final Widget Function(BuildContext context, int i, FocusNode node,
       double size, VoidCallback onFocus) card;
 
@@ -701,8 +653,6 @@ class _MusicCardShelfState extends State<MusicCardShelf> {
   }
 }
 
-/// Square's "Song mixes": songs in columns of four rows, the columns side
-/// by side (one [MusicRows] row; Up / Down inside a column first).
 class SongGridShelf extends StatefulWidget {
   const SongGridShelf({
     super.key,
@@ -757,11 +707,11 @@ class _SongGridShelfState extends State<SongGridShelf> {
       if (next < widget.songs.length) {
         to = next;
       } else if ((at ~/ widget.rows + 1) * widget.rows < widget.songs.length) {
-        to = widget.songs.length - 1; // the last, shorter column
+        to = widget.songs.length - 1;
       }
     }
     if (to == null) {
-      // Left / Right past the ends stay; Up / Down leave the shelf.
+
       return key == LogicalKeyboardKey.arrowLeft ||
               key == LogicalKeyboardKey.arrowRight
           ? KeyEventResult.handled
@@ -822,7 +772,6 @@ class _SongGridShelfState extends State<SongGridShelf> {
   }
 }
 
-/// Mood / genre chips along the top of Home (Relax, Workout...).
 class MusicChips extends StatelessWidget {
   const MusicChips({
     super.key,
@@ -838,7 +787,6 @@ class MusicChips extends StatelessWidget {
   final void Function(int i) onTap;
   final bool tv;
 
-  /// The chip that is on (Library's filters), lit like Square's.
   final int? selected;
 
   @override
@@ -876,7 +824,6 @@ class MusicChips extends StatelessWidget {
       );
 }
 
-/// A message in an empty page (nothing played yet, no connection...).
 class MusicEmpty extends StatelessWidget {
   const MusicEmpty(
       {super.key,
@@ -915,9 +862,6 @@ class MusicEmpty extends StatelessWidget {
       );
 }
 
-/// "YouTube Music didn't answer" with Retry. Apple's V-Musik asks a
-/// V-Musik server (a box at home): never YouTube's name there, and a box
-/// that signed this device out (its New password) says so.
 String musicUnavailableText() {
   if (kAppStoreBinary || MusicPlayer.serverOnly) {
     if (ServerMusicCatalog.active?.signedOut ?? false) {

@@ -6,9 +6,6 @@ import 'package:nox_iptv/services/sports_channel_matcher.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// "Only on a hidden channel" is found once per channel list (2026-11-25):
-/// the scan read every hidden name for each game without a channel on
-/// every match. A changed list scans again.
 void main() {
   Channel ch(String id, String name) => Channel(
       id: 'p::$id',
@@ -59,7 +56,6 @@ void main() {
       expect(why.channelName, 'UK: NHL 04: Boston Bruins vs Detroit Red Wings');
     }
 
-    // The channel is no longer hidden anywhere: the answer is found again.
     await matcher.prepare(shown, hidden: [hidden.first]);
     await matcher.matchDay([g], picks);
     expect(matcher.whyNoMatch(g)?.cause, isNot(NoMatchCause.hiddenChannel));

@@ -7,7 +7,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The helper fetches Sports Trak's score sites over https and nothing else: never an open proxy. */
 class HelperRulesTest {
     @Test
     fun scoreSitesOverHttps_areAllowed() {

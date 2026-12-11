@@ -25,9 +25,9 @@ void main() {
   test('the channels to test: live ones from the history, newest first', () {
     final list = SpeedTestScreen.channelsToTest([
       ch('1'),
-      ch('xt_vod_9'), // a movie
-      ch('rec_3'), // a recording
-      ch('1'), // seen already
+      ch('xt_vod_9'),
+      ch('rec_3'),
+      ch('1'),
       ch('2', url: ''),
       ch('4'),
     ]);
@@ -89,15 +89,15 @@ void main() {
     final internet = tester.getRect(find.text('Internet'));
     final verdict = tester.getRect(
         find.text('Keeps up: this channel comes in faster than it plays.'));
-    // Side by side: the provider's card starts level with the internet's.
+
     expect(verdict.left, greaterThan(internet.right));
-    // The explanation gives its place to the results.
+
     expect(find.textContaining('See how fast'), findsNothing);
     final intro = tester.getTopLeft(find.text('Test again'));
     final summary = tester.getBottomLeft(find.textContaining('All good'));
-    // The floating panel's list is ~390 high on a 960x540 TV (the photo).
+
     expect(summary.dy - intro.dy, lessThan(390 - 32));
-    // Down from the buttons reaches the results (a short screen scrolls).
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     expect(FocusManager.instance.primaryFocus?.context?.widget, isA<Focus>());

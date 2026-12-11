@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/m3u_group.dart';
 import 'package:nox_iptv/screens/settings/group_regions_panel.dart';
 
-/// Group Management > Countries: one row per country, switching all its
-/// groups; the rows follow the groups' state while the panel is open.
 class _Groups extends ChangeNotifier {
   final titles = [
     'US: News',
@@ -108,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.titles.where((t) => !model.hidden.contains(t)),
         ['US: News', 'US| Sports', 'AM | US - Kids']);
-    // Nothing more to hide only when everything is hidden.
+
     final calls = model.calls.length;
     await tester.tap(find.text('Hide every group'));
     await tester.pumpAndSettle();

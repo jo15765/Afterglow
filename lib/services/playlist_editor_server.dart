@@ -24,10 +24,6 @@ import 'stream_probe.dart';
 import 'user_groups.dart' show GroupRef;
 import '../utils/title_search.dart';
 
-/// The playlist editor's local web server (Settings > Playlist editor):
-/// a phone (QR) or a PC (typed address + 6-digit code) on the same network
-/// edits the TV's playlists. Everything stays on the device; nothing goes
-/// through the relay. Only open while the editor screen is on screen.
 class PlaylistEditorServer extends ChangeNotifier {
   PlaylistEditorServer(this._playlists, this._playback, this._storage);
 
@@ -35,11 +31,6 @@ class PlaylistEditorServer extends ChangeNotifier {
   final PlaybackService _playback;
   final StorageService _storage;
 
-  /// The Groups tab's Undo (owner, 2026-12-03: "add a Undo to the group
-  /// page"): before each Save groups, what it replaced, newest last, per
-  /// `playlist|kind`, up to [_maxGroupUndo]. Kept for the app's run (the
-  /// server comes and goes with the editor screen; a Discord user merged two
-  /// groups, couldn't get them back and deleted the playlist).
   static final Map<String, List<_GroupsSnapshot>> _groupUndo = {};
   static const _maxGroupUndo = 10;
 
@@ -61,14 +52,10 @@ class PlaylistEditorServer extends ChangeNotifier {
   int _badCodes = 0;
   String? _html;
 
-  /// `http://10.0.0.46:8790` (null until started / without a LAN address).
   String? get address => _address;
 
-  /// QR target: the address with the code, so a phone signs in at once.
   String? get qrUrl => _address == null ? null : '$_address/#$code';
 
-  /// [qrUrl] that also opens [playlistId]'s [tab] ('groups'), on [kind]
-  /// ('tv' / 'vod' / 'series') there: Group Management's "Use your phone".
   String? qrUrlFor({String? playlistId, String? tab, String? kind}) {
     final base = qrUrl;
     if (base == null) return null;
@@ -80,15 +67,10 @@ class PlaylistEditorServer extends ChangeNotifier {
     ].join('&');
   }
 
-  /// False while Add Playlist's "Choose groups first" is open: a Movies /
-  /// TV Shows category shown from the phone waits for the download that
-  /// starts after Confirm, as on the TV (`GroupManagementScreen.deferLoading`).
   bool loadShownGroups = true;
 
-  /// Set when the last change came from the phone/PC (the TV shows it).
   String? lastChange;
 
-  // Stream test state.
   bool probing = false;
   int probeDone = 0;
   int probeTotal = 0;
@@ -97,8 +79,6 @@ class PlaylistEditorServer extends ChangeNotifier {
   bool _stopProbe = false;
   String? _probePlaylist;
 
-  /// Streams per test run: 22 in a row from one IP preceded a provider
-  /// block (Trex 403, 2026-11-02), cause unconfirmed.
   static const maxProbe = 60;
 
   Future<void> start() async {
@@ -106,15 +86,14 @@ class PlaylistEditorServer extends ChangeNotifier {
     code = _newCode();
     final ip = await privateLanIpv4();
     HttpServer? server;
-    // A fixed port is easy to type on a PC; fall back to any free one.
+
     for (var port = 8790; port < 8800 && server == null; port++) {
       try {
         server = await HttpServer.bind(InternetAddress.anyIPv4, port);
       } catch (_) {}
     }
     server ??= await HttpServer.bind(InternetAddress.anyIPv4, 0);
-    // A big playlist's channel list is ~9 MB of JSON (56k channels):
-    // ~1 MB gzipped, which every browser accepts (Discord, 2026-11-19).
+
     server.autoCompress = true;
     _server = server;
     _address = 'http://${ip?.address ?? '127.0.0.1'}:${server.port}';
@@ -129,7 +108,7 @@ class PlaylistEditorServer extends ChangeNotifier {
 
   Future<void> stop() async {
     _stopProbe = true;
-    // A pending reload still runs: links made just before closing count.
+
     final pending = _guideReload;
     if (pending != null && pending.isActive) {
       pending.cancel();
@@ -140,9 +119,6 @@ class PlaylistEditorServer extends ChangeNotifier {
     await s?.close(force: true);
   }
 
-  /// Movies ('vod') or TV Shows ('series') categories for the page's
-  /// Groups tab: the same shape as the live groups, names only (they
-  /// can't be renamed or merged), in the TV's order with hidden flags.
   Map<String, Object?> _categoriesJson(PlaylistSession s, String kind) {
     final groups = kind == 'vod' ? s.vodGroups : s.seriesGroups;
     final titles = <String>[];
@@ -180,8 +156,6 @@ class PlaylistEditorServer extends ChangeNotifier {
     return List.generate(6, (_) => r.nextInt(10)).join();
   }
 
-  // ------------------------------------------------------------- HTTP
-
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;
     res.headers
@@ -201,7 +175,7 @@ class PlaylistEditorServer extends ChangeNotifier {
         return;
       }
       if (req.headers.value('x-editor-code') != code) {
-        // Ten wrong codes: a new code, shown on the TV only.
+
         if (++_badCodes >= 10) {
           _badCodes = 0;
           code = _newCode();
@@ -286,14 +260,14 @@ class PlaylistEditorServer extends ChangeNotifier {
           for (final c in s.allLiveChannels)
             if (c.nameOverride != null) c.rawId: c.nameOverride,
         };
-        s.applyEdits(); // back to the saved layer
+        s.applyEdits();
         final groups = _groupTitlesJson(s, draft);
         final saved = _groupTitlesJson(s, s.edits);
         return {
           'hidden': hidden.toList(),
           'names': names,
           'gt': groups,
-          // Groups whose title the draft changes.
+
           'groupsRenamed': {
             for (final t in s.sourceTvGroupTitles.toSet())
               if ((groups[t] ?? t) != (saved[t] ?? t)) t,
@@ -312,7 +286,7 @@ class PlaylistEditorServer extends ChangeNotifier {
           };
         }
         final next = PlaylistEdits.fromJson(body['edits']);
-        // The page never edits test results; keep the TV's.
+
         next.probes
           ..clear()
           ..addAll(s.edits.probes);
@@ -371,7 +345,7 @@ class PlaylistEditorServer extends ChangeNotifier {
       case ('GET', '/api/groups'):
         final s = _session(q['pl']);
         if (s == null) return null;
-        // Xtream live lists load on first need.
+
         await s.ensureLiveChannelsLoaded();
         final counts = <String, int>{
           for (final t in s.sourceTvGroupTitles) t: 0,
@@ -382,30 +356,27 @@ class PlaylistEditorServer extends ChangeNotifier {
         final shown = s.tvGroups.map((g) => g.title).toList();
         return {
           'restricted': s.isRestrictedViewer(),
-          // Provider groups, each with the title it shows under.
+
           'groups': [
             for (final title in counts.keys)
               {
                 't': title,
                 'd': s.edits.groupTitle(title),
-                // Its name without a rename: what the group rules make of
-                // the provider's (the page sends only names that differ).
+
                 if (s.edits.ruleGroupTitle(title) != title)
                   'r': s.edits.ruleGroupTitle(title),
                 'n': counts[title],
               },
           ],
-          // Shown groups in their order, with hidden flags.
+
           'order': [
             for (final g in s.tvGroups)
               {'d': g.title, if (s.savedHiddenGroups.contains(g.title)) 'h': 1},
           ],
           'shown': shown,
-          // Saves Undo can take back (Groups tab).
+
           'undo': _groupUndoCount(s, 'tv'),
-          // Countries / shared prefixes of the shown groups (same detection
-          // as the TV's Group management), for the page's country chips and
-          // "Keep only these countries".
+
           'regions': [
             for (final r in GroupRegions.detect(shown))
               {
@@ -417,18 +388,14 @@ class PlaylistEditorServer extends ChangeNotifier {
           ],
         };
       case ('GET', '/api/groupdest'):
-        // Where Move / Copy can put channels: the viewer's own groups and
-        // the playlists; `to=<playlist id>` lists that playlist's groups.
-        // A kid profile can use it too (the editor sits behind the parent
-        // PIN), but its allowlist still decides what shows: `restricted`
-        // lets the page say so.
+
         final s = _session(q['pl']);
         if (s == null) return null;
         final to = q['to'];
         if (to != null) {
           final t = _session(to);
           if (t == null || !t.profile.enabled) return null;
-          // Xtream live lists load on first need.
+
           await t.ensureLiveChannelsLoaded();
           return {
             'groups': [
@@ -454,8 +421,7 @@ class PlaylistEditorServer extends ChangeNotifier {
           ],
         };
       case ('GET', '/api/order'):
-        // One group's channels as the TV lists them, for the editor's
-        // Channel order window (a custom group spans playlists).
+
         final s = _session(q['pl']);
         final g = q['g'];
         if (s == null || g == null || g.isEmpty) return null;
@@ -493,17 +459,14 @@ class PlaylistEditorServer extends ChangeNotifier {
         lastChange = s.profile.name;
         notifyListeners();
         return {'ok': true};
-      // The Favourites tab (Thefibertek, Discord 2026-12-05: "edit my
-      // channels list and order in the FAVORITE group"): the viewer's
-      // favourite live channels across playlists, as the TV lists them.
+
       case ('GET', '/api/favorites'):
         await _playlists.ensureLiveChannelsLoaded();
         return _favoritesJson();
       case ('GET', '/api/favorites/find'):
         return _findForFavorites(q['q'] ?? '', q['pl']);
       case ('POST', '/api/favorites/order'):
-        // Every shown favourite's id in the new order (the first
-        // [maxFavoriteRows]; the rest follow in their order).
+
         if (body is! Map) return null;
         final ids = body['ids'];
         if (ids is! List ||
@@ -517,9 +480,7 @@ class PlaylistEditorServer extends ChangeNotifier {
         _favoritesChanged();
         return _favoritesJson();
       case ('POST', '/api/favorites/remove'):
-        // Starred channels only: one there because its group is starred
-        // would only get a star of its own (`toggleFavorite`); the page
-        // offers to unstar the group instead.
+
         if (body is! Map) return null;
         final ids = _stringSet(body['ids']);
         await _playlists.ensureLiveChannelsLoaded();
@@ -540,15 +501,14 @@ class PlaylistEditorServer extends ChangeNotifier {
           ..._favoritesJson(after),
           'removed': removed,
           'skipped': skipped,
-          // Unstarred but still listed: their group is starred too.
+
           'stay': [
             for (final c in starred)
               if (listed.contains(c.id)) c.id,
           ],
         };
       case ('POST', '/api/favorites/group'):
-        // Unstars (or, for the page's Undo, stars again) a live group of a
-        // playlist: every channel of it leaves (or joins) Favourites.
+
         if (body is! Map) return null;
         final playlistId = body['pl'], title = body['group'];
         if (playlistId is! String || title is! String) return null;
@@ -567,8 +527,7 @@ class PlaylistEditorServer extends ChangeNotifier {
         }
         return {..._favoritesJson(), 'changed': changed};
       case ('POST', '/api/favorites/add'):
-        // Composite ids (`playlistId::rawId`) of live channels the viewer
-        // sees, from any playlist (the tab's search).
+
         if (body is! Map) return null;
         final ids = _stringSet(body['ids']);
         if (ids.isEmpty || ids.length > maxFavoriteRows) return null;
@@ -588,7 +547,7 @@ class PlaylistEditorServer extends ChangeNotifier {
             for (final id in ids)
               if (!picked.containsKey(id)) id,
           ],
-          // Starred, but its own group is hidden: the TV leaves it out.
+
           'notShown': [
             for (final id in picked.keys)
               if (!listed.contains(id)) id,
@@ -610,7 +569,7 @@ class PlaylistEditorServer extends ChangeNotifier {
         }
         return {'changed': n, 'placements': _placementsJson(s)};
       case ('POST', '/api/groups/undo'):
-        // Puts the groups back as they were before the last Save groups.
+
         final s = _session(q['pl']);
         final kind = q['kind'] ?? 'tv';
         if (s == null || !const {'tv', 'vod', 'series'}.contains(kind)) {
@@ -748,8 +707,7 @@ class PlaylistEditorServer extends ChangeNotifier {
         final linked = id == null || id.isEmpty ? null : id;
         final many = body['rs'];
         if (many is List && many.every((r) => r is String)) {
-          // Several ticked channels at once (Discord, 2026-11-20: 17 copies
-          // of one channel, one guide): one write, picked by hand.
+
           if (many.isEmpty || many.length > 5000) return null;
           await s.restoreEpgIdOverrides(
             {for (final r in many.cast<String>()) r: linked},
@@ -760,8 +718,7 @@ class PlaylistEditorServer extends ChangeNotifier {
         } else {
           return null;
         }
-        // The guide only keeps programmes for channels it knows: load the
-        // newly linked ids once the user is done linking.
+
         _guideReload?.cancel();
         _guideReload = Timer(
           const Duration(seconds: 20),
@@ -793,15 +750,8 @@ class PlaylistEditorServer extends ChangeNotifier {
             if (x is String) x,
       };
 
-  // ------------------------------------------------------- favourites
-
-  /// Favourites the tab lists and orders at once (like Channel order's
-  /// 3000): the rest follow in their order.
   static const maxFavoriteRows = 3000;
 
-  /// The TV's Favourites list for the viewer in use: Mix playlists in
-  /// Favourites and Sort favourites as the TV applies them (the setting is
-  /// the TV's, never written from here).
   List<Channel> _favoriteChannels() => _playlists.orderedFavoriteLiveChannels(
       mixPlaylists: _storage.getMixFavoritePlaylists());
 
@@ -813,8 +763,6 @@ class PlaylistEditorServer extends ChangeNotifier {
   Map<String, String> _playlistNames() =>
       {for (final p in _playlists.profiles) p.id: p.name};
 
-  /// The tab's list: [shown] (default: [_favoriteChannels]) with the TV's
-  /// mix and sort, so the page can say why the order looks the way it does.
   Map<String, Object?> _favoritesJson([List<Channel>? shown]) {
     final list = shown ?? _favoriteChannels();
     final names = _playlistNames();
@@ -822,7 +770,7 @@ class PlaylistEditorServer extends ChangeNotifier {
       'mix': _storage.getMixFavoritePlaylists(),
       'sort': _playlists.favoriteLiveSort.name,
       'total': list.length,
-      // Where the search can add from: the playlists this viewer sees.
+
       'playlists': [
         for (final p in _playlists.shownProfiles) {'id': p.id, 'name': p.name},
       ],
@@ -832,13 +780,9 @@ class PlaylistEditorServer extends ChangeNotifier {
     };
   }
 
-  /// One row. `via`: `star` (starred itself) or `group` (only there because
-  /// its group is starred); `group` names the starred group, also on a
-  /// starred row whose group is starred too (taking its star away leaves it
-  /// listed).
   Map<String, Object?> _favoriteJson(Channel c, Map<String, String> names) {
     final s = _playlists.editorSession(c.playlistId);
-    // The title Favourites matches starred groups by (`_favoritesOf`).
+
     final own = s?.liveGroupOf(c);
     return {
       'id': c.id,
@@ -852,11 +796,6 @@ class PlaylistEditorServer extends ChangeNotifier {
     };
   }
 
-  /// Channel names (and the provider's, when renamed) folded once while the
-  /// editor is open, kept with each channel object as Search does: folding
-  /// every name on each letter took ~3 s for 68k channels on an Onn box
-  /// (LOG-GT8TZG), and [TitleSearch.rank]'s shared cache would be emptied
-  /// for the TV's Search. Gone with the server.
   final _folded = Expando<(String, FoldedTitle, FoldedTitle?)>('editor names');
 
   (FoldedTitle, FoldedTitle?) _foldedNames(Channel c) {
@@ -870,10 +809,6 @@ class PlaylistEditorServer extends ChangeNotifier {
     return (folded, provider);
   }
 
-  /// The tab's search: visible live channels of every playlist the viewer
-  /// sees (or of [playlistId]), best matches first (the TV's Search
-  /// matching), at most 60, each saying whether it is a favourite already:
-  /// `f` starred, `gf` listed through its starred group.
   Future<Map<String, Object?>> _findForFavorites(
       String query, String? playlistId) async {
     final search = TitleSearch(query);
@@ -918,10 +853,6 @@ class PlaylistEditorServer extends ChangeNotifier {
     };
   }
 
-  /// Move / Copy to a group. Body: `ids` (rawIds of [s]), `mode`
-  /// (`move` | `copy`) and `to`: `{own: title}`, `{newOwn: name}` or
-  /// `{playlist: id, group: title}`. Applied at once (not part of the
-  /// editor's Save), for the active viewer.
   Future<Object?> _place(PlaylistSession? s, Object? body) async {
     if (s == null || body is! Map) return null;
     final ids = _stringSet(body['ids']);
@@ -972,8 +903,6 @@ class PlaylistEditorServer extends ChangeNotifier {
     };
   }
 
-  /// rawId -> where the channel was moved (`mv`) / groups that also show
-  /// it (`cp`), for the channels of [s] that were moved or copied.
   Map<String, Object?> _placementsJson(PlaylistSession s) => {
         for (final c in s.allLiveChannels)
           if (_playlists.placementOf(c) case final p?)
@@ -983,9 +912,6 @@ class PlaylistEditorServer extends ChangeNotifier {
             },
       };
 
-  /// Provider live group -> the title it shows under with [e], for the
-  /// groups [e] renames (explicit names, merges and group rename rules):
-  /// the page's Channels tab shows them without knowing the rules.
   Map<String, String> _groupTitlesJson(PlaylistSession s, PlaylistEdits e) => {
         if (e.renamesGroups)
           for (final t in s.sourceTvGroupTitles.toSet())
@@ -997,8 +923,7 @@ class PlaylistEditorServer extends ChangeNotifier {
     return {
       'edits': e.toJson(),
       'gt': _groupTitlesJson(s, e),
-      // Rules & cleanup > the preset menu (NameCleanupPresets): the
-      // country ones list the tags this playlist uses.
+
       'presets': NameCleanupPresets.json(
           names: [for (final c in s.allLiveChannels) c.sourceName],
           groups: s.sourceTvGroupTitles),
@@ -1019,9 +944,9 @@ class PlaylistEditorServer extends ChangeNotifier {
             },
             if (c.epgIdOverride != null) 'eo': c.epgIdOverride,
             'q': e.copyRank(c),
-            // Duplicates' order: picture, then frame rate, then audio.
+
             if (e.fpsRank(c) > 0) 'qf': e.fpsRank(c),
-            // 5.1 or more measured: above the 2.0 copies in Duplicates.
+
             if (e.audioRank(c) > 1) 'qa': 1,
             if (e.probes[c.rawId] case final p?) 'p': p.label,
             if (!s.isLiveHidden(c.rawId) && _epgMissing(c)) 'ne': 1,
@@ -1030,17 +955,13 @@ class PlaylistEditorServer extends ChangeNotifier {
     };
   }
 
-  /// Hook for "no guide data" (set by the TV screen from EpgService).
   bool Function(Channel)? hasNoGuide;
 
-  /// Source-aware channel directory, a full reload and loading state.
   Iterable<EpgChannelInfo> Function(String)? guideChannels;
   Future<void> Function()? refreshGuide;
   bool Function()? guideLoading;
   Timer? _guideReload;
   bool _epgMissing(Channel c) => hasNoGuide?.call(c) ?? false;
-
-  // ------------------------------------------------------------- test
 
   Future<String?> _startProbe(PlaylistSession s, Set<String> ids) async {
     if (probing) return 'A test is already running.';
@@ -1097,8 +1018,7 @@ class PlaylistEditorServer extends ChangeNotifier {
         notifyListeners();
         final r = await probe.probe(c);
         s.edits.probes[c.rawId] = r;
-        // A measured picture size counts like playing it: the gold 4K tag
-        // on the TV appears (or goes) without playing each channel.
+
         if (r.ok && (r.height != null || r.width != null)) {
           Real4kChannels.record(c.id, r.width ?? 0, r.height ?? 0);
         }
@@ -1115,7 +1035,7 @@ class PlaylistEditorServer extends ChangeNotifier {
           break;
         }
         if (probeDone % 10 == 0) await s.saveEdits(s.edits);
-        // Let the provider see the connection close before the next one.
+
         await Future<void>.delayed(const Duration(milliseconds: 2500));
       }
     } finally {
@@ -1129,8 +1049,6 @@ class PlaylistEditorServer extends ChangeNotifier {
   }
 }
 
-/// One Save groups' worth of state: Live TV = the editor's group names, the
-/// order and hidden groups; Movies / TV Shows = order and hidden.
 class _GroupsSnapshot {
   _GroupsSnapshot(this.kind, this.names, this.order, this.hidden);
 
@@ -1156,7 +1074,7 @@ class _GroupsSnapshot {
 
   Future<void> restore(PlaylistSession s) async {
     if (kind == 'tv') {
-      // A new object: the TV tab's signature reads the edits' identity.
+
       final next = PlaylistEdits.fromJson(s.edits.toJson());
       next.groupNames
         ..clear()

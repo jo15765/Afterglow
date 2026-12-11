@@ -12,8 +12,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// This unit test exercises server routing; a background refresh must not call
-// the real device-only path_provider/sqflite cache after the assertions finish.
 class _MemoryCache extends ArchiveCache {
   @override
   Future<DateTime?> fetchedAt(String sourceKey, ArchiveCatalog catalog) async =>
@@ -23,8 +21,6 @@ class _MemoryCache extends ArchiveCache {
       List<ArchiveMeta> items) async {}
 }
 
-/// A fake Jellyfin (API at the root) or Emby (API under `/emby`, legacy
-/// headers) server. Records each request with the auth it carried.
 MockClient fakeServer(MediaServerKind kind, List<String> log) {
   final emby = kind == MediaServerKind.emby;
   final prefix = emby ? '/emby' : '';
@@ -107,7 +103,7 @@ MockClient fakeServer(MediaServerKind kind, List<String> log) {
         req.url.queryParameters['UserId'] == 'u1' &&
         (jsonDecode(req.body) as Map)['UserId'] == 'u1') {
       body = switch (p) {
-        // A title kept in two files.
+
         '/Items/v2/PlaybackInfo' => {
             'MediaSources': [
               {
@@ -133,7 +129,7 @@ MockClient fakeServer(MediaServerKind kind, List<String> log) {
               {'Id': 'one', 'Type': 'Default', 'Name': 'One', 'Size': 9},
             ]
           },
-        // AIOStreams' Jellyfin API: one version per add-on stream.
+
         '/Items/aio/PlaybackInfo' => {
             'MediaSources': [
               {
@@ -214,8 +210,8 @@ void main() {
         expect(s.baseUrl, apiBase);
         expect(s.name, kind == MediaServerKind.emby ? 'Den' : 'Attic');
         expect(s.catalogs.map((c) => '${c.type.wire}/${c.id}/${c.name}'),
-            ['movie/lm/Films', 'series/lt/Shows']); // music left out
-        // Survives storage (and Transfer).
+            ['movie/lm/Films', 'series/lt/Shows']);
+
         final back = ArchiveSource.fromJson(s.toJson());
         expect(back.server!.token, 'tok');
         expect(back.baseUrl, apiBase);
@@ -242,7 +238,7 @@ void main() {
             ArchiveMeta(id: 's1', type: ArchiveType.series, name: 'A Show');
         final full = await api.fetchMeta(s, show);
         expect(full!.videos.map((v) => '${v.season}x${v.episode} ${v.id}'),
-            ['1x1 e1', '1x2 e2']); // sorted, missing episode dropped
+            ['1x1 e1', '1x2 e2']);
 
         final key = kind == MediaServerKind.jellyfin ? 'ApiKey' : 'api_key';
         expect((await api.streams(s, 'e1')).single.url,
@@ -261,7 +257,7 @@ void main() {
             ['${kind.label} · 1080p · MKV', '${kind.label} · 2160p · MKV']);
         expect(v.map((x) => x.sizeBytes), [4000000000, 20000000000]);
         expect(v.first.fileName, 'Film - 1080p.mkv');
-        // One file: the same link as before (a remembered pick still matches).
+
         expect((await api.streams(s, 'one')).single.url,
             '$apiBase/Videos/one/stream?static=true&$key=tok');
       });
@@ -274,7 +270,7 @@ void main() {
         MediaServerApi(client: fakeServer(MediaServerKind.jellyfin, []));
     final s = await api.connect('nas:8096', 'ann', 'pw');
     final v = await api.streams(s, 'aio');
-    // The add-on links themselves; the YouTube one is left out.
+
     expect(v.map((x) => x.url),
         ['https://cdn.example/play/1.mkv', 'https://cdn.example/play/2.mkv']);
     expect(v.map((x) => x.name), ['[RD+] AIO 4K', '[RD+] AIO 1080p']);
@@ -283,7 +279,7 @@ void main() {
     expect(v.first.sizeBytes, 58000000000);
     expect(v.first.bingeGroup, 'g1');
     expect(v.last.requestHeaders, {'X-Key': 'k'});
-    // Nothing found: no stream, not the "No streams found" notice clip.
+
     expect(await api.streams(s, 'none'), isEmpty);
   });
 
@@ -312,7 +308,7 @@ void main() {
                 'Path': '/aiostreams/movie/949e3b0.tmdb.top',
               },
               {
-                // AIOMetadata's plural type, a genre-only catalog.
+
                 'Id': 'nf',
                 'Name': 'Netflix - New',
                 'Path': '/aiostreams/movies/'
@@ -342,7 +338,7 @@ void main() {
           'movie/nf/tmdb.discover.movie.netflix-new.981dc1aa/true',
           'series/shows/tmdb.trending/false',
         ]);
-    // The add-on's own order (no newest-first sort); a tile's genre is sent.
+
     await api.fetchCatalog(s, s.catalogs.first);
     expect(asked.last.queryParameters.containsKey('SortBy'), isFalse);
     await api.fetchCatalog(
@@ -355,7 +351,7 @@ void main() {
             addonCatalogId: s.catalogs[1].addonCatalogId));
     expect(asked.last.queryParameters['Genres'], 'Comedy');
     expect(asked.last.queryParameters['ParentId'], 'nf');
-    // A genre-only catalog lists nothing without one: AIOMetadata's "None".
+
     await api.fetchCatalog(s, s.catalogs[1]);
     expect(asked.last.queryParameters['Genres'], 'None');
     await api.fetchCatalog(s, s.catalogs.first);
@@ -381,7 +377,7 @@ void main() {
         servers:
             MediaServerApi(client: fakeServer(MediaServerKind.jellyfin, log)));
     final s = await service.addMediaServer('nas:8096', 'ann', 'pw');
-    // Signing in again as the same user replaces, doesn't duplicate.
+
     await service.addMediaServer('nas:8096', 'ann', 'pw');
     expect(service.sources.length, 1);
     const movie =

@@ -125,7 +125,7 @@ void main() {
         before.map((m) => m.channel.id).toSet());
     expect({for (final m in after) m.channel.id: (m.reason, m.score, m.detail)},
         {for (final m in before) m.channel.id: (m.reason, m.score, m.detail)});
-    expect(guide.calls, calls); // same guide cache; preference needs no query
+    expect(guide.calls, calls);
     await storage.setSportsPreferredCountries([]);
     expect(
         (await matcher.matchDay([g], picks, limit: 100))[key]!

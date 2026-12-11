@@ -12,13 +12,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('search: partial words, titles starting with it first', () {
-    // As the server answers "li" (loose matches mixed in), plus row titles.
+
     final found = [
       _m('1', 'The Lincoln Lawyer'),
       _m('2', 'Lioness'),
-      _m('3', 'Shameless'), // no word starts with "li": dropped
+      _m('3', 'Shameless'),
       _m('4', 'Line of Fire'),
-      _m('2', 'Lioness'), // same title from a row: once
+      _m('2', 'Lioness'),
       _m('5', 'Élite'),
       _m('6', 'Friday Night Lights'),
     ];
@@ -27,9 +27,9 @@ void main() {
       'Line of Fire',
       'The Lincoln Lawyer',
       'Friday Night Lights',
-      'Élite', // broader substring matching, after word-prefix matches
+      'Élite',
     ]);
-    // Accents and case don't matter; several words match in place.
+
     expect(
         ArchiveService.rankSearch('ELI', found).map((m) => m.id), ['5', '1']);
     expect(ArchiveService.rankSearch('lincoln law', found).map((m) => m.id),
@@ -92,7 +92,7 @@ void main() {
       expect(prefs.getInt(progressKey), isNull);
       expect(prefs.getInt(otherProgress), 1234);
       expect(prefs.getString(AppConstants.keyPlaylists), '[{"id":"a"}]');
-      // The marker itself is never stored.
+
       expect(prefs.getKeys().where((k) => k.contains('archive_excluded')),
           isEmpty);
     });

@@ -6,14 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catchup_back_to_now_test.dart' show CuPlaylist, CuStorage, FakePlayer;
 
-/// AMD (Discord, 2026-11-21, LOG-HZQBLZ): a Dispatcharr stream picked in
-/// Sources took 29-42 s to show. The server switch comes down the open
-/// connection after the 10-30 s the player buffered ahead, then ExoPlayer
-/// stumbled on the splice. The player now reconnects once Dispatcharr
-/// starts new viewers on the new stream. The channel is held on the server
-/// meanwhile (its shutdown delay is 0 by default: with no viewer for a
-/// moment it would restart on its first stream), and the old player goes
-/// before the new one starts (one 4K HEVC decoder on the S905X4 boxes).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

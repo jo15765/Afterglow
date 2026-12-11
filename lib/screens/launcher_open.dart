@@ -18,17 +18,11 @@ import 'search_screen.dart';
 import 'series_detail_screen.dart';
 import 'sports_screen.dart';
 
-/// Opens a TV launcher card ([LauncherChannels]) the way the same title
-/// opens from Home's rows: an IPTV movie or show on its page, a Media Hub
-/// title resumed (or its page, from the Watch list or a new episode), a
-/// favourite channel or a live game's channel full screen (a game no
-/// longer on: Sports Trak). Over whatever was open, like a fresh pick. The
-/// launcher's search results (LauncherSearch) open the same ways.
 Future<void> openLauncherCard(NavigatorState nav, LauncherCard card) async {
   nav.popUntil((r) => r.isFirst);
   final context = nav.context;
   if (card.type == 'search') {
-    // "Search in VesperTV" from the launcher's search: the app's Search.
+
     await nav.push(MaterialPageRoute(
         builder: (_) =>
             SearchScreen(initialScope: 'TV', initialQuery: card.title)));
@@ -100,7 +94,7 @@ Future<void> openLauncherCard(NavigatorState nav, LauncherCard card) async {
       await nav.push(MaterialPageRoute(builder: (_) => const SportsScreen()));
       return;
     }
-    // As Home's game cards: the channel becomes the game's pick.
+
     await MultiviewSports.rememberPick(
         context.read<StorageService>(), game, channel);
     if (!context.mounted) return;
@@ -108,10 +102,10 @@ Future<void> openLauncherCard(NavigatorState nav, LauncherCard card) async {
   final channel = card.channel;
   if (channel == null) return;
   if (channel.isLive) {
-    // Settings > Playback > Player: automatic external player.
+
     if (await ExternalPlayer.instance.handOff(channel)) return;
     if (!context.mounted) return;
-    // Awaited: PlayerScreen's own play() must find it current (as Home).
+
     await context.read<PlaybackService>().play(channel);
     await nav
         .push(PlayerPageRoute(builder: (_) => PlayerScreen(channel: channel)));

@@ -1,4 +1,3 @@
-/// Reject malformed and transport-owned headers from add-on responses.
 Map<String, String> streamRequestHeaders(Object? value) {
   if (value is! Map) return const {};
   const blocked = {
@@ -22,8 +21,6 @@ Map<String, String> streamRequestHeaders(Object? value) {
   });
 }
 
-/// Credentials belong to the original origin. Only presentation headers may
-/// follow a redirect to a different origin, and never an HTTPS downgrade.
 Map<String, String> redirectedStreamHeaders(
     Map<String, String> headers, Uri from, Uri to) {
   if (from.scheme == 'https' && to.scheme != 'https') return const {};

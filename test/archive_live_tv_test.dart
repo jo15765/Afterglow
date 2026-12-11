@@ -60,7 +60,7 @@ void main() {
     ]);
     expect(rows.first.metas, hasLength(20));
     expect(rows.last.metas, hasLength(40));
-    // A small list stays one row.
+
     expect(liveTvRowsFor(source, catalog, metas.take(10).toList()),
         hasLength(1));
   });

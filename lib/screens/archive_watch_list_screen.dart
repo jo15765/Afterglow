@@ -13,10 +13,6 @@ import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
 import '../utils/hub_title_order.dart';
 
-/// Media Hub > Watch list: the viewer's Media Hub titles on their watch
-/// list (Watch list button on a movie / show page, or Vesper AI), in two
-/// rows, Movies and TV Shows. OK opens the title, hold OK = Mark as done /
-/// Remove from watch list (done titles: a check, after the others).
 class ArchiveWatchListScreen extends StatefulWidget {
   const ArchiveWatchListScreen({super.key});
 
@@ -51,8 +47,6 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
     if (mounted) setState(() {});
   }
 
-  /// One node per card, kept across rebuilds (a removed card's node stays
-  /// unused until the row grows again).
   List<FocusNode> _nodes(List<FocusNode> pool, int count, String label) {
     while (pool.length < count) {
       pool.add(FocusNode(debugLabel: '$label-${pool.length}'));
@@ -76,8 +70,6 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
     }
   }
 
-  /// Up / Down between the two rows, to the card in the same position (or
-  /// the row's last one). Left / Right stay inside the row.
   KeyEventResult _onRowKey(
       KeyEvent event, int row, List<List<FocusNode>> rows) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {

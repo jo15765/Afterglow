@@ -1,19 +1,7 @@
-/// Greek channel names and guide titles ("Ολυμπιακός - ΠΑΟΚ") for the
-/// Sports Trak channel matcher (user request, 2026-10-20: no app matched
-/// Greek channels). Two pieces:
-///
-/// * [greekToLatin] turns Greek script into the Latin spelling the score
-///   feeds use, so a normalized title compares with a team name.
-/// * [greekTeamNames]: per club, the extra Latin spellings a transliterated
-///   title produces (Ολυμπιακός → "olympiakos", the feeds say
-///   "Olympiacos") and the Greek stems the guide query looks for (SQL
-///   `LIKE` only folds ASCII case, so lower and upper case are both listed;
-///   stems end before accents and case endings).
 library;
 
 import 'sports_channel_matcher.dart' show sportsNormalize;
 
-/// True when [s] has any Greek letter.
 bool hasGreek(String s) {
   for (final r in s.runes) {
     if ((r >= 0x370 && r <= 0x3ff) || (r >= 0x1f00 && r <= 0x1fff)) {
@@ -23,8 +11,6 @@ bool hasGreek(String s) {
   return false;
 }
 
-/// Simplified ELOT 743, lower case: digraphs first (ου → ou, ει/οι → i,
-/// αυ/ευ → av/ev), then letter by letter; anything not Greek is kept.
 String greekToLatin(String s) {
   final lower = s.toLowerCase();
   final out = StringBuffer();
@@ -44,7 +30,6 @@ String greekToLatin(String s) {
   return out.toString();
 }
 
-/// A letter without its accent, for the digraph lookup (ού, εί, αύ).
 String _plain(String ch) => _unaccented[ch] ?? ch;
 
 const _unaccented = {
@@ -112,19 +97,13 @@ class GreekTeamName {
   const GreekTeamName(
       {required this.keys, this.phrases = const [], required this.stems});
 
-  /// Normalized words of the feed's team name that identify the club
-  /// (' olympiacos ', ' aek '); any one is enough.
   final List<String> keys;
 
-  /// Extra normalized phrases a transliterated Greek title uses for it.
   final List<String> phrases;
 
-  /// Raw Greek substrings for the guide query.
   final List<String> stems;
 }
 
-/// The clubs of the Super League, Super League 2 and the Basket League
-/// most often on Greek channels (football and basketball share names).
 const List<GreekTeamName> greekTeamNames = [
   GreekTeamName(
       keys: [' olympiacos ', ' olympiakos '],
@@ -205,11 +184,6 @@ const List<GreekTeamName> greekTeamNames = [
       stems: ['Λαύρι', 'Λαυρι', 'ΛΑΥΡΙ']),
 ];
 
-/// EuroLeague clubs as Greek guides write them (Nova on Strong8K:
-/// "Live: Μπάσκετ: Χάποελ Τελ Αβίβ - Βίρτους Μπολόνια" — no Latin, no
-/// competition name; owner's Greek user, 2026-10-20). Spellings from
-/// Nova's own listings. The football namesakes (Real, Barcelona, Bayern,
-/// PSG…) are written the same way, so the keys aren't basketball-only.
 const List<GreekTeamName> greekForeignTeamNames = [
   GreekTeamName(
       keys: [' hapoel '],
@@ -293,12 +267,6 @@ const List<GreekTeamName> greekForeignTeamNames = [
       stems: ['Μονακό', 'Μονακο', 'ΜΟΝΑΚΟ']),
 ];
 
-/// Clubs Greek sports channels carry, as their guides spell them (Nova and
-/// Cosmote Sport listings, 2026-10-20; the Greek user asked for Premier
-/// League / LaLiga / Champions League games on Greek channels). Only the
-/// Greek is stored — [greekTeamFor] derives the matcher phrases and the
-/// guide-query stems. Keys are words of the feed's English name
-/// (normalized, matched like [GreekTeamName.keys]).
 const List<(List<String>, List<String>)> greekBroadcastNames = [
   ([' arsenal '], ['Άρσεναλ']),
   ([' aston villa '], ['Άστον Βίλα']),
@@ -508,9 +476,6 @@ const List<(List<String>, List<String>)> greekBroadcastNames = [
   ([' chargers '], ['Λος Άντζελες Τσάρτζερς']),
 ];
 
-/// [greekBroadcastNames] as matcher entries: each Greek spelling's
-/// normalized form is a phrase; its longest word (4+ letters, else the whole
-/// spelling) is a guide-query stem — guides write these clubs in one case.
 final List<GreekTeamName> _broadcastTeams = [
   for (final (keys, greek) in greekBroadcastNames)
     GreekTeamName(
@@ -530,15 +495,12 @@ String _stemOf(String greek) {
   return words.isEmpty ? greek : words.first;
 }
 
-/// Every club entry, Greek clubs first (their keys are the most specific).
 final List<GreekTeamName> _allTeams = [
   ...greekTeamNames,
   ...greekForeignTeamNames,
   ..._broadcastTeams,
 ];
 
-/// The [greekTeamNames] / [greekForeignTeamNames] / [greekBroadcastNames]
-/// entry for a team's normalized name, if any.
 GreekTeamName? greekTeamFor(String normalizedName) {
   for (final t in _allTeams) {
     if (t.keys.any(normalizedName.contains)) return t;

@@ -5,11 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/app_log.dart';
 import 'package:nox_iptv/services/apple_tv_display.dart';
 
-/// mpv properties that change as the "stream" plays.
 class _FakeMpv {
   _FakeMpv(this.timeline);
 
-  /// After each entry's delay, its values hold.
   final List<(Duration, Map<String, String>)> timeline;
   final _started = DateTime.now();
 

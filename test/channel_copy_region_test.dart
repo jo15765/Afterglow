@@ -3,9 +3,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/channel_copy_fallback.dart';
 import 'package:nox_iptv/utils/channel_name_matching.dart';
 
-/// Owner, 2026-11-18: playing `QC: TVA MONTREAL` (Blcktv), the player's
-/// Sources didn't offer `CA| TVA MONTREAL HD` from his Trex playlist; he had
-/// to add it by hand.
 void main() {
   Channel ch(String playlist, String raw, String name) => Channel(
       id: '$playlist::$raw',

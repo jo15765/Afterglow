@@ -24,8 +24,6 @@ LiveGameChannel _game(String id, String leagueId, GameState state, int hour,
       matches: const [],
     );
 
-/// Owner (2026-10-23): Home's Today's games puts My Teams first whenever
-/// they play today, then the starred league, then everything else.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -47,7 +45,7 @@ void main() {
     expect([
       for (final g in sorted) g.game.id
     ], [
-      'mine-later', // My Teams beats every live game
+      'mine-later',
       'star-live',
       'star-later',
       'other-live',
@@ -59,14 +57,14 @@ void main() {
     final start = DateTime(2026, 10, 23, 19);
     final hockey = _game('g', 'nhl', GameState.post, 19).game;
     final live = _game('l', 'nhl', GameState.live, 19).game;
-    // Typical hockey length 2 h 45: ended ~21:45, gone after 22:45.
+
     expect(
         MultiviewSports.isExpired(hockey, DateTime(2026, 10, 23, 22, 40), null),
         isFalse);
     expect(
         MultiviewSports.isExpired(hockey, DateTime(2026, 10, 23, 22, 50), null),
         isTrue);
-    // Overtime: still seen running at 22:30, so it stays until 23:30.
+
     final ot = start.add(const Duration(hours: 3, minutes: 30));
     expect(
         MultiviewSports.isExpired(hockey, DateTime(2026, 10, 23, 23, 20), ot),
@@ -74,7 +72,7 @@ void main() {
     expect(
         MultiviewSports.isExpired(hockey, DateTime(2026, 10, 23, 23, 40), ot),
         isTrue);
-    // Never hides a live game.
+
     expect(MultiviewSports.isExpired(live, DateTime(2026, 10, 24, 3), null),
         isFalse);
   });

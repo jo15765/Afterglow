@@ -12,11 +12,6 @@ import 'package:nox_iptv/services/user_groups.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Discord, 2026-11-23: on a kids profile, with the adult group hidden, a
-/// quick search showed adult content and played it. A kids profile sees
-/// only the groups a parent allowed; anything its playlist didn't list
-/// counted as shown (movies left under a renamed / dropped category,
-/// unlisted categories, editor renames, every group before the list loaded).
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -78,8 +73,7 @@ void main() {
         sortOrder: 0,
         createdAt: DateTime(2026)));
     await manager.loadPlaylist('p');
-    // Movies the catalog still holds under a category the list no longer
-    // has (the provider renamed or dropped it).
+
     await catalog.upsertVodCategory('p', 'LATE | OLD', [
       Channel(
           id: 'p::m1',
@@ -116,7 +110,7 @@ void main() {
 
   test('a kids profile never finds what its playlist no longer lists',
       () async {
-    // Main hides nothing it wasn't told to.
+
     expect(await movies('hot'), ['Hot Movie']);
     expect(live(), ['TSN 1', 'CNN', 'Hot TV']);
 
@@ -162,8 +156,6 @@ void main() {
     expect(live(), ['TSN 1']);
   });
 
-  // Discord, LOG-GT8TZG (2026-11-24): Show All, then only the TV tab's
-  // adult group hidden; search still found the adult movies.
   group('adult-named groups on a kids profile', () {
     setUp(() async {
       await catalog.upsertVodCategory('p', '|EN| ADULT 18+', [

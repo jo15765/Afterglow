@@ -1,14 +1,5 @@
 part of 'vesper_tools.dart';
 
-// `my_groups`: the viewer's own live groups for an AI (owner, 2026-11-09:
-// "create a sports group and add all the sports channels from my favorites
-// in it"). The same groups as hold OK > Move to group… on the TV
-// (`UserGroups` through PlaylistManager): a channel moved in leaves its
-// provider group and shows only there; it stays a favourite. Also orders
-// channels in any group, like hold OK > Move Up / Down.
-
-/// The live channels behind [refs] (from favorites, search, groups), and
-/// the refs that aren't one.
 (List<Channel>, List<String>) _liveChannelsOf(VesperToolbox box, Object? refs) {
   if (refs is! List || refs.isEmpty) {
     throw VesperToolError('Give refs: channel refs from favorites, search or '
@@ -27,8 +18,6 @@ part of 'vesper_tools.dart';
   return (channels, unknown);
 }
 
-/// [shown]'s index for a move [to] top / bottom / up / down (by [steps]) /
-/// a position (1 = first), from [from].
 int _moveTarget(String to, int from, int length, int steps) {
   final index = switch (to.toLowerCase()) {
     'top' || 'first' => 0,
@@ -194,8 +183,7 @@ final _myGroupsTool = VesperTool(
         final GroupRef dest;
         final playlistName = _str(args, 'playlist');
         if (playlistName.isNotEmpty) {
-          // A provider group of any enabled playlist (the editor's Move /
-          // Copy to group), by the title the TV shows.
+
           final s = _editorSessions(box, playlistName, allowAll: false).single;
           if (!playlist.isPlaylistEnabled(s.profile.id)) {
             throw VesperToolError('${s.profile.name} is turned off.');
@@ -214,8 +202,7 @@ final _myGroupsTool = VesperTool(
           var title = playlist.userGroups.firstWhere(
               (g) => TitleSearch.fold(g) == TitleSearch.fold(name),
               orElse: () => '');
-          // New: made unique against the provider groups (groups are
-          // picked by title).
+
           if (title.isEmpty) title = await playlist.createUserGroup(name);
           dest = GroupRef.own(title);
         }
@@ -229,7 +216,7 @@ final _myGroupsTool = VesperTool(
       case 'remove':
         final (channels, unknown) = _liveChannelsOf(box, args['refs']);
         if (name.isNotEmpty) {
-          // Only the copy in that group; the channel stays where it is.
+
           final copies = [
             for (final c in channels)
               if (playlist.isCopyIn(c, name)) c
@@ -252,7 +239,7 @@ final _myGroupsTool = VesperTool(
         await playlist.unplaceChannels(back);
         return {
           'back_to_their_groups': [
-            // The group's name on the TV (renamed in the editor or not).
+
             for (final c in back) '${c.name} (${playlist.liveGroupOf(c)})'
           ],
           if (unknown.isNotEmpty) 'not_live_channels': unknown,
@@ -296,17 +283,16 @@ final _myGroupsTool = VesperTool(
         if (c is! Channel || !c.isLive) {
           throw VesperToolError('Give a live channel ref.');
         }
-        // A copy is listed in a group that isn't its own: group names it.
+
         final group = name.isNotEmpty && playlist.isCopyIn(c, name)
             ? name
             : playlist.liveGroupOf(c);
-        // An own group spans every playlist; a provider group's order is
-        // its playlist's (PlaylistSession.moveChannel).
+
         var shown = playlist.isUserGroup(group)
             ? channelsOf(group)
             : playlist.visibleChannels(
                 playlistId: c.playlistId, groupTitle: group, category: 'tv');
-        // Moved or copied into another playlist's group: that one's list.
+
         for (final p in playlist.profiles) {
           if (shown.any((x) => x.id == c.id)) break;
           if (!playlist.isPlaylistEnabled(p.id) || p.id == c.playlistId) {
@@ -335,8 +321,6 @@ final _myGroupsTool = VesperTool(
   },
 );
 
-/// Every channel the TV lists in live group [group] (own or provider, by
-/// the title it shows; [playlistName] narrows it to one playlist).
 List<Channel> _channelsOfGroup(
     VesperToolbox box, String group, String playlistName) {
   final playlist = box.playlist;
@@ -371,8 +355,6 @@ List<Channel> _channelsOfGroup(
   return out;
 }
 
-/// `my_groups` rename, and Vesper's built-in "rename the group X to Y"
-/// (owner, 2026-11-23): what hold OK on a group > Rename… does on the TV.
 Future<Map<String, Object?>> _renameGroup(VesperToolbox box,
     VesperCaller caller, String group, String name, String playlistName) async {
   final playlist = box.playlist;
@@ -402,7 +384,7 @@ Future<Map<String, Object?>> _renameGroup(VesperToolbox box,
         'another name.');
   }
   final sessions = _editorSessions(box, playlistName);
-  // Exact names first ("Sports" over "SPORTS" in another playlist).
+
   final found = <(PlaylistSession, String)>[];
   for (final exact in [true, false]) {
     for (final s in sessions) {

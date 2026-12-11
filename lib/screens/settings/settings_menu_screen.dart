@@ -21,20 +21,6 @@ import '../../widgets/tv_text_field_gate.dart';
 import 'settings_catalog.dart';
 import '../../widgets/tv_canvas.dart';
 
-/// Settings (rebuilt 2026-11-10, owner: "if I'm brand new to this app and I
-/// open the settings I get discouraged"): two glass panels over the
-/// wallpaper. Left, the categories ([SettingsCatalog]); right, the focused
-/// category's rows, with switches and choices changed right there (no page
-/// for one switch) and the focused row's full explanation under the list.
-/// Right / OK goes into the rows, Left / Back returns to the categories. A
-/// portrait phone gets the categories as a list, each opening its own page.
-///
-/// Up/Down inside each column is plain Flutter default traversal on
-/// purpose — every custom Up/Down interception tried on these screens
-/// (`DpadVerticalNav`, `ExplicitFocusOrder`...) was unreliable on real
-/// hardware, while plain top-to-bottom lists always worked. Each column is
-/// its own [FocusScope] so Up/Down never crosses over; only Left/Right
-/// between the two are explicit ([CallbackShortcuts], NOTES.md §10).
 class SettingsMenuScreen extends StatefulWidget {
   const SettingsMenuScreen({super.key});
 
@@ -52,7 +38,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
   final _searchNode = FocusNode(debugLabel: 'settings-search');
   final _query = TextEditingController();
 
-  /// The rail's entries: 0 = Search, then the categories.
   int _selected = 1;
   bool _inPane = false;
   String? _nativeStatus;
@@ -69,16 +54,9 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
     }
   }
 
-  /// The category the remote stopped on: its page is built after a short
-  /// rest, so moving through the categories doesn't build every page on
-  /// the way (a whole-screen rebuild per step, frames up to 350 ms on the
-  /// Homatics, 2026-11-13). Right / OK use it at once.
   Timer? _selectTimer;
   int? _pending;
 
-  /// The category under the remote: the rail's gold frame follows it at
-  /// once (owner, 2026-11-13: it stayed on the last one until the page
-  /// came, like a late focus); the page ([_selected]) after the rest.
   final _railAt = ValueNotifier<int>(1);
 
   void _selectSoon(int i) {
@@ -88,7 +66,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
     _selectTimer = Timer(const Duration(milliseconds: 120), _applySelection);
   }
 
-  /// Shows the [_pending] category; false = it was already shown.
   bool _applySelection() {
     _selectTimer?.cancel();
     _selectTimer = null;
@@ -135,7 +112,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
   }
 
   void _enterPane() {
-    // A category still waiting for its page: build it, then go in.
+
     if (_applySelection()) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _enterPane();
@@ -149,8 +126,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
 
   void _backToRail() => _railNode(_selected).requestFocus();
 
-  /// Left goes back to the categories, except inside the search text (a
-  /// keyboard's Left moves the cursor there until its start).
   KeyEventResult _paneKey(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent ||
         event.logicalKey != LogicalKeyboardKey.arrowLeft) {
@@ -258,8 +233,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
     );
   }
 
-  /// Focus follows the selector: the pane shows whichever entry is focused
-  /// (wrapper not itself a focus target, NOTES.md §10).
   Widget _railEntry(int i, IconData icon, String title) => Focus(
         canRequestFocus: false,
         skipTraversal: true,
@@ -270,7 +243,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
           valueListenable: _railAt,
           builder: (context, at, _) => SettingRow(
             focusNode: _railNode(i),
-            // Opens on the first category; Search is one Up away.
+
             autofocus: i == 1,
             icon: icon,
             title: title,
@@ -332,9 +305,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SettingsPaneHeader(category: c),
-            // Non-lazy on purpose: every row has a context, so the remote
-            // reaches the last one (a lazy list once left Media Hub's Add
-            // field unbuilt and unreachable, NOTES.md §13).
+
             Expanded(
               child: SingleChildScrollView(
                 key: ValueKey(c.id),
@@ -360,25 +331,14 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
   }
 }
 
-/// The section of each category that is open (owner, 2026-11-29: "a sub
-/// group has a drop down. Make it easier for users to navigate and see
-/// more. In appearance if I want to tweak my live tv I need to scroll
-/// through all the tabs toggles"): one per category, kept while the app
-/// runs; none = every section folded.
 final _openSections = <String, String>{};
 
-/// Tests: every category back to its folded sections.
 @visibleForTesting
 void resetSettingsFolds() => _openSections.clear();
 
-/// Tests written before the folds look for a row as soon as its page opens:
-/// test/flutter_test_config.dart turns folding off for them, and
-/// test/settings_folds_test.dart back on.
 @visibleForTesting
 bool debugFoldSettingsSections = true;
 
-/// Whether [category]'s titled sections fold: two or more of them (one
-/// section alone stays open, with its title as before).
 bool settingsSectionsFold(SettingsCategory category) =>
     debugFoldSettingsSections &&
     category.sections
@@ -386,14 +346,6 @@ bool settingsSectionsFold(SettingsCategory category) =>
             .length >=
         2;
 
-/// The rows of [category], under their section titles. [help] follows the
-/// focused row's explanation; [firstNode] goes on the first row on screen
-/// (the one Right from the categories lands on: [first], or the first
-/// section's header when it's folded).
-///
-/// With two or more titled sections, each is a header that opens like a
-/// drop-down ([settingsSectionsFold]); one is open at a time. Untitled
-/// sections and the Start here card always show their rows.
 List<Widget> settingsSectionWidgets(SettingsCategory category,
     {required VoidCallback refresh,
     ValueNotifier<String?>? help,
@@ -452,9 +404,6 @@ List<Widget> settingsSectionWidgets(SettingsCategory category,
   ];
 }
 
-/// A folding section's header ([settingsSectionWidgets]): its title, the
-/// names of what's inside while folded, a chevron. OK / a tap opens it (and
-/// folds the one that was open); OK again folds it.
 class SettingsFoldHeader extends StatelessWidget {
   const SettingsFoldHeader({
     super.key,
@@ -487,8 +436,7 @@ class SettingsFoldHeader extends StatelessWidget {
             focusNode: focusNode,
             icon: open ? Icons.expand_less : Icons.expand_more,
             title: title,
-            // Folded: what's inside, so a setting is found without opening
-            // every section.
+
             subtitle: open ? null : _names,
             selected: open,
             trailing: Text('${items.length}',
@@ -504,7 +452,6 @@ class SettingsFoldHeader extends StatelessWidget {
       );
 }
 
-/// The Settings search category's header.
 SettingsCategory _searchCategory() => SettingsCategory(
     id: 'search',
     icon: Icons.search,
@@ -513,13 +460,11 @@ SettingsCategory _searchCategory() => SettingsCategory(
         'Type a word, like subtitles, clock or Atmos. OK on a result changes it right there.'),
     sections: const []);
 
-/// Where recordings / downloads can go, for the Recordings rows (empty
-/// where there are none, and in tests).
 Future<List<RecordingVolume>> loadRecordingVolumes() async {
   if (!RecordingService.networkFolderSupported) return const [];
   try {
     await RecordingService.instance.init();
-    // Apple TV / iPhone: the network folder only (its login is loaded).
+
     if (!RecordingService.downloadsSupported) return const [];
     return await RecordingService.instance.volumes();
   } catch (_) {
@@ -527,16 +472,10 @@ Future<List<RecordingVolume>> loadRecordingVolumes() async {
   }
 }
 
-/// The Settings screens' copy of [loadRecordingVolumes], loaded again when
-/// the network folder is set up, changed or removed while Settings stays
-/// open (AMD, 2026-11-29: a folder just set up was missing from "Save
-/// recordings and downloads to", which offered and ticked This device even
-/// after Save and use it, until Settings was opened again).
 mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
   List<RecordingVolume> _volumes = const [];
   bool _volumesLoading = false;
 
-  /// The network folder the list was loaded with (null = none).
   String? _volumesNetwork;
 
   static String? get _networkNow => RecordingService.networkFolderSupported
@@ -550,8 +489,7 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
     if (RecordingService.networkFolderSupported) {
       RecordingService.instance.addListener(_onRecordingSettings);
     }
-    // Playback > Player app lists the player apps installed now (one
-    // installed since the last visit shows up).
+
     if (Platform.isAndroid) {
       ExternalPlayer.instance.loadApps().then((_) {
         if (mounted) setState(() {});
@@ -577,8 +515,6 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
     });
   }
 
-  /// The service notifies on every change (downloads too): reload only when
-  /// the network folder isn't the one the list has.
   void _onRecordingSettings() {
     if (mounted && !_volumesLoading && _networkNow != _volumesNetwork) {
       _loadVolumes();
@@ -586,9 +522,6 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// Every row matching [query] (title, description, help, choices, its
-/// category and section; accents and case ignored), each a working row:
-/// a switch flips right in the results.
 List<Widget> settingsSearchResults(
     List<SettingsCategory> categories, String query,
     {required VoidCallback refresh, ValueNotifier<String?>? help}) {
@@ -632,8 +565,6 @@ List<Widget> settingsSearchResults(
   return rows;
 }
 
-/// The search text: gated on a TV box (OK opens the keyboard,
-/// NOTES.md §10), Down goes on to the results.
 class SettingsSearchField extends StatelessWidget {
   const SettingsSearchField(
       {super.key, required this.controller, required this.focusNode});
@@ -650,10 +581,7 @@ class SettingsSearchField extends StatelessWidget {
           readOnly: readOnly,
           autocorrect: false,
           textInputAction: TextInputAction.search,
-          // The search key: on to the first result (the keyboard closes as
-          // the field loses focus). Not onSubmitted: by then the field had
-          // given its focus back to the pane and the move started from
-          // nothing, landing on the clear X (cillfog, 2026-11-26).
+
           onEditingComplete: () {
             if (focusNode.focusInDirection(TraversalDirection.down)) return;
             if (TvTextFieldGate.isEditing(focusNode)) {
@@ -677,7 +605,6 @@ class SettingsSearchField extends StatelessWidget {
       );
 }
 
-/// A phone's Settings search: the field, then working result rows.
 class SettingsSearchScreen extends StatefulWidget {
   const SettingsSearchScreen({super.key});
 
@@ -729,8 +656,6 @@ class _SettingsSearchScreenState extends State<SettingsSearchScreen>
   }
 }
 
-/// A gold-edged card around a few rows: Start here, until the first
-/// playlist is added.
 class SettingsHighlightCard extends StatelessWidget {
   const SettingsHighlightCard({super.key, this.title, required this.children});
 
@@ -775,8 +700,6 @@ class SettingsHighlightCard extends StatelessWidget {
   }
 }
 
-/// One [SettingsItem] as a [SettingRow]: a switch flips in place, a choice
-/// rolls down beside the row, a link opens its page.
 class SettingsItemTile extends StatelessWidget {
   const SettingsItemTile(
       {super.key,
@@ -791,16 +714,12 @@ class SettingsItemTile extends StatelessWidget {
   final ValueNotifier<String?>? help;
   final FocusNode? focusNode;
 
-  /// A search result: where the row lives (category › section), shown
-  /// instead of its description.
   final String? where;
 
   void _focus(bool f) {
     if (f) help?.value = item.help ?? item.subtitle;
   }
 
-  /// Without a help strip (a phone's category page) the row shows its
-  /// explanation itself.
   String? get _subtitle =>
       where ?? (help == null ? item.subtitle ?? item.help : item.subtitle);
 
@@ -836,7 +755,7 @@ class SettingsItemTile extends StatelessWidget {
                 text: item.valueLabel,
                 icon: item.onStep == null
                     ? Icons.unfold_more
-                    : Icons.code /* ‹ › : Left/Right change it */),
+                    : Icons.code ),
             onFocusChange: _focus,
             onLeft: item.onStep == null ? null : () => item.onStep!(-1),
             onRight: item.onStep == null ? null : () => item.onStep!(1),
@@ -875,8 +794,6 @@ class SettingsItemTile extends StatelessWidget {
     };
   }
 
-  /// The choices roll down from the row's right end, the current one
-  /// focused (it is "you are here").
   Future<void> _pick(BuildContext rowContext, SettingsChoice item) async {
     final box = rowContext.findRenderObject() as RenderBox?;
     Rect? anchor;
@@ -910,7 +827,6 @@ class SettingsItemTile extends StatelessWidget {
   }
 }
 
-/// A small caps title over a group of rows.
 class SettingsSectionTitle extends StatelessWidget {
   const SettingsSectionTitle(this.title, {super.key});
 
@@ -931,7 +847,6 @@ class SettingsSectionTitle extends StatelessWidget {
   }
 }
 
-/// The pane's top: the category's icon, name and what's inside it.
 class SettingsPaneHeader extends StatelessWidget {
   const SettingsPaneHeader({super.key, required this.category});
 
@@ -970,8 +885,6 @@ class SettingsPaneHeader extends StatelessWidget {
   }
 }
 
-/// Under the rows: the focused row's full explanation, so the rows
-/// themselves stay one short line each.
 class SettingsHelpStrip extends StatelessWidget {
   const SettingsHelpStrip({super.key, required this.help});
 
@@ -1015,7 +928,6 @@ class SettingsHelpStrip extends StatelessWidget {
   }
 }
 
-/// Portrait phone: one category's rows on their own page.
 class SettingsCategoryScreen extends StatefulWidget {
   const SettingsCategoryScreen({super.key, required this.categoryId});
 
@@ -1044,16 +956,14 @@ class _SettingsCategoryScreenState extends State<SettingsCategoryScreen>
       }
       return SettingsScaffold(
         title: category.title,
-        // Non-lazy, like the TV pane: every row is reachable (a keyboard,
-        // a remote on a small screen).
+
         body: SingleChildScrollView(
           padding: const EdgeInsets.only(top: 4, bottom: 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SettingsPaneHeader(category: category),
-              // No focus to follow on a touch screen: each row shows its
-              // explanation itself (two lines).
+
               ...settingsSectionWidgets(category, refresh: _refresh),
               if (category.id == 'help') const SettingsFooter(),
             ],
@@ -1064,18 +974,11 @@ class _SettingsCategoryScreenState extends State<SettingsCategoryScreen>
   }
 }
 
-/// "1.0.73 (961)": the version plus the build number, written the way
-/// TestFlight lists builds. Every test build and TestFlight upload of a week
-/// shares one version, so the version alone can't tell them apart (owner,
-/// 2026-11-22: "Especially iOS, they're all on 0.73"). A platform that
-/// reports no build number shows the version alone.
 String fullVersion(PackageInfo info) {
   final build = info.buildNumber.trim();
   return build.isEmpty ? info.version : '${info.version} ($build)';
 }
 
-/// Version, bug-report address and the TMDB / Trakt / Simkl / sports
-/// data credits.
 class SettingsFooter extends StatelessWidget {
   const SettingsFooter({super.key});
 
@@ -1085,10 +988,7 @@ class SettingsFooter extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Reads whatever code is actually running via PackageInfo (same
-        // source CheckUpdatesScreen's "Current version" line uses) rather
-        // than a hand-typed constant — requested directly: "so I can
-        // confirm easily the current version inside the app".
+
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: FutureBuilder<PackageInfo>(
@@ -1109,20 +1009,15 @@ class SettingsFooter extends StatelessWidget {
           child: Text(tr('Report any bugs or glitches to noxqcx@gmail.com'),
               style: small),
         ),
-        // TMDB's terms ask for this wherever their data/images show —
-        // posters and backdrops come from TMDB's image CDN even without a
-        // key (provider links, upgraded to HD by hdImageUrl), so it lives
-        // here, not only in the TMDB key screen.
+
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Text(
             '${tr('Movie and TV artwork and data may come from TMDB (The Movie Database).')} '
             '${tr('This product uses the TMDB API but is not endorsed or certified by TMDB.')} '
-            // Credit for the watch trackers (Settings > Trakt & Simkl),
-            // owner 2026-10-19.
+
             '${tr('Watch tracking powered by Trakt and Simkl; Afterglow TV is not affiliated with or endorsed by either.')} '
-            // Sports Trak data credit + non-affiliation (owner, 2026-11-11):
-            // ESPN's public endpoints, TheSportsDB, IntroDB.
+
             '${tr('Sports data from ESPN and TheSportsDB, skip intro timings from IntroDB. Afterglow TV is not affiliated with or endorsed by them, or by any league or team shown.')}',
             style: small,
           ),

@@ -3,8 +3,6 @@ import 'package:nox_iptv/services/app_exit.dart';
 
 import 'warm_exit_helper.dart';
 
-// Settings > Ask before exiting (Discord request, 2026-11-13): older viewers
-// left the app with one Back too many. Off = Android leaves at once.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

@@ -17,10 +17,6 @@ import '../../widgets/top_notice_overlay.dart';
 import 'music_settings_parts.dart';
 import 'music_widgets.dart';
 
-/// V-Musik settings > Storage (owner, 2026-12-05, after a music app's
-/// "Downloads and storage" page): what V-Musik keeps on this device and
-/// clearing it. V-Musik downloads no songs: the covers are its only files;
-/// the library, the listening history and the queue are small saved lists.
 class MusicStorageScreen extends StatefulWidget {
   const MusicStorageScreen({super.key});
 
@@ -153,7 +149,7 @@ class _MusicStorageScreenState extends State<MusicStorageScreen> {
                             for (final (colour, _, bytes) in parts)
                               if ((bytes ?? 0) > 0)
                                 Expanded(
-                                  // At least a sliver for a small part.
+
                                   flex:
                                       ((bytes! * 1000) ~/ total).clamp(8, 1000),
                                   child: ColoredBox(color: colour),
@@ -225,7 +221,6 @@ class _MusicStorageScreenState extends State<MusicStorageScreen> {
   }
 }
 
-/// 0 B, 812 KB, 36 MB, 1.2 GB.
 String musicBytesText(int bytes) {
   if (bytes < 1024) return '$bytes B';
   const units = ['KB', 'MB', 'GB'];

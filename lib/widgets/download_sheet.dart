@@ -20,16 +20,12 @@ import 'glass_menu.dart';
 import 'hold_to_activate.dart';
 import 'tv_menu_tile.dart';
 
-/// Downloads (Android): a movie / episode saved to this device, a USB
-/// drive or the network folder to watch offline. RecordingService does the
-/// work (the recorder's foreground service, one at a time, resumable).
 bool get downloadsAvailable => RecordingService.downloadsSupported;
 
 String _size(int bytes) => bytes >= 1024 * 1024 * 1024
     ? '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB'
     : '${(bytes / (1024 * 1024)).round()} MB';
 
-/// "Like watching", "10 Mbit/s", "No limit" (Settings and the sheet).
 String downloadSpeedLabel(String speed) => switch (speed) {
       'watch' => tr('Like watching'),
       'none' => tr('No limit'),
@@ -43,7 +39,6 @@ String _duration(Duration d) {
       {'h': m ~/ 60, 'm': (m % 60).toString().padLeft(2, '0')});
 }
 
-/// "Tonight at 2:00", "Today at 14:00", "Tomorrow at 9:00".
 String downloadStartLabel(DateTime at, DateTime now) {
   final time = TimeFormat.hm.format(at);
   final today =
@@ -58,10 +53,6 @@ String downloadStartLabel(DateTime at, DateTime now) {
       : tr('Tomorrow at {time}', {'time': time});
 }
 
-/// The sheet before a download: what it costs (a provider connection,
-/// Wi-Fi), the advice to download overnight with the time (Left / Right
-/// change it), Download now and Cancel. Then queues [items]. True when
-/// queued.
 Future<bool> confirmDownload(
     BuildContext context, List<DownloadItem> items) async {
   if (items.isEmpty) return false;
@@ -87,7 +78,7 @@ Future<bool> confirmDownload(
   await rs.askNotifications();
   if (!context.mounted) return true;
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-    // Windows' tab is Downloads (no recordings there).
+
     content: Text(RecordingService.supported
         ? (later
             ? tr('Download set for {when}. It shows in Recordings.',
@@ -119,10 +110,8 @@ class _DownloadSheetState extends State<_DownloadSheet> {
 
   DateTime get _start => RecordingService.nextStart(_at, DateTime.now());
 
-  // Dart's % is never negative: 0:00 - 30 min wraps to 23:30.
   void _shift(int minutes) => setState(() => _at = (_at + minutes) % (24 * 60));
 
-  /// "About 4.2 GB · about 1 h 40 min at your speed limit", when known.
   String? _estimate() {
     final items = widget.items;
     final size = items.every((i) => i.totalBytes > 0)
@@ -135,7 +124,7 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     final mbit = int.tryParse(speed);
     Duration? time;
     if (speed == 'watch' && secs > 0) {
-      // Like watching runs at 1.25x the file's own bitrate.
+
       time = Duration(seconds: secs * 4 ~/ 5);
     } else if (size > 0 && mbit != null) {
       time = Duration(seconds: size * 8 ~/ (mbit * 1000000));
@@ -215,7 +204,7 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                   Text(tr('Best: download overnight.'),
                       style: const TextStyle(
                           fontSize: 14, fontWeight: FontWeight.w700)),
-                  // A computer has no background service: the app runs it.
+
                   if (!RecordingService.supported)
                     Text(
                         tr('Afterglow TV has to be open then (minimized is fine).'),
@@ -281,10 +270,6 @@ class _DownloadSheetState extends State<_DownloadSheet> {
   }
 }
 
-/// The Download button on a movie page (IPTV and Media Hub). [build]
-/// makes the item when pressed (Media Hub asks which stream first); null
-/// = nothing to download. Once queued it shows the download's state, and
-/// OK opens Play / Resume / Stop / Delete.
 class DownloadButton extends StatefulWidget {
   const DownloadButton({
     super.key,
@@ -357,7 +342,6 @@ class _DownloadButtonState extends State<DownloadButton> {
   }
 }
 
-/// The Download button's icon and words for [r]'s state (null = none).
 (IconData, String) downloadButtonLook(RecordingEntry? r) {
   if (r == null) return (Icons.download_rounded, tr('Download'));
   return switch (r.state) {
@@ -380,8 +364,6 @@ class _DownloadButtonState extends State<DownloadButton> {
   };
 }
 
-/// Hold / OK menu for a download (its page's button and the Recordings
-/// tab): Play, Resume, Download now, Stop, Delete — whatever applies.
 Future<void> downloadMenu(BuildContext context, RecordingEntry r) async {
   final rs = RecordingService.instance;
   final active = r.state == RecState.recording || r.state == RecState.queued;
@@ -460,13 +442,9 @@ Future<void> downloadMenu(BuildContext context, RecordingEntry r) async {
   }
 }
 
-/// Plays a downloaded file (local, or the network folder through the
-/// recorder's local server — PlaybackService.openUrlFor).
 Future<void> playDownload(BuildContext context, RecordingEntry r) =>
     playDownloadChannel(context, RecordingService.instance.channelFor(r));
 
-/// A download / network folder file full screen: Android's player, or
-/// the computer's own (Windows).
 Future<void> playDownloadChannel(BuildContext context, Channel channel) async {
   if (usesMediaKit) {
     DesktopMiniPlayer.instance.clear();
@@ -480,11 +458,6 @@ Future<void> playDownloadChannel(BuildContext context, Channel channel) async {
       .push(PlayerPageRoute(builder: (_) => PlayerScreen(channel: channel)));
 }
 
-/// A video in the network folder that another device saved: copy it to
-/// this device (offline: a trip, the car), play it from the share or
-/// delete it there (asked twice: every device loses it). True when it was
-/// deleted, so the list reads the folder again. Apple TV / iPhone (no
-/// downloads): Play and Delete only.
 Future<bool> networkFileMenu(BuildContext context, NetworkFile f) async {
   final canCopy = RecordingService.downloadsSupported;
   final name = f.group.isEmpty ? f.title : '${f.group} · ${f.title}';

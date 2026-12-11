@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_models.dart';
@@ -146,7 +145,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(StreamBadgeRow), findsOneWidget);
     expect(find.byType(GoldTag), findsWidgets);
-    // A plain MediaFileInfo (no source picked) has no badge row.
+
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
             body: Stack(children: [

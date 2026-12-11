@@ -7,9 +7,6 @@ import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
 import '../../widgets/settings_scaffold.dart';
 
-/// Settings > Device & data > Discord: a QR code to the community invite,
-/// same shape as `SupportScreen`. Keep [url] in sync with the site/README
-/// invite when it changes.
 class CommunityScreen extends StatelessWidget {
   const CommunityScreen({super.key});
 
@@ -21,7 +18,7 @@ class CommunityScreen extends StatelessWidget {
     return SettingsScaffold(
       title: tr('Discord'),
       body: ListView(
-          // Sized to its rows: a floating panel hugs them.
+
           shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [

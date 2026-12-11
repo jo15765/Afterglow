@@ -24,23 +24,6 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-/**
- * Media Hub usenet streams (Dart `UsenetStreams`, channel `vespertv/usenet`) through the Nuvio usenet
- * engine (GPL-3.0, github.com/NuvioMedia/nuvio-usenet-engine; pinned in android/usenet). The APK carries
- * it as `lib/<abi>/libnuvio_usenet.so`, a Go PIE executable named so the installer puts it in the
- * executable nativeLibraryDir: it is started here, never loaded.
- *
- * Protocol 1, as NuvioTV's UsenetSidecar: a JSON bootstrap on stdin (random control token, Android's
- * trusted CA certificates: Go can't always find the system store, memory target, NZB cache folder); one
- * readiness line `{"protocol":1,"port":N}` on stdout; control over 127.0.0.1 with the bearer token.
- * `POST /sessions` opens an NZB and answers the media path (any HTTP client reads it, byte ranges
- * included); `DELETE /sessions/<id>` releases it. stdin stays open: EOF (this app ending, even killed)
- * ends the engine. stderr is read and thrown away (it can name providers). Provider logins come from
- * the add-on's `servers` and stay in memory; nothing here logs a link or a login.
- *
- * One session plays at a time: an open keeps the playing one (`keepSessionId`) until Dart closes it
- * after the player moved on; 30 s with nothing open stops the engine.
- */
 object UsenetEngine {
     const val TAG = "VesperUsenet"
     private const val BINARY = "libnuvio_usenet.so"
@@ -54,7 +37,6 @@ object UsenetEngine {
     }
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
-    // Only touched on [worker].
     private var process: Process? = null
     private var endpoint: String? = null
     private var token: String? = null
@@ -144,7 +126,7 @@ object UsenetEngine {
         if (!binary.canExecute()) throw Failure("engine", "the usenet engine isn't in this app")
         val secret = ByteArray(32).also { SecureRandom().nextBytes(it) }
             .joinToString("") { "%02x".format(it) }
-        // Go returns freed memory with MADV_FREE on Android, so it stayed in the RSS (NuvioTV's note).
+
         val started = ProcessBuilder(binary.absolutePath)
             .apply { environment()["GODEBUG"] = "madvdontneed=1" }
             .start()
@@ -210,7 +192,6 @@ object UsenetEngine {
         }
     }
 
-    /** The engine's open request (OpenRequest + Selection + Config in its server.go). */
     internal fun openRequest(args: Map<*, *>, keep: String?, lowMemory: Boolean): JSONObject =
         JSONObject().apply {
             put("keepSessionId", keep ?: "")
@@ -229,7 +210,7 @@ object UsenetEngine {
                 headers.put("User-Agent", "VesperTV")
             }
             put("headers", headers)
-            // NuvioTV's defaults (UsenetConfiguration).
+
             put("config", JSONObject().apply {
                 put("profile", if (lowMemory) "low-memory" else "balanced")
                 put("readAhead", 0)
@@ -252,7 +233,6 @@ object UsenetEngine {
             put("certificates", JSONArray(certificates))
         }
 
-    /** The engine's one readiness line; anything else = it didn't start. */
     internal fun readyPort(line: String): Int {
         val record = JSONObject(line)
         require(record.getInt("protocol") == 1) { "protocol" }

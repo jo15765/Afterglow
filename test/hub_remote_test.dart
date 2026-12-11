@@ -18,8 +18,6 @@ class _Cache extends ArchiveCache {
   Future<void> clear() async {}
 }
 
-/// Settings > Media Hub sources > Manage from phone (owner, 2026-11-11):
-/// the relay's /hub page sends `hub/...` through the Vesper link.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

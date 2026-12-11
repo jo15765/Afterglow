@@ -19,11 +19,6 @@ import '../utils/app_store.dart';
 import '../utils/constants.dart';
 import 'auto_start.dart';
 
-/// Wraps [SharedPreferences] for small settings values, and the OS temp
-/// directory for larger cached payloads (parsed playlist/catalog JSON) —
-/// multi-MB strings don't belong in SharedPreferences' XML-backed store,
-/// and living under the temp dir means the OS can reclaim them under
-/// storage pressure with no worse outcome than "re-fetch from network".
 class StorageService {
   StorageService({ProfilePhotos? photos, LocalPlaylistFiles? localPlaylists})
       : profilePhotos = photos ?? ProfilePhotos(),
@@ -56,7 +51,6 @@ class StorageService {
   final ProfilePhotos profilePhotos;
   final LocalPlaylistFiles localPlaylists;
 
-  /// Include associated private files alongside the preference payload.
   Future<Map<String, Object>> withProfilePhotos(
     Map<String, Object> values,
   ) async {
@@ -67,9 +61,7 @@ class StorageService {
         getViewerProfiles().where((p) => p.photoVersion > 0).map((p) => p.id),
       ),
       if (snapshots.isNotEmpty) 'vesper_imported_playlists': snapshots,
-      // Every viewer's Continue Watching / channel history: cache files, not
-      // prefs, so a transfer used to arrive with empty History rows (owner,
-      // Formuler -> Homatics, 2026-11-12). Cloud sync already carried them.
+
       _historyFilesKey: await recentlyPlayedFiles(),
       if (await _recordingSettings() case final Map<String, dynamic> r)
         _recordingSettingsKey: r,
@@ -78,11 +70,6 @@ class StorageService {
 
   static const _historyFilesKey = 'vesper_history_files';
 
-  /// Settings > Recordings (network folder + its login, download speed and
-  /// start time, margins, size cap): saved with the recordings list in
-  /// `recordings.json` (RecordingService), which never travels, so the SMB
-  /// share was missing after a transfer (owner, 2026-11-12). Only the
-  /// settings go; the recordings and their files stay on their device.
   static const _recordingSettingsKey = 'vesper_recording_settings';
 
   Future<File> _recordingsFile() async =>
@@ -101,10 +88,6 @@ class StorageService {
     }
   }
 
-  /// Writes [incoming] into this device's `recordings.json`, keeping its
-  /// recordings. A device folder (USB / SD path) means nothing on another
-  /// box: this device's own choice is kept unless the folder is the
-  /// network share.
   Future<void> _restoreRecordingSettings(Map incoming) async {
     try {
       final f = await _recordingsFile();
@@ -128,11 +111,10 @@ class StorageService {
       await f.parent.create(recursive: true);
       await f.writeAsString(jsonEncode(file));
     } catch (_) {
-      // Recording isn't available here (no support folder): nothing to keep.
+
     }
   }
 
-  /// Only a newly created viewer is a valid destination. Main is read-only.
   Future<void> copyMainToViewer(
     String id,
     Set<ProfileCopy> options, {
@@ -162,9 +144,7 @@ class StorageService {
           await _prefs.setStringList(target, [...l]);
       }
     }
-    // A playlist some regular profile has turned off stays off for a new
-    // profile (one kept for one person stays theirs); Main's choice is in
-    // there, so "copy what Main hides" adds nothing to it.
+
     final off = {
       for (final p in getViewerProfiles())
         if (!p.isRestricted) ...getPlaylistsOff(viewerId: p.id),
@@ -178,8 +158,6 @@ class StorageService {
     }
   }
 
-  /// [allowed]: a kids profile's allowlist, without adult-named groups
-  /// (always hidden there, `isAdultGroupName`).
   int viewerGroupCount(
     String playlistId,
     String viewerId, {
@@ -204,12 +182,6 @@ class StorageService {
               [])
           .length;
 
-  /// See the "Viewer-profile scoping" section below for what this drives.
-  /// Loaded once at [init] and kept in memory rather than read from
-  /// [_prefs] on every single per-viewer getter/setter — `ViewerProfileService
-  /// .switchTo` updates this (via [setActiveViewerId]) and the persisted
-  /// value together, in that order, before anything else reads a
-  /// per-viewer key again, so there's never a window where the two disagree.
   int viewerGeneration = 0;
   String _activeViewerId = AppConstants.mainViewerId;
 
@@ -224,8 +196,6 @@ class StorageService {
     }
   }
 
-  /// Another Flutter engine may have committed episode checkpoints while this
-  /// engine was suspended. Never write the cached snapshot back over them.
   Future<void> reloadPreferences() => _prefs.reload();
 
   String episodeAlertsKey(String viewerId) =>
@@ -233,8 +203,6 @@ class StorageService {
 
   String getLanguage() => _prefs.getString(AppConstants.keyLanguage) ?? 'auto';
 
-  /// Snapshot the old shared colour for existing viewers once. Main's
-  /// original key is read only; future profiles start with the default.
   Future<void> _migrateViewerPalettes() async {
     if (_prefs.getBool(AppConstants.keyViewerPalettesMigrated) == true) return;
     final legacy = _prefs.getString(AppConstants.keyPaletteId);
@@ -248,12 +216,6 @@ class StorageService {
     await _prefs.setBool(AppConstants.keyViewerPalettesMigrated, true);
   }
 
-  /// The Tabs switches and Minimalist are per viewer since 2026-11-25 (owner:
-  /// his wife's profile turned Minimalist on, hid Movies / TV Shows, showed
-  /// the Media Hub, and his own profile had it all too). They were one
-  /// device-wide setting before: copy it once to every existing viewer so
-  /// nobody's tabs change with the update. Main keeps the bare keys; a
-  /// profile made later starts with every tab shown.
   static const _viewerTabKeys = [
     AppConstants.keyHideMoviesShows,
     AppConstants.keyHideMovies,
@@ -297,9 +259,6 @@ class StorageService {
     return dir;
   }
 
-  /// A write cut off (app killed, box switched off) leaves its `.part`
-  /// beside the file ([_writeWhole]): gone at the next start. Only old ones:
-  /// a write of this run may be under way.
   static Future<void> _dropLeftoverParts(Directory dir) async {
     try {
       final before = DateTime.now().subtract(const Duration(minutes: 10));
@@ -308,19 +267,16 @@ class StorageService {
         if ((await f.lastModified()).isBefore(before)) await f.delete();
       }
     } catch (_) {
-      // Nothing to tidy, or the folder went meanwhile.
+
     }
   }
-
-  // --- Generic on-disk JSON cache -----------------------------------------
 
   Future<void> writeCacheFile(String name, String content) async {
     final dir = await _ensureCacheDir();
     try {
       await _writeWhole(dir, name, content);
     } on PathNotFoundException {
-      // Android can clear the cache folder while the app runs (MIBOX4,
-      // LOG-V5ET8S: every recently_played write failed until restart).
+
       await dir.create(recursive: true);
       await _writeWhole(dir, name, content);
     }
@@ -328,9 +284,6 @@ class StorageService {
 
   static int _cacheWrites = 0;
 
-  /// Whole or not at all: written beside the file and renamed over it, so a
-  /// box switched off mid-write, or a read during the write, never meets
-  /// half a file.
   Future<void> _writeWhole(Directory dir, String name, String content) async {
     final file = File('${dir.path}/$name.json');
     final part = File('${dir.path}/~${DateTime.now().microsecondsSinceEpoch}'
@@ -339,38 +292,21 @@ class StorageService {
     try {
       await part.rename(file.path);
     } on FileSystemException {
-      // Windows refuses while a reader holds the old file open.
+
       await file.writeAsString(content);
       await part.delete();
     }
   }
 
-  /// Path of a cache file if it exists, for callers that read *and*
-  /// decode it on a background isolate. [readCacheFile] reads on the
-  /// calling isolate, and `File.readAsString` does its whole UTF-8 decode
-  /// there as one uninterrupted task — measured on real hardware as ~43%
-  /// of the main thread's time across a cold start, because the big cache
-  /// files (live channels, EPG) are tens of MB and channel names full of
-  /// non-ASCII (superscript "ᴴᴰ", "ᴿᴬᵂ"...) force the slow two-byte decode
-  /// path. With Dart now sharing Android's main thread, a remote key press
-  /// that lands during one of those decodes can wait past Android's 5s
-  /// input timeout and get the app killed as not responding. Handing the
-  /// isolate a path instead also avoids copying the whole decoded string
-  /// into it, which `compute(decode, rawString)` did on the main thread too.
   Future<String?> cacheFilePath(String name) async {
     final dir = await _ensureCacheDir();
     final file = File('${dir.path}/$name.json');
     return await file.exists() ? file.path : null;
   }
 
-  /// Where a raw (non-JSON) cache file `<name>.<ext>` lives, next to the
-  /// JSON caches, whether it exists yet or not.
   Future<String> rawCachePath(String name, String ext) async =>
       '${(await _ensureCacheDir()).path}/$name.$ext';
 
-  /// Every viewer's Continue Watching history file (`recently_played`,
-  /// `recently_played_vp_<id>`, see PlaybackService) by cache name, for
-  /// cloud sync.
   Future<Map<String, String>> recentlyPlayedFiles() async {
     final out = <String, String>{};
     try {
@@ -385,8 +321,7 @@ class StorageService {
         } catch (_) {}
       }
     } catch (_) {
-      // No cache folder (cleared meanwhile, or tests): nothing to report;
-      // cloud sync reads a missing history as unchanged.
+
     }
     return out;
   }
@@ -413,10 +348,6 @@ class StorageService {
     }
   }
 
-  // --- Multi-playlist list --------------------------------------------------
-
-  /// Every read and write of the list also tells [PlaylistUserAgent] each
-  /// playlist's User-Agent (its downloads and streams look it up by id).
   List<PlaylistProfile> getPlaylists() {
     final raw = _prefs.getString(AppConstants.keyPlaylists);
     if (raw == null || raw.isEmpty) {
@@ -439,16 +370,9 @@ class StorageService {
     );
   }
 
-  /// This launch should open the playlist form. The saved list is kept only
-  /// so a sync does not upload an empty one over the account.
   bool _launchWithoutPlaylist = false;
   String? _heldPlaylistForSync;
 
-  /// Drops the saved playlist, the last channel, and the old single-playlist
-  /// login. Cloud sync writes that playlist back at launch (from this
-  /// device's sync file, before the screen is up). [applySyncChanges] ignores
-  /// it for the rest of this run, and [exportForSync] still sends the copy
-  /// from before this clear.
   Future<void> forgetPlaylistsForLaunch() async {
     _launchWithoutPlaylist = true;
     _heldPlaylistForSync ??= _prefs.getString(AppConstants.keyPlaylists);
@@ -471,10 +395,6 @@ class StorageService {
       _prefs.getBool(AppConstants.keyMigratedToMultiPlaylist) ?? false;
   Future<void> setMigratedToMultiPlaylist(bool value) =>
       _prefs.setBool(AppConstants.keyMigratedToMultiPlaylist, value);
-
-  // --- Legacy single-playlist scalars — read-only, migration use only ------
-  // See AppConstants' doc comment on these keys: nothing writes any of these
-  // anymore, they only feed PlaylistManager._migrateLegacySinglePlaylist.
 
   String? getLegacyM3uUrl() => _prefs.getString(AppConstants.keyM3uUrl);
   String? getLegacyEpgUrl() => _prefs.getString(AppConstants.keyEpgUrl);
@@ -502,9 +422,7 @@ class StorageService {
 
   int getRefreshInterval() {
     final stored = _prefs.getInt(AppConstants.keyRefreshInterval);
-    // A pre-database install stored 15-120 min — not an option any more.
-    // 60 is again (Every hour), but only when picked since then: an old
-    // install's 60 would otherwise come back as an hourly update.
+
     if (stored == AppConstants.hourlyRefreshMinutes &&
         _prefs.getBool(AppConstants.keyRefreshHourly) != true) {
       return AppConstants.defaultRefreshIntervalMinutes;
@@ -523,15 +441,10 @@ class StorageService {
     await _prefs.setInt(AppConstants.keyRefreshInterval, minutes);
   }
 
-  /// Null/empty means "release-date sorting is off" — `TmdbEnrichmentService`
-  /// treats a missing key as a no-op rather than erroring, so a user who
-  /// never sets one just never sees that sort option do anything, instead
-  /// of a hard failure.
   String? getTmdbApiKey() => _prefs.getString(AppConstants.keyTmdbApiKey);
   Future<void> setTmdbApiKey(String key) =>
       _prefs.setString(AppConstants.keyTmdbApiKey, key);
 
-  /// This household's Jellyseerr. Empty when it is not set up.
   String getJellyseerrUrl() =>
       _prefs.getString(AppConstants.keyJellyseerrUrl) ?? '';
   String getJellyseerrKey() =>
@@ -546,61 +459,41 @@ class StorageService {
     await _prefs.setString(AppConstants.keyJellyseerrKey, key);
   }
 
-  /// Settings > Media Hub > Custom posters — see `ArchivePosters`.
   String getArchivePosterPattern() =>
       _prefs.getString(AppConstants.keyArchivePosterPattern) ?? '';
   Future<void> setArchivePosterPattern(String pattern) =>
       _prefs.setString(AppConstants.keyArchivePosterPattern, pattern);
 
-  /// Settings > Playlists & sources > Dispatcharr: the server and its API
-  /// key as JSON (`DispatcharrLogin`), '' = not connected. Goes with a
-  /// transfer, sync and backups; one without it keeps this device's.
   String getDispatcharr() =>
       _prefs.getString(AppConstants.keyDispatcharr) ?? '';
   Future<void> setDispatcharr(String json) => json.isEmpty
       ? _prefs.remove(AppConstants.keyDispatcharr)
       : _prefs.setString(AppConstants.keyDispatcharr, json);
 
-  /// Settings > Dispatcharr > Sources in the player ([DispatcharrSources]
-  /// name), '' = the default. Transfers and syncs, like the sign-in.
   String getDispatcharrSources() =>
       _prefs.getString(AppConstants.keyDispatcharrSources) ?? '';
   Future<void> setDispatcharrSources(String name) =>
       _prefs.setString(AppConstants.keyDispatcharrSources, name);
 
-  /// Settings > Playlists & sources > Tuliprox: the Web UI address, user
-  /// name and token as JSON (`TuliproxLogin`), '' = not connected. Goes
-  /// with a transfer, sync and backups; one without it keeps this
-  /// device's. Each
-  /// device refreshes the token itself (hourly while used, `Tuliprox
-  /// ._fresh`); a synced newer one arrives at that device's next launch.
   String getTuliprox() => _prefs.getString(AppConstants.keyTuliprox) ?? '';
   Future<void> setTuliprox(String json) => json.isEmpty
       ? _prefs.remove(AppConstants.keyTuliprox)
       : _prefs.setString(AppConstants.keyTuliprox, json);
 
-  /// Tuliprox servers whose Player API a playlist's own login reaches,
-  /// found in `player_api.php` (`server_info.player_api_path`): JSON
-  /// `{host: base URL}`. Holds no login. Device-only.
   String getTuliproxFound() =>
       _prefs.getString(AppConstants.keyTuliproxFound) ?? '';
 
-  /// Cloud sync's note of where the sync lives (`SyncEngine.homeNote`).
   Future<void> setSyncHome(String note) =>
       _prefs.setString(AppConstants.keySyncHome, note);
   Future<void> setTuliproxFound(String json) => json.isEmpty
       ? _prefs.remove(AppConstants.keyTuliproxFound)
       : _prefs.setString(AppConstants.keyTuliproxFound, json);
 
-  /// The day (YYYY-MM-DD) the "subscription ends soon" card last showed
-  /// (`ProviderExpiryOverlay`): once a day at most. Device-only.
   String getProviderExpiryNoticeDay() =>
       _prefs.getString(AppConstants.keyProviderExpiryNoticeDay) ?? '';
   Future<void> setProviderExpiryNoticeDay(String day) =>
       _prefs.setString(AppConstants.keyProviderExpiryNoticeDay, day);
 
-  /// Settings > Playback > Stream badges — see `StreamBadges`.
-  /// See [AppConstants.keyMyLiveStyles] (`MyLiveStyles`).
   String getMyLiveStyles() =>
       _prefs.getString(AppConstants.keyMyLiveStyles) ?? '';
   Future<void> setMyLiveStyles(String json) => json.isEmpty
@@ -620,7 +513,6 @@ class StorageService {
   Future<void> setStreamBadgesOn(bool on) =>
       _prefs.setBool(AppConstants.keyStreamBadgesOn, on);
 
-  /// Settings > Media Hub > Debrid accounts — see `DebridApi`.
   String? getRealDebridToken() =>
       _prefs.getString(AppConstants.keyRealDebridToken);
   Future<void> setRealDebridToken(String token) =>
@@ -629,20 +521,15 @@ class StorageService {
   Future<void> setTorBoxKey(String key) =>
       _prefs.setString(AppConstants.keyTorBoxKey, key);
 
-  /// Subtitle add-ons, see AddonService. Null = never saved (defaults).
   String? getAddonsJson() => _prefs.getString(AppConstants.keyAddons);
   Future<void> setAddonsJson(String json) =>
       _prefs.setString(AppConstants.keyAddons, json);
 
-  /// Archive tab sources (ArchiveService). Null = never saved (none).
   double getDesktopVolume() =>
       _prefs.getDouble(AppConstants.keyDesktopVolume) ?? 100;
   Future<void> setDesktopVolume(double value) =>
       _prefs.setDouble(AppConstants.keyDesktopVolume, value);
 
-  /// A computer: draw video without the GPU path (Settings > Playback >
-  /// Software video). Device-only. On by default on Linux, where the GPU
-  /// path shows wrong colours (see `desktopSoftwareVideo`).
   bool getDesktopSoftwareVideo() =>
       _prefs.getBool('vesper_desktop_software_video') ?? Platform.isLinux;
   Future<void> setDesktopSoftwareVideo(bool value) =>
@@ -665,7 +552,6 @@ class StorageService {
       ? _prefs.remove(_vk(AppConstants.keyArchiveHistory))
       : _prefs.setString(_vk(AppConstants.keyArchiveHistory), json);
 
-  /// Profile-scoped Media Hub presentation and playback preferences.
   String? getArchiveOptionsJson(String section) =>
       _prefs.getString(_vk('vesper_archive_$section'));
   Future<void> setArchiveOptionsJson(String section, String json) =>
@@ -685,8 +571,6 @@ class StorageService {
   Future<void> setArchiveSourcesJson(String json) =>
       _prefs.setString(AppConstants.keyArchiveSources, json);
 
-  /// Per viewer (see [AppConstants.keyArchiveSourcePrefs]); [viewerId] =
-  /// another profile's (a source's Profiles picker), else the one in use.
   String? getArchiveSourcePrefsJson({String? viewerId}) => _prefs.getString(
         _vk(AppConstants.keyArchiveSourcePrefs, viewerId: viewerId),
       );
@@ -696,15 +580,11 @@ class StorageService {
         json,
       );
 
-  /// Languages picked from online subtitles (add-on codes like "fre"),
-  /// most recent first — the player's Subtitles list offers them directly.
   String? getSeriesSubtitlesJson() =>
       _prefs.getString(_vk(AppConstants.keySeriesSubtitles));
   Future<void> setSeriesSubtitlesJson(String json) =>
       _prefs.setString(_vk(AppConstants.keySeriesSubtitles), json);
 
-  /// Subtitle sync per title (`SubtitleDelay`), per viewer: [viewerId] = the
-  /// profile a pending save belongs to, else the one in use.
   String? getSubtitleDelaysJson({String? viewerId}) =>
       _prefs.getString(_vk(AppConstants.keySubtitleDelays, viewerId: viewerId));
   Future<void> setSubtitleDelaysJson(String json, {String? viewerId}) => _prefs
@@ -733,9 +613,6 @@ class StorageService {
     );
   }
 
-  /// When "What's New" was last TMDB-enriched — see
-  /// `PlaylistManager.refreshWhatsNewTmdbIfDue`'s doc comment. Null means
-  /// never (a freshly-added key, or TMDB sorting never used at all).
   DateTime? getWhatsNewTmdbLastRefreshed() {
     final raw =
         _prefs.getString(_vk(AppConstants.keyWhatsNewTmdbLastRefreshed)) ??
@@ -750,9 +627,6 @@ class StorageService {
         time.toIso8601String(),
       );
 
-  /// See `AppConstants.keyWhatsNewVodIds`'s doc comment. Empty (not null)
-  /// when never refreshed yet — callers treat that as "nothing curated
-  /// yet". Per profile; one that never made its own list reads Main's.
   List<String> getWhatsNewVodIds() =>
       _prefs.getStringList(_vk(AppConstants.keyWhatsNewVodIds)) ??
       _prefs.getStringList(AppConstants.keyWhatsNewVodIds) ??
@@ -773,7 +647,6 @@ class StorageService {
       _prefs.setStringList(
           _vk(AppConstants.keyWhatsNewSeriesIds, viewerId: viewerId), ids);
 
-  /// The day and playlists this profile's list was last matched against.
   String? getWhatsNewBuiltFor() =>
       _prefs.getString(_vk(AppConstants.keyWhatsNewBuiltFor));
   Future<void> setWhatsNewBuiltFor(String value, {String? viewerId}) =>
@@ -789,12 +662,10 @@ class StorageService {
   Future<void> setSkippedUpdateVersion(String version) =>
       _prefs.setString(AppConstants.keySkippedUpdateVersion, version);
 
-  /// Check for Updates' Update channel ([AppConstants.keyUpdateChannel]).
   String? getUpdateChannel() => _prefs.getString(AppConstants.keyUpdateChannel);
   Future<void> setUpdateChannel(String channel) =>
       _prefs.setString(AppConstants.keyUpdateChannel, channel);
 
-  /// Apple TV touch surface ([AppConstants.keyAppleTvTouch]).
   String? getAppleTvTouch() => _prefs.getString(AppConstants.keyAppleTvTouch);
   Future<void> setAppleTvTouch(String level) =>
       _prefs.setString(AppConstants.keyAppleTvTouch, level);
@@ -807,22 +678,16 @@ class StorageService {
   Future<void> setPlayerClock(bool value) =>
       _prefs.setBool(AppConstants.keyPlayerClock, value);
 
-  /// "Don't show this again" on the Multiview connections tip.
   bool getMultiviewHideTips() =>
       _prefs.getBool(AppConstants.keyMultiviewHideTips) ?? false;
   Future<void> setMultiviewHideTips(bool value) =>
       _prefs.setBool(AppConstants.keyMultiviewHideTips, value);
 
-  /// Multiview's frame saver (device-only): 'auto' = only when the box can't
-  /// decode every screen, 'always', 'off'.
   String getMultiviewFrameSaver() =>
       _prefs.getString(AppConstants.keyMultiviewFrameSaver) ?? 'auto';
   Future<void> setMultiviewFrameSaver(String value) =>
       _prefs.setString(AppConstants.keyMultiviewFrameSaver, value);
 
-  /// Settings > General: open the last live channel fullscreen right after
-  /// the splash (Android; Windows always does). Off = the "Hold > to resume"
-  /// pill only.
   bool getResumeLastChannelAtStartup() =>
       _prefs.getBool(AppConstants.keyResumeLastChannelAtStartup) ?? true;
   Future<void> setResumeLastChannelAtStartup(bool value) =>
@@ -836,7 +701,6 @@ class StorageService {
   Future<void> setHideMoviesShows(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHideMoviesShows), value);
 
-  /// Navigation switches (per viewer since 2026-11-25), visible by default.
   bool getHideLiveTv() =>
       _prefs.getBool(_vk(AppConstants.keyHideLiveTv)) ?? false;
   Future<void> setHideLiveTv(bool value) =>
@@ -856,7 +720,6 @@ class StorageService {
   Future<void> setHideWhatsNew(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHideWhatsNew), value);
 
-  /// Separate Movies / TV Shows switches; unset = the old combined one.
   bool getHideMovies() =>
       _prefs.getBool(_vk(AppConstants.keyHideMovies)) ?? getHideMoviesShows();
   Future<void> setHideMovies(bool value) =>
@@ -869,18 +732,15 @@ class StorageService {
   Future<void> setVideoFill(bool value) =>
       _prefs.setBool(AppConstants.keyVideoFill, value);
 
-  /// The player's picture mode (`VideoFit.name`); before it existed, the
-  /// Fill switch above (on = crop).
   String getVideoFit() =>
       _prefs.getString(AppConstants.keyVideoFit) ??
       (getVideoFill() ? 'crop' : 'fit');
   Future<void> setVideoFit(String value) async {
     await _prefs.setString(AppConstants.keyVideoFit, value);
-    // Older builds (a downgrade) still read the switch.
+
     await setVideoFill(value != 'fit');
   }
 
-  /// Null = never set by the user (AppPreferences uses the device default).
   bool? getHideVideoOnSports() =>
       _prefs.getBool(AppConstants.keyHideVideoOnSports);
   Future<void> setHideVideoOnSports(bool value) =>
@@ -892,7 +752,6 @@ class StorageService {
   Future<void> setReal4kChannels(Set<String> ids) =>
       _prefs.setStringList(AppConstants.keyReal4kChannels, ids.toList());
 
-  /// Expand catalog's last sort for [category] ('vod'/'series'), by name.
   String? getCatalogSort(String category) =>
       _prefs.getString('${AppConstants.keyCatalogSortPrefix}$category');
   Future<void> setCatalogSort(String category, String sort) =>
@@ -908,8 +767,6 @@ class StorageService {
   Future<void> setLaunchWithProfiles(bool value) =>
       _prefs.setBool(AppConstants.keyLaunchWithProfiles, value);
 
-  /// Minutes away before a locked profile asks its PIN again (0 = every
-  /// time the app is left), 5 until chosen.
   int getProfileRelockMinutes() =>
       _prefs.getInt(AppConstants.keyProfileRelock) ?? 5;
   Future<void> setProfileRelockMinutes(int minutes) =>
@@ -935,8 +792,6 @@ class StorageService {
   Future<void> setLauncherState(String json) =>
       _prefs.setString(AppConstants.keyLauncherState, json);
 
-  /// Show key (`playlistId:seriesId`) -> {after: episode id, next: the
-  /// following episode's channel JSON}. See [AppConstants.keyNextEpisodes].
   Map<String, dynamic> getNextEpisodes() {
     final raw = _prefs.getString(_vk(AppConstants.keyNextEpisodes));
     if (raw == null) return {};
@@ -951,20 +806,14 @@ class StorageService {
   Future<void> setNextEpisodes(Map<String, dynamic> map) =>
       _prefs.setString(_vk(AppConstants.keyNextEpisodes), jsonEncode(map));
 
-  /// Catch-up places (`CatchupResume`): `liveChannelId|programmeStart` ->
-  /// [playhead, programme end, noted] in epoch seconds. Null removes them.
   String? getCatchupPlaces() =>
       _prefs.getString(_vk(AppConstants.keyCatchupPlaces));
   Future<void> setCatchupPlaces(String? json) => json == null
       ? _prefs.remove(_vk(AppConstants.keyCatchupPlaces))
       : _prefs.setString(_vk(AppConstants.keyCatchupPlaces), json);
 
-  /// The key the viewer in use keeps them under (`CatchupResume` reads
-  /// again after a profile switch).
   String catchupPlacesKey() => _vk(AppConstants.keyCatchupPlaces);
 
-  /// Guide link -> minutes its programmes are moved (Settings > TV guide
-  /// (EPG) > Guide times; [AppConstants.keyGuideShifts]).
   Map<String, int> getGuideShifts() {
     final raw = _prefs.getString(AppConstants.keyGuideShifts);
     if (raw == null || raw.isEmpty) return const {};
@@ -981,7 +830,6 @@ class StorageService {
     }
   }
 
-  /// 0 = the guide's own times again.
   Future<void> setGuideShift(String url, int minutes) {
     final all = {...getGuideShifts()};
     if (minutes == 0) {
@@ -994,7 +842,6 @@ class StorageService {
         : _prefs.setString(AppConstants.keyGuideShifts, jsonEncode(all));
   }
 
-  /// The guide links the free guides by country made (`FreeGuideFill`).
   String? getFreeGuideLinks() =>
       _prefs.getString(AppConstants.keyFreeGuideLinks);
   Future<void> setFreeGuideLinks(String json) =>
@@ -1009,19 +856,16 @@ class StorageService {
   Future<void> setBackgroundSync(bool value) =>
       _prefs.setBool(AppConstants.keyBackgroundSync, value);
 
-  /// See [AppConstants.keyContentUpdates].
   bool getContentUpdates() =>
       _prefs.getBool(AppConstants.keyContentUpdates) ?? false;
   Future<void> setContentUpdates(bool value) =>
       _prefs.setBool(AppConstants.keyContentUpdates, value);
 
-  /// See [AppConstants.keyAutoStart].
   String getAutoStart() =>
       AutoStart.normalize(_prefs.getString(AppConstants.keyAutoStart));
   Future<void> setAutoStart(String value) =>
       _prefs.setString(AppConstants.keyAutoStart, AutoStart.normalize(value));
 
-  /// See [AppConstants.keyContentUpdatesNextDue]. 0 = check at the next run.
   Future<void> setContentUpdatesNextDue(DateTime? at) => _prefs.setInt(
         AppConstants.keyContentUpdatesNextDue,
         at?.millisecondsSinceEpoch ?? 0,
@@ -1039,14 +883,11 @@ class StorageService {
   Future<void> setStartSection(String value) =>
       _prefs.setString(AppConstants.keyStartSection, value);
 
-  /// V-Musik settings > V-Musik server > Keep running when VesperTV is
-  /// closed (Windows; DesktopTray).
   bool getMusicServerBackground() =>
       _prefs.getBool(AppConstants.keyMusicServerBackground) ?? false;
   Future<void> setMusicServerBackground(bool value) =>
       _prefs.setBool(AppConstants.keyMusicServerBackground, value);
 
-  /// V-Musik settings > App > Music only (AppPreferences.musicOnly).
   bool getMusicOnly() => _prefs.getBool(AppConstants.keyMusicOnly) ?? false;
   Future<void> setMusicOnly(bool value) =>
       _prefs.setBool(AppConstants.keyMusicOnly, value);
@@ -1078,14 +919,11 @@ class StorageService {
   Future<void> setAudioDelayMs(int value) =>
       _prefs.setInt(AppConstants.keyAudioDelayMs, value);
 
-  // --- Vesper AI ----------------------------------------------------------
-
   String? getAiProvider() => _prefs.getString(AppConstants.keyAiProvider);
   String? getAiModel() => _prefs.getString(AppConstants.keyAiModel);
   String? getAiApiKey() => _prefs.getString(AppConstants.keyAiApiKey);
   String? getAiBaseUrl() => _prefs.getString(AppConstants.keyAiBaseUrl);
 
-  /// Saves the Your AI form at once; an empty value removes that key.
   Future<void> setAiConfig({
     required String? provider,
     required String model,
@@ -1106,8 +944,6 @@ class StorageService {
   Future<void> setAiVoiceButton(bool value) =>
       _prefs.setBool(AppConstants.keyAiVoiceButton, value);
 
-  /// The remote key the user taught Settings > Vesper AI (a Flutter
-  /// LogicalKeyboardKey id), or null.
   int? getAiLearnedKey() => _prefs.getInt(AppConstants.keyAiLearnedKey);
   Future<void> setAiLearnedKey(int? keyId) => keyId == null
       ? _prefs.remove(AppConstants.keyAiLearnedKey)
@@ -1128,7 +964,6 @@ class StorageService {
   Future<void> setAiLinkEnabled(bool value) =>
       _prefs.setBool(AppConstants.keyAiLinkEnabled, value);
 
-  /// Play on TV's receiver switch; null = never set (the device's default).
   bool? getPlayOnTvOn() => _prefs.getBool(AppConstants.keyPlayOnTvOn);
   Future<void> setPlayOnTvOn(bool value) =>
       _prefs.setBool(AppConstants.keyPlayOnTvOn, value);
@@ -1144,13 +979,11 @@ class StorageService {
       ? _prefs.remove(AppConstants.keyPlayOnTvAllowed)
       : _prefs.setString(AppConstants.keyPlayOnTvAllowed, json);
 
-  /// See [AppConstants.keyAiEditorUndo].
   String? getAiEditorUndo() =>
       _prefs.getString(_vk(AppConstants.keyAiEditorUndo));
   Future<void> setAiEditorUndo(String json) =>
       _prefs.setString(_vk(AppConstants.keyAiEditorUndo), json);
 
-  /// See [AppConstants.keyAiGuideUndo].
   String? getAiGuideUndo() => _prefs.getString(AppConstants.keyAiGuideUndo);
   Future<void> setAiGuideUndo(String json) =>
       _prefs.setString(AppConstants.keyAiGuideUndo, json);
@@ -1160,7 +993,6 @@ class StorageService {
   Future<void> setAiConfirmRemotePlay(bool value) =>
       _prefs.setBool(AppConstants.keyAiConfirmRemotePlay, value);
 
-  /// The ✨ Vesper 🎙️ row in the TV menu (and the phone header mic).
   bool getAiShortcut() => _prefs.getBool(AppConstants.keyAiShortcut) ?? true;
   Future<void> setAiShortcut(bool value) =>
       _prefs.setBool(AppConstants.keyAiShortcut, value);
@@ -1179,8 +1011,6 @@ class StorageService {
   Future<void> setVideoMediaOverlay(bool value) =>
       _prefs.setBool(AppConstants.keyVideoMediaOverlay, value);
 
-  /// The switch, or [onByDefault] when it was never touched (MainActivity
-  /// uses the same default: on for a TV box, off for a phone or tablet).
   bool getNativeVideoSurface({bool onByDefault = true}) =>
       _prefs.getBool(AppConstants.keyNativeVideoSurface) ?? onByDefault;
   Future<void> setNativeVideoSurface(bool value) =>
@@ -1190,11 +1020,6 @@ class StorageService {
   Future<void> setUiTexture(bool value) =>
       _prefs.setBool(AppConstants.keyUiTexture, value);
 
-  /// Off by default everywhere. Apple TV was on by default (TestFlight 968):
-  /// with the Apple TV's own Match Frame Rate on, every movie closed the app
-  /// (GitHub #20; off = they play), cause not found yet: off until a test box
-  /// shows the switch works (dev-notes/apple-tv.md, "Match frame rate").
-  /// Settings > Playback > Video player (Apple, 18+): `auto` by default.
   String getPlayerEngine() =>
       _prefs.getString(AppConstants.keyPlayerEngine) ?? 'auto';
   Future<void> setPlayerEngine(String value) =>
@@ -1213,7 +1038,6 @@ class StorageService {
   Future<void> setMatchResolution(bool value) =>
       _prefs.setBool(AppConstants.keyMatchResolution, value);
 
-  /// Null = never chosen (auto, see AppPreferences.compatVideo).
   bool? getCompatVideo() => _prefs.getBool(AppConstants.keyCompatVideo);
 
   String? getDeviceDefaults() =>
@@ -1223,15 +1047,10 @@ class StorageService {
   Future<void> setCompatVideo(bool value) =>
       _prefs.setBool(AppConstants.keyCompatVideo, value);
 
-  /// Settings > General > Data pool display (off by default).
-  /// On by default since 2026-11-05 (owner); on TV it only opens from the
-  /// player's options row (Stream info), never on OK.
   bool getDataPool() => _prefs.getBool(AppConstants.keyDataPool) ?? true;
   Future<void> setDataPool(bool value) =>
       _prefs.setBool(AppConstants.keyDataPool, value);
 
-  /// Settings > Advanced > Data pool overlay (off by default): the ticked
-  /// lines (`DataOverlayOptions`) stay in a corner while a stream plays.
   bool getDataOverlay() => _prefs.getBool(AppConstants.keyDataOverlay) ?? false;
   Future<void> setDataOverlay(bool value) =>
       _prefs.setBool(AppConstants.keyDataOverlay, value);
@@ -1255,21 +1074,16 @@ class StorageService {
   Future<void> setDataOverlayShown(bool value) =>
       _prefs.setBool(AppConstants.keyDataOverlayShown, value);
 
-  /// Multiview's Stream info: the overlay's lines on every screen.
   bool getDataOverlayMultiview() =>
       _prefs.getBool(AppConstants.keyDataOverlayMultiview) ?? false;
   Future<void> setDataOverlayMultiview(bool value) =>
       _prefs.setBool(AppConstants.keyDataOverlayMultiview, value);
 
-  /// Settings > Playback > Catch-up: keep playing past the programme it was
-  /// started on (off by default: it stops at the programme's end).
   bool getCatchupKeepPlaying() =>
       _prefs.getBool(AppConstants.keyCatchupKeepPlaying) ?? false;
   Future<void> setCatchupKeepPlaying(bool value) =>
       _prefs.setBool(AppConstants.keyCatchupKeepPlaying, value);
 
-  /// Playlist ids whose Xtream catch-up asks the `.ts` link
-  /// (services/catchup_format.dart).
   Set<String> getCatchupTsPlaylists() =>
       (_prefs.getStringList(AppConstants.keyCatchupTsPlaylists) ?? const [])
           .toSet();
@@ -1283,9 +1097,6 @@ class StorageService {
   Future<void> setSkipSegments(bool value) =>
       _prefs.setBool(AppConstants.keySkipSegments, value);
 
-  /// Settings > Playback > Up Next: when the next episode starts by itself.
-  /// `early` = 30 s before the end (default, the original behaviour),
-  /// `end` = when the episode ends, `off` = never (no countdown either).
   String getUpNextMode() {
     final v = _prefs.getString(AppConstants.keyUpNextMode);
     return v == 'end' || v == 'off' ? v! : 'early';
@@ -1324,8 +1135,7 @@ class StorageService {
       _prefs.getBool(AppConstants.keyPanelZapOnMove) ?? false;
   Future<void> setPanelZapOnMove(bool value) =>
       _prefs.setBool(AppConstants.keyPanelZapOnMove, value);
-  // V-Musik (per viewer). A Kids profile starts without it (YouTube Music's
-  // explicit songs); a parent turns it on in its Tabs settings.
+
   bool getHideMusic() =>
       _prefs.getBool(_vk(AppConstants.keyHideMusic)) ??
       getViewerProfiles().any((p) => p.id == _activeViewerId && p.isRestricted);
@@ -1348,13 +1158,11 @@ class StorageService {
       _prefs.getString(_vk(AppConstants.keyMusicSettings));
   Future<void> setMusicSettings(String json) =>
       _prefs.setString(_vk(AppConstants.keyMusicSettings), json);
-  // V-Musik's look (glass of the phone's bars, Now playing's background):
-  // per profile, synced like the app's other look settings.
+
   String? getMusicLook() => _prefs.getString(_vk(AppConstants.keyMusicLook));
   Future<void> setMusicLook(String json) =>
       _prefs.setString(_vk(AppConstants.keyMusicLook), json);
-  // V-Musik's sound (MusicSound): this device's speakers and headphones, so
-  // one for every profile, and never synced or transferred.
+
   String? getMusicSound() => _prefs.getString(AppConstants.keyMusicSound);
   Future<void> setMusicSound(String json) =>
       _prefs.setString(AppConstants.keyMusicSound, json);
@@ -1387,13 +1195,11 @@ class StorageService {
   Future<void> setShowFavouritesTab(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyShowFavouritesTab), value);
 
-  /// See [AppConstants.keyTabOrder]; null = the default layout.
   String? getTabOrder() => _prefs.getString(_vk(AppConstants.keyTabOrder));
   Future<void> setTabOrder(String? json) => json == null
       ? _prefs.remove(_vk(AppConstants.keyTabOrder))
       : _prefs.setString(_vk(AppConstants.keyTabOrder), json);
 
-  /// See [AppConstants.keyOnDemandDefault]; 'movies' unless set.
   String getOnDemandDefault() =>
       _prefs.getString(_vk(AppConstants.keyOnDemandDefault)) ?? 'movies';
   Future<void> setOnDemandDefault(String id) =>
@@ -1410,14 +1216,11 @@ class StorageService {
   Future<void> clearStartSection() =>
       _prefs.remove(AppConstants.keyStartSection);
 
-  /// Settings > General: the "Hold > to resume" reminder pill (Android and
-  /// Windows). Off hides only the pill; hold-Right still resumes.
   bool getShowResumePill() =>
       _prefs.getBool(AppConstants.keyShowResumePill) ?? false;
   Future<void> setShowResumePill(bool value) =>
       _prefs.setBool(AppConstants.keyShowResumePill, value);
 
-  /// Hide only the active viewer's Home profiles strip.
   bool getHideProfiles() =>
       _prefs.getBool(_vk(AppConstants.keyHideProfiles)) ?? false;
   Future<void> setHideProfiles(bool value) =>
@@ -1431,7 +1234,6 @@ class StorageService {
   Future<void> setWallpaperOnProfiles(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyWallpaperOnProfiles), value);
 
-  /// Remote buttons ([RemoteButtons]): raw JSON, per viewer, device only.
   String? getRemoteButtons() =>
       _prefs.getString(_vk(AppConstants.keyRemoteButtons));
   Future<void> setRemoteButtons(String? json) => json == null
@@ -1448,23 +1250,16 @@ class StorageService {
   Future<void> setHomeMiniPlayer(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHomeMiniPlayer), value);
 
-  /// Home's What's New spotlight (Media Hub's, `HubSpotlight`): per viewer,
-  /// off by default.
   bool getHomeWhatsNew() =>
       _prefs.getBool(_vk(AppConstants.keyHomeWhatsNew)) ?? false;
   Future<void> setHomeWhatsNew(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHomeWhatsNew), value);
 
-  /// Home's Continue Watching: one row (false, the look before 2026-12-06
-  /// and the owner's pick) or the playlists' and Media Hub's apart. Per
-  /// viewer.
   bool getHomeContinueApart() =>
       _prefs.getBool(_vk(AppConstants.keyHomeContinueApart)) ?? false;
   Future<void> setHomeContinueApart(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHomeContinueApart), value);
 
-  /// When each title last started here (ms), at most [_playedAtMax].
-  /// Decoded once per saved value (the Movies tab reads it while building).
   Map<String, int> getPlayedAt() {
     final raw = _prefs.getString(_vk(AppConstants.keyPlayedAt));
     if (raw != _playedAtRaw) {
@@ -1487,8 +1282,6 @@ class StorageService {
 
   static const _playedAtMax = 300;
 
-  /// Trakt-paused movies taken off Continue Watching: id -> the paused_at
-  /// (ms) they were taken off at (a newer pause brings one back).
   Map<String, int> getTraktPausedHidden() =>
       _intMap(AppConstants.keyTraktPausedHidden);
   Future<void> setTraktPausedHidden(Map<String, int> map) =>
@@ -1507,7 +1300,6 @@ class StorageService {
     }
   }
 
-  /// Search's Sort chip per category (view id -> `SearchSort.id`).
   Map<String, String> getSearchSorts() {
     try {
       final raw = _prefs.getString(_vk(AppConstants.keySearchSorts));
@@ -1523,21 +1315,16 @@ class StorageService {
     return _prefs.setString(_vk(AppConstants.keySearchSorts), jsonEncode(map));
   }
 
-  /// Media Hub's What's New slideshow (`HubSpotlight` at the top of Movies /
-  /// TV Shows): per viewer, on by default.
   bool getHubWhatsNew() =>
       _prefs.getBool(_vk(AppConstants.keyHubWhatsNew)) ?? true;
   Future<void> setHubWhatsNew(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHubWhatsNew), value);
 
-  /// Home page rows for the active viewer (see `HomeRows`).
   List<String>? getHomeRows() =>
       _prefs.getStringList(_vk(AppConstants.keyHomeRows));
   Future<void> setHomeRows(List<String> ids) =>
       _prefs.setStringList(_vk(AppConstants.keyHomeRows), ids);
 
-  /// Settings > Playback > Player bar / Options row transparency, percent;
-  /// 15 = the player's menus as they were before the settings.
   int _playerMenuPercent(String key) => (_prefs.getInt(_vk(key)) ??
           _prefs.getInt(_vk(AppConstants.keyPlayerMenuTransparency)) ??
           15)
@@ -1555,29 +1342,21 @@ class StorageService {
         value.clamp(0, 100).toInt(),
       );
 
-  /// The TV player's options row order (tile ids, see
-  /// `ReorderableOptionTiles`); empty = the default order.
   List<String> getPlayerOptionsOrder() =>
       _prefs.getStringList(_vk(AppConstants.keyPlayerOptionsOrder)) ?? const [];
   Future<void> setPlayerOptionsOrder(List<String> ids) =>
       _prefs.setStringList(_vk(AppConstants.keyPlayerOptionsOrder), ids);
 
-  /// Sports tab league ids in display order; null = never chosen (the
-  /// screen falls back to its own default set).
   List<String>? getSportsLeagues() =>
       _prefs.getStringList(_vk(AppConstants.keySportsLeagues));
   Future<void> setSportsLeagues(List<String> ids) =>
       _prefs.setStringList(_vk(AppConstants.keySportsLeagues), ids);
 
-  /// Leagues the user added from the bank (League manager), in the order
-  /// added. Removing one sends it back to the bank.
   List<String> getSportsAddedLeagues() =>
       _prefs.getStringList(_vk(AppConstants.keySportsAddedLeagues)) ?? const [];
   Future<void> setSportsAddedLeagues(List<String> ids) =>
       _prefs.setStringList(_vk(AppConstants.keySportsAddedLeagues), ids);
 
-  /// The favourite league id (null = none). See
-  /// [AppConstants.keySportsFavoriteLeague].
   String? getSportsFavoriteLeague() =>
       _prefs.getString(_vk(AppConstants.keySportsFavoriteLeague));
   Future<void> setSportsFavoriteLeague(String? id) => id == null
@@ -1589,16 +1368,11 @@ class StorageService {
   Future<void> setSportsPreferQuality(bool value) =>
       _prefs.setBool(_vk('vesper_sports_prefer_quality'), value);
 
-  /// Settings > Sports Trak > Find games in hidden groups (owner,
-  /// 2026-11-25): game matching also looks at the live groups the viewer
-  /// hid (`PlaylistManager.sportsChannels`; never on a kids profile). Per
-  /// viewer, off.
   bool getSportsSearchHiddenGroups() =>
       _prefs.getBool(_vk('vesper_sports_hidden_groups')) ?? false;
   Future<void> setSportsSearchHiddenGroups(bool value) =>
       _prefs.setBool(_vk('vesper_sports_hidden_groups'), value);
 
-  /// Empty preserves the existing ranking. Per viewer; Backup/Transfer included.
   List<String> getSportsPreferredCountries() =>
       _prefs.getStringList(_vk(AppConstants.keySportsPreferredCountries)) ??
       const [];
@@ -1611,8 +1385,6 @@ class StorageService {
   Future<void> setSportsHideEmptyLeagues(bool value) =>
       _prefs.setBool(_vk(AppConstants.keySportsHideEmptyLeagues), value);
 
-  /// Settings > Sports Trak > Game card size: 'large' (default, the
-  /// original cards), 'medium' or 'small', per viewer.
   String getSportsCardSize() {
     final v = _prefs.getString(_vk(AppConstants.keySportsCardSize));
     return v == 'medium' || v == 'small' ? v! : 'large';
@@ -1621,8 +1393,6 @@ class StorageService {
   Future<void> setSportsCardSize(String value) =>
       _prefs.setString(_vk(AppConstants.keySportsCardSize), value);
 
-  /// Settings > Sports Trak > Games layout: 'cards' (default) or 'guide'
-  /// (opt-in TV guide-style list), per viewer.
   String getSportsLayout() =>
       _prefs.getString(_vk(AppConstants.keySportsLayout)) == 'guide'
           ? 'guide'
@@ -1631,8 +1401,6 @@ class StorageService {
   Future<void> setSportsLayout(String value) =>
       _prefs.setString(_vk(AppConstants.keySportsLayout), value);
 
-  /// Betting odds on Sports Trak game cards and stats (off by default, per
-  /// viewer).
   bool getSportsShowOdds() =>
       !appStoreBuild &&
       (_prefs.getBool(_vk(AppConstants.keySportsShowOdds)) ?? false);
@@ -1643,7 +1411,6 @@ class StorageService {
   Future<void> setSportsHideRedZone(bool value) =>
       _prefs.setBool(_vk(AppConstants.keySportsHideRedZone), value);
 
-  /// Play a reminded game on its channel when it starts (per viewer, off).
   bool getSportsAutoPlay() =>
       _prefs.getBool(_vk(AppConstants.keySportsAutoPlay)) ?? false;
   Future<void> setSportsAutoPlay(bool value) =>
@@ -1662,24 +1429,16 @@ class StorageService {
   Future<void> setArchiveAutoLargest(bool value) =>
       _prefs.setBool(_vk('vesper_archive_auto_largest'), value);
 
-  /// Settings > Player > Movies & TV Shows > IPTV copies in Sources: Media
-  /// Hub's Sources list also offers the same movie / episode from the
-  /// viewer's IPTV playlists (`HubIptvSources`; off by default, per viewer).
   bool getHubIptvSources() =>
       _prefs.getBool(_vk('vesper_hub_iptv_sources')) ?? false;
   Future<void> setHubIptvSources(bool value) =>
       _prefs.setBool(_vk('vesper_hub_iptv_sources'), value);
 
-  /// Settings > Appearance > Movies & TV Shows > What's New: the Media Hub's
-  /// What's New row + slideshow (per viewer, on). Its own switch since
-  /// 2026-12-02: it was tied to Show Cinemeta catalog, so viewers who hid
-  /// Cinemeta's rows (AIOMetadata / AIOStreams catalogs) lost it too.
   bool getHubWhatsNewRow() =>
       _prefs.getBool(_vk('vesper_archive_whats_new')) ?? true;
   Future<void> setHubWhatsNewRow(bool value) =>
       _prefs.setBool(_vk('vesper_archive_whats_new'), value);
 
-  /// Sports Trak's league rail shows the names (device-only).
   bool getSportsRailExpanded() =>
       _prefs.getBool('vesper_sports_rail_expanded') ?? false;
   Future<void> setSportsRailExpanded(bool value) =>
@@ -1695,34 +1454,26 @@ class StorageService {
         _prefs.setBool(_vk(AppConstants.keySportsHideScores), value),
       );
 
-  /// Raw JSON of the user's game/team -> channel picks; parsed by
-  /// `SportsChannelPicks` (null = none yet).
   String? getSportsChannelPicks() =>
       _prefs.getString(_vk(AppConstants.keySportsChannelPicks));
   Future<void> setSportsChannelPicks(String json) =>
       _prefs.setString(_vk(AppConstants.keySportsChannelPicks), json);
 
-  /// Opt-in, per viewer; never persisted with transient score snapshots.
   bool getGoalsAlert() =>
       _prefs.getBool(_vk(AppConstants.keyGoalsAlert)) ?? false;
   Future<void> setGoalsAlert(bool value) =>
       _sportsChanged(_prefs.setBool(_vk(AppConstants.keyGoalsAlert), value));
 
-  /// Seconds the in-app goal popup waits after the score feed reports the
-  /// goal (0 = none): an HLS stream runs 20-30 s behind, so the popup
-  /// spoiled the goal before it was seen (user report, 2026-11-12). Per viewer.
   int getGoalAlertDelay() =>
       _prefs.getInt(_vk(AppConstants.keyGoalAlertDelay)) ?? 0;
   Future<void> setGoalAlertDelay(int seconds) =>
       _prefs.setInt(_vk(AppConstants.keyGoalAlertDelay), seconds);
 
-  /// Reminder and goal-alert popups without their fill (outline only).
   bool getTransparentPopups() =>
       _prefs.getBool(AppConstants.keyTransparentPopups) ?? false;
   Future<void> setTransparentPopups(bool value) =>
       _prefs.setBool(AppConstants.keyTransparentPopups, value);
 
-  /// My Teams, in follow order, as `leagueId|teamId`.
   List<String> getSportsFollowedTeams() =>
       _prefs.getStringList(_vk(AppConstants.keySportsFollowedTeams)) ??
       const [];
@@ -1730,53 +1481,41 @@ class StorageService {
         _prefs.setStringList(_vk(AppConstants.keySportsFollowedTeams), teams),
       );
 
-  /// Last Multiview layout: true = 4 screens (2x2), false = 2 stacked.
   bool getMultiviewQuad() =>
       _prefs.getBool(AppConstants.keyMultiviewQuad) ?? false;
   Future<void> setMultiviewQuad(bool value) =>
       _prefs.setBool(AppConstants.keyMultiviewQuad, value);
 
-  /// Multiview's "1 + 3" layout (one big screen, three small); wins over
-  /// [getMultiviewQuad] when on.
   bool getMultiviewMain() =>
       _prefs.getBool(AppConstants.keyMultiviewMain) ?? false;
   Future<void> setMultiviewMain(bool value) =>
       _prefs.setBool(AppConstants.keyMultiviewMain, value);
 
-  /// Picture in picture (one full screen, small ones over it on the right).
   bool getMultiviewPip() =>
       _prefs.getBool(AppConstants.keyMultiviewPip) ?? false;
   Future<void> setMultiviewPip(bool value) =>
       _prefs.setBool(AppConstants.keyMultiviewPip, value);
 
-  /// The 9 screens (3x3) layout.
   bool getMultiviewNine() =>
       _prefs.getBool(AppConstants.keyMultiviewNine) ?? false;
   Future<void> setMultiviewNine(bool value) =>
       _prefs.setBool(AppConstants.keyMultiviewNine, value);
 
-  /// The 9 screens notice was turned off ("Don't show this again").
   bool getMultiviewNineTipHidden() =>
       _prefs.getBool(AppConstants.keyMultiviewNineTipHidden) ?? false;
   Future<void> setMultiviewNineTipHidden(bool value) =>
       _prefs.setBool(AppConstants.keyMultiviewNineTipHidden, value);
 
-  /// Multiview presets (per viewer): `MultiviewPresets.encode`'s JSON.
   String? getMultiviewPresets() =>
       _prefs.getString(_vk(AppConstants.keyMultiviewPresets));
   Future<void> setMultiviewPresets(String value) =>
       _prefs.setString(_vk(AppConstants.keyMultiviewPresets), value);
 
-  /// Falls back to the first entry (Minimalist) when unset or when the
-  /// stored id doesn't match a known palette — no migration attempted from
-  /// the old single-seed-color storage, a fresh sensible default is simpler
-  /// than trying to map an arbitrary old color onto the closest palette.
   bool getRefinedFinish() =>
       _prefs.getBool(_vk(AppConstants.keyRefinedFinish)) ?? false;
   Future<void> setRefinedFinish(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyRefinedFinish), value);
 
-  /// See [AppConstants.keyFocusStyle]; Standard unless set.
   bool getQuietFocus() =>
       _prefs.getString(_vk(AppConstants.keyFocusStyle)) == 'quiet';
   Future<void> setQuietFocus(bool quiet) => _prefs.setString(
@@ -1788,8 +1527,6 @@ class StorageService {
   Future<void> setPaletteId(String id) =>
       _prefs.setString(_vk(AppConstants.keyPaletteId), id);
 
-  /// 'auto' or 'tv'. A saved 'phone' (the old phone-only home screen,
-  /// removed) reads as 'auto'.
   String getLayoutMode() {
     final mode = _prefs.getString(AppConstants.keyLayoutMode) ??
         AppConstants.defaultLayoutMode;
@@ -1799,21 +1536,14 @@ class StorageService {
   Future<void> setLayoutMode(String mode) =>
       _prefs.setString(AppConstants.keyLayoutMode, mode);
 
-  /// 'auto' or a language code ('en', 'fr', 'es', 'it', 'el'). main.dart reads the key directly before `runApp`
-  /// (the splash text is already translated), this only writes it.
   Future<void> setLanguage(String value) =>
       _prefs.setString(AppConstants.keyLanguage, value);
 
-  // Guide layout is per viewer (owner, 1.0.57: one profile on the
-  // see-through full-screen guide, another on the solid one with the mini
-  // player). A viewer that never changed it reads the shared value saved
-  // before, so nothing moves until someone flips a setting.
   String? _guideString(String key) =>
       _prefs.getString(_vk(key)) ?? _prefs.getString(key);
   bool? _guideBool(String key) =>
       _prefs.getBool(_vk(key)) ?? _prefs.getBool(key);
 
-  /// 'live' or 'timeline'.
   String getGuideViewMode() =>
       _guideString(AppConstants.keyGuideViewMode) ??
       AppConstants.defaultGuideViewMode;
@@ -1825,7 +1555,6 @@ class StorageService {
   Future<void> setGuideFullVideo(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideFullVideo), value);
 
-  /// Percentage: 45 preserves the original 55% dark background.
   int getGuideTransparency() =>
       (_prefs.getInt(_vk(AppConstants.keyGuideTransparency)) ??
               _prefs.getInt(AppConstants.keyGuideTransparency) ??
@@ -1842,7 +1571,6 @@ class StorageService {
   Future<void> setAutoTrailers(bool value) =>
       _prefs.setBool(AppConstants.keyAutoTrailers, value);
 
-  /// Media Hub's focused card plays its trailer (device, off by default).
   bool getCardTrailers() =>
       _prefs.getBool(AppConstants.keyCardTrailers) ?? false;
   Future<void> setCardTrailers(bool value) =>
@@ -1870,19 +1598,16 @@ class StorageService {
   Future<void> setGuideLogosOnly(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideLogosOnly), value);
 
-  /// Programme pictures from TMDB (on by default; only with a TMDB key).
   bool getProgrammeArt() =>
       _prefs.getBool(_vk(AppConstants.keyProgrammeArt)) ?? true;
   Future<void> setProgrammeArt(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyProgrammeArt), value);
 
-  /// ProgrammeArt's saved matches (JSON).
   String? getProgrammeArtCache() =>
       _prefs.getString(AppConstants.keyProgrammeArtCache);
   Future<void> setProgrammeArtCache(String value) =>
       _prefs.setString(AppConstants.keyProgrammeArtCache, value);
 
-  /// 'normal', 'wide' or 'wider'.
   String getGuideNameWidth() =>
       _guideString(AppConstants.keyGuideNameWidth) ?? 'normal';
   Future<void> setGuideNameWidth(String value) =>
@@ -1899,15 +1624,12 @@ class StorageService {
   bool getGuideCompact() => _guideBool(AppConstants.keyGuideCompact) ?? false;
   Future<void> setGuideCompact(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideCompact), value);
-  // New with profiles in place: each viewer's own value only (no fallback
-  // to Main's, unlike the guide settings that were shared before).
+
   bool getCompactUi() =>
       _prefs.getBool(_vk(AppConstants.keyCompactUi)) ?? false;
   Future<void> setCompactUi(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyCompactUi), value);
 
-  /// 'compact', 'normal' or 'large'. Before it existed Compact UI was a
-  /// switch: a viewer who turned it on reads 'compact'.
   String getUiSize() {
     final v = _prefs.getString(_vk(AppConstants.keyUiSize));
     if (v == 'compact' || v == 'normal' || v == 'large') return v!;
@@ -1916,11 +1638,10 @@ class StorageService {
 
   Future<void> setUiSize(String value) => Future.wait([
         _prefs.setString(_vk(AppConstants.keyUiSize), value),
-        // Kept in step so an older build still reads Compact.
+
         setCompactUi(value == 'compact'),
       ]);
 
-  /// See [AppConstants.keyMainTabs].
   String getMainTabs() {
     final v = _prefs.getString(_vk(AppConstants.keyMainTabs));
     return v == 'pill' || v == 'pill_auto' ? v! : 'column';
@@ -1929,19 +1650,16 @@ class StorageService {
   Future<void> setMainTabs(String value) =>
       _prefs.setString(_vk(AppConstants.keyMainTabs), value);
 
-  /// See [AppConstants.keyColumnLines]; '' = the theme's lines.
   String getColumnLines() =>
       _prefs.getString(_vk(AppConstants.keyColumnLines)) ?? '';
   Future<void> setColumnLines(String value) =>
       _prefs.setString(_vk(AppConstants.keyColumnLines), value);
 
-  /// See [AppConstants.keyFrostedTabBar]; off unless set.
   bool getFrostedTabBar() =>
       _prefs.getBool(_vk(AppConstants.keyFrostedTabBar)) ?? false;
   Future<void> setFrostedTabBar(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyFrostedTabBar), value);
 
-  /// Media Hub rows hidden with their eye (row keys), per viewer.
   Set<String> getHubHiddenRows() =>
       (_prefs.getStringList(_vk(AppConstants.keyHubHiddenRows)) ?? const [])
           .toSet();
@@ -1953,12 +1671,6 @@ class StorageService {
   Future<void> setGuideFocusPreview(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideFocusPreview), value);
 
-  // --- Favorites (per viewer, shared across every playlist) -----------------
-  // Favorites aren't namespaced by playlist (a favorited channel is just a
-  // composite playlistId::rawId already, so there's no collision risk the
-  // way group *names* have) but ARE namespaced per viewer — see
-  // "Viewer-profile scoping" below.
-
   Set<String> getFavorites() =>
       (_prefs.getStringList(_vk(AppConstants.keyFavorites)) ?? []).toSet();
   Future<void> setFavorites(Set<String> ids) =>
@@ -1968,13 +1680,6 @@ class StorageService {
       (_prefs.getStringList(_vk(AppConstants.keyFavoriteSeries)) ?? []).toSet();
   Future<void> setFavoriteSeries(Set<String> ids) =>
       _prefs.setStringList(_vk(AppConstants.keyFavoriteSeries), ids.toList());
-
-  // --- Hidden / favorited groups (per playlist, per viewer) -----------------
-  // Group identity is (playlistId, title), not just title — two different
-  // providers can easily have a same-named category. Each playlist gets its
-  // own namespaced key rather than one shared Set, so there's no collision;
-  // each viewer gets its own copy of that on top, so a restricted viewer's
-  // hidden groups are independent of what any other viewer hides.
 
   Set<String> getHiddenGroups(String playlistId) =>
       (_prefs.getStringList(_vkp(AppConstants.keyHiddenGroups, playlistId)) ??
@@ -1986,10 +1691,6 @@ class StorageService {
         groups.toList(),
       );
 
-  /// Groups / categories of [playlistId] locked with the parental PIN
-  /// (`PlaylistSession.groupLocks`): the same for every profile. An empty
-  /// list is kept, never removed, so taking the last lock off syncs (sync
-  /// keeps a list a device left out: `keepSyncListWhenMissing`).
   Set<String> getGroupLocks(String playlistId) =>
       (_prefs.getStringList('${AppConstants.keyGroupLocks}_$playlistId') ??
               const [])
@@ -1998,7 +1699,6 @@ class StorageService {
       _prefs.setStringList(
           '${AppConstants.keyGroupLocks}_$playlistId', titles.toList());
 
-  /// `PlaylistDns`: playlist id -> cloudflare / google.
   Map<String, String> getPlaylistDns() {
     final raw = _prefs.getString(AppConstants.keyPlaylistDns);
     if (raw == null) return const {};
@@ -2018,29 +1718,15 @@ class StorageService {
   Future<void> setPlaylistDns(Map<String, String> choices) =>
       _prefs.setString(AppConstants.keyPlaylistDns, jsonEncode(choices));
 
-  /// WireGuard files hold private keys, so on Android they live in
-  /// `no_backup/wireguard.json` once [loadWireGuard] ran, never in [_prefs]:
-  /// Android's own backup (Auto Backup to the Google account, the copy to a
-  /// new phone) takes the prefs file, and `no_backup` is the one app folder
-  /// it always leaves out (owner, 2026-12-05: "Keep keys out of backups").
-  /// A new device imports the tunnel again. Transfer, sync and backup files
-  /// skip them too ([_transferSkipPrefixes]). Elsewhere (no engine there,
-  /// tests) they stay in the prefs.
   File? _wireGuardFile;
   Map<String, Object?> _wireGuard = const {};
   Future<void> _wireGuardWrites = Future.value();
 
-  /// Tests: the folder Android's `getNoBackupFilesDir()` stands for.
   @visibleForTesting
   static Directory? debugNoBackupDir;
 
   static const _wireGuardFileName = 'wireguard.json';
 
-  /// Reads the WireGuard file (Android; before `PlaylistWireGuard.attach`).
-  /// [migrate]: builds before 2026-12-05 kept the tunnels in the prefs; they
-  /// move to the file and leave the prefs. Without it (the closed-app
-  /// update's engine) old prefs are only read, so its loads still know which
-  /// playlists have a tunnel.
   Future<void> loadWireGuard({bool migrate = true}) async {
     final dir = await _noBackupDir();
     if (dir == null) return;
@@ -2064,7 +1750,7 @@ class StorageService {
         'playlists': _jsonOrNull(oldPlaylists),
       };
       if (!migrate) return;
-      if (!await _writeWireGuard()) return; // Kept in the prefs: try again.
+      if (!await _writeWireGuard()) return;
     } else {
       _wireGuard = saved ?? const {};
     }
@@ -2075,9 +1761,6 @@ class StorageService {
     }
   }
 
-  /// Android's `Context.getNoBackupFilesDir()`: `no_backup` beside
-  /// `getFilesDir()` (path_provider's support folder) in the app's data
-  /// folder.
   Future<Directory?> _noBackupDir() async {
     if (debugNoBackupDir case final dir?) return dir;
     if (!Platform.isAndroid) return null;
@@ -2117,8 +1800,6 @@ class StorageService {
     await _writeWireGuard();
   }
 
-  /// One write at a time, each with what is current when it starts: a temp
-  /// file renamed over the old one, so a cut never leaves half a file.
   Future<bool> _writeWireGuard() {
     final file = _wireGuardFile!;
     final done = _wireGuardWrites.then((_) async {
@@ -2136,7 +1817,6 @@ class StorageService {
     return done;
   }
 
-  /// `MusicServer`'s settings (switch, port, id, passwords, tokens).
   Map<String, Object?> getMusicServer() {
     try {
       final json =
@@ -2150,7 +1830,6 @@ class StorageService {
   Future<void> setMusicServer(Map<String, Object?> value) =>
       _prefs.setString(AppConstants.keyMusicServer, jsonEncode(value));
 
-  /// `PlaylistWireGuard`'s tunnels (id, name, wg-quick text).
   List<Map<String, Object?>> getWireGuardTunnels() {
     final json = _wireGuardValue('tunnels', AppConstants.keyWireGuardTunnels);
     return json is List
@@ -2164,7 +1843,6 @@ class StorageService {
   Future<void> setWireGuardTunnels(List<Map<String, Object?>> tunnels) =>
       _setWireGuardValue('tunnels', AppConstants.keyWireGuardTunnels, tunnels);
 
-  /// `PlaylistWireGuard`: playlist id -> tunnel id.
   Map<String, String> getWireGuardPlaylists() {
     final json =
         _wireGuardValue('playlists', AppConstants.keyWireGuardPlaylists);
@@ -2180,9 +1858,6 @@ class StorageService {
       _setWireGuardValue(
           'playlists', AppConstants.keyWireGuardPlaylists, playlists);
 
-  /// Keyed by `Channel.rawId` (not the composite `id`) — this is already
-  /// namespaced per playlist and per viewer via the key suffixes, same as
-  /// [getHiddenGroups].
   Set<String> getHiddenChannels(String playlistId) =>
       (_prefs.getStringList(_vkp(AppConstants.keyHiddenChannels, playlistId)) ??
               [])
@@ -2193,47 +1868,37 @@ class StorageService {
         rawIds.toList(),
       );
 
-  /// See [AppConstants.keyPlaylistEdits].
   String? getPlaylistEditsJson(String playlistId) =>
       _prefs.getString(_vkp(AppConstants.keyPlaylistEdits, playlistId));
   Future<void> setPlaylistEditsJson(String playlistId, String json) =>
       _prefs.setString(_vkp(AppConstants.keyPlaylistEdits, playlistId), json);
 
-  /// See [AppConstants.keyConnectionCheck]. Off unless turned on.
   bool getConnectionCheck() =>
       _prefs.getBool(AppConstants.keyConnectionCheck) ?? false;
   Future<void> setConnectionCheck(bool value) =>
       _prefs.setBool(AppConstants.keyConnectionCheck, value);
 
-  /// See [AppConstants.keyExternalPlayerMode]: `off`, `live`, `vod` or
-  /// `all`. Off unless picked.
   String getExternalPlayerMode() =>
       _prefs.getString(AppConstants.keyExternalPlayerMode) ?? 'off';
   Future<void> setExternalPlayerMode(String mode) =>
       _prefs.setString(AppConstants.keyExternalPlayerMode, mode);
 
-  /// See [AppConstants.keyExternalPlayerApp]: null = Ask each time (chosen
-  /// or never set).
   String? getExternalPlayerApp() {
     final app = _prefs.getString(AppConstants.keyExternalPlayerApp);
     return app == null || app.isEmpty ? null : app;
   }
 
-  /// A Player app was chosen in Settings (an app, or Ask each time saved as
-  /// an empty name); false = never set (ExternalPlayer.inUse).
   bool externalPlayerAppChosen() =>
       _prefs.containsKey(AppConstants.keyExternalPlayerApp);
 
   String? getExternalPlayerAppLabel() =>
       _prefs.getString(AppConstants.keyExternalPlayerAppLabel);
 
-  /// See [AppConstants.keyExternalPlayerVlcTold].
   bool getExternalPlayerVlcTold() =>
       _prefs.getBool(AppConstants.keyExternalPlayerVlcTold) ?? false;
   Future<void> setExternalPlayerVlcTold() =>
       _prefs.setBool(AppConstants.keyExternalPlayerVlcTold, true);
 
-  /// [package] empty = Ask each time (chosen), null = back to never set.
   Future<void> setExternalPlayerApp(String? package, {String? label}) async {
     if (package == null || package.isEmpty) {
       if (package == null) {
@@ -2249,7 +1914,6 @@ class StorageService {
         AppConstants.keyExternalPlayerAppLabel, label ?? package);
   }
 
-  /// See [AppConstants.keyCopyFallback]. On unless turned off.
   bool getCopyFallback() =>
       _prefs.getBool(AppConstants.keyCopyFallback) ?? true;
   Future<void> setCopyFallback(bool value) =>
@@ -2287,11 +1951,6 @@ class StorageService {
   Future<void> setMergePlaylists(bool value) =>
       _prefs.setBool(AppConstants.keyMergePlaylists, value);
 
-  /// Keyed by `Channel.rawId` -> the assigned EPG feed's own channel id —
-  /// see [AppConstants.keyEpgIdOverrides]'s doc comment. A malformed/
-  /// pre-Map value (there isn't one pre-existing, but a corrupt prefs
-  /// entry isn't unheard of elsewhere in this file) reads back as empty
-  /// rather than throwing.
   Map<String, String> getEpgIdOverrides(String playlistId) {
     final raw = _prefs.getString(
       '${AppConstants.keyEpgIdOverrides}_$playlistId',
@@ -2315,9 +1974,6 @@ class StorageService {
         jsonEncode(overrides),
       );
 
-  /// Keyed by `Channel.rawId` -> the linked channel's own (playlistId,
-  /// rawId) — see [AppConstants.keyChannelLinks]'s doc comment. Same
-  /// "corrupt/missing reads back empty" tolerance as [getEpgIdOverrides].
   Map<String, ChannelLink> getChannelLinks(String playlistId) {
     final raw = _prefs.getString('${AppConstants.keyChannelLinks}_$playlistId');
     if (raw == null) return {};
@@ -2349,7 +2005,6 @@ class StorageService {
         ),
       );
 
-  /// See [AppConstants.keyAutoPairedChannelLinks]'s doc comment.
   Set<String> getAutoPairedChannelLinks(String playlistId) =>
       (_prefs.getStringList(
                 '${AppConstants.keyAutoPairedChannelLinks}_$playlistId',
@@ -2365,7 +2020,6 @@ class StorageService {
         rawIds.toList(),
       );
 
-  /// See [AppConstants.keyAutoPairedEpgOverrides]'s doc comment.
   Set<String> getAutoPairedEpgOverrides(String playlistId) =>
       (_prefs.getStringList(
                 '${AppConstants.keyAutoPairedEpgOverrides}_$playlistId',
@@ -2392,9 +2046,6 @@ class StorageService {
         groups.toList(),
       );
 
-  /// See [AppConstants.keyGroupColors]: group title -> colour id, for a
-  /// playlist's groups ([scope] = its id) or the viewer's own groups
-  /// (`GroupColor.ownScope`).
   Map<String, String> getGroupColors(String scope) {
     final raw = _prefs.getString(_vkp(AppConstants.keyGroupColors, scope));
     if (raw == null || raw.isEmpty) return {};
@@ -2417,8 +2068,6 @@ class StorageService {
         : _prefs.setString(key, jsonEncode(colors));
   }
 
-  /// [type] is 'tv'/'vod'/'series' — see [AppConstants.keyGroupOrder].
-  /// Empty = provider order (nothing moved yet).
   List<String> getGroupOrder(String playlistId, String type) =>
       _prefs.getStringList(
         _vkp('${AppConstants.keyGroupOrder}_$type', playlistId),
@@ -2434,8 +2083,6 @@ class StorageService {
         titles,
       );
 
-  /// See [AppConstants.keyHiddenPlaylistGroups]; [category] is
-  /// 'tv'/'vod'/'series'.
   Set<String> getHiddenPlaylistGroups(String category) => (_prefs.getStringList(
             _vk('${AppConstants.keyHiddenPlaylistGroups}_$category'),
           ) ??
@@ -2447,8 +2094,6 @@ class StorageService {
         ids.toList(),
       );
 
-  /// See [AppConstants.keyPlaylistsOff]; [viewerId] null = the viewer in
-  /// use.
   Set<String> getPlaylistsOff({String? viewerId}) => (_prefs.getStringList(
               _vk(AppConstants.keyPlaylistsOff, viewerId: viewerId)) ??
           const <String>[])
@@ -2460,8 +2105,6 @@ class StorageService {
         : _prefs.setStringList(key, ids.toList()..sort());
   }
 
-  /// Group title → ordered live channel rawIds — see
-  /// [AppConstants.keyChannelOrder]. Empty = provider order everywhere.
   Map<String, List<String>> getChannelOrder(String playlistId) {
     final raw = _prefs.getString(
       _vkp(AppConstants.keyChannelOrder, playlistId),
@@ -2487,10 +2130,8 @@ class StorageService {
         jsonEncode(order),
       );
 
-  /// [AppConstants.keyMyGroups]'s raw JSON (parsed by `UserGroups`).
   String? getMyGroups() => _prefs.getString(_vk(AppConstants.keyMyGroups));
 
-  /// Pending game reminders stay on this device and belong to one viewer.
   String? getGameReminders({String? viewerId}) =>
       _prefs.getString(_vk(AppConstants.keyGameReminders, viewerId: viewerId));
   Future<void> setGameReminders(String json, {String? viewerId}) async {
@@ -2506,7 +2147,6 @@ class StorageService {
     onSportsNotificationsChanged?.call();
   }
 
-  /// Programme reminders belong to this viewer and stay on this device.
   String? getProgrammeReminders({String? viewerId}) => _prefs.getString(
         _vk(AppConstants.keyProgrammeReminders, viewerId: viewerId),
       );
@@ -2521,7 +2161,6 @@ class StorageService {
   Future<void> setEpisodeAlerts(String json, {String? viewerId}) => _prefs
       .setString(_vk(AppConstants.keyEpisodeAlerts, viewerId: viewerId), json);
 
-  /// Match score subscriptions belong to this viewer and device, like reminders.
   String? getMatchScoreAlerts({String? viewerId}) => _prefs.getString(
         _vk(AppConstants.keyMatchScoreAlerts, viewerId: viewerId),
       );
@@ -2533,7 +2172,6 @@ class StorageService {
         ),
       );
 
-  /// Leagues whose every goal alerts this viewer (league ids).
   List<String> getLeagueGoalAlerts({String? viewerId}) =>
       _prefs.getStringList(
         _vk(AppConstants.keyLeagueGoalAlerts, viewerId: viewerId),
@@ -2558,20 +2196,17 @@ class StorageService {
   Future<void> setMyGroups(String json) =>
       _prefs.setString(_vk(AppConstants.keyMyGroups), json);
 
-  /// See [AppConstants.keySavedLiveKeys] (per viewer).
   String? getSavedLiveKeys(String viewerId) =>
       _prefs.getString(_vk(AppConstants.keySavedLiveKeys, viewerId: viewerId));
   Future<void> setSavedLiveKeys(String json, String viewerId) => _prefs
       .setString(_vk(AppConstants.keySavedLiveKeys, viewerId: viewerId), json);
 
-  /// See [AppConstants.keyLiveListGen].
   int getLiveListGen(String playlistId) =>
       _prefs.getInt('${AppConstants.keyLiveListGen}_$playlistId') ?? 0;
   Future<void> bumpLiveListGen(String playlistId) => _prefs.setInt(
       '${AppConstants.keyLiveListGen}_$playlistId',
       getLiveListGen(playlistId) + 1);
 
-  /// See [AppConstants.keySavedLiveGen]; null = never checked here.
   int? getSavedLiveGen(String viewerId, String playlistId) => _prefs.getInt(
       _vk('${AppConstants.keySavedLiveGen}_$playlistId', viewerId: viewerId));
   Future<void> setSavedLiveGen(String viewerId, String playlistId, int gen) =>
@@ -2580,13 +2215,11 @@ class StorageService {
               viewerId: viewerId),
           gen);
 
-  /// See [AppConstants.keySavedLineKeys] (per viewer).
   String? getSavedLineKeys(String viewerId) =>
       _prefs.getString(_vk(AppConstants.keySavedLineKeys, viewerId: viewerId));
   Future<void> setSavedLineKeys(String json, String viewerId) => _prefs
       .setString(_vk(AppConstants.keySavedLineKeys, viewerId: viewerId), json);
 
-  /// Live Favourites order across playlists (per viewer).
   List<String> getFavoriteLiveOrder() =>
       _prefs.getStringList(_vk(AppConstants.keyFavoriteLiveOrder)) ?? [];
   Future<void> setFavoriteLiveOrder(
@@ -2606,18 +2239,11 @@ class StorageService {
         value,
       );
 
-  // --- Search history (per viewer) ------------------------------------------
-
   static const _maxRecentSearches = 10;
 
-  /// Most-recent-first. Shared across Live TV/Movies/TV Shows scopes rather
-  /// than kept separate per scope — simpler, and a remembered search is
-  /// useful regardless of which scope tab happens to be selected right now.
   List<String> getRecentSearches() =>
       _prefs.getStringList(_vk(AppConstants.keyRecentSearches)) ?? [];
 
-  /// Global Search's Row / List view per category
-  /// ([AppConstants.keySearchViews]); empty = the defaults.
   Map<String, String> getSearchViews() {
     final raw = _prefs.getString(_vk(AppConstants.keySearchViews));
     if (raw == null || raw.isEmpty) return {};
@@ -2649,10 +2275,6 @@ class StorageService {
   Future<void> clearRecentSearches() =>
       _prefs.remove(_vk(AppConstants.keyRecentSearches));
 
-  // --- EPG cache -------------------------------------------------------------
-  // The programme data itself lives in `EpgDatabase`. Only the last-updated
-  // timestamp stays here.
-
   DateTime? getEpgLastUpdated() {
     final raw = _prefs.getString(AppConstants.keyEpgLastUpdated);
     return raw == null ? null : DateTime.tryParse(raw);
@@ -2660,11 +2282,6 @@ class StorageService {
 
   Future<void> setEpgLastUpdated(DateTime time) =>
       _prefs.setString(AppConstants.keyEpgLastUpdated, time.toIso8601String());
-
-  // --- Full catalog sync (per playlist) -----------------------------------
-  // Sync frequency itself lives directly on PlaylistProfile.syncFrequencyDays
-  // now (see StorageService.setPlaylists) — only the "when did it last
-  // actually run" timestamp needs its own namespaced key here.
 
   DateTime? getLastFullSyncAt(String playlistId) {
     final raw = _prefs.getString(
@@ -2679,17 +2296,6 @@ class StorageService {
         time.toIso8601String(),
       );
 
-  /// When Update Content's one-request list last failed on this playlist's
-  /// server: one request per category for a week after (no wasted wait at
-  /// every update). Null = never, or it worked since.
-  /// What a change of [playlistId]'s channel ids would leave behind (an M3U
-  /// playlist read through its Xtream login, XtreamSwitch: M3U ids are the
-  /// tvg-id or `ch_N`, Xtream's the EPG id or `xt_live_N`). Every profile's
-  /// per-playlist channel stores (hidden channels, editor edits, channel
-  /// order, guide links), then any other key or value naming one of its
-  /// channels as `<playlistId>::...` (favourites, own groups, Recall,
-  /// reminders, catch-up and watch positions, sports picks...). Caches that
-  /// only list titles are left out. Empty = nothing would be lost.
   List<String> channelDataFor(String playlistId) {
     final found = <String>{};
     final named = '$playlistId::';
@@ -2744,8 +2350,6 @@ class StorageService {
         _ => false,
       };
 
-  /// [AppConstants.keyXtreamSwitchChecked] for [playlistId]: when it was
-  /// last found to have no usable Xtream login, and a hash of the link then.
   ({DateTime at, String link})? getXtreamSwitchChecked(String playlistId) {
     final raw = _xtreamSwitchChecked()[playlistId];
     final parts = raw?.split('|');
@@ -2792,8 +2396,6 @@ class StorageService {
         : _prefs.setString(key, time.toIso8601String());
   }
 
-  // --- Resume playback (per viewer) ---------------------------------------
-
   String? getLastChannelId() =>
       _prefs.getString(_vk(AppConstants.keyLastChannelId));
   Future<void> setLastChannelId(String id) =>
@@ -2801,15 +2403,8 @@ class StorageService {
   Future<void> clearLastChannelId() =>
       _prefs.remove(_vk(AppConstants.keyLastChannelId));
 
-  /// The viewer suffix goes at the *end*, after [channelId] — not
-  /// immediately after the prefix — so every viewer's position/duration key
-  /// still starts with [AppConstants.keyLastPositionPrefix]/
-  /// [keyLastDurationPrefix] and [clearCache]'s existing `startsWith` sweep
-  /// below keeps catching all of them, not just Main's.
   final Map<String, Map<String, String>> _archiveAliases = {};
 
-  /// Bumped whenever an identity alias is added, so callers can cache
-  /// mapped identities (Media Hub favourites) until it changes.
   int archiveIdentityRevision = 0;
   Map<String, String> _aliasesFor(String viewer) =>
       _archiveAliases.putIfAbsent(viewer, () {
@@ -2840,8 +2435,6 @@ class StorageService {
 
   String archiveMappedIdentity(String id) => _progressId(id);
 
-  /// Install the alias synchronously so the next build reads the migrated value.
-  /// Existing canonical progress wins; every asynchronous write keeps its viewer.
   Future<void> registerArchiveIdentity(String legacy, String canonical) =>
       registerArchiveIdentities({legacy: canonical});
 
@@ -2921,7 +2514,6 @@ class StorageService {
   String _durationKey(String channelId) =>
       _vk('${AppConstants.keyLastDurationPrefix}${_progressId(channelId)}');
 
-  /// Fingerprints only: never persist expiring add-on/CDN links here.
   String? getArchiveResumeSource(
     String channelId, {
     String? viewerId,
@@ -2953,12 +2545,6 @@ class StorageService {
   int getLastDuration(String channelId) =>
       _prefs.getInt(_durationKey(channelId)) ?? 0;
 
-  /// A resume point known only as a fraction (Trakt/Simkl paused at 42 %,
-  /// the title never played here so its length is unknown): saved as
-  /// position/duration on a 1,000,000 scale, so progress bars and "resume"
-  /// read it as is, plus a flag so the player converts it to a real time
-  /// once the duration is known ([PlaybackService.play]). Its key starts
-  /// with the position prefix, so clearing history sweeps it too.
   static const resumeFractionScale = 1000000;
   String _fractionKey(String channelId) => _vk(
         '${AppConstants.keyLastPositionPrefix}frac:${_progressId(channelId)}',
@@ -2981,9 +2567,6 @@ class StorageService {
   Future<void> setLastDuration(String channelId, int milliseconds) =>
       _prefs.setInt(_durationKey(channelId), milliseconds);
 
-  /// Fraction watched (0.0-1.0), or null when there's nothing to compute
-  /// one from — no saved position, or duration was never recorded (e.g.
-  /// playback never got far enough to report one).
   double? getWatchedFraction(String channelId) {
     final duration = getLastDuration(channelId);
     final position = getLastPosition(channelId);
@@ -2991,18 +2574,11 @@ class StorageService {
     return (position / duration).clamp(0.0, 1.0);
   }
 
-  /// True once far enough into playback to call it done — not exactly 100%,
-  /// since end credits/a few trailing seconds are routinely never watched.
   bool isFullyWatched(String channelId) {
     final fraction = getWatchedFraction(channelId);
     return fraction != null && fraction >= 0.95;
   }
 
-  /// The active viewer's saved positions/durations — the movie/episode
-  /// progress bars and Continue Watching resume points (Settings > General
-  /// "Clear Movies & TV Shows history"). Other viewers' keys are untouched:
-  /// Main's are the bare keys (no viewer suffix), everyone else's end with
-  /// their own suffix (see [_vk]).
   Future<void> clearPlaybackPositions() async {
     final ownSuffix = '${AppConstants.viewerKeySuffix}$_activeViewerId';
     final isMain = _activeViewerId == AppConstants.mainViewerId;
@@ -3022,22 +2598,11 @@ class StorageService {
     }
   }
 
-  /// Clears EPG cache, the entire on-disk playlist/catalog cache (including
-  /// the per-category files — there's one per VOD/series category, named
-  /// dynamically by category id, so wiping the whole directory is simpler
-  /// and more thorough than trying to enumerate them), and saved playback
-  /// positions. Playlist/EPG source settings, favorites, and hidden-group
-  /// choices are left untouched.
-  // --- Device transfer (Settings > Transfer to another device) -----------
-
-  /// The pending internet transfer's raw JSON (`AppConstants.keyCloudTransfer`).
   String? getCloudTransfer() => _prefs.getString(AppConstants.keyCloudTransfer);
   Future<void> setCloudTransfer(String? json) => json == null
       ? _prefs.remove(AppConstants.keyCloudTransfer)
       : _prefs.setString(AppConstants.keyCloudTransfer, json);
 
-  /// Keys that describe *this device* or a cache, never the user's setup:
-  /// left out of a transfer and kept as-is on the receiving device.
   static const _transferSkipExact = {
     AppConstants.keyEpgCache,
     AppConstants.keyEpgLastUpdated,
@@ -3073,33 +2638,24 @@ class StorageService {
     AppConstants.keyArchiveReadyWatch,
     AppConstants.keyContentUpdates,
     AppConstants.keyContentUpdatesNextDue,
-    // This box's own start (Open by itself).
+
     AppConstants.keyAutoStart,
-    // Which links the free guides made here (their own device's record).
+
     AppConstants.keyFreeGuideLinks,
-    // Not the Dispatcharr / Tuliprox sign-ins: Transfer and sync carry them,
-    // encrypted like the playlists' passwords (owner, 2026-11-20).
+
   };
 
-  /// Prefix-matched skips: the per-playlist full-sync timestamps (a copied
-  /// one would tell the new, empty device its catalog is fresh), and transient
-  /// device-local game reminders (restoring them could replay old alerts),
-  /// and the goal-alert service's own checkpoint: rewritten every few
-  /// minutes during games, it made every 5-minute cloud sync upload the
-  /// whole 325 KB snapshot, and each upload froze the remote ~1 s (owner's
-  /// Formuler, LOG-9CQQJ4).
   static const _transferSkipPrefixes = [
-    // What's New's matches: each device and profile makes its own.
+
     AppConstants.keyWhatsNewTmdbLastRefreshed,
     AppConstants.keyWhatsNewVodIds,
     AppConstants.keyWhatsNewSeriesIds,
     AppConstants.keyWhatsNewBuiltFor,
-    // Continue Watching's play times and the Trakt-paused movies taken off
-    // it: this device's.
+
     AppConstants.keyPlayedAt,
     AppConstants.keyTraktPausedHidden,
     AppConstants.keyLastFullSyncAt,
-    // TMDB programme pictures found on this device: a cache.
+
     AppConstants.keyProgrammeArtCache,
     AppConstants.keyXtreamListFailed,
     AppConstants.keyGameReminders,
@@ -3107,58 +2663,50 @@ class StorageService {
     AppConstants.keyMatchScoreAlerts,
     _goalPhoneCheckpoint,
     AppConstants.keyAiDevicePrefix,
-    // Play on TV's keys and allowed phones: this device's own.
+
     AppConstants.keyPlayOnTvPrefix,
     AppConstants.keySportsDbRounds,
     AppConstants.keyNextEpisodes,
-    // Rewritten every 15 s while catch-up plays (CatchupResume).
+
     AppConstants.keyCatchupPlaces,
-    // Every viewer's copy: the wallpaper file itself never transfers.
+
     AppConstants.keyWallpaperOnProfiles,
-    // Synced only ([_syncable]): which server THIS sync lives on.
+
     AppConstants.keySyncHome,
-    // WireGuard files hold private keys: imported on each device, never
-    // carried anywhere (not even in a backup file).
+
     AppConstants.keyWireGuardTunnels,
     AppConstants.keyWireGuardPlaylists,
-    // The V-Musik server's passwords and signed-in devices: this device's.
+
     AppConstants.keyMusicServer,
-    // Which of this device's own downloads saved channels were checked on:
-    // another device's counts mean nothing here.
+
     AppConstants.keyLiveListGen,
     AppConstants.keySavedLiveGen,
   ];
 
   static const _goalPhoneCheckpoint = 'vesper_goal_phone_checkpoint';
 
-  /// Device-only but kept by a backup (it goes back onto the same device):
-  /// the remote's buttons differ from one device to the next, and so does
-  /// the network the faster downloads were tried on.
   static const _transferOnlySkipPrefixes = [
     AppConstants.keyRemoteButtons,
     AppConstants.keyPlayerArrows,
     AppConstants.keyReadAhead,
-    // The room for the copy differs from one device to the next.
+
     AppConstants.keyLiveRewindMinutes,
-    // What this box's graphics can draw.
+
     AppConstants.keyAppleTvRender1080,
-    // External player: which player apps a device has is its own.
+
     AppConstants.keyExternalPlayer,
-    // Which engines this device has (iOS / tvOS 18+ only).
+
     AppConstants.keyPlayerEngine,
-    // V-Musik's plays and queue: rewritten with every song (a sync upload
-    // each time), and the quick picks are this device's own listening.
+
     AppConstants.keyMusicHistory,
     AppConstants.keyMusicQueue,
-    // A playlist's DNS is about this device's internet provider.
+
     AppConstants.keyPlaylistDns,
-    // Whether this device found an Xtream login behind an M3U link.
+
     AppConstants.keyXtreamSwitchChecked,
-    // Subtitle sync per title, every profile's copy (like the audio delay:
-    // this device's own).
+
     AppConstants.keySubtitleDelays,
-    // V-Musik's equalizer and output: tuned to this device's speakers and
-    // headphones (another device's output names mean nothing here).
+
     AppConstants.keyMusicSound,
   ];
 
@@ -3167,9 +2715,6 @@ class StorageService {
       !_transferSkipPrefixes.any(key.startsWith) &&
       !_transferOnlySkipPrefixes.any(key.startsWith);
 
-  /// A backup goes back onto the same device, so unlike a transfer it keeps
-  /// the device settings (layout, picture fit, enabled playlists, window
-  /// size) — only caches and lock/sync state stay out.
   static const _backupSkipExact = {
     AppConstants.keyEpgCache,
     AppConstants.keyEpgLastUpdated,
@@ -3178,17 +2723,13 @@ class StorageService {
     AppConstants.keyCloudTransfer,
     AppConstants.keyLastAutoBackup,
     AppConstants.keyContentUpdatesNextDue,
-    // Not the Dispatcharr / Tuliprox sign-ins (owner, 2026-11-20: backups
-    // already hold the playlists' passwords).
+
   };
 
   static bool _backupable(String key) =>
       !_backupSkipExact.contains(key) &&
       !_transferSkipPrefixes.any(key.startsWith);
 
-  /// Server sign-ins a backup or transfer without one leaves as they are:
-  /// backups made before 2026-11-20 and transfers from older versions
-  /// never carried them, and restoring one shouldn't sign this device out.
   static const _signInKeys = {
     AppConstants.keyDispatcharr,
     AppConstants.keyTuliprox,
@@ -3199,12 +2740,8 @@ class StorageService {
   ) =>
       (key) => _signInKeys.contains(key) && !values.containsKey(key);
 
-  /// Everything [_backupable] in the same type-tagged form as
-  /// [exportForTransfer] — see `BackupService`.
   Map<String, Object> exportForBackup() => _exportWhere(_backupable);
 
-  /// Replaces the setup with a backup from [exportForBackup] (or an older
-  /// one); the app must restart afterwards, as after a transfer.
   Future<void> importForBackup(Map<String, Object?> values) =>
       _importWhere(values, _backupable, keep: _keepSignInsUnless(values));
 
@@ -3221,11 +2758,7 @@ class StorageService {
         bool b => {'t': 'b', 'v': b},
         int i => {'t': 'i', 'v': i},
         double x => {'t': 'd', 'v': x},
-        // macOS / iOS / Windows / Linux hand a stored list back as
-        // List<Object?> after a restart (only Android casts it): a
-        // `List<String>` match dropped every list from sync, Transfer
-        // and backups, and the Mac then synced "no favourites" to
-        // every device (LOG-SHHSZH + LOG-2AJK8E, 2026-11-24).
+
         List l => {
             't': 'l',
             'v': [for (final x in l) '$x'],
@@ -3237,8 +2770,6 @@ class StorageService {
     return out;
   }
 
-  /// Removes every [include] key not [keep]-protected, then writes
-  /// [values]' [include] keys back with their tagged types.
   Future<void> _importWhere(
     Map<String, Object?> values,
     bool Function(String key) include, {
@@ -3309,9 +2840,6 @@ class StorageService {
     }
   }
 
-  /// Settings > Backup & restore: automatic backup (off by default), how
-  /// many days apart (weekly unless changed) and when the last one ran
-  /// (device-only, never in a backup).
   bool getAutoBackup() => _prefs.getBool(AppConstants.keyAutoBackup) ?? false;
   Future<void> setAutoBackup(bool value) =>
       _prefs.setBool(AppConstants.keyAutoBackup, value);
@@ -3323,7 +2851,6 @@ class StorageService {
   Future<void> setAutoBackupDays(int days) =>
       _prefs.setInt(AppConstants.keyAutoBackupDays, days);
 
-  /// Also save to iCloud (Apple devices; off by default, never synced).
   bool getBackupToICloud() =>
       _prefs.getBool(AppConstants.keyBackupICloud) ?? false;
   Future<void> setBackupToICloud(bool value) =>
@@ -3338,10 +2865,6 @@ class StorageService {
         when.millisecondsSinceEpoch,
       );
 
-  /// The Archive tab's data: its sources, plus the watch progress of its
-  /// titles (position/duration keys of `archive::arc_…` channel ids — see
-  /// `ArchiveService.channelId`). Its catalog cache is a separate database
-  /// and never transfers.
   static bool _isArchiveKey(String key) =>
       key == AppConstants.keyArchiveSources ||
       key.startsWith('vesper_archive_') ||
@@ -3350,29 +2873,14 @@ class StorageService {
       key.startsWith(AppConstants.keyArchiveRecentSearches) ||
       key.contains('archive::arc_');
 
-  /// Present in a payload sent without the Archive tab's data: the
-  /// receiving device then keeps its own instead of losing it.
   static const _transferArchiveExcluded = 'vesper_transfer_archive_excluded';
 
-  /// Everything the user set up — playlists, every viewer's favorites,
-  /// hidden groups, progress, history, Sports, settings — as a
-  /// type-tagged map (`{"t": "s"|"b"|"i"|"d"|"l", "v": ...}` per key) that
-  /// [importForTransfer] restores exactly. Catalog/EPG caches aren't in
-  /// here: the receiving device downloads them from the provider.
-  ///
-  /// [includeArchive] false (Transfer > "Include Archive tab data" off)
-  /// leaves out [_isArchiveKey] keys and marks the payload so the receiver
-  /// keeps its own Archive data.
   Map<String, Object> exportForTransfer({bool includeArchive = true}) => {
         if (!includeArchive) _transferArchiveExcluded: {'t': 'b', 'v': true},
         ..._exportWhere(_transferable,
             skip: includeArchive ? null : _isArchiveKey),
       };
 
-  /// Replaces this device's setup with [values] from [exportForTransfer].
-  /// Device-only keys ([_transferable] = false) are kept; everything else
-  /// is removed first so nothing from the old setup lingers. The app must
-  /// restart afterwards — services hold the old state in memory.
   Future<void> importForTransfer(Map<String, Object?> values) {
     final keepSignIns = _keepSignInsUnless(values);
     final archive = values.containsKey(_transferArchiveExcluded);
@@ -3383,12 +2891,6 @@ class StorageService {
     );
   }
 
-  /// Kept per device even when syncing, on top of what Transfer leaves
-  /// out: each box has its own current viewer and its own backup timer.
-  /// The viewer's own choices below go with a transfer / backup (a new box
-  /// should start like the old one: owner, 2026-11-12, Open on Home and
-  /// Who's watching were missing) but never sync, so two boxes in sync
-  /// don't keep changing each other's start page or picture.
   static const _syncSkipExact = {
     AppConstants.keyActiveViewerId,
     AppConstants.keyAutoBackup,
@@ -3412,7 +2914,7 @@ class StorageService {
     AppConstants.keyBackgroundSync,
     AppConstants.keyLaunchWithProfiles,
     AppConstants.keyProfileRelock,
-    // Each box's own diagnosis: two boxes in sync keep their own overlay.
+
     AppConstants.keyDataOverlay,
     AppConstants.keyDataOverlayItems,
     AppConstants.keyDataOverlayCorner,
@@ -3420,7 +2922,7 @@ class StorageService {
     AppConstants.keyDataOverlaySize,
     AppConstants.keyDataOverlayShown,
     AppConstants.keyDataOverlayMultiview,
-    // Each box decides whether it asks its provider before a channel opens.
+
     AppConstants.keyConnectionCheck,
   };
 
@@ -3428,14 +2930,6 @@ class StorageService {
       key == AppConstants.keySyncHome ||
       (_transferable(key) && !_syncSkipExact.contains(key));
 
-  /// Keys cloud sync may write while the app runs: the ones
-  /// `PlaylistManager.applyActiveViewer` / `PlaybackService.reloadForViewer`
-  /// / `AppPreferences.reloadPaletteForViewer` re-read (plus watch
-  /// positions, read when a title starts). Everything else (playlists,
-  /// Media Hub, settings) lives in services that keep their own copy and
-  /// would save it back over a pulled change, so it waits for the sync
-  /// before the services load (`SyncState.deferred`). Prefixes also match
-  /// the per-viewer/per-playlist suffixed forms.
   static bool isLiveSyncKey(String key) =>
       _liveSyncPrefixes.any(key.startsWith);
 
@@ -3447,38 +2941,27 @@ class StorageService {
     AppConstants.keyFavoriteLiveOrder,
     AppConstants.keyFavoriteLiveSort,
     AppConstants.keyMyGroups,
-    // Saved channels' identities arrive with the ids they describe
-    // (favourites, own groups, hides are written live too); read from
-    // storage on every check.
+
     AppConstants.keySavedLiveKeys,
     AppConstants.keySavedLineKeys,
     AppConstants.keyHiddenGroups,
     AppConstants.keyShownGroups,
     AppConstants.keyHiddenChannels,
     AppConstants.keyHiddenPlaylistGroups,
-    // Re-read by PlaylistManager.applyActiveViewer (PlaylistSession
-    // ._loadViewerScopedState).
+
     AppConstants.keyGroupLocks,
     AppConstants.keyPlaylistsOff,
     AppConstants.keyLastPositionPrefix,
     AppConstants.keyLastDurationPrefix,
     AppConstants.keyPaletteId,
-    // Read from storage on every use (ArchiveService._historyEntries).
+
     AppConstants.keyArchiveHistory,
-    // Read when Multiview's Presets menu opens.
+
     AppConstants.keyMultiviewPresets,
-    // Read by the sync engine itself (SyncEngine.movedElsewhere).
+
     AppConstants.keySyncHome,
   ];
 
-  /// Cloud sync's view of the setup (`SyncData`, cloud_sync.dart): the
-  /// [exportForTransfer] form, minus [_syncSkipExact], and without the
-  /// playlists read from a file on this device
-  /// ([LocalPlaylistFiles.isDeviceOnlyEntry]: Add Playlist > File, Import
-  /// from storage). Their copy never leaves this device, so on another one
-  /// they were a broken entry (owner, 2026-12-05: "will not work with
-  /// Sync"); [applySyncChanges] keeps them here. Their per-playlist keys
-  /// (favourites...) still sync, unused elsewhere.
   Map<String, Object?> exportForSync() {
     final out = _exportWhere(_syncable);
     if (_launchWithoutPlaylist) {
@@ -3503,16 +2986,12 @@ class StorageService {
           };
         }
       } on FormatException {
-        // Unreadable: sent as it is, like before.
+
       }
     }
     return out;
   }
 
-  /// [changed] / [removed] with this device's file playlists put back into
-  /// a playlist list another device sent: [exportForSync] never sends them,
-  /// so the merged list doesn't have them, and writing it as it is deleted
-  /// them here (a live sync's change, or one held for the next launch).
   (Map<String, Object?>, Set<String>) _keepDeviceOnlyPlaylists(
     Map<String, Object?> changed,
     Set<String> removed,
@@ -3546,8 +3025,7 @@ class StorageService {
     } else if (!removed.contains(key)) {
       return (changed, removed);
     }
-    // This device's own entry wins over a copy of it still on the server
-    // (synced by an older build).
+
     final ids = {for (final e in mine) e['id']};
     final merged = [
       for (final e in incoming)
@@ -3563,9 +3041,6 @@ class StorageService {
     );
   }
 
-  /// Writes values merged in from other devices ([exportForSync] form) and
-  /// removes [removed] keys; device-only keys are never touched, nor the
-  /// playlists [exportForSync] leaves out.
   Future<void> applySyncChanges(
     Map<String, Object?> changed,
     Set<String> removed,
@@ -3577,10 +3052,7 @@ class StorageService {
     }
     (changed, removed) = _keepDeviceOnlyPlaylists(changed, removed);
     final before = getViewerProfiles();
-    // All at once: each write updates the in-memory copy at once and Android
-    // saves the queued ones together. One at a time, each waited for its
-    // own save of the whole settings file: 213 settings after a join took
-    // 2 s of the phone's launch (Xiaomi 17 Pro Max, 2026-11-20).
+
     final writes = <Future<bool>>[
       for (final key in removed)
         if (_syncable(key)) _prefs.remove(key),
@@ -3607,9 +3079,6 @@ class StorageService {
     await _followActiveViewer(before);
   }
 
-  /// The current viewer is device-only, so a join that gave its profile the
-  /// synced id would leave it pointing at nothing (= Main at the next launch,
-  /// even on a kids' box). Follow it to the one new profile with its name.
   Future<void> _followActiveViewer(List<ViewerProfile> before) async {
     final now = getViewerProfiles();
     if (now.any((p) => p.id == _activeViewerId)) return;
@@ -3649,17 +3118,6 @@ class StorageService {
     await dir.create(recursive: true);
   }
 
-  // --- Viewer-profile scoping ----------------------------------------------
-  // See `AppConstants`' "Viewer profiles" section and `ViewerProfile`'s doc
-  // comment for the feature. Every getter/setter above this point that's
-  // marked "(per viewer)" below resolves its key through `_vk`/`_vkp`
-  // instead of the bare constant — a no-op for `mainViewerId`, so an
-  // upgrading install with no other viewer keeps reading/writing exactly
-  // the key it always has.
-
-  /// Appends the active viewer's suffix to [base] — a no-op for
-  /// [AppConstants.mainViewerId]. Every per-viewer getter/setter is built
-  /// from this (or [_vkp] for a key that's also namespaced per playlist).
   String _vk(String base, {String? viewerId}) {
     final id = viewerId ?? _activeViewerId;
     return id == AppConstants.mainViewerId
@@ -3667,10 +3125,6 @@ class StorageService {
         : '$base${AppConstants.viewerKeySuffix}$id';
   }
 
-  /// Same as [_vk], for a key namespaced per playlist *and* per viewer —
-  /// the playlist suffix always comes first, viewer suffix last, so
-  /// `deleteViewerData`'s single "ends with the viewer suffix" sweep still
-  /// finds it regardless of which playlist it belongs to.
   String _vkp(String base, String playlistId) => _vk('${base}_$playlistId');
 
   String getActiveViewerId() => _activeViewerId;
@@ -3681,8 +3135,6 @@ class StorageService {
     await _prefs.setString(AppConstants.keyActiveViewerId, id);
   }
 
-  /// Always at least one entry (Main) — an install that's never configured
-  /// any other viewer simply hasn't written this key yet.
   List<ViewerProfile> getViewerProfiles() {
     final raw = _prefs.getString(AppConstants.keyViewerProfiles);
     if (raw == null || raw.isEmpty) return [ViewerProfile.main()];
@@ -3703,8 +3155,6 @@ class StorageService {
         jsonEncode(profiles.map((p) => p.toJson()).toList()),
       );
 
-  /// `{v, salt, hash}` — see `ParentalPin` for how this is produced/checked.
-  /// Null means no PIN has ever been set (no restricted profile exists yet).
   Map<String, dynamic>? getParentalPin() {
     final raw = _prefs.getString(AppConstants.keyParentalPin);
     if (raw == null) return null;
@@ -3720,9 +3170,6 @@ class StorageService {
 
   Future<void> clearParentalPin() => _prefs.remove(AppConstants.keyParentalPin);
 
-  /// Consecutive wrong-PIN attempts — persisted (not just in memory) so
-  /// restarting the app doesn't reset a lockout a kid could otherwise use
-  /// to get unlimited guesses.
   int getPinFailCount() => _prefs.getInt(AppConstants.keyPinFailCount) ?? 0;
   Future<void> setPinFailCount(int count) =>
       _prefs.setInt(AppConstants.keyPinFailCount, count);
@@ -3744,8 +3191,6 @@ class StorageService {
   Future<void> setFavoritesDbReconciled(bool value) =>
       _prefs.setBool(AppConstants.keyFavoritesDbReconciled, value);
 
-  /// A restricted viewer's shown-groups allowlist — see
-  /// [AppConstants.keyShownGroups]'s doc comment. (Per playlist, per viewer.)
   Set<String> getShownGroups(String playlistId) =>
       (_prefs.getStringList(_vkp(AppConstants.keyShownGroups, playlistId)) ??
               [])
@@ -3756,8 +3201,6 @@ class StorageService {
         groups.toList(),
       );
 
-  /// [getShownGroups] of any viewer, active or not (Vesper AI edits a kids
-  /// profile from a parent's).
   Set<String> getShownGroupsFor(String viewerId, String playlistId) =>
       (_prefs.getStringList(
                 _vk(
@@ -3777,16 +3220,6 @@ class StorageService {
         groups.toList(),
       );
 
-  /// Removes every one of [viewerId]'s own keys — favorites, hidden/shown/
-  /// favorited groups and hidden channels for every playlist, positions/
-  /// durations, recent searches, and its last-channel id — in one sweep,
-  /// since every per-viewer key (see [_vk]/[_vkp]) ends with the same
-  /// `__vp_<id>` suffix regardless of which feature or playlist it belongs
-  /// to. Refuses [AppConstants.mainViewerId] outright: that id's data lives
-  /// under the bare, unsuffixed keys every pre-profiles install already
-  /// depends on, which this must never touch. The per-viewer
-  /// recently-played cache *file* is a separate concern, deleted by
-  /// whoever owns that file (`PlaybackService`), not here.
   Future<void> deleteViewerData(String viewerId) async {
     if (viewerId == AppConstants.mainViewerId) return;
     final suffix = '${AppConstants.viewerKeySuffix}$viewerId';

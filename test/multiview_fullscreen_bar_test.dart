@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,9 +24,6 @@ class _VideoPlatform extends VideoPlayerPlatform {
   Future<void> dispose(int textureId) async {}
 }
 
-/// Owner, Fire Stick, 2026-11-29: "When I full screen one of the view I
-/// don't have any option bar. Down arrow should open it if I want to
-/// skip/rewind/pause/audio ... Because OK reopens the multiview menu".
 void main() {
   testWidgets('full screen: Down opens the bar, Up and Back close it',
       (tester) async {
@@ -82,14 +78,12 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 2));
 
-    // OK on the screen > Full screen.
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Full screen'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Exit full screen'), findsNothing);
 
-    // Down: the bar, the remote on its first button.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Exit full screen'), findsOneWidget);
@@ -97,12 +91,10 @@ void main() {
     final first = FocusManager.instance.primaryFocus!;
     expect(first.debugLabel, 'multiview-bar-first');
 
-    // Up: closed.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Exit full screen'), findsNothing);
 
-    // Down again, then Back: only the bar closes, Multiview stays.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Exit full screen'), findsOneWidget);
@@ -112,7 +104,6 @@ void main() {
     expect(find.byType(MultiviewScreen), findsOneWidget);
     expect(find.text('Open Multiview'), findsNothing);
 
-    // It hides by itself after a while.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Exit full screen'), findsOneWidget);
@@ -130,7 +121,7 @@ void main() {
     final previous = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = _VideoPlatform();
     addTearDown(() => VideoPlayerPlatform.instance = previous);
-    // The native player's live copy (Live pause & rewind).
+
     final calls = <String>[];
     var behindMs = 0;
     const stats = MethodChannel('vespertv/stats');
@@ -201,7 +192,6 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 2));
 
-    // OK on the screen > Full screen.
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Full screen'));
@@ -223,7 +213,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('LIVE'), findsNothing);
 
-    // Leaving full screen: back to live, no copy kept.
     await tester.tap(find.text('Exit full screen'));
     await tester.pump(const Duration(seconds: 1));
     expect(calls.last, 'set on=false tile=null');

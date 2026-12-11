@@ -3,12 +3,6 @@ import 'dart:math' as math;
 
 import '../models/catchup.dart';
 
-/// Builds a provider catch-up request without channel or playback state.
-///
-/// [start] and [now] are instants. Only Xtream's calendar timestamp uses
-/// [serverOffset]; template date parts and all epochs use UTC. Relative source
-/// templates are appended literally to [liveUrl], not resolved as sibling paths.
-/// An unusable source or incomplete Xtream endpoint returns null.
 String? catchupUrl({
   required CatchupKind kind,
   required String liveUrl,
@@ -46,7 +40,7 @@ String? catchupUrl({
       if (kind == CatchupKind.defaultKind && _httpUri(source) != null) {
         return source;
       }
-      // A default template with another scheme is not a relative URL.
+
       if (kind == CatchupKind.defaultKind &&
           (Uri.tryParse(source)?.hasScheme ?? false)) {
         return null;
@@ -74,15 +68,14 @@ String? catchupUrl({
         final stem = filename == 'video.m3u8' ? 'video' : 'index';
         parts.add('$stem-${_epoch(start)}-${span.inSeconds}.m3u8');
       }
-      // replace preserves the original query, including signed/encoded tokens.
+
       return live.replace(pathSegments: parts).toString();
     case CatchupKind.xc:
-      // Handled above, including credential and extension validation.
+
       return null;
   }
 }
 
-/// Optional Xtream PHP fallback; uses the same minute/time rule as [catchupUrl].
 String? catchupPhpUrl({
   required String liveUrl,
   String? streamId,
@@ -112,11 +105,6 @@ String? catchupPhpUrl({
   ).toString();
 }
 
-/// Safe diagnostics: never return a host, path, query value or raw placeholder.
-///
-/// Only an allowlisted scheme, enum name and recognised placeholder names are
-/// returned. Unrecognised names are represented by `unknown`, since a malformed
-/// template may put credentials or tokens inside braces too.
 String catchupUrlForLog({
   required CatchupKind kind,
   required String liveUrl,
@@ -199,7 +187,7 @@ bool _warnedMissingOffset = false;
 DateTime _xcLocal(DateTime start, Duration? offset) {
   if (offset == null && !_warnedMissingOffset) {
     _warnedMissingOffset = true;
-    // A once-per-process diagnostic via the caller's zone, with no URL data.
+
     Zone.current.print('Catchup: server offset unavailable; using UTC.');
   }
   return start.toUtc().add(offset ?? Duration.zero);
@@ -277,7 +265,7 @@ _XcEndpoint? _xcEndpoint(String liveUrl, String? server, String? user,
       resolvedId.isEmpty) {
     return null;
   }
-  // Credentials live only in the returned playback URL, never in diagnostics.
+
   return _XcEndpoint(
       Uri(
           scheme: resolvedServer.scheme,

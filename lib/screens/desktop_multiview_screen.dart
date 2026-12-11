@@ -60,43 +60,12 @@ import 'multiview_screen.dart'
         MultiviewSwapModeBadge,
         MultiviewSwapModePill;
 
-/// Windows-only: a grid of simultaneously-playing live channels —
-/// requested directly, citing TiviMate's own multiview (proven to run
-/// fine even on a Fire Stick) and that a Windows PC has far more headroom
-/// than any box this app otherwise targets. Each cell owns a completely
-/// independent `media_kit` `Player`/`VideoController` — safe to run
-/// several at once the same way `DesktopMiniPlayer`'s preview box already
-/// is (see its own doc comment): `media_kit`'s texture-based rendering
-/// supports many simultaneous `Video` widgets, unlike `video_player_hdr`'s
-/// platform views, which is exactly why this exists only here and not on
-/// mobile/TV. Deliberately standalone, same "doesn't touch
-/// PlaybackService" shape as `DesktopPlayerScreen` — see that screen's own
-/// doc comment for the fuller reasoning this one shares.
-///
-/// Only one cell's audio plays at a time (every other `Player` is muted,
-/// not paused — all four keep decoding/rendering their video live) —
-/// tapping a filled cell makes it the audio-focused one, mirroring
-/// TiviMate's own "tap to swap audio" multiview behavior rather than
-/// trying to invent a different convention.
-///
-/// With a TV remote (Apple TV) the screens are the focus stops: the first
-/// one has focus on open (a gold-white frame), OK on an empty one opens the
-/// channel picker, on a playing one gives it the sound, and on the one with
-/// the sound opens Change channel / Reload / Remove (the hover buttons on
-/// each screen are for a mouse only).
 class DesktopMultiviewScreen extends StatefulWidget {
   const DesktopMultiviewScreen(
       {super.key, this.initialChannel, this.initialChannels = const []});
 
-  /// Plays on the first screen when Multiview opens: the player bar's
-  /// Multiview button brings the channel it was playing. Back returns the
-  /// channel with the sound ([Navigator.pop] result) so the player can go
-  /// on with it.
   final Channel? initialChannel;
 
-  /// Sports Trak's "Play in Multiview": one screen per checked live game
-  /// (up to 4, after [initialChannel] if both are given), in order, the
-  /// first with the sound ([desktopMultiviewOpening] picks the layout).
   final List<Channel> initialChannels;
 
   @override
@@ -108,58 +77,19 @@ class _MultiviewCell {
   Player? player;
   VideoController? controller;
 
-  /// See `DesktopPlayerScreen`'s identical field's doc comment — mpv's
-  /// native reconnect config doesn't reliably catch every way a live
-  /// stream can end up reporting `completed` on its own, so this forces
-  /// a fresh re-open whenever that happens instead.
   StreamSubscription<bool>? completedSubscription;
 }
 
-/// Requested directly: a smaller, 2-channel layout alongside the
-/// original 4-channel grid — fewer simultaneous decode sessions when you
-/// only actually want to watch two things, and each cell gets twice the
-/// width to show it. [DesktopMultiviewScreen] always keeps 4 `_cells`
-/// allocated regardless of which is active; only [dual]'s own two extra
-/// cells get disposed when switching down to it (see [_setLayout]) to
-/// actually free their connections rather than just hiding them.
-///
-/// [main] = 1 + 3: one big screen and three small ones beside it, where
-/// Swap mode rotates the playing screens through the big one (Android's,
-/// owner 2026-10-29). Remembered with the Android keys
-/// (`getMultiviewMain` / `getMultiviewQuad`).
-///
-/// [nine] = 9 screens (FK, Discord 2026-12-07): a 3x3 grid of equal
-/// screens, Android's ([multiviewSlotRects] `nine`), up to
-/// [desktopNineScreens] on this device. Remembered with `getMultiviewNine`.
 enum DesktopMultiviewLayout { dual, quad, main, pip, nine }
 
-/// The 9 screens layout's places on this device: 9 on a computer, 6 on
-/// an Apple TV, iPhone or iPad ([apple]). Each screen is its own mpv
-/// player (32 MiB read-ahead, its decoder's frames and a video texture);
-/// tvOS / iOS end an app that takes too much memory, and their hardware
-/// decoder plays about four 1080p60 streams at full speed (past that mpv
-/// decodes in software on the CPU). Not measured on a device: raise it
-/// when a box test shows more screens keep up.
 int desktopNineScreens({required bool apple}) =>
     apple ? 6 : multiviewMaxScreens;
 
-/// Why [desktopNineScreens] gives what it gives, for the Send log.
 String desktopNineScreensWhy({required bool apple}) => apple
     ? '6 places on Apple (memory limit per app, hardware decoder ~4 x '
         '1080p60; not measured yet)'
     : '9 places on a computer';
 
-/// How Multiview opens with [channels] channels handed to it (Sports Trak's
-/// Play in Multiview, the player bar's Multiview button): equal screens,
-/// one per channel, like Android's `MultiviewScreen.initialChannels`.
-/// [slots] = the screens on show.
-///
-/// A remote (Apple TV, Android's model): 1-4 channels = that many equal
-/// screens (2 side by side, 3-4 in the 2 x 2 grid); none = one screen, or
-/// 1 + 3 / picture-in-picture when it was chosen last ([remembered]).
-///
-/// A mouse: 2 channels = the 2-screen layout, 3-4 = the 4-screen grid;
-/// none or one keeps the layout chosen last. Never remembered itself.
 ({DesktopMultiviewLayout layout, int slots}) desktopMultiviewOpening(
     int channels,
     {required bool remote,
@@ -167,8 +97,7 @@ String desktopNineScreensWhy({required bool apple}) => apple
   final n = channels.clamp(0, 4);
   if (remote) {
     if (n == 0 && remembered == DesktopMultiviewLayout.nine) {
-      // 9 screens chosen last (Android's): its first screen, Add screen
-      // for the others.
+
       return (layout: remembered, slots: 1);
     }
     return n == 0 &&
@@ -185,7 +114,6 @@ String desktopNineScreensWhy({required bool apple}) => apple
   return (layout: layout, slots: layout == DesktopMultiviewLayout.dual ? 2 : 4);
 }
 
-/// Why [desktopMultiviewOpening] chose its layout, for the Send log.
 String _openingWhy(int channels,
     {required bool remote, required DesktopMultiviewLayout remembered}) {
   final n = channels.clamp(0, 4);
@@ -207,12 +135,9 @@ String _openingWhy(int channels,
 }
 
 class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
-  /// The layout's places: [_nineCap] in 9 screens, else 4. All
-  /// [multiviewMaxScreens] cells stay allocated; cells 4-8 are empty
-  /// outside 9 screens.
+
   int get _cellCount => _nine ? _nineCap : multiviewLayoutScreens;
 
-  /// 9 screens' places here ([desktopNineScreens]).
   static int get _nineCap =>
       desktopNineScreens(apple: isAppleTv || isIosTarget);
 
@@ -221,39 +146,21 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   int _activeCell = 0;
   DesktopMultiviewLayout _layout = DesktopMultiviewLayout.quad;
 
-  /// 1 + 3 Swap mode: arrows (or a click on a small screen) move the
-  /// playing screens through the big one; only the big one has sound. The
-  /// players themselves move, so nothing reconnects.
   bool _swapMode = false;
 
-  /// Bumped on every swap: the big screen flashes gold once.
   int _swapCount = 0;
 
-  /// Swap mode's arrows. Not a focus stop itself: a focusable wrapper the
-  /// size of the screen left a remote nowhere to go (every screen lies
-  /// inside it, so no arrow found a neighbour) and OK on it did nothing:
-  /// "clicking on the + does nothing" on Apple TV (Discord, 2026-11-20).
-  /// Its key handler sees the keys of whatever has focus inside.
   final _keys = FocusNode(
       debugLabel: 'desktop-multiview',
       canRequestFocus: false,
       skipTraversal: true);
 
-  /// One focus stop per screen, kept by place (a swap moves the players,
-  /// not the stops). The first screen has focus when Multiview opens.
   final List<FocusNode> _cellFocus = List.generate(multiviewMaxScreens,
       (i) => FocusNode(debugLabel: 'desktop-multiview-cell-$i'));
   int? _focusedCell;
 
-  /// A remote, not a mouse: Apple TV. Computers keep the click layout.
   bool get _tv => context.read<AppPreferences?>()?.isTelevision ?? false;
 
-  // ---- A remote (Apple TV): Android's Multiview, its look and its keys
-  // (owner, 2026-11-20: both TV apps must look the same). Same model as
-  // MultiviewScreen: [_slots] screens on show (Add screen / Remove screen),
-  // equal screens or 1 + 3 ([_layout] main), Hold OK enlarges, OK = the
-  // screen's menu, the sound follows the focused screen, the header slides
-  // down on Up from the top row, the live guide picks channels.
   static const _anim = Duration(milliseconds: 280);
   int _slots = 1;
   int? _enlarged;
@@ -268,11 +175,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   final _panelKey = GlobalKey<SportsModeLivePanelState>();
   bool _menuOpen = false;
 
-  /// Full screen: the screen's playback bar, as on Android
-  /// (`MultiviewScreen._buildFullscreenBar`; owner, 2026-11-29: "Desktop/Apple
-  /// TV Multiview full-screen bar"). A remote / keyboard: Down opens it, Up /
-  /// Back closes it. A mouse: moving over the screen shows it, a click on the
-  /// picture shows / hides it (touch). It hides after [_barIdle].
   bool _barShown = false;
   Timer? _barTimer;
   bool _barBusy = false;
@@ -283,23 +185,14 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
 
   bool get _main => _layout == DesktopMultiviewLayout.main;
 
-  /// Picture in picture (.r.o.m.a.n., Discord 2026-11-30): screen 1 over the
-  /// whole area, the others small over it on the right
-  /// ([multiviewSlotRects] `pip`). Like 1 + 3, the 4 places stay (screen 1
-  /// = the big one), Swap mode and Move to the big screen work.
   bool get _pip => _layout == DesktopMultiviewLayout.pip;
 
-  /// 1 + 3 or picture in picture: screen 1 is the big one.
   bool get _bigLayout => _main || _pip;
 
-  /// 9 screens: equal screens in a 3x3 grid, Android's. Enlarge is off
-  /// (8 small screens in a row would be too small); hold OK = full screen.
   bool get _nine => _layout == DesktopMultiviewLayout.nine;
 
-  /// The small screen being picked (Add screen): its place shows meanwhile.
   int? _pipPicking;
 
-  /// Picture in picture's small screens on show, bottom first.
   List<int> get _pipShown => [
         for (var i = 1; i < _cellCount; i++)
           if (_cells[i].channel != null || _pipPicking == i) i
@@ -319,13 +212,12 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 : storage.getMultiviewQuad()
                     ? DesktopMultiviewLayout.quad
                     : DesktopMultiviewLayout.dual;
-    // Up to 4, as on Android (one equal screen each).
+
     final initial = [
       if (widget.initialChannel case final c?) c,
       ...widget.initialChannels,
     ].take(multiviewLayoutScreens).toList();
-    // From the player or Sports Trak: equal screens, one per channel
-    // (Android's); else the layout chosen last.
+
     final remote = _tv;
     final remembered = _layout;
     final opening = desktopMultiviewOpening(initial.length,
@@ -346,11 +238,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       _headerScope.addListener(_onHeaderFocus);
       _hideHeaderSoon(const Duration(seconds: 4));
     }
-    // The connections tip (one per screen) first, Android's popup, until
-    // "Don't show this again" (Settings' "Show the Multiview tip" brings it
-    // back). A remote: screen 1 has focus under it and again after it; OK
-    // is focused in it, Up reaches the check box. Opened empty: the saved
-    // presets come next (Back = empty screens).
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final tv = _tv;
@@ -377,31 +265,14 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     }
   }
 
-  /// The longest a screen of [DesktopMultiviewScreen.initialChannels] or a
-  /// preset waits for the one before it to show a picture ([_openOneByOne]).
   static const _openGap = Duration(seconds: 4);
 
-  /// Bumped by each [_openOneByOne]: an older one still connecting its
-  /// screens stops (a preset picked while the last one was opening).
   int _openRun = 0;
 
-  /// The channels Multiview opened with, one screen each in order.
   Future<void> _openInitial(List<Channel> channels) =>
       _openOneByOne([for (final (i, channel) in channels.indexed) (i, channel)],
           what: 'open');
 
-  /// [screens] (place, channel) one at a time like Android's: the next
-  /// screen connects once the one before shows a picture (at most
-  /// [_openGap]), as a 1-connection account or a weak device (Apple TV)
-  /// chokes on several streams opening together. A screen the viewer filled
-  /// meanwhile, or that is no longer on show, is skipped. [what] = `open`
-  /// (Multiview's first channels: screen 1 always takes its channel) or
-  /// `preset`.
-  ///
-  /// Send log: one `DesktopMultiview: screen i/n ...` line per screen when
-  /// it connects (ms since Multiview started opening them) and one when its
-  /// first picture came, it timed out or it closed first (ms since it
-  /// connected); the last screen's wait is watched without holding anything.
   Future<void> _openOneByOne(List<(int, Channel)> screens,
       {required String what}) async {
     final run = ++_openRun;
@@ -438,8 +309,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     }
   }
 
-  /// [player]'s first picture, at most [_openGap], logged as [screen]'s
-  /// (once: the first frame size only, never every change).
   static Future<void> _firstPicture(String screen, Player player,
       {required bool last}) async {
     final waited = Stopwatch()..start();
@@ -458,7 +327,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         result = 'no picture in ${_openGap.inMilliseconds} ms (timeout)'
             '${last ? '' : ', the next screen connects now'}';
       } catch (_) {
-        // The screen closed (Remove, Change channel, Back) first.
+
         result = 'closed before a picture '
             '(${waited.elapsedMilliseconds} ms)';
       }
@@ -466,15 +335,11 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     debugPrint('DesktopMultiview: screen $screen $result');
   }
 
-  /// Opened empty: the saved presets first (Back = empty screens).
   Future<void> _presetsOnOpen() async {
     if (MultiviewPresets.read(context.read<StorageService>()).isEmpty) return;
     await _openPresets();
   }
 
-  /// Screens a preset can hold here: equal screens on a remote = the
-  /// [_slots] on show; a computer's 2, 4 or 9 places; 1 + 3 and picture in
-  /// picture = all four places.
   int get _placesShown => _bigLayout
       ? _cellCount
       : _tv
@@ -483,7 +348,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
               ? 2
               : _cellCount;
 
-  /// Header > Presets: the viewer's saved screens (`showMultiviewPresets`).
   Future<void> _openPresets() async {
     final preset = await showMultiviewPresets(context,
         now: (
@@ -502,9 +366,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     _openPreset(preset);
   }
 
-  /// Puts [preset]'s channels on the screens. A channel already playing
-  /// keeps its player (it moves to its place, nothing reconnects); the
-  /// others close before the new ones open.
   void _openPreset(MultiviewPreset preset) {
     final found = MultiviewPresets.resolve(preset,
         context.read<PlaylistManager>().visibleChannels(category: 'tv'));
@@ -578,8 +439,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     for (var i = 0; i < multiviewMaxScreens; i++) {
       _cells[i].player?.setVolume(i == sound ? 100 : 0);
     }
-    // The screens the preset adds connect one by one (a channel it kept
-    // plays on); Android's preset waits for each screen the same way.
+
     unawaited(_openOneByOne([
       for (var i = 0; i < wanted.length; i++)
         if (wanted[i] case final channel? when _cells[i].channel == null)
@@ -618,11 +478,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     }
   }
 
-  /// Equal screens -> 1 + 3 -> picture in picture -> 9 screens -> equal
-  /// screens (remembered), Android's cycle. 1 + 3 and picture in picture
-  /// keep the 4 places; to equal screens or 9 screens the playing screens
-  /// move to the front (nothing reconnects). Leaving 9 screens with more
-  /// than 4 playing keeps the first 4 (the one with the sound among them).
   void _tvNextLayout() {
     final main = !_main && !_pip && !_nine;
     final pip = _main;
@@ -653,12 +508,10 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         '${nine ? ' (${desktopNineScreensWhy(apple: isAppleTv || isIosTarget)})' : ''}'
         '${closed == 0 ? '' : ' ($closed screen(s) closed)'}');
     _tellClosed(closed);
-    // The remote stays on the layout button (the next press goes on round).
+
     if (nine) unawaited(showNineScreensNotice(context));
   }
 
-  /// The playing screens to the front in their order, the empty ones
-  /// after; the sound stays with its screen. Call inside setState.
   void _compactScreens() {
     final active = _cells[_activeCell];
     final order = [
@@ -674,10 +527,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     _activeCell = a < 0 || _cells[a].channel == null ? 0 : a;
   }
 
-  /// Leaving 9 screens: at most [multiviewLayoutScreens] keep playing, the
-  /// first ones with the one with the sound among them (Android's); the
-  /// others close (their players and connections go). Moves the kept ones
-  /// to the front. Returns how many closed.
   int _fitFour() {
     final playing = [
       for (var i = 0; i < multiviewMaxScreens; i++)
@@ -709,9 +558,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
             tr('Only 4 screens fit this layout: the others were closed.'))));
   }
 
-  /// Picture in picture's Add screen: picks a channel for the first free
-  /// place (the big one when empty, else a small one); the place shows while
-  /// the picker is open and goes again when nothing was picked.
   Future<void> _addPipScreen() async {
     final index = _cells.indexWhere((c) => c.channel == null);
     if (index < 0) return;
@@ -723,8 +569,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     if (_cells[index].channel == null) _cellFocus[0].requestFocus();
   }
 
-  /// Add screen: a new empty screen, focused, with the live guide open.
-  /// Backing out of the guide takes the empty screen away again.
   Future<void> _tvAddScreen() async {
     if (_slots >= _cellCount) return;
     final index = _slots;
@@ -736,8 +580,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     _cellFocus[math.max(0, index - 1)].requestFocus();
   }
 
-  /// Remove screen: closes it, the later screens move up one place (their
-  /// streams keep playing).
   void _tvRemoveScreen(int index) {
     final removed = _cells[index];
     removed.completedSubscription?.cancel();
@@ -748,7 +590,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         _swapMode = false;
         if (_fullscreen == index) _fullscreen = null;
       });
-      // Picture in picture: no empty full screen under the small ones.
+
       if (_pip && index == 0) {
         if (_pipShown.firstOrNull case final next?) _moveToMain(next);
       } else if (_pip) {
@@ -793,8 +635,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       _barShown = false;
     });
     _hideHeaderSoon(Duration.zero);
-    // Computers / iPhone: the full-screen view takes this screen's focus
-    // stop (the grid isn't built), so the keyboard's Down / Esc reach it.
+
     if (!_tv) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _fullscreen == index) _cellFocus[index].requestFocus();
@@ -820,8 +661,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       key == LogicalKeyboardKey.mediaPlay ||
       key == LogicalKeyboardKey.mediaPause;
 
-  /// Full screen: the bar. [focus] = the remote / keyboard on its first
-  /// button (a mouse leaves focus where it is).
   void _showBar({bool focus = true}) {
     if (_fullscreen == null) return;
     if (!_barShown) setState(() => _barShown = true);
@@ -849,7 +688,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     if (index != null && hadFocus) _cellFocus[index].requestFocus();
   }
 
-  /// Keys on the bar: any of them keeps it up, Up closes it.
   KeyEventResult _onBarKey(FocusNode _, KeyEvent e) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;
     _armBarTimer();
@@ -864,9 +702,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         _togglePause(index);
         return KeyEventResult.handled;
       }
-      // In the bar only the remote's Rewind / Fast forward skip: on a
-      // computer Left / Right seeked there too, so the bar's buttons past
-      // Play / Pause could only be reached with Tab or the mouse.
+
       if ((e.logicalKey == LogicalKeyboardKey.mediaRewind ||
               e.logicalKey == LogicalKeyboardKey.mediaFastForward) &&
           _skipKey(index, e.logicalKey)) {
@@ -876,8 +712,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     return KeyEventResult.ignored;
   }
 
-  /// Full screen, focus on the screen (not the bar): Down = the bar, the
-  /// remote's Play / Pause and Rewind / Fast forward act on this screen.
   KeyEventResult _onFullscreenKey(KeyEvent e) {
     final full = _fullscreen;
     if (full == null ||
@@ -900,8 +734,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     return KeyEventResult.ignored;
   }
 
-  /// Rewind / Fast forward (a keyboard's Left / Right on a computer) on a
-  /// screen that can seek.
   bool _skipKey(int index, LogicalKeyboardKey key) {
     final back = key == LogicalKeyboardKey.mediaRewind ||
         (!_tv && key == LogicalKeyboardKey.arrowLeft);
@@ -913,8 +745,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     return true;
   }
 
-  /// Skips: a movie / recording seeks. A live screen doesn't (Live pause &
-  /// rewind is the Android player's own copy; mpv has none yet).
   bool _canSkip(int index) {
     final cell = _cells[index];
     return cell.player != null &&
@@ -935,7 +765,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     await player.seek(to);
   }
 
-  /// A bar button's menu: the bar stays up while it's open.
   Future<T?> _barMenu<T>(Future<T?> Function() open) async {
     _barBusy = true;
     _barTimer?.cancel();
@@ -1009,8 +838,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     if (mounted) setState(() {});
   }
 
-  /// The full-screen screen's bar (Android's look): its name, what's on /
-  /// where a movie is, and its buttons.
   Widget _buildFullscreenBar(int index) {
     final cell = _cells[index];
     final channel = cell.channel;
@@ -1079,7 +906,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       ),
     ];
     return MouseRegion(
-      // The mouse resting on the bar keeps it up.
+
       onEnter: (_) {
         _barHovered = true;
         _barTimer?.cancel();
@@ -1127,14 +954,13 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 ),
             ],
           );
-          // A narrow window (an iPhone): the buttons under the name, sideways
-          // scroll when they still don't fit.
+
           final narrow = box.maxWidth < buttons.length * 76 + 240;
           final strip = Row(mainAxisSize: MainAxisSize.min, children: buttons);
           final row = FocusScope(
             node: _barScope,
             child: Focus(
-              // Listen-only (see the screen's Focus).
+
               canRequestFocus: false,
               skipTraversal: true,
               onKeyEvent: _onBarKey,
@@ -1170,7 +996,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
   }
 
-  /// The bar over the full-screen screen (both layouts).
   Widget _fullscreenBarLayer() {
     final index = _fullscreen;
     if (index == null) return const SizedBox.shrink();
@@ -1196,8 +1021,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     );
   }
 
-  /// Computers / iPhone: the full-screen screen over the whole window, with
-  /// its bar. A double click (or Esc / Back) leaves full screen.
   Widget _buildFullTile(int index) {
     final cell = _cells[index];
     final controller = cell.controller;
@@ -1246,9 +1069,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     );
   }
 
-  /// Multiview's Stream info (AMD, Discord suggestion, 2026-12-06): the
-  /// Data pool overlay's lines on every screen, each with its own player's
-  /// numbers (Android: `MultiviewScreen._streamInfo`). Set in build.
   MultiviewInfoLook? _info;
 
   void _toggleStreamInfo() {
@@ -1260,7 +1080,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         '${on && prefs.dataOverlayItems.isEmpty ? ' (no line ticked)' : ''}');
   }
 
-  /// Stream info over screen [index]; null = off or nothing playing there.
   Widget? _streamInfo(int index, {bool full = false}) {
     final info = _info;
     final cell = _cells[index];
@@ -1269,7 +1088,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     if (info == null || player == null || channel == null) return null;
     return MultiviewStreamInfo(
       corner: info.corner,
-      // A full screen's bar: the box stays above it.
+
       bottomInset: full && _barShown ? MultiviewStreamInfo.barLift : 0,
       builder: (fontSize) => DesktopDataPoolOverlay(
           player: player,
@@ -1287,14 +1106,12 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     unawaited(player.state.playing ? player.pause() : player.play());
   }
 
-  /// OK on an empty screen, Change channel, Add screen: the live guide over
-  /// the left of the screens (they keep playing), Android's picker.
   Future<void> _tvOpenPicker(int index) async {
     if (_panelFor != null) return;
     final chosen = await _pickFromGuide(index);
     if (chosen == null || !mounted) return;
     _assign(index, chosen);
-    // The sound follows the selected screen.
+
     if (_cellFocus[index].hasFocus) _setActive(index);
   }
 
@@ -1302,9 +1119,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     _panelPick?.complete(null);
     final done = Completer<Channel?>();
     _panelPick = done;
-    // The header goes with it (Add screen / Change channel from it): its
-    // focus listener never heard the guide take the focus, and it stayed
-    // over the guide's titles (Apple TV tour, +921).
+
     _headerTimer?.cancel();
     setState(() {
       _panelFor = index;
@@ -1328,7 +1143,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     if (index != null) _cellFocus[index].requestFocus();
   }
 
-  /// The live guide's game groups: Sports Trak's live games with a channel.
   Future<List<LivePanelGame>> _panelLiveGames() async {
     final games = await MultiviewSports.liveGames(
       storage: context.read<StorageService>(),
@@ -1346,7 +1160,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     ];
   }
 
-  /// OK on a playing screen: Android's menu in the screen's top right.
   Future<void> _tvCellMenu(int index) async {
     final cell = _cells[index];
     if (cell.channel == null || _menuOpen) return;
@@ -1451,21 +1264,16 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     }
   }
 
-  /// Back: the channel with the sound goes back to the player that opened
-  /// Multiview (null when no screen plays).
   void _leave() {
     final active = _cells[_activeCell].channel ??
         _cells.map((c) => c.channel).whereType<Channel>().firstOrNull;
-    // Every screen lets go of its stream now, not after the closing
-    // animation (dispose): the player that opened Multiview reconnects at
-    // once, and many accounts allow one connection.
+
     for (final cell in _cells) {
       final player = cell.player;
       if (player == null) continue;
       DesktopLiveRecovery.of(player).stop();
       unawaited(player.stop());
-      // Not this device's stream any more (the guide's preview opens next
-      // and the connection check counts what plays).
+
       forgetDesktopStream(player);
     }
     Navigator.of(context).pop(active);
@@ -1477,7 +1285,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
 
   void _enterSwapMode() {
     if (!_canSwap) return;
-    // A playing screen on the big one first.
+
     if (!_playing(_cells[0])) _moveToMain(_cells.indexWhere(_playing));
     setState(() => _swapMode = true);
     _setSwapAudio();
@@ -1489,7 +1297,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     if (_swapMode) setState(() => _swapMode = false);
   }
 
-  /// [index]'s screen onto the big one (the big one's goes where it was).
   void _moveToMain(int index) {
     if (index <= 0 || index >= _cellCount) return;
     final big = _cells[0];
@@ -1499,8 +1306,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     _setSwapAudio();
   }
 
-  /// Every playing screen [step] places through the big one; empty slots
-  /// stay put.
   void _rotateSwap(int step) {
     final slots = [
       for (var i = 0; i < _cellCount; i++)
@@ -1515,7 +1320,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     _setSwapAudio();
   }
 
-  /// Swap mode / 1 + 3 after a move: only the big screen plays sound.
   void _setSwapAudio() {
     _activeCell = 0;
     for (var i = 0; i < _cellCount; i++) {
@@ -1579,11 +1383,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     return KeyEventResult.ignored;
   }
 
-  /// 9 screens (a remote): the arrows walk the 3x3 grid by place
-  /// ([nineGridMove], Android's), not by Flutter's direction search
-  /// (unreliable across many small screens, NOTES.md §10). Up from the top
-  /// row = the header (a held Up's repeats never open it). Null = not an
-  /// arrow.
   KeyEventResult? _nineKey(LogicalKeyboardKey key, {bool repeat = false}) {
     if (key != LogicalKeyboardKey.arrowUp &&
         key != LogicalKeyboardKey.arrowDown &&
@@ -1602,11 +1401,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     return KeyEventResult.handled;
   }
 
-  /// Picture in picture: the small screens sit over the big one, so the
-  /// arrows find them by no direction. Right (or Down) from the big one =
-  /// the small screens, the bottom one first; Up / Down among them (Up past
-  /// the top one = the header on a remote); Left = the big one. Null = not
-  /// handled here (Up on the big one opens the header as in every layout).
   KeyEventResult? _pipKey(LogicalKeyboardKey key) {
     final i = _cellFocus.indexWhere((n) => n.hasFocus);
     if (i < 0) return null;
@@ -1661,8 +1455,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       }
       _swapMode = false;
     }
-    // Out of 9 screens: the first 4 playing ones (the sound among them)
-    // move to the first places, the others close.
+
     final closed = _nine && !nine ? _fitFour() : 0;
     if (closed > 0 || nine) {
       debugPrint('DesktopMultiview: layout ${layout.name}'
@@ -1672,9 +1465,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     _tellClosed(closed);
     if (nine) unawaited(showNineScreensNotice(context));
     if (layout == DesktopMultiviewLayout.dual) {
-      // Actually free cells 2/3's connections/decode sessions, not just
-      // hide them — leaving them playing, muted, off-screen would still
-      // hold a connection slot and a decoder for nothing visible.
+
       for (var i = 2; i < _cellCount; i++) {
         _cells[i].completedSubscription?.cancel();
         DesktopLiveRecovery.disposePlayer(_cells[i].player);
@@ -1685,8 +1476,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     setState(() => _layout = layout);
   }
 
-  /// Apple TV: back from the Home screen every screen opens again at live
-  /// (media_kit paused them, tvOS cut their connections: [AppleTvComeback]).
   AppLifecycleListener? _comeback;
 
   void _onBackOnScreen(Duration away) {
@@ -1719,31 +1508,19 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     super.dispose();
   }
 
-  /// [channel] on screen [index] (its old stream closes); the new player.
-  /// 9 screens: a known lighter copy of it ([_nineCopy]) unless [asPicked]
-  /// (a Stream sources pick stays as picked).
   Player _assign(int index, Channel channel, {bool asPicked = false}) {
     if (_nine && !asPicked) channel = _nineCopy(channel);
     final cell = _cells[index];
     cell.completedSubscription?.cancel();
     DesktopLiveRecovery.disposePlayer(cell.player);
     final player = newDesktopPlayer();
-    // See DesktopPlayerScreen's identical fix for the full story —
-    // reconnect_streamed=1 is necessary (not optional) to recover from a
-    // genuine dropped read on a live/non-seekable stream, which is exactly
-    // what reconnect_streamed governs; reconnect_on_network_error doesn't
-    // cover it (that one's only for failures during the initial connect).
-    // rw_timeout is what avoids reopening the *original* hang-forever bug
-    // reconnect_streamed=0 was first added for: it bounds any single
-    // blocked read/write (including a hanging Range-reconnect attempt on a
-    // server that doesn't support it) to a fixed ceiling instead of
-    // letting it hang forever, so ffmpeg's own reconnect loop can retry.
+
     configureDesktopStreamPlayer(player, 'multiview');
     final controller = desktopVideoController(player, tag: 'multiview');
     unawaited(openDesktopStream(player, channel)
         .then((_) => DesktopLiveRecovery.of(player).watch(channel)));
     player.setVolume(index == _activeCell ? 100 : 0);
-    // Reconnects: DesktopLiveRecovery (waits, retries, copies).
+
     setState(() {
       cell.channel = channel;
       cell.player = player;
@@ -1753,9 +1530,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     return player;
   }
 
-  /// Hold menu > Stream sources (AMD, 2026-11-29): the player's Sources
-  /// list for this screen; a pick plays on this screen only and keeps the
-  /// channel's name and guide (Android: `MultiviewScreen._openSources`).
   Future<void> _openSources(int index) async {
     final playing = _cells[index].channel;
     if (playing == null || !playing.isLive) return;
@@ -1789,10 +1563,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     if (mounted) _cellFocus[index].requestFocus();
   }
 
-  /// 9 screens: [channel], or a copy of it already measured at 360-720p
-  /// ([PlaylistManager.measuredCopiesOf]: mpv records each live stream's
-  /// size), Android's `MultiviewScreen._nineCopy`. No stream test here (a
-  /// connection per copy). Its own size known at 720p or less = itself.
   Channel _nineCopy(Channel channel) {
     if (!channel.isLive) return channel;
     final pm = context.read<PlaylistManager>();
@@ -1814,10 +1584,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     return pick;
   }
 
-  /// Same manual-relaunch idea as `DesktopPlayerScreen._reload`/
-  /// `PlayerControls`' own Reload button — for a cell that's silently
-  /// stalled (frozen frame, no error), requested directly for every
-  /// multiview cell the same way.
   void _reload(int index) {
     final cell = _cells[index];
     final channel = cell.channel;
@@ -1833,8 +1599,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     DesktopLiveRecovery.disposePlayer(_cells[index].player);
     setState(() => _cells[index] = _MultiviewCell());
     if (!_pip) return;
-    // Picture in picture: no empty full screen under the small ones; the
-    // big one keeps the sound.
+
     if (index == 0) {
       if (_pipShown.firstOrNull case final next?) _moveToMain(next);
     } else if (_activeCell == index) {
@@ -1861,8 +1626,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     if (mounted && _tv) _cellFocus[index].requestFocus();
   }
 
-  /// Remote: OK on the screen with the sound. The mouse has these as
-  /// buttons on the screen itself.
   Future<void> _cellMenu(int index) async {
     final channel = _cells[index].channel;
     if (channel == null) return;
@@ -1916,8 +1679,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   Widget build(BuildContext context) {
     _info = watchMultiviewInfo(context);
     return PopScope(
-      // Back in Swap mode ends it first; otherwise it leaves with the
-      // channel that has the sound ([_leave]).
+
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
@@ -1963,8 +1725,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600)),
                                 const SizedBox(width: 8),
-                                // A portrait iPhone / a narrow window: the
-                                // buttons slide (Stream info overflowed).
+
                                 Expanded(
                                     child: MultiviewHeaderStrip(
                                         buttons: [
@@ -2063,31 +1824,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.all(6),
-                              // Stacked (Column), not side-by-side — requested
-                              // directly: splitting a landscape screen into left/
-                              // right halves squeezes each cell into a tall, narrow
-                              // near-square, badly distorting a widescreen video's
-                              // actual shape. Splitting top/bottom instead lets each
-                              // cell span the full screen width, keeping something
-                              // much closer to its real aspect ratio even though it's
-                              // shorter.
-                              // The cell *frame* (border/header/buttons) fills the
-                              // whole row, same as a quad cell fills its quarter —
-                              // constraining the whole frame to 16:9 (an earlier
-                              // version of this fix) made dual cells look noticeably
-                              // smaller than quad's. Only the video itself is aspect-
-                              // constrained now (inside `_buildCell`), letterboxing
-                              // within the full-size frame instead of shrinking the
-                              // frame around it.
-                              // Flex 13:7 instead of a flat 50/50 split when only one
-                              // of the two cells actually has a channel in it — a
-                              // plain even split made a single active stream look
-                              // small (letterboxed within an exactly-half-height row),
-                              // reported directly as needing to be "bigger by 30%".
-                              // 13:7 gives the occupied row exactly 65% of the
-                              // available height, i.e. 1.3x the even-split baseline —
-                              // once both cells are filled they're back to equal flex
-                              // (13:13) and split evenly like a normal multiview grid.
+
                               child: _nine
                                   ? _buildNineGrid()
                                   : _pip
@@ -2219,8 +1956,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     );
   }
 
-  /// Computers / iPhone: picture in picture's places ([multiviewSlotRects]
-  /// `pip`), the big screen first so the small ones are drawn over it.
   Widget _buildPipGrid() => LayoutBuilder(builder: (context, box) {
         _rects = multiviewSlotRects(box.biggest, _cellCount, pip: _pipShown);
         return Stack(
@@ -2244,8 +1979,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         );
       });
 
-  /// Computers / iPhone: 9 screens' places ([multiviewSlotRects] `nine`),
-  /// every place shown (an empty one: click to pick a channel).
   Widget _buildNineGrid() => LayoutBuilder(builder: (context, box) {
         _rects = multiviewSlotRects(box.biggest, _cellCount, nine: true);
         return Stack(
@@ -2264,7 +1997,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         );
       });
 
-  /// A remote: Android's Multiview (see [_slots]).
   Widget _buildTv() {
     final size = MediaQuery.sizeOf(context);
     final buttonStyle =
@@ -2284,7 +2016,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         ),
       ),
       child: Focus(
-        // Listen-only: Down from the header goes back to the first screen.
+
         canRequestFocus: false,
         skipTraversal: true,
         onKeyEvent: (_, e) {
@@ -2399,7 +2131,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 main: _main,
                 pip: _pip ? _pipShown : null,
                 nine: _nine);
-            // The big / full-screen screen last, so it's painted on top.
+
             final top = _fullscreen ?? _enlarged;
             final order = [
               for (var i = 0; i < _cellCount; i++)
@@ -2445,7 +2177,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
               ),
             ),
           ),
-        // The header is hidden on purpose: a small Up arrow says it's there.
+
         if (!_headerShown && _fullscreen == null)
           Positioned(
             top: 0,
@@ -2487,10 +2219,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     );
   }
 
-  /// A remote: Android's screen tile ([MultiviewCellTile]). OK: an empty
-  /// screen opens the live guide, a playing one takes the sound and opens
-  /// its menu. Hold OK: enlarge (1 + 3: to the big screen; the big one or a
-  /// single screen: full screen).
   Widget _buildTvCell(int index, {bool full = false}) {
     final cell = _cells[index];
     void onTap() {
@@ -2512,8 +2240,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
 
     void onHold() {
       if (cell.channel == null || _swapMode) return;
-      // 9 screens: no Enlarge (8 small screens in a row would be too
-      // small): full screen, Android's.
+
       if (_nine) {
         full ? _tvExitFullscreen() : _tvEnterFullscreen(index);
         return;
@@ -2544,7 +2271,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         video: controller == null
             ? null
             : Video(
-                // A swap moves the controller to another screen.
+
                 key: ObjectKey(controller),
                 controller: controller,
                 controls: NoVideoControls,
@@ -2552,9 +2279,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 subtitleViewConfiguration: SubtitleViewConfiguration(
                     style:
                         context.read<AppPreferences>().subtitleStyle.mediaKit(),
-                    // The viewer's size in full screen only: a screen of the
-                    // grid keeps media_kit's own fit to its size (pinned, two
-                    // caption lines covered a third of a 2 x 2 screen).
+
                     textScaler: full
                         ? TextScaler.linear(
                             context.read<AppPreferences>().subtitleScale)
@@ -2562,7 +2287,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         active: index == _activeCell && cell.channel != null,
         onTap: onTap,
         onLongPress: cell.channel == null ? null : onHold,
-        // The sound follows the selected screen (TiviMate-style).
+
         onFocused: () => _setActive(index),
         widthBoost: 1,
         fill: true,
@@ -2579,7 +2304,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   Widget _buildCell(int index) {
     final cell = _cells[index];
     final active = index == _activeCell && cell.channel != null;
-    // The frame shows the remote's place; a mouse needs none.
+
     final focused = _tv && _focusedCell == index;
     return InkWell(
       focusNode: _cellFocus[index],
@@ -2595,7 +2320,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         if (cell.channel == null) {
           _openPicker(index);
         } else if (_swapMode) {
-          // A small screen moves up; the big one ends Swap mode.
+
           index == 0 ? _exitSwapMode() : _moveToMain(index);
         } else if (_tv && active) {
           _cellMenu(index);
@@ -2604,8 +2329,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         }
       },
       child: Container(
-        // The remote's place: white, over the gold of the screen with the
-        // sound (InkWell's own focus colour is drawn under the video).
+
         decoration: BoxDecoration(
           border: Border.all(
               color: focused
@@ -2617,25 +2341,18 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
           borderRadius: BorderRadius.circular(8),
         ),
         clipBehavior: Clip.antiAlias,
-        // The name bar fades after a few seconds (it covered the score
-        // bug); it's back on a new channel, when the sound moves here, and
-        // while the mouse is over the tile (its buttons live there). One
-        // Stack with the picture first: the Stream info coming and going
-        // never moves the picture to another parent.
+
         child: Stack(fit: StackFit.expand, children: [
           AutoHideOverlay(
             flashKey: (cell.channel?.id, active),
             hidden: active ? const MultiviewAudioBadge() : null,
             video: cell.controller != null
-                // AspectRatio wraps only the video, not the frame around it
-                // — media_kit's Video widget has no fit/letterbox option of
-                // its own and otherwise just stretches to fill whatever box
-                // it's handed.
+
                 ? Center(
                     child: AspectRatio(
                       aspectRatio: 16 / 9,
                       child: Video(
-                          // A swap moves the controller to another screen.
+
                           key: ObjectKey(cell.controller),
                           controller: cell.controller!,
                           controls: NoVideoControls,
@@ -2659,16 +2376,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 4),
-                      // Was a 2-stop gradient fading to transparent almost
-                      // immediately — reported directly as barely visible
-                      // against a bright/busy video frame. A mid-bar stop
-                      // keeps the whole header solidly dark (not just its
-                      // very top edge) before fading out underneath it, and
-                      // the text itself now carries its own shadow as a
-                      // second, independent line of contrast — the same
-                      // "readable over anything behind it" fix already used
-                      // elsewhere in this app (e.g. PosterCard's progress
-                      // label) rather than relying on the backdrop alone.
+
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
@@ -2681,8 +2389,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                           ],
                         ),
                       ),
-                      // A remote never stops on these (they show on mouse
-                      // hover): OK on the screen opens the same actions.
+
                       child: ExcludeFocus(
                         excluding: _tv,
                         child: Row(
@@ -2760,11 +2467,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   }
 }
 
-/// A plain search-and-pick list — the live channel list this draws from
-/// can run into the tens of thousands across every enabled playlist (see
-/// `PlaylistManager.visibleChannels`), so a simple substring filter over
-/// a lazily-built `ListView` is what keeps this responsive rather than
-/// anything fancier.
 class _ChannelPickerDialog extends StatefulWidget {
   const _ChannelPickerDialog({required this.channels});
 
@@ -2774,12 +2476,10 @@ class _ChannelPickerDialog extends StatefulWidget {
   State<_ChannelPickerDialog> createState() => _ChannelPickerDialogState();
 }
 
-/// The picker's quick filters: every channel, games playing now (with
-/// their matched channel) and sports channels — see [MultiviewSports].
 enum _PickerFilter { all, live, sports }
 
 class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
-  /// Playlist names beside each channel, with 2+ playlists shown.
+
   late final Map<String, String>? _playlistNames = () {
     final shown = context.read<PlaylistManager>().shownProfiles;
     return shown.length > 1 ? {for (final p in shown) p.id: p.name} : null;
@@ -2791,7 +2491,6 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
   String _query = '';
   _PickerFilter _filter = _PickerFilter.all;
 
-  /// Loaded the first time Live now is picked; null until then.
   List<LiveGameChannel>? _live;
   bool _liveLoading = false;
 
@@ -2824,7 +2523,7 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    // Live now: one row per game; search matches the game or its channels.
+
     final live = MultiviewSports.search(_live ?? const [], _query);
     final Iterable<Channel> base = switch (_filter) {
       _PickerFilter.all => widget.channels,
@@ -2853,10 +2552,7 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
           children: [
             Padding(
               padding: const EdgeInsets.all(12),
-              // On a computer it types at once (autofocus); with a remote
-              // (Apple TV) the keyboard waits for OK and the arrows pass
-              // over it, and the first channel has focus instead: a
-              // focused field kept the arrows for its cursor.
+
               child: TvTextFieldGate(
                 focusNode: _searchFocus,
                 builder: (context, readOnly) => TextField(
@@ -2904,8 +2600,7 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
                             _filter == _PickerFilter.live && i < live.length
                                 ? live[i]
                                 : null;
-                        // Remote: the list starts focused (see the search
-                        // field above).
+
                         final first = i == 0 && _tv;
                         if (row != null) {
                           final n = row.matches.length;
@@ -2950,8 +2645,7 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
                               : const Icon(Icons.tv, color: Colors.white54),
                           title: Text(c.name,
                               style: const TextStyle(color: Colors.white)),
-                          // Its playlist (2+ shown) + connections in use
-                          // (owner, 2026-12-02).
+
                           trailing: ConnectionSourceTag(
                               playlistId: c.playlistId,
                               name: _playlistNames?[c.playlistId]),
@@ -2967,7 +2661,6 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
   }
 }
 
-/// Swap mode in the header: blinks like Android's SWAP pill.
 class _DesktopSwapPill extends StatefulWidget {
   const _DesktopSwapPill();
 
@@ -2977,7 +2670,7 @@ class _DesktopSwapPill extends StatefulWidget {
 
 class _DesktopSwapPillState extends State<_DesktopSwapPill>
     with SingleTickerProviderStateMixin {
-  // Focus style Quiet (FocusLook): no blink, the pill stays lit.
+
   late final _blink = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 1300), value: 1);
 
@@ -3031,7 +2724,6 @@ class _DesktopSwapPillState extends State<_DesktopSwapPill>
   }
 }
 
-/// A gold flash over the big screen on every swap ([swaps] changes).
 class _DesktopSwapFlash extends StatefulWidget {
   const _DesktopSwapFlash({required this.swaps, required this.child});
 

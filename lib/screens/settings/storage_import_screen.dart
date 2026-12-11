@@ -20,7 +20,6 @@ import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_menu_tile.dart';
 import 'backup_screen.dart';
 
-/// Additive import, separate from replacing the setup with a backup.
 class StorageImportScreen extends StatefulWidget {
   const StorageImportScreen({super.key, this.importer});
   final StorageImportService? importer;
@@ -118,7 +117,7 @@ class _StorageImportScreenState extends State<StorageImportScreen> {
   Future<void> _import(StorageItem item) async {
     if (_busy || _path.isEmpty) return;
     final name = p.basenameWithoutExtension(item.name);
-    // A VesperTV backup: restore it whole, or only take its sources.
+
     Map<String, Object?>? backup;
     if (!item.playlist) {
       setState(() => _busy = true);
@@ -190,7 +189,7 @@ class _StorageImportScreenState extends State<StorageImportScreen> {
             m3uUrl: prepared.file.uri.toString(),
             sortOrder: order,
             createdAt: DateTime.now(),
-            // Its copy stays on this device: Sync leaves it out.
+
             localFile: true));
         addedId = id;
         await manager.loadPlaylist(id);
@@ -224,8 +223,7 @@ class _StorageImportScreenState extends State<StorageImportScreen> {
             'failed': failedSources
           }));
     } catch (_) {
-      // Undo only this new playlist if its load failed. Preserve an already
-      // imported playlist when an unrelated source save fails later.
+
       if (addedId != null && importedItems == 0) {
         await manager.removePlaylist(addedId);
       }
@@ -316,7 +314,6 @@ class _StorageImportScreenState extends State<StorageImportScreen> {
           ));
 }
 
-/// A concrete default target keeps a remote from opening an unfocused dialog.
 class _StorageImportConfirmation extends StatefulWidget {
   const _StorageImportConfirmation({required this.name});
   final String name;

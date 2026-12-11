@@ -9,10 +9,6 @@ import 'package:nox_iptv/services/dispatcharr.dart';
 import 'package:nox_iptv/services/live_sources.dart';
 import 'package:nox_iptv/services/live_stream_format.dart';
 
-/// clayts450 (Discord, 2026-11-18): a stream picked in Sources played in
-/// Dispatcharr's default format, not the channel's, and on its own, so
-/// Dispatcharr's failover was off. Answers shaped like a real Dispatcharr
-/// 0.34.1 (checked against the PC's test server the same day).
 const _server = 'http://10.0.0.5:9191';
 const _uuid = '6abc2d09-db85-4038-9248-24643491820b';
 
@@ -124,7 +120,7 @@ void main() {
       final back = await d.switchChannelTo(stream);
       expect(back?.url, channel.url);
       expect(calls, contains('POST /proxy/ts/change_stream/$_uuid'));
-      // The uuid is looked up once.
+
       await d.switchChannelTo(stream);
       expect(
           calls.where((c) => c == 'GET /api/channels/channels/2/').length, 1);
@@ -150,7 +146,7 @@ void main() {
     test('the stream the channel plays now is known to an admin', () async {
       expect(await d.activeStreamOf(channel), 263);
       level = 1;
-      await d.save(d.login.value); // forget the admin answer
+      await d.save(d.login.value);
       d.login.value =
           const DispatcharrLogin(server: _server, apiKey: 'k', username: 'vt');
       expect(await d.activeStreamOf(channel), isNull);
@@ -165,8 +161,6 @@ void main() {
       expect(note, contains('XITE Siempre Latino'));
     });
 
-    // AMD, 2026-11-21 (LOG-HZQBLZ): 29-42 s per pick through the open
-    // connection; a fresh one after the delay starts on the new stream.
     test('switched on the channel: a fresh connection after the delay',
         () async {
       final played = <String>[];
@@ -184,7 +178,7 @@ void main() {
     test("the delay follows the server's new_client_behind_seconds", () async {
       behind = 8;
       expect(await d.reconnectDelay(), const Duration(seconds: 10));
-      // Asked once per sign-in.
+
       behind = 2;
       expect(await d.reconnectDelay(), const Duration(seconds: 10));
       expect(calls.where((c) => c == 'GET /api/core/settings/').length, 1);
@@ -261,7 +255,7 @@ void main() {
       body.add(List.filled(188, 0x47));
       final release = await holding;
       expect(release, isNotNull);
-      // As one TS download, not an HLS playlist that ends at once.
+
       expect(events, ['GET $_server/live/u/p/2.ts']);
       body.add(List.filled(188, 0x47));
       await release!();

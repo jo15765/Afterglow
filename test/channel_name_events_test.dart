@@ -5,8 +5,6 @@ import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Event channels whose provider guide is empty get a listing from their
-/// own name (USA | NBA / NBA League Pass, 2026-11-07).
 void main() {
   final nov7 = DateTime.utc(2026, 11, 7, 22);
   final march = DateTime.utc(2026, 3, 1);
@@ -40,7 +38,7 @@ void main() {
           startOf('WNBA 01: Atlanta Dream at Golden State Valkyries '
               '@ 31 Oct 08:00 PM ET'),
           DateTime.utc(2026, 11, 1));
-      // US DST 2026 starts Sunday 8 March.
+
       expect(startOf('X 01: A vs B @ 7 Mar 08:00 PM ET', march),
           DateTime.utc(2026, 3, 8, 1));
       expect(startOf('X 01: A vs B @ 8 Mar 08:00 PM ET', march),
@@ -76,7 +74,7 @@ void main() {
           DateTime.utc(2026, 8, 25, 17, 55));
       expect(startOf('X 01: A vs B @ 25 Aug 07:55 PM London', aug),
           DateTime.utc(2026, 8, 25, 18, 55));
-      // EU summer time 2026 starts Sunday 29 March.
+
       expect(startOf('X 01: A vs B @ 28 Mar 03:00 PM CET', march),
           DateTime.utc(2026, 3, 28, 14));
       expect(startOf('X 01: A vs B @ 29 Mar 03:00 PM CET', march),
@@ -117,12 +115,12 @@ void main() {
       for (final name in [
         'NBA 08: NO EVENT',
         'US: NBA ATLANTA HAWKS FHD',
-        // No zone: the time can't be placed.
+
         'Clubber 03: Parteen v Canovee (Munster Club) - @ Nov 7 13:15',
         'MonoMAX 18: TAURON Liga vs ZAKSA @ 7 Nov 12:20 PM',
-        // No date.
+
         'Soccer03: Barcelona vs Paris FC ( OneSoccer Feed ) @ 3:00 pm',
-        // "@" as "at".
+
         'QMJHL 11: Cape Breton @ Quebec - #519 | Fri 7th 12:00AM',
         'X 01: A vs B @ 7 Nov 25:00 ET',
         'X 01: A vs B @ 7 Nov 13:00 PM ET',
@@ -152,7 +150,7 @@ void main() {
 
     test('a row without any guide: "No game at this time" around the game',
         () {
-      // 4 h before the game (00:28 UTC), so the game is inside the window.
+
       final now = DateTime.utc(2026, 11, 7, 20, 10);
       final out =
           mergeChannelNameEvent(const [], event, 'id', fillAround: now);
@@ -162,7 +160,7 @@ void main() {
       final fillers = out.where((e) => e.title != 'Nets vs. Hawks').toList();
       expect(fillers.map((e) => e.title).toSet(), {noGameTitle});
       expect(isFillerProgrammeTitle(noGameTitle), isTrue);
-      // Sorted, no gaps, no overlaps, from 6 h back to 30 h ahead.
+
       for (var i = 1; i < out.length; i++) {
         expect(out[i].start, out[i - 1].stop, reason: '$i');
       }
@@ -170,7 +168,7 @@ void main() {
       final hour = DateTime(local.year, local.month, local.day, local.hour);
       expect(out.first.start, hour.subtract(const Duration(hours: 6)));
       expect(out.last.stop, hour.add(const Duration(hours: 30)));
-      // One block before the game, one after it.
+
       expect(out.map((e) => e.title).toList(),
           [noGameTitle, 'Nets vs. Hawks', noGameTitle]);
     });
@@ -220,7 +218,7 @@ void main() {
       for (final t in [
         'Signing Off', 'NO EVENT', 'No Event Today', 'No Events Scheduled',
         'No Programme Information', 'Off Air', 'To Be Announced', 'TBA',
-        'Stand by', 'No Title', //
+        'Stand by', 'No Title',
       ]) {
         expect(isFillerProgrammeTitle(t), isTrue, reason: t);
       }
@@ -269,7 +267,7 @@ void main() {
 
       expect(epg.getCurrentProgram('BossSports.NBA.01')?.title,
           'Nuggets vs. Pacers');
-      // Before its game a channel without any guide says so.
+
       expect(epg.getCurrentProgram('BossSports.NBA.02')?.title, noGameTitle);
       expect(epg.getNextProgram('BossSports.NBA.02')?.title, 'Nets vs. Hawks');
       final row = epg.getPrograms('BossSports.NBA.01');

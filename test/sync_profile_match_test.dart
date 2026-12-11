@@ -256,7 +256,7 @@ void main() {
             .isRestricted,
         isTrue);
     expect(storage.getParentalPin(), {'hash': 'server-fixture'});
-    // The device-only current viewer follows its profile to the synced id.
+
     expect(storage.getActiveViewerId(), 'remote');
     expect(storage.getFavorites(), {'p::two', 'p::one'});
     expect(storage.getShownGroups('p'), {'Kids'});
@@ -299,8 +299,7 @@ void main() {
         json([
           {'id': 'p-remote::vod_2', 'playlistId': 'p-remote', 'rawId': 'vod_2'}
         ]));
-    // Once uploaded, the preserved duplicate is another server profile with
-    // the same name. Exclude that already-shared id from alias candidates.
+
     final merged = mergeSync(
         base: null,
         local: result,

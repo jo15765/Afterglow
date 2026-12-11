@@ -12,10 +12,6 @@ import '../services/rebuffer_count.dart';
 import 'data_pool_card.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 
-/// Data pool on Windows: the same card as Android's [DataPoolCard], fed
-/// from mpv's own properties instead of ExoPlayer's tracks. Polls once a
-/// second, only while it's open. Never shows the server address (users post
-/// photos of the screen).
 class DesktopDataPoolCard extends StatefulWidget {
   const DesktopDataPoolCard(
       {super.key, required this.player, required this.channel, this.since});
@@ -23,15 +19,12 @@ class DesktopDataPoolCard extends StatefulWidget {
   final Player player;
   final Channel channel;
 
-  /// When the stream was opened: a live stream's position stays put, so
-  /// "Playing for" counts from this.
   final DateTime? since;
 
   @override
   State<DesktopDataPoolCard> createState() => _DesktopDataPoolCardState();
 }
 
-/// One reading of the mpv properties the card shows ('' = not reported).
 class DesktopStreamStats {
   const DesktopStreamStats(this.values);
 
@@ -53,7 +46,7 @@ class DesktopStreamStats {
     'file-format',
     'hwdec-current',
     'file-size',
-    // What actually goes to the TV / receiver (Apple TV's "Sound out" row).
+
     'current-ao',
     'audio-out-params/channel-count',
   ];
@@ -73,7 +66,7 @@ class DesktopStreamStats {
         try {
           values[name] = (await native.getProperty(name)).trim();
         } catch (_) {
-          // Not available for this stream (no video, not yet decoded…).
+
         }
       }
     } else if (native is AetherPlayer) {
@@ -82,9 +75,6 @@ class DesktopStreamStats {
     return DesktopStreamStats(values);
   }
 
-  /// The same readings from an AetherEngine player (dev-notes/aether-engine.md):
-  /// what the engine reports, under mpv's names, so the card reads it the
-  /// same way.
   static Map<String, String> aetherValues(Player player, AetherPlayer aether) {
     final info = aether.info.value;
     final tele = aether.telemetry.value;
@@ -106,9 +96,7 @@ class DesktopStreamStats {
       'vesper-dynamic-range': info?.dynamicRangeLabel ?? '',
       'video-format': info?.codec ?? '',
       'container-fps': n(info?.fps),
-      // The engine's telemetry: the media's rate when it measured one, else
-      // the stream's declared rate; the download speed in bytes/s (mpv's
-      // `cache-speed`), dropped frames, the buffer ahead.
+
       'video-bitrate': tele?.averageMbps != null
           ? mbps(tele!.averageMbps)
           : n(info?.bitrate),
@@ -116,9 +104,7 @@ class DesktopStreamStats {
           ? ''
           : '${(tele!.networkMbps! * 1000000 / 8).round()}',
       'frame-drop-count': n(tele?.droppedFrames),
-      // What reaches the receiver (the engine's path), not just the file's
-      // track: E-AC-3 Atmos passed through, TrueHD Atmos rendered with its
-      // heights, or a channel bridge's codec and channels.
+
       'audio-codec-name': _aetherAudioCodec(aether, audio),
       'audio-params/channel-count':
           n(aether.bridgedChannels ?? audio.channelscount),
@@ -153,7 +139,6 @@ class DesktopStreamStats {
     return codec;
   }
 
-  /// mpv's `file-format` ("hls,applehttp", "mpegts", "matroska,webm"…).
   String get container {
     final f = this['file-format'].toLowerCase();
     if (f.contains('hls') || f.contains('applehttp')) return 'HLS';
@@ -164,9 +149,8 @@ class DesktopStreamStats {
     return f.isEmpty ? tr('Direct stream') : f.split(',').first.toUpperCase();
   }
 
-  /// mpv's transfer function: PQ = HDR10, HLG, else SDR (null = no video).
   String? get hdr => this['vesper-dynamic-range'].isNotEmpty
-      // AetherEngine names it (Dolby Vision, HDR10+...).
+
       ? this['vesper-dynamic-range']
       : switch (this['video-params/gamma'].toLowerCase()) {
           '' => null,
@@ -175,7 +159,6 @@ class DesktopStreamStats {
           _ => 'SDR',
         };
 
-  /// "Hardware (d3d11va)" or "Software" (mpv's `hwdec-current`).
   String? get decoder {
     final hw = this['hwdec-current'];
     if (this['video-format'].isEmpty) return null;
@@ -280,8 +263,7 @@ class _DesktopDataPoolCardState extends State<DesktopDataPoolCard> {
       right: [
         row(tr('Audio'),
             audioParts.isEmpty ? notReported : audioParts.join(' · ')),
-        // Apple TV: what reaches the TV / receiver, to tell 5.1 from a
-        // stereo downmix (dev-notes/apple-tv-parity-plan.md point 4).
+
         if (isAppleTv && s.integer('audio-out-params/channel-count') != null)
           row(
               tr('Sound out'),
@@ -304,7 +286,7 @@ class _DesktopDataPoolCardState extends State<DesktopDataPoolCard> {
             cache == null
                 ? notReported
                 : tr('{seconds} s', {'seconds': cache.toStringAsFixed(1)})),
-        // The whole channel / file, not just while this card is open.
+
         if (RebufferCount.of(player) case final r?)
           row(tr('Rebuffers'), DataPoolCard.rebuffersName(r.count, r.stallMs)),
         row(

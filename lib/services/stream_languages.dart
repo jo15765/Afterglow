@@ -1,25 +1,13 @@
-// The audio languages a Media Hub stream's label names ("Movie.2012.2160p.
-// MULTi.TrueHD", "🇷🇺 / 🇺🇦", "English | Russian"), and how well a stream
-// fits the viewer's language. Owner, 2026-11-09: the AI and Auto-play picked
-// a Russian dub of an English film; a stream naming only other languages now
-// goes after the rest (ArchivePlaybackPreferences.ranked).
-
-/// What a label says about its audio: the languages it names (ISO 639-1)
-/// and whether it says several ("MULTi", "Dual audio").
 class StreamLanguages {
   const StreamLanguages(this.codes, {this.multi = false});
   final Set<String> codes;
   final bool multi;
 }
 
-/// Words that name a language in release names and add-on labels. Only
-/// 3-letter codes release names really use: two-letter ones ("it", "de",
-/// "es") are ordinary words, and some 3-letter ones are too ("dan", "rum",
-/// "vie" in "La Vie en Rose").
 const _languageWords = <String, List<String>>{
   'en': ['english', 'eng'],
   'fr': [
-    'french', 'français', 'francais', 'truefrench', 'fre', 'fra', 'vff', //
+    'french', 'français', 'francais', 'truefrench', 'fre', 'fra', 'vff',
     'vfq', 'vfi', 'vf2', 'vf',
   ],
   'es': ['spanish', 'español', 'espanol', 'castellano', 'latino', 'spa'],
@@ -52,9 +40,8 @@ const _languageWords = <String, List<String>>{
   'vi': ['vietnamese'],
 };
 
-/// Flags add-ons put on a stream (Torrentio: "🇷🇺 / 🇺🇦"), by country.
 const _flagLanguages = <String, String>{
-  'GB': 'en', 'US': 'en', 'FR': 'fr', 'ES': 'es', 'MX': 'es', 'DE': 'de', //
+  'GB': 'en', 'US': 'en', 'FR': 'fr', 'ES': 'es', 'MX': 'es', 'DE': 'de',
   'IT': 'it', 'PT': 'pt', 'BR': 'pt', 'RU': 'ru', 'UA': 'uk', 'PL': 'pl',
   'NL': 'nl', 'JP': 'ja', 'KR': 'ko', 'CN': 'zh', 'TW': 'zh', 'HK': 'zh',
   'IN': 'hi', 'TR': 'tr', 'SA': 'ar', 'GR': 'el', 'SE': 'sv', 'DK': 'da',
@@ -68,8 +55,6 @@ final _wordPatterns = {
         caseSensitive: false, unicode: true),
 };
 
-/// Subtitle tags name a language that isn't the audio: VOSTFR, SUBFRENCH,
-/// "Eng Subs", ESub, "Multi Subs".
 final _subtitleTags = RegExp(
     r'(?<![\p{L}\p{N}])(vost\w*|subfrench|subita|e-?subs?|'
     r'[\p{L}]{2,12}[ ._-]?subs?|[\p{L}]{2,12}[ ._-]?subtitles?)'
@@ -102,11 +87,6 @@ StreamLanguages streamLanguagesOf(String label) {
 
 bool _isIndicator(int rune) => rune >= 0x1F1E6 && rune <= 0x1F1FF;
 
-/// How well a stream labelled [label] fits [lang]: 3 = only [lang] (for
-/// English, also a label naming no language: untagged releases are
-/// English), 2 = [lang] among others or multi-audio, 1 = nothing known, 0 =
-/// only other languages (a dub). A multi-audio file's default track can
-/// still be another language; Settings > Playback > Audio picks the track.
 int streamLanguageFit(String label, String lang) {
   final base = lang.toLowerCase().split(RegExp('[-_]')).first;
   final found = streamLanguagesOf(label);
@@ -120,12 +100,10 @@ int streamLanguageFit(String label, String lang) {
             ? 3
             : 1;
   }
-  // Flags list the dubs; the English original usually isn't flagged.
+
   return base == 'en' && found.multi ? 1 : 0;
 }
 
-/// [language]'s words, for telling whether a track's name already says its
-/// language ("English (Original)" vs "English").
 bool namesLanguage(String text, String? language) {
   final base = language?.toLowerCase().split(RegExp('[-_]')).first ?? '';
   final pattern = _wordPatterns[_threeLetter[base] ?? base];
@@ -133,7 +111,7 @@ bool namesLanguage(String text, String? language) {
 }
 
 const _threeLetter = {
-  'eng': 'en', 'fre': 'fr', 'fra': 'fr', 'spa': 'es', 'ger': 'de', //
+  'eng': 'en', 'fre': 'fr', 'fra': 'fr', 'spa': 'es', 'ger': 'de',
   'deu': 'de', 'ita': 'it', 'por': 'pt', 'rus': 'ru', 'ukr': 'uk',
   'pol': 'pl', 'dut': 'nl', 'nld': 'nl', 'jpn': 'ja', 'kor': 'ko',
   'chi': 'zh', 'zho': 'zh', 'hin': 'hi', 'tur': 'tr', 'ara': 'ar',

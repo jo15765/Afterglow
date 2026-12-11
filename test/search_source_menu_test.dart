@@ -27,7 +27,6 @@ Channel _channel(String category, String name) => Channel(
     group: category,
     url: 'https://example.test/${Uri.encodeComponent(name)}');
 
-/// M3U playlists (no catalog database): Search filters these itself.
 class _Playlists extends PlaylistManager {
   _Playlists(super.storage, super.catalogDb);
   static final _byCategory = {
@@ -46,7 +45,6 @@ class _Playlists extends PlaylistManager {
       _byCategory[category] ?? const [];
 }
 
-/// One Media Hub source answering two copies of the same film.
 class _Hub extends ArchiveService {
   _Hub(super.storage);
   static const source =
@@ -138,7 +136,6 @@ void main() {
     expect(picked, 1);
     expect(find.text('Choose a source · 3 available'), findsNothing);
 
-    // Touch / mouse: a tap picks; Back (Escape) picks nothing.
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dune (2021)').last);
@@ -157,7 +154,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
-    // Written for the card rows; Live TV opens as a list since 2026-12-02.
+
     await storage.setSearchViews({'live': 'row'});
     final prefs = AppPreferences(storage);
     await prefs.init();
@@ -182,14 +179,13 @@ void main() {
 
     final cards = tester.widgetList<PosterCard>(find.byType(PosterCard));
     expect(cards.map((p) => p.title), [
-      // Live TV: never grouped.
+
       'Dune TV HD', 'Dune TV 4K',
-      // Movies: the 2021 copies are one result where its best-matching
-      // copy ranked ("Dune (2021)" after "Dune (1984)"); 1984 is another film.
+
       'Dune (1984)', 'Dune (2021)',
-      // TV Shows: one copy = its own name, as before.
+
       'Dune: Prophecy (2024)',
-      // Media Hub: its own results, untouched.
+
       'Dune', '4K: Dune',
     ]);
     final grouped = cards.firstWhere((p) => p.title == 'Dune (2021)');
@@ -199,14 +195,12 @@ void main() {
     expect(single.sourceLabel, isNull);
     expect(single.tag, isNull);
 
-    // OK / tap on the card (a computer's click only focuses it, so call the
-    // card's own open; the menu's keys and taps are covered above).
     grouped.onTap();
     await tester.pumpAndSettle();
     expect(find.text('Choose a source · 3 available'), findsOneWidget);
     expect(tester.widgetList<GoldTag>(find.byType(GoldTag)).map((t) => t.label),
         ['4K DV', '4K']);
-    // One playlist: every row says IPTV, the provider's names below.
+
     expect(find.text('IPTV'), findsNWidgets(3));
     for (final name in ['4KDV: Dune (2021)', '4K: Dune (2021)']) {
       expect(find.text(name), findsOneWidget);

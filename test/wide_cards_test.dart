@@ -25,7 +25,7 @@ void main() {
       gates['qa']!.complete('http://x/a.jpg');
       await a;
       await Future<void>.delayed(Duration.zero);
-      // The latest card on screen goes next.
+
       expect(started, ['qa', 'qb', 'qd']);
       gates['qb']!.complete(null);
       expect(await b, isNull);
@@ -35,7 +35,7 @@ void main() {
       gates['qd']!.complete('http://x/d.jpg');
       expect(await c, 'http://x/c.jpg');
       expect(await d, 'http://x/d.jpg');
-      // qb had no backdrop: asked once per session only.
+
       expect(queue.request('qb', loader('qb')), isNull);
     });
 

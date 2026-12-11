@@ -3,9 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/desktop_back_key.dart';
 
-/// A computer keyboard's Esc / Backspace = Back (a Windows viewer with a
-/// K400, 2026-11-14): pops through the screen's PopScope, never steals a
-/// key a widget handles, never leaves a text field on Backspace.
 void main() {
   final nav = GlobalKey<NavigatorState>();
 

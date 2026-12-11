@@ -16,19 +16,12 @@ import 'phone_link_screen.dart';
 import 'settings_catalog.dart' show SettingsCategory;
 import 'settings_menu_screen.dart' show SettingsPaneHeader;
 
-/// A community pack offered as a suggestion: Nuvio Perfect Collections
-/// (luckynumb3rs/stremio-perfect-setup, its own AIOMetadata catalogs).
 const kPerfectCollectionsLink =
     'https://raw.githubusercontent.com/luckynumb3rs/stremio-perfect-setup/main/templates/Nuvio-Collections.json';
 
-/// Settings > Media Hub sources > Collections (owner, 2026-11-11): import
-/// a Nuvio collections file, turn each collection on or off, order them,
-/// update or remove them, and choose whether their catalogs also stay in
-/// the tab's rows. The tiles themselves are on the Media Hub tab.
 class HubCollectionsPane extends StatefulWidget {
   const HubCollectionsPane({super.key, this.help});
 
-  /// The page's help line (TV layout).
   final ValueNotifier<String?>? help;
 
   @override
@@ -57,10 +50,6 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
           content: Text(text),
           backgroundColor: error ? Colors.red.shade900 : null));
 
-  /// Imports [link]; says how it went.
-  /// Imports [link]; says how it went. [streamingOnly] (the community
-  /// pack): its new collections start off except Streaming, the row most
-  /// people want (owner, 2026-11-11); the others wait here to be turned on.
   Future<void> _import(String link, {bool streamingOnly = false}) async {
     if (_busy) return;
     final service = context.read<ArchiveService>();
@@ -68,7 +57,7 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
     try {
       final before = {
         for (final c in service.collections) c.id,
-        // Removed ones get their own switches back.
+
         ...service.rememberedCollectionIds,
       };
       final n = await service.importCollections(link);
@@ -95,7 +84,7 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
       _toast(tr(
           '{n} collections added. They show on the Media Hub tab.', {'n': n}));
     } on ArchiveApiException {
-      // Or a Nuvio badge pack (also a .json): Stream badges.
+
       final badges = await StreamBadges.instance.useIfPack(link);
       if (!mounted) return;
       if (badges == null) {
@@ -125,7 +114,6 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
     }
   }
 
-  /// OK on a collection: its menu.
   Future<void> _options(HubCollection c, int index, int count) async {
     final service = context.read<ArchiveService>();
     final choice = await showGlassMenu<String>(
@@ -228,7 +216,7 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
             },
             onTap: _typeLink,
           ),
-          // App Store build: they are on their phone already.
+
           if (!appStoreBuild)
             SettingRow(
               focusNode: _node('phone'),
@@ -241,7 +229,7 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
               },
               onTap: _fromPhone,
             ),
-          // App Store build: bring your own (the pack is a Stremio setup's).
+
           if (!kAppStoreBinary && !perfect && !appStoreBuild)
             SettingRow(
               focusNode: _node('perfect'),
@@ -316,7 +304,6 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
   }
 }
 
-/// Typing the file's link (a remote can, a phone pastes it).
 class _LinkDialog extends StatefulWidget {
   const _LinkDialog();
 

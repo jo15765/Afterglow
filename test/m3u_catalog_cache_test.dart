@@ -13,10 +13,6 @@ import 'package:nox_iptv/services/user_groups.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// A plain M3U's groups, tab lists and per-group lookups are built once
-/// per loaded list (LOG-QKPTCP: a 320k-entry M3U rescanned every entry on
-/// each call, ~1.4 s per TV home build on an onn 4K Pro). They must give
-/// exactly what a scan of every entry gives.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -26,8 +22,7 @@ void main() {
         playlistId: 'p',
         name: 'Channel $rawId',
         group: group,
-        // A live channel's stream, or a film / episode file (a live link
-        // in a movie / series group is a live channel: M3uParser.tabOf).
+
         url: M3uParser.groupCategory(group) == 'tv'
             ? 'http://x/$rawId.ts'
             : 'http://x/$rawId.mkv',
@@ -58,7 +53,6 @@ void main() {
 
   List<String> ids(Iterable<Channel> list) => [for (final c in list) c.id];
 
-  /// The old full scan, kept here as the reference.
   List<String> scan(PlaylistSession s, String group, String category) =>
       ids(s.channels.where((c) =>
           (category == 'tv' ? s.liveGroupOf(c) : c.group) == group &&
@@ -118,7 +112,6 @@ void main() {
       expect(s.m3uEntriesOf(M3uParser.groupCategory(c.group)), contains(c));
     }
 
-    // A reload replaces the list: nothing from the old one is served.
     s.channels = [ch('9', 'US| Kids'), ch('10', 'VOD| Drama')];
     expect(ids(s.allLiveChannels), ['p::9']);
     expect(ids(s.m3uEntriesOf('vod')), ['p::10']);
@@ -131,8 +124,7 @@ void main() {
 
   test('Xtream movie and episode links pick their tab, whatever the group',
       () async {
-    // LOG-ELUGMN: 1.08M movies and episodes in groups without "movie" or
-    // "series" in the title all landed in Live TV.
+
     Channel at(String rawId, String group, String url) => Channel(
         id: 'p::$rawId',
         rawId: rawId,
@@ -145,9 +137,9 @@ void main() {
       at('2', 'EN | ACTION', 'http://h:8080/movie/u/pw/2.mkv'),
       at('3', '|EN| BREAKING BAD', 'http://h:8080/series/u/pw/3.mkv'),
       at('4', 'EN | ACTION', 'http://h:8080/movie/u/pw/4.mp4'),
-      // Not an Xtream file link: by its group title, as before.
+
       at('5', 'Docs', 'https://cdn.example/movie/2024/docs/index.m3u8'),
-      // A live and a movie category with one name keep their own entries.
+
       at('6', 'EN | KIDS', 'http://h:8080/u/pw/6.ts'),
       at('7', 'EN | KIDS', 'http://h:8080/movie/u/pw/7.mkv'),
     ]);
@@ -165,7 +157,6 @@ void main() {
     expect(ids(s.visibleChannels(groupTitle: 'EN | KIDS', category: 'vod')),
         ['p::7']);
 
-    // The parser marks them on demand too (plays as a movie, not live).
     final parsed = M3uParser.parse(
         [
           '#EXTM3U',
@@ -217,7 +208,7 @@ void main() {
         createdAt: DateTime(2026)));
     await manager.loadPlaylist('p');
     final two = manager.channels.firstWhere((c) => c.name == 'Two');
-    // Movies are in the catalog database, not the live list.
+
     expect(manager.channels.map((c) => c.name), ['One', 'Two']);
     final film = (await catalog.getVodCategory('p', 'VOD| Action')).single;
     expect(film.isLive, isFalse);
@@ -230,7 +221,7 @@ void main() {
     expect(ids(manager.favoriteLiveChannels), [two.id]);
     expect(ids(manager.orderedFavoriteLiveChannels()), [two.id]);
     expect(ids(manager.favoriteMovies), [film.id]);
-    // Callers get their own copy.
+
     manager.favoriteLiveChannels.clear();
     expect(ids(manager.favoriteLiveChannels), [two.id]);
 
@@ -240,7 +231,6 @@ void main() {
   });
 }
 
-/// Cache files in a temp folder instead of path_provider's.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;

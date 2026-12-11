@@ -23,17 +23,12 @@ import '../../widgets/mode_button.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_dialog_option.dart';
 
-/// Settings > Help > Speed test ([SpeedTest]): the internet, then the
-/// provider on one of the viewer's live channels (the one played last, or
-/// another from the history).
 class SpeedTestScreen extends StatefulWidget {
   const SpeedTestScreen({super.key, this.debugResults});
 
-  /// Tests: open on these results, as after a finished test.
   @visibleForTesting
   final ({InternetResult internet, ProviderResult provider})? debugResults;
 
-  /// The live channels the test can use: the history's, newest first.
   static List<Channel> channelsToTest(Iterable<Channel> history) {
     final seen = <String>{};
     return [
@@ -56,7 +51,6 @@ enum _Phase { idle, internet, provider, done }
 class _SpeedTestScreenState extends State<SpeedTestScreen> {
   final _startNode = FocusNode();
 
-  /// The results take the remote (Down) so a short screen can scroll to them.
   final _resultsNode = FocusNode();
   _Phase _phase = _Phase.idle;
   SpeedTest? _test;
@@ -66,7 +60,6 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
   InternetResult? _internet;
   bool _internetFailed = false;
 
-  /// Minutes Cloudflare asked to wait (429), when it refused the test.
   int? _waitMinutes;
   ProviderResult? _provider;
   bool _recordingSkip = false;
@@ -98,8 +91,6 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
     super.dispose();
   }
 
-  /// One-connection accounts: what plays would fight the test (and the
-  /// internet part would share the line with it).
   Future<void> _stopPlayback() async {
     if (usesMediaKit) {
       final mini = DesktopMiniPlayer.instance;
@@ -110,11 +101,9 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
     if (playback.isPlayingSomething) await playback.stop();
   }
 
-  /// What the player sends: the channel's headers, its playlist's
-  /// User-Agent when it names none ([PlaylistUserAgent]), else the player's.
   Map<String, String> _headersFor(Channel c) => PlaylistUserAgent.withAgent({
         for (final e in PlaylistUserAgent.instance.channelHeaders(c).entries)
-          // The app's own reserved headers (DRM keys) never leave it.
+
           if (!e.key.toLowerCase().startsWith('x-vespertv')) e.key: e.value,
       }, usesMediaKit ? kDesktopStreamUserAgent : PlayerUserAgent.value);
 
@@ -160,8 +149,7 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
           _phase = _Phase.provider;
           _progress = null;
         });
-        // A server ending the stream that just played (Tuliprox's release,
-        // a provider's connection count) can take a moment.
+
         await Future<void>.delayed(const Duration(milliseconds: 1500));
         if (!mounted || test.cancelled) return _finish(test);
         final result = await test.provider(channel,
@@ -222,9 +210,7 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    // Owner's 1104 photo: stacked, the provider's card fell below the
-    // floating panel and nothing below the buttons could take the remote.
-    // Side by side on a TV / computer / tablet; stacked on a phone.
+
     final wide = MediaQuery.sizeOf(context).width >= 700;
     Widget pair(Widget a, Widget? b) {
       if (b == null) return a;
@@ -254,12 +240,11 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
       (context) => SettingsScaffold(
         title: tr('Speed test'),
         body: ListView(
-          // Sized to its rows: a floating panel hugs them.
+
           shrinkWrap: true,
           padding: const EdgeInsets.all(16),
           children: [
-            // Results (or the test running) take the explanation's place:
-            // on a TV everything then fits the floating panel.
+
             if (!_running && !hasInternet && !hasProvider) ...[
               Text(
                 tr('See how fast this device\'s internet is, and how fast your provider sends one of your channels.'),
@@ -476,7 +461,6 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
     ]);
   }
 
-  /// Which side is the slow one, when both parts ran.
   String? _summary() {
     if (_phase != _Phase.done) return null;
     final internet = _internet;

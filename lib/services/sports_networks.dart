@@ -1,12 +1,3 @@
-/// Sports TV networks, for Sports Trak › Channels: which of a playlist's
-/// channels belong to one network (TSN 1–5 and every quality copy = one
-/// "TSN" card), which row it sits in, and which sports it carries.
-///
-/// Owner, 2026-10-22: the first Channels page was a plain list, and the
-/// hockey filter missed TSN, ESPN, Sportsnet, TVA Sports and RDS — a sport
-/// was only known when the channel's own name said "NHL"/"HOCKEY". A
-/// multi-sport network now counts for every sport ([SportsNetwork.sports]
-/// null), a league network only for its own.
 library;
 
 import '../models/channel.dart';
@@ -21,20 +12,13 @@ class SportsNetwork {
   final String name;
   final SportsNetworkKind kind;
 
-  /// Matched against the upper-cased channel name (region tag included).
   final String pattern;
 
-  /// The sports it shows; null = all of them (a general sports network).
   final Set<String>? sports;
 
   RegExp get regex => _regexes[id] ??= RegExp(pattern);
   static final _regexes = <String, RegExp>{};
 
-  /// The network's own brand logo (tv-logo/tv-logos on GitHub, through the
-  /// jsDelivr CDN), not a provider's channel logo: an ESPN card showed
-  /// "ESPN 8 The Ocho" because that was its first channel (user photo,
-  /// 2026-10-23). Null = no clean generic logo there; the card keeps the
-  /// channel's.
   String? get logoUrl => switch (_kNetworkLogos[id]) {
         final path? => '$_logoBase/$path',
         null => null,
@@ -43,7 +27,6 @@ class SportsNetwork {
 
 const _logoBase = 'https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries';
 
-/// Network id -> logo path (every one checked to load, 2026-10-23).
 const _kNetworkLogos = {
   'espn': 'united-states/espn-us.png',
   'tsn': 'canada/tsn-ca.png',
@@ -74,7 +57,6 @@ const _kNetworkLogos = {
   'space_city': 'united-states/space-city-home-network-us.png',
 };
 
-/// Every sport key [SportsChannelLibrary] tags with.
 const kChannelSports = [
   'hockey',
   'basketball',
@@ -86,11 +68,8 @@ const kChannelSports = [
   'racing',
 ];
 
-/// Most specific first: the first match wins (US "SportsNet LA" before
-/// Canada's Sportsnet, regional NBC Sports before NBC Sports, ESPN+ before
-/// ESPN).
 const kSportsNetworks = <SportsNetwork>[
-  // ------------------------------------------------------- league networks
+
   SportsNetwork('nhl_network', 'NHL Network', SportsNetworkKind.league,
       r'\bNHL ?NETWORK\b',
       sports: {'hockey'}),
@@ -102,8 +81,7 @@ const kSportsNetworks = <SportsNetwork>[
   SportsNetwork('mlb_network', 'MLB Network', SportsNetworkKind.league,
       r'\bMLB ?(NETWORK|STRIKE ?ZONE)\b',
       sports: {'baseball'}),
-  // Only the channel itself, never an event feed that names the sport
-  // ("TSN+ 01: ATP 250 Tennis…" landed in Tennis Channel, owner photo).
+
   SportsNetwork('mls', 'MLS Season Pass', SportsNetworkKind.league,
       r'\bMLS ?(SEASON PASS|NETWORK)\b',
       sports: {'soccer'}),
@@ -122,7 +100,7 @@ const kSportsNetworks = <SportsNetwork>[
       r'\bSEC ?NETWORK\b'),
   SportsNetwork('acc_network', 'ACC Network', SportsNetworkKind.league,
       r'\bACC ?NETWORK\b'),
-  // ---------------------------------------------------- regional networks
+
   SportsNetwork('fanduel', 'FanDuel Sports Network', SportsNetworkKind.regional,
       r'\b(FANDUEL SPORTS|BALLY SPORTS|FDSN)\b'),
   SportsNetwork(
@@ -148,7 +126,7 @@ const kSportsNetworks = <SportsNetwork>[
       r'\b(CHICAGO SPORTS NETWORK|CHSN)\b'),
   SportsNetwork('space_city', 'Space City Home Network',
       SportsNetworkKind.regional, r'\bSPACE CITY\b'),
-  // -------------------------------------------------------- sports networks
+
   SportsNetwork(
       'espn_plus', 'ESPN+', SportsNetworkKind.sports, r'\bESPN ?(\+|PLUS)'),
   SportsNetwork('espn', 'ESPN', SportsNetworkKind.sports, r'\bESPN'),
@@ -195,9 +173,6 @@ const kSportsNetworks = <SportsNetwork>[
   SportsNetwork('willow', 'Willow', SportsNetworkKind.sports, r'\bWILLOW\b'),
 ];
 
-/// The network [channel] belongs to, or null. Worked out once per channel
-/// object: ~45 patterns over a whole catalogue on every rebuild froze a
-/// Fire Stick.
 SportsNetwork? sportsNetworkOf(Channel channel) {
   final cached = _networkOf[channel];
   if (cached != null) return cached is SportsNetwork ? cached : null;
@@ -216,10 +191,6 @@ SportsNetwork? sportsNetworkOf(Channel channel) {
 final _networkOf = Expando<Object>('sportsNetwork');
 const _none = Object();
 
-/// Order inside a network card: numbered feeds in order (TSN 1 before
-/// TSN 2), HD/FHD before 4K before SD at the same number — the first is
-/// what OK previews. Keys are worked out once per channel (a sort compares
-/// each channel many times).
 int compareNetworkChannels(Channel a, Channel b) {
   final ka = _orderKey(a);
   final kb = _orderKey(b);

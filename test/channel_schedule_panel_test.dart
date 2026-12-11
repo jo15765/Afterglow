@@ -13,9 +13,6 @@ import 'package:nox_iptv/widgets/channel_schedule_panel.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The player's Channel schedule (OK, Up, OK): opens on the programme
-/// playing, OK on a past one = catch-up from its start, OK on the one on
-/// now from catch-up = back to live, upcoming ones do nothing.
 final _cu = Channel(
   id: 'p::cu.ca',
   rawId: 'cu.ca',
@@ -28,7 +25,6 @@ final _cu = Channel(
   streamId: '11',
 );
 
-/// Half-hour programmes from 6 h ago to 6 h ahead.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final DateTime base = () {
@@ -105,7 +101,6 @@ void main() {
     await tester.pump();
   }
 
-  // Programme 12 is on now (6 h after the base, current half hour).
   int onNow() {
     final now = DateTime.now();
     return epg.rows
@@ -167,7 +162,7 @@ void main() {
   testWidgets('Rewind / Fast-forward page through the list', (tester) async {
     await pump(tester);
     final i = onNow();
-    // A page is more rows than are left: the last show, then a page back.
+
     await press(tester, LogicalKeyboardKey.mediaFastForward);
     expect(find.text('About show 23'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.mediaRewind);

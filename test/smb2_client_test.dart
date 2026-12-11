@@ -14,10 +14,6 @@ Uint8List _hex(String s) => Uint8List.fromList([
         int.parse(s.substring(i, i + 2), radix: 16)
     ]);
 
-/// Live tests against a Samba server (dev-notes/downloads.md "Apple TV and
-/// iPhone"): VESPER_SMB_TEST=host:port, user vesper / test1234, shares
-/// Media (VesperTV folder with test files) and Open (guest).
-/// VESPER_SMB_SIGNED=host:port = the same with signing required.
 final _live = Platform.environment['VESPER_SMB_TEST'];
 final _signed = Platform.environment['VESPER_SMB_SIGNED'];
 
@@ -50,8 +46,7 @@ void main() {
   });
 
   group('NTLMv2 (MS-NLMP 4.2.4)', () {
-    // User / Domain / Password, server challenge 0123456789abcdef, client
-    // challenge aa x8, time 0, target info Domain + Server.
+
     Uint8List av(int id, String v) {
       final b = Ntlm.utf16(v);
       return Uint8List.fromList([id, 0, b.length, 0, ...b]);
@@ -83,16 +78,16 @@ void main() {
     });
 
     test('challenge found inside SPNEGO, authenticate fields', () {
-      // A CHALLENGE as a server sends it, wrapped in a NegTokenResp.
+
       final ch = BytesBuilder()
         ..add('NTLMSSP'.codeUnits)
         ..add([0, 2, 0, 0, 0])
-        ..add([0, 0, 0, 0, 56, 0, 0, 0]) // target name: empty
-        ..add([0x15, 0x82, 0x88, 0xa2]) // flags
+        ..add([0, 0, 0, 0, 56, 0, 0, 0])
+        ..add([0x15, 0x82, 0x88, 0xa2])
         ..add(serverChallenge)
         ..add(Uint8List(8))
         ..add([info.length, 0, info.length, 0, 56, 0, 0, 0])
-        ..add(Uint8List(8)) // version
+        ..add(Uint8List(8))
         ..add(info);
       final blob = Ntlm.spnegoResponse(ch.toBytes());
       final c = Ntlm.readChallenge(blob)!;
@@ -173,7 +168,7 @@ void main() {
             .openFile('VesperTV\\2026-11-29_Occupation_Double_homlpt8t1z.ts');
         expect(h.size, ts.size);
         int at(int i) => (i * 7 + 3) % 251;
-        // A whole read, one in the middle, one past the end.
+
         final first = await c.read(h, 0, 1024 * 1024);
         expect(first.length, greaterThan(60000));
         for (var i = 0; i < first.length; i += 4099) {
@@ -186,7 +181,7 @@ void main() {
         final tail = await c.read(h, ts.size - 10, 100);
         expect(tail.length, 10);
         expect(await c.read(h, ts.size, 100), isEmpty);
-        // Side by side on one connection.
+
         final both = await Future.wait(
             [c.read(h, 100, 64), c.read(h, 3000000, 64), c.read(h, 5, 64)]);
         expect(both[1][0], at(3000000));

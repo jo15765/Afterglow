@@ -12,7 +12,6 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
-/** Only explicit user actions from the visible TV app may launch the probe. */
 class OverlayProbeBridge(private val activity: FlutterActivity) {
     private var settingsFailed = false
 
@@ -53,14 +52,14 @@ class OverlayProbeBridge(private val activity: FlutterActivity) {
             }
             "openSettings" -> {
                 if (!isTv() || !visible()) { result.success(false); return }
-                // Try the actual launch too: resolver filtering must not block a valid route.
+
                 for (intent in intents()) {
                     try {
                         activity.startActivity(intent)
                         settingsFailed = false
                         result.success(true)
                         return
-                    } catch (_: RuntimeException) { /* Try the generic route. */ }
+                    } catch (_: RuntimeException) {  }
                 }
                 settingsFailed = true
                 result.success(false)

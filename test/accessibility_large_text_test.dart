@@ -6,8 +6,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A phone with the largest font and display size (vision-impaired user,
-/// 2026-11-02): ~320 dp wide, font scale 2.0 (Android 14's maximum).
 Future<void> bigPhone(WidgetTester tester, {double scale = 2.0}) async {
   tester.view.physicalSize = const Size(320, 640);
   tester.view.devicePixelRatio = 1;

@@ -21,7 +21,7 @@ void main() {
       ],
     })!;
     expect(c.genres, ['Horror', 'Comedy']);
-    // Stored form round-trips.
+
     expect(ArchiveCatalog.fromJson(c.toJson())!.genres, ['Horror', 'Comedy']);
   });
 
@@ -32,11 +32,11 @@ void main() {
       for (final c in rows)
         if (c.withGenre('Game-Show') case final n?) n
     ];
-    // "New" fixes its own genre (the year): left out.
+
     expect(narrowed.map((c) => c.id), ['top', 'imdbRating']);
     expect(narrowed.first.slug, 'top?genre=Game-Show');
     expect(narrowed.first.searchable, isTrue);
-    // A movie catalog has no TV-only genres.
+
     final movie = ArchiveCatalogProvider.catalogsFor({ArchiveType.movie});
     expect(movie.first.withGenre('Game-Show'), isNull);
     expect(movie.first.withGenre('Horror'), isNotNull);

@@ -3,8 +3,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/sports_channel_library.dart';
 import 'package:nox_iptv/services/sports_networks.dart';
 
-/// Sports Trak › Channels (owner, 2026-10-22): one card per network, and
-/// the hockey filter must bring TSN, ESPN, Sportsnet, TVA Sports and RDS.
 void main() {
   Channel ch(String name) => Channel(
       id: 'p::$name',
@@ -78,7 +76,7 @@ void main() {
     expect(row('CA: Sportsnet Ontario'), 'Sports networks');
     expect(sportsNetworkOf(ch('CA: Sportsnet Ontario'))?.id, 'sportsnet');
     expect(row('US: CNN'), '');
-    // Owner photo: event feeds that name a sport are not that network.
+
     expect(sportsNetworkOf(ch('TSN+ 01: ATP 250 Tennis: Almaty - Day #3'))?.id,
         'tsn_plus');
     expect(sportsNetworkOf(ch('US: Tennis Channel 2'))?.id, 'tennis');

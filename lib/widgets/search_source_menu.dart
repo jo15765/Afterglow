@@ -9,25 +9,17 @@ import 'gold_tag.dart';
 import 'hold_to_activate.dart';
 import 'tv_dialog_option.dart';
 
-/// One row of [showSearchSourceMenu].
 class SearchSourceOption {
   const SearchSourceOption(
       {required this.source, required this.title, this.quality});
 
-  /// The playlist's name, or "IPTV" when every copy is from one playlist.
   final String source;
 
-  /// The provider's own full title ("4KDV: You Can See Everything (2026)").
   final String title;
 
-  /// The gold tag on the left ("4K DV", "FHD"), null = none.
   final String? quality;
 }
 
-/// Search's "Choose a source" (OK on a result the provider lists several
-/// times, `services/search_title_groups.dart`): the frosted hold-menu
-/// glass, one row per copy, the first row focused for the remote; tap /
-/// click works the same. Returns the picked row's index, null on Back.
 Future<int?> showSearchSourceMenu(
   BuildContext context, {
   required String title,
@@ -63,7 +55,7 @@ Future<int?> showSearchSourceMenu(
               onPressed: () => Navigator.pop(ctx, i),
               child: Row(
                 children: [
-                  // One column for the tags, so the names line up.
+
                   if (tagged)
                     SizedBox(
                       width: 72,

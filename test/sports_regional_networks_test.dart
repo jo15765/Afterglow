@@ -6,9 +6,6 @@ import 'package:nox_iptv/services/sports_channel_matcher.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// ESPN lists regional games by network abbreviation or call sign ("MNMT",
-/// "KJZZ-TV"); playlists use the full names. NBA user report 2026-10-21:
-/// 7 of 11 games had no channel.
 void main() {
   Channel ch(String id, String name) => Channel(
       id: 'p::$id',
@@ -108,7 +105,7 @@ void main() {
     expect(best('4'), '4');
     expect(best('5'), '5');
     expect(best('6'), '6');
-    // A foreign channel with the same name is never offered.
+
     final g1 = out[SportsChannelPicks.eventKey(games[0])]!;
     expect(g1.map((m) => m.channel.rawId), isNot(contains('7')));
   });

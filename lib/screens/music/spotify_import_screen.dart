@@ -22,10 +22,6 @@ import 'music_menus.dart' show importFromSpotify;
 import 'music_settings_screen.dart' show openMusicAccount;
 import 'music_widgets.dart';
 
-/// V-Musik > Import from Spotify (Library, V-Musik settings; owner,
-/// 2026-12-05: "Build option 1 and 2 ... these settings should all be within
-/// V-Musik"): the whole library from Spotify's data download, one playlist
-/// or album by its link, or through the viewer's YouTube Music account.
 Future<void> openSpotifyImport(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => const SpotifyImportScreen(),
@@ -34,7 +30,6 @@ Future<void> openSpotifyImport(BuildContext context) =>
 bool _tvOf(BuildContext context) =>
     context.read<AppPreferences?>()?.isTelevision ?? false;
 
-/// A page of V-Musik's import: black, a title, centred on a wide screen.
 class _Page extends StatelessWidget {
   const _Page({required this.title, required this.children});
 
@@ -61,7 +56,6 @@ class _Page extends StatelessWidget {
       );
 }
 
-/// One way in: icon, name, what it does.
 class _Choice extends StatelessWidget {
   const _Choice({
     required this.icon,
@@ -133,7 +127,6 @@ Widget _step(String text) => Padding(
               color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
     );
 
-/// A link: a QR code on a TV box (open it on the phone), a button elsewhere.
 Widget _link(BuildContext context, String url, String label,
     {String? caption}) {
   if (_tvOf(context)) {
@@ -204,7 +197,6 @@ class SpotifyImportScreen extends StatelessWidget {
   }
 }
 
-/// Option 1: Spotify's data download -> V-Musik.
 class SpotifyLibraryImportScreen extends StatefulWidget {
   const SpotifyLibraryImportScreen({super.key});
 
@@ -229,9 +221,6 @@ class _SpotifyLibraryImportScreenState
   bool _toAccount = false;
   final _firstNode = FocusNode(debugLabel: 'spotify-library-first');
 
-  /// The QR's Cancel: the remote lands on it and the page scrolls the QR on
-  /// screen (apple session on 1198: nothing focused, the QR below the
-  /// screen). Import: Down from the choices lands on it (it found Cancel).
   final _cancelNode = FocusNode(debugLabel: 'spotify-library-cancel');
   final _importNode = FocusNode(debugLabel: 'spotify-library-import');
 
@@ -279,7 +268,6 @@ class _SpotifyLibraryImportScreenState
     _focusFirst();
   }
 
-  /// Phones and computers: the system's file picker.
   Future<void> _pick() async {
     const group = XTypeGroup(
       label: 'Spotify',
@@ -310,7 +298,6 @@ class _SpotifyLibraryImportScreenState
     _got(await compute(readSpotifyUpload, bytes));
   }
 
-  /// TV boxes: from the phone's browser over the Wi-Fi.
   Future<void> _fromPhone() async {
     setState(() => _error = null);
     final label = await describeSyncDevice();
@@ -333,7 +320,7 @@ class _SpotifyLibraryImportScreenState
       final cancel = _cancelNode.context;
       if (!mounted || cancel == null) return;
       _cancelNode.requestFocus();
-      // The whole QR and its Cancel on screen.
+
       Scrollable.ensureVisible(cancel,
           alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
     });
@@ -495,8 +482,7 @@ class _SpotifyLibraryImportScreenState
       _text(tr(
           'Each song is looked up on YouTube Music, so a big library takes a while ({n} songs). You can leave this page: it carries on while Afterglow TV is open.',
           {'n': '$songs'})),
-      // Import full width under the choices, so Down lands on it; Cancel
-      // under it.
+
       SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
@@ -612,8 +598,6 @@ class _SpotifyLibraryImportScreenState
   }
 }
 
-/// Option 2: a transfer service copies Spotify to YouTube Music, then the
-/// viewer signs in to YouTube Music here and Library shows it all.
 class SpotifyTransferGuideScreen extends StatelessWidget {
   const SpotifyTransferGuideScreen({super.key});
 

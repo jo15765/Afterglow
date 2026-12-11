@@ -21,10 +21,6 @@ class _CloudLiveBuilt {
   final String stamp;
 }
 
-/// Parses a catalog response away from the UI thread. [playlistId] is
-/// paired with the raw bytes because [compute] takes one message. The
-/// bytes stay encoded until this isolate: turning them into a string on
-/// the UI thread copied the whole live list before the parse even started.
 _CloudLiveBuilt _buildCloudLive(List<Object> message) {
   final playlistId = message[0] as String;
   final decoded = jsonDecode(utf8.decode(message[1] as List<int>));
@@ -125,9 +121,6 @@ Channel _channelFromCloud(Map raw, String playlistId) {
   );
 }
 
-/// Reads the household catalog from the API. The ingestion worker keeps
-/// PostgreSQL current; this only downloads a live list when that catalog's
-/// revision changed, then leaves the screen alone when it did not.
 class CloudCatalog {
   CloudCatalog._();
 
@@ -142,8 +135,6 @@ class CloudCatalog {
       CloudCatalogSecret.deviceToken.isNotEmpty &&
       CloudCatalogSecret.email.contains('@');
 
-  /// True when the catalog was checked. A failure returns false so the
-  /// caller can still refresh from the playlist server.
   Future<bool> syncLive(List<PlaylistSession> sessions) async {
     if (!isConfigured || sessions.isEmpty) return false;
     final session = _sessionFor(sessions);
@@ -176,16 +167,11 @@ class CloudCatalog {
     }
   }
 
-  /// Drops the saved guide stamp so the next pull cannot be answered
-  /// with "unchanged" when this device never stored any programmes.
   Future<void> forgetGuideStamp() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_guideEtagKey);
   }
 
-  /// The guide window the catalog API is serving now. [unchanged] means the
-  /// copy already stored on this device is still current. [ignoreStamp]
-  /// asks for the body even when a stamp was saved.
   Future<({List<EpgRow> rows, bool unchanged})> fetchGuide(
       {bool ignoreStamp = false}) async {
     if (!isConfigured) return (rows: const <EpgRow>[], unchanged: false);
@@ -201,8 +187,7 @@ class CloudCatalog {
         return (rows: const <EpgRow>[], unchanged: true);
       }
       final rows = await compute(_guideRows, response.bytes);
-      // An empty body must not be remembered. The next pull would be told
-      // the guide was unchanged and would never store the programmes.
+
       if (rows.isNotEmpty && response.etag != null) {
         await prefs.setString(_guideEtagKey, response.etag!);
       } else if (rows.isEmpty) {
@@ -265,9 +250,6 @@ class CloudCatalog {
   }
 }
 
-/// The catalog answers in gzip when asked. Dart leaves that body compressed
-/// once Accept-Encoding is set, and a compressed guide was thrown away as
-/// "not JSON", so no programmes were stored.
 List<int> _plainJson(List<int> bytes, String? encoding) {
   final gzipped = (encoding ?? '').toLowerCase().contains('gzip') ||
       (bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b);

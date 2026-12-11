@@ -4,33 +4,23 @@ import 'archive_service.dart';
 
 enum ArchiveSourceStatus { loading, ready, empty, failed }
 
-/// What a source sent that this device leaves out, when that was all it
-/// sent: the chip's word ("No streams" otherwise) and the picker's message.
 class ArchiveLeftOut {
   const ArchiveLeftOut(
       {required this.chip, required this.message, this.rank = 0});
   final String Function() chip;
   final String Function() message;
 
-  /// The picker's message is the highest rank's among the sources.
   final int rank;
 }
 
-/// A metadata search, never a video connection. Rows retain their identity as
-/// providers finish; completed sessions can be reused briefly by their owner.
 class ArchiveStreamSession extends ChangeNotifier {
   ArchiveStreamSession({required this.isCurrent});
   final bool Function() isCurrent;
   final Map<String, ArchiveSourceStatus> statuses = {};
   final Map<String, String> names = {};
 
-  /// Sources that answered only with links this device leaves out (torrent
-  /// or usenet entries: `leftOutLinks`, lib/services/archive_left_out.dart;
-  /// never in an App Store build), and how the picker names them.
   final Map<String, ArchiveLeftOut> leftOut = {};
 
-  /// Nothing to play and at least one source sent only links left out: the
-  /// picker explains why instead of a bare "No playable stream".
   ArchiveLeftOut? get onlyLeftOut {
     if (loading ||
         leftOut.isEmpty ||
@@ -75,8 +65,6 @@ class ArchiveStreamSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Done, and some source failed or found nothing: Search again can ask
-  /// those once more.
   bool get canSearchAgain =>
       retrySource != null &&
       active &&
@@ -84,12 +72,6 @@ class ArchiveStreamSession extends ChangeNotifier {
       statuses.values.any((s) =>
           s == ArchiveSourceStatus.failed || s == ArchiveSourceStatus.empty);
 
-  /// Search again (Discord, Kal-el23, 2026-11-27: "no stream available"
-  /// often, and the source's Retry couldn't be reached with the remote):
-  /// every source that failed or found nothing asks again. An add-on that
-  /// ran past its own time limit (AIOStreams: 7 s by default) answers with
-  /// nothing; asked again, it often has the streams from its cache. False
-  /// when there's nothing to ask.
   bool searchAgain() {
     final retry = retrySource;
     if (retry == null || !canSearchAgain) return false;

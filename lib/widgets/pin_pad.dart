@@ -7,8 +7,6 @@ import 'package:provider/provider.dart';
 import '../services/parental_pin.dart';
 import '../l10n/l10n.dart';
 
-/// Index-matched 0-9 so a remote with a physical number pad (Formuler) can
-/// type a PIN directly without ever moving focus around the on-screen grid.
 const _digitKeys = [
   LogicalKeyboardKey.digit0,
   LogicalKeyboardKey.digit1,
@@ -34,17 +32,9 @@ const _numpadKeys = [
   LogicalKeyboardKey.numpad9,
 ];
 
-/// Prompts for the parental PIN and returns true only on a correct entry —
-/// false on Back/cancel. Used wherever a restricted viewer needs to prove
-/// they're not the kid (leaving the profile, opening Settings). With
-/// [timeout] the pad closes as a cancel when nobody answers (Vesper AI asks
-/// from another room's phone).
 Future<bool> promptForPin(BuildContext context, {Duration? timeout}) =>
     _pushPinPad(context, _PinPadMode.verify, timeout);
 
-/// Walks through "enter a new PIN, enter it again to confirm" (a mismatch
-/// restarts rather than erroring) and saves it. Returns true only if a PIN
-/// was actually set; false on cancel at either step.
 Future<bool> setupPinFlow(BuildContext context, {Duration? timeout}) =>
     _pushPinPad(context, _PinPadMode.setup, timeout);
 
@@ -65,20 +55,6 @@ Future<bool> _pushPinPad(
 
 enum _PinPadMode { verify, setup }
 
-/// No `TextField` anywhere on this screen, deliberately — Fire OS's
-/// on-screen keyboard swallows the physical Back button while a text field
-/// has focus (see NOTES.md), which would make a PIN screen that used one
-/// un-exitable via remote. A plain on-screen keypad, each key its own
-/// focusable widget, sidesteps that entirely: `PopScope` below handles
-/// Back exactly like every other screen in this app.
-///
-/// Arrow-key navigation between keys is explicit `CallbackShortcuts` row/
-/// column index arithmetic, not default directional traversal and not a
-/// raw `HardwareKeyboard` handler — see NOTES.md's "D-pad focus" and "a
-/// plain focusable widget... loses the race" rules, both demonstrated
-/// first in `add_playlist_screen.dart`'s `ModeButton` row. Digit/numpad
-/// keys are also bound directly, so a remote with a number pad (Formuler)
-/// can type a PIN without ever moving focus around the grid at all.
 class _PinPadScreen extends StatefulWidget {
   const _PinPadScreen({required this.mode});
   final _PinPadMode mode;
@@ -88,9 +64,7 @@ class _PinPadScreen extends StatefulWidget {
 }
 
 class _PinPadScreenState extends State<_PinPadScreen> {
-  // Keys laid out as 1 2 3 / 4 5 6 / 7 8 9 / ⌫ 0 ✕ — [_keyLabels]/
-  // [_keyValues] share this same 4x3 shape so row/column arithmetic in
-  // [_moveFocus] and the lookup in [_focusNodeFor] line up by index.
+
   static const _keyValues = [
     ['1', '2', '3'],
     ['4', '5', '6'],
@@ -102,7 +76,7 @@ class _PinPadScreenState extends State<_PinPadScreen> {
       4, (_) => List.generate(3, (_) => FocusNode(debugLabel: 'pin-key')));
 
   String _buffer = '';
-  String? _firstEntry; // setup mode only — the first of the two entries.
+  String? _firstEntry;
   String? _error;
   bool _isSecondSetupEntry = false;
   Timer? _lockoutTicker;
@@ -113,7 +87,7 @@ class _PinPadScreenState extends State<_PinPadScreen> {
     super.initState();
     _checkLockout();
     WidgetsBinding.instance
-        .addPostFrameCallback((_) => _nodes[3][1].requestFocus()); // "0"
+        .addPostFrameCallback((_) => _nodes[3][1].requestFocus());
   }
 
   @override
@@ -188,7 +162,6 @@ class _PinPadScreenState extends State<_PinPadScreen> {
       return;
     }
 
-    // Setup mode: first entry just remembers itself and asks again.
     if (!_isSecondSetupEntry) {
       setState(() {
         _firstEntry = entered;

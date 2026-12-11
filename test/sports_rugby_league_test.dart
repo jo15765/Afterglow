@@ -4,10 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/services/sports_db_source.dart';
 
-/// A user via the owner (2026-12-01): "English RFL (Rugby Football League)
-/// ... Super League and Championship leagues, games and teams". ESPN's rugby
-/// league is the NRL only; TheSportsDB has both (4415 / 4589). The events
-/// below are the shape TheSportsDB gave for the 2026 Grand Finals.
 void main() {
   List<SportsGame> parse(String league, Map<String, Object?> event) =>
       parseSportsDbEvents((

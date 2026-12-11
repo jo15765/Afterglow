@@ -13,9 +13,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The editor server's Move / Copy to group routes (2026-11-11), against
-/// real playlists: groupdest lists destinations, place moves or copies
-/// (applied at once), unplace puts channels back.
 class _RealHttp extends HttpOverrides {}
 
 class _DirStorage extends StorageService {
@@ -86,7 +83,7 @@ void main() {
           'http://y/2.ts',
           '#EXTINF:-1 tvg-id="espn" group-title="SPORTS",ESPN',
           'http://y/3.ts',
-          // Movies / TV Shows categories (Groups > Movies / TV Shows).
+
           '#EXTINF:-1 group-title="Action",Heat (1995)',
           'http://y/movie/u/p/10.mkv',
           '#EXTINF:-1 group-title="Comedy",Airplane! (1980)',
@@ -162,7 +159,7 @@ void main() {
   test('groups lists the countries of the shown groups', () async {
     final g = (await request('/api/groups?pl=q')).data;
     final regions = (g['regions'] as List).cast<Map>();
-    // Every shown group is in exactly one entry (countries, prefixes, rest).
+
     final titles = [for (final r in regions) ...(r['t'] as List)];
     expect(titles..sort(), [...(g['shown'] as List).cast<String>()]..sort());
     expect(regions.where((r) => r['k'] == '').length, lessThanOrEqualTo(1));
@@ -211,13 +208,13 @@ void main() {
     ], [
       'Action'
     ]);
-    // The TV's Group Management lists the same.
+
     final tv = [
       for (final g in manager.vodGroups)
         if (g.playlistId == 'q') (g.title, g.isHidden)
     ];
     expect(tv, [('Comedy', false), ('Action', true)]);
-    // Live groups and TV Shows keep their own hidden state.
+
     expect((await request('/api/groups?pl=q&kind=series')).data['order'], [
       {'d': 'Kids'}
     ]);
@@ -301,7 +298,7 @@ void main() {
   );
 
   test('a guide link can be unlinked', () async {
-    // Discord, 2026-11-19: "pressing Unlink doesn't do anything".
+
     final bbc = raw('BBC One');
     Future<Object?> eo() async {
       final ch = (await request('/api/channels?pl=q')).data['channels'] as List;
@@ -320,15 +317,14 @@ void main() {
     );
     expect(unlinked.status, 200);
     expect(await eo(), isNull);
-    // The TV guide redraws on a link change (it isn't a live list change).
+
     final before = manager.liveViewSignature();
     await request('/api/epg/link?pl=q', body: {'r': bbc, 'id': 'bbc1.uk'});
     expect(manager.liveViewSignature(), isNot(before));
   });
 
   test('each Move Up / Down step redraws the TV guide', () async {
-    // The TV tab redraws only when liveViewSignature changes: a moved
-    // channel stayed in its old place until OK (owner, 2026-11-23).
+
     Channel channel(String name) => manager
         .visibleChannels(category: 'tv')
         .firstWhere((c) => c.name == name);
@@ -338,7 +334,6 @@ void main() {
     expect(manager.liveViewSignature(), isNot(before),
         reason: "a playlist group's order");
 
-    // The editor's Channel order too (same stored order).
     before = manager.liveViewSignature();
     await request('/api/order?pl=q', body: {
       'g': 'UK',
@@ -348,7 +343,6 @@ void main() {
     expect(manager.liveViewSignature(), isNot(before),
         reason: "the editor's order");
 
-    // Favourites.
     await manager.toggleFavorite(channel('CNN'));
     await manager.toggleFavorite(channel('ITV'));
     List<String> favourites() =>

@@ -36,7 +36,6 @@ class SportsNotificationTarget {
   }
 }
 
-/// Pure plan generation: native code receives translated text and deadlines.
 List<Map<String, Object>> sportsNotificationPlan(
     StorageService storage,
     Iterable<GameReminder> reminders,
@@ -216,7 +215,7 @@ class SportsPhoneNotifications with WidgetsBindingObserver {
         .whereType<Map>()
         .toList();
     final plans = <Map<String, Object>>[];
-    // Sports Trak off: no plans, so every scheduled one is cancelled.
+
     for (final viewer
         in storage.getSportsOff() ? const [] : storage.getViewerProfiles()) {
       final scoped = StorageService();
@@ -250,7 +249,7 @@ class SportsPhoneNotifications with WidgetsBindingObserver {
               } catch (_) {}
             }
           }
-          // Never replace a useful saved schedule with an empty failed fetch.
+
           if (games.isNotEmpty) _games[viewer.id] = games;
         }
         final current = sportsNotificationPlan(scoped, local.entries,
@@ -295,7 +294,6 @@ class SportsPhoneNotifications with WidgetsBindingObserver {
     return saved == true;
   }
 
-  /// One summary fetch for each scoring update, using the existing cache/bucket.
   static Future<void> postGoal(StorageService scoped, GoalAlertNotice notice,
       {Future<SportsGameSummary?> Function(SportsGame)? summaryLoader}) async {
     if (!scoped.getPhoneGoalAlerts() ||

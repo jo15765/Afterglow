@@ -11,9 +11,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// An AIOStreams-style add-on saved while it had no catalogs (stream-only on
-// Cinemeta), whose config later gained TMDB catalogs (`tmdb:` ids).
-
 class _Cache extends ArchiveCache {
   @override
   Future<DateTime?> fetchedAt(String sourceKey, ArchiveCatalog catalog) async =>

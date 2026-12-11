@@ -24,9 +24,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'native_live_zap_test.dart' show ZapStorage;
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// Media Hub collections on Home (owner, 2026-11-11: "if a user chose
-/// so"): Show on Home puts a collection's tiles in a Home row; OK opens the
-/// tile's page; Remove from Home takes the row away.
 class _Cache extends ArchiveCache {
   @override
   Future<List<ArchiveMeta>> read(
@@ -111,9 +108,7 @@ void main() {
     final storage = ZapStorage();
     await storage.init();
     await storage.setArchiveSourcesJson(jsonEncode([_aio.toJson()]));
-    // Home with only the Collections row.
-    // The Streaming row, then a one-card row under it (New episodes on the
-    // box): Left/Right died there after Back (owner, 2026-11-11).
+
     await storage.setHomeRows([
       HomeRowKind.collections.id,
       HomeRowKind.recentChannels.id,
@@ -164,7 +159,7 @@ void main() {
                             MaterialPageRoute<void>(
                                 builder: (_) => const HomeScreen())),
                         child: const Text('Open Home')))))));
-    // Home over the TV page, like the box.
+
     await tester.tap(find.text('Open Home'));
     await tester.pumpAndSettle();
 
@@ -172,7 +167,6 @@ void main() {
         reason: "the row is named after the collection");
     expect(find.text('Netflix'), findsWidgets);
 
-    // The first card has the remote: OK opens the tile's page.
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(HubFolderScreen), findsOneWidget);
@@ -182,15 +176,14 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
-    // No settling: the box's remote is pressed while Home still reloads.
+
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(HubFolderScreen), findsNothing);
     expect(FocusManager.instance.primaryFocus, isNot(isA<FocusScopeNode>()),
         reason: 'a card has the remote right after Back');
-    // Right at once moves along the Streaming row (it did nothing for
-    // seconds: the selector's row pointed at the row under it).
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(find.text('Disney Plus'), findsWidgets);
@@ -199,8 +192,7 @@ void main() {
         reason: 'the card and the hero: Disney Plus has the selector');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
-    // Back on Home the remote still has a card (owner, 2026-11-11: focus
-    // was lost and nothing moved).
+
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     final back = FocusManager.instance.primaryFocus;
@@ -215,8 +207,6 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    // Focus left on the page itself (what the box showed): the next key
-    // puts it back on the card instead of doing nothing.
     FocusManager.instance.primaryFocus!
         .unfocus(disposition: UnfocusDisposition.scope);
     await tester.pump();
@@ -233,7 +223,6 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    // Remove from Home (Settings or the hold menu): the row goes.
     await archive.setCollectionOnHome('streaming', false);
     await tester.pumpAndSettle();
     expect(find.text('Netflix'), findsNothing);
@@ -261,7 +250,7 @@ void main() {
     final storage = ZapStorage();
     await storage.init();
     await storage.setArchiveSourcesJson(jsonEncode([_aio.toJson()]));
-    // Recent channels above the collections (Streaming, then Discover).
+
     await storage.setHomeRows([
       HomeRowKind.recentChannels.id,
       HomeRowKind.collections.id,
@@ -318,7 +307,6 @@ void main() {
     await tester.tap(find.text('Open Home'));
     await tester.pumpAndSettle();
 
-    // Recent channels, Down = Streaming (Netflix), Right = Disney Plus.
     Future<void> press(LogicalKeyboardKey key) async {
       await tester.sendKeyEvent(key);
       await tester.pumpAndSettle();
@@ -328,14 +316,12 @@ void main() {
     await press(LogicalKeyboardKey.arrowRight);
     await press(LogicalKeyboardKey.enter);
     expect(find.text('Disney Movies'), findsOneWidget);
-    // While the page is open, the row above goes (Home reloads on Back).
+
     await playback.removeFromHistory(playlist.live);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(HubFolderScreen), findsNothing);
 
-    // Left = Netflix, in the same row (it stayed: Home took the selector
-    // for the row under it, the box's photo +726).
     await press(LogicalKeyboardKey.arrowLeft);
     await press(LogicalKeyboardKey.enter);
     expect(find.text('Netflix Movies'), findsOneWidget,

@@ -9,19 +9,12 @@ import 'data_pool_card.dart';
 import 'gold_tag.dart';
 import '../utils/refined_finish.dart';
 
-/// The Windows player bar's badges, like Android's quality / FPS / audio
-/// channel pills: HD / FHD / 4K from the decoded picture
-/// ([qualityLabelForTrack]), its frame rate, and 5.1 / 7.1 sound. Read
-/// from mpv every 5 s (no event for a mid-stream change). Hidden while
-/// nothing is reported.
 class DesktopQualityBadges extends StatefulWidget {
   const DesktopQualityBadges(
       {super.key, required this.player, this.gold = false});
 
   final Player player;
 
-  /// The TV live info bar's gold tags (Android's, `LiveInfoBar`) instead
-  /// of the glowing pills.
   final bool gold;
 
   @override
@@ -33,7 +26,6 @@ class _DesktopQualityBadgesState extends State<DesktopQualityBadges> {
   int? _fps;
   String? _channels;
 
-  /// AetherEngine only: Dolby Vision / HDR10 / HDR10+ / HLG on the TV.
   String? _range;
   Timer? _timer;
 
@@ -74,7 +66,7 @@ class _DesktopQualityBadgesState extends State<DesktopQualityBadges> {
     final quality =
         h == null ? null : qualityLabelForTrack(height: h, width: w);
     final fpsLabel = fps == null || fps <= 0 ? null : fps.round();
-    // Stereo / mono is the common case: no badge (same as Android).
+
     final channelsLabel = channels == null || channels <= 2
         ? null
         : DataPoolCard.channelsName(channels);
@@ -88,8 +80,6 @@ class _DesktopQualityBadgesState extends State<DesktopQualityBadges> {
     }
   }
 
-  /// AetherEngine: its own facts, plus what reaches the TV (Dolby Vision,
-  /// HDR10...) and Atmos when the playing track carries it.
   void _refreshAether(AetherPlayer aether) {
     final info = aether.info.value;
     final h = info?.height;
@@ -152,7 +142,6 @@ class _DesktopQualityBadgesState extends State<DesktopQualityBadges> {
   }
 }
 
-/// Same pill as Android's `_InfoPill` (player_controls.dart).
 class _Pill extends StatelessWidget {
   const _Pill(this.text, {required this.glow});
 

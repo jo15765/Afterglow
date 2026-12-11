@@ -17,9 +17,6 @@ import 'package:nox_iptv/services/music/ytm_client.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// V-Musik in Android Auto (MusicCar.kt <-> MusicCar): the car's lists,
-/// its search, "play X", and a queue already playing taken over.
-
 MusicTrack song(String id, {bool video = false}) => MusicTrack(
     videoId: id.padRight(11, '_'),
     title: 'Song $id',
@@ -28,8 +25,6 @@ MusicTrack song(String id, {bool video = false}) => MusicTrack(
     thumbnail: 'https://lh3.googleusercontent.com/$id=w120-h120-l90-rj',
     isVideo: video);
 
-/// Mirrors the queue like Android's player, and can hold one before the
-/// player starts (the car played with the app closed).
 class NativeEngine implements MusicEngine, MusicNativeQueue {
   final calls = <String>[];
   final _events = StreamController<MusicEngineEvent>.broadcast(sync: true);

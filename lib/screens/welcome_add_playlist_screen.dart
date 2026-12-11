@@ -6,31 +6,16 @@ import '../utils/tv_theme.dart';
 import '../widgets/mode_button.dart';
 import '../l10n/l10n.dart';
 
-/// What the new viewer picked on [WelcomeAddPlaylistScreen].
 enum WelcomeChoice {
   skip,
   addPlaylist,
 
-  /// Sync, a transfer or a backup ([FromAnotherDeviceScreen]).
   fromAnotherDevice,
 }
 
-/// Shown once, from main.dart's bootstrap gate, the very first time the app
-/// launches with zero playlists configured — a brand-new install has no
-/// other hint that content lives behind Settings > Playlist Manager rather
-/// than just showing up. Modeled directly on [CatalogSyncPromptScreen]: same
-/// "runs before the real MaterialApp/theme tree exists, so it carries its
-/// own" situation, same reason it reads [AppPreferences.palette] itself
-/// instead of inheriting a theme.
 class WelcomeAddPlaylistScreen extends StatelessWidget {
   const WelcomeAddPlaylistScreen({super.key, required this.onRespond});
 
-  /// [WelcomeChoice.addPlaylist] opens [AddPlaylistScreen] right after
-  /// bootstrap finishes, [WelcomeChoice.fromAnotherDevice] opens
-  /// [FromAnotherDeviceScreen], [WelcomeChoice.skip] lands on the normal
-  /// (empty) main app — see main.dart's `_welcomeChoice` for why this can't
-  /// just push the screen directly from here (no Navigator exists yet at
-  /// this point).
   final void Function(WelcomeChoice choice) onRespond;
 
   @override
@@ -45,9 +30,7 @@ class WelcomeAddPlaylistScreen extends StatelessWidget {
       home: Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
-          // Scrolls and stacks the buttons: with a phone's largest font and
-          // display size the text pushed the buttons off the screen
-          // (vision-impaired user, 2026-11-02).
+
           child: LayoutBuilder(
             builder: (context, constraints) {
               final stacked = constraints.maxWidth < 640 ||
@@ -57,17 +40,14 @@ class WelcomeAddPlaylistScreen extends StatelessWidget {
                 selected: false,
                 onTap: () => onRespond(WelcomeChoice.skip),
               );
-              // The remote starts here: nothing was focused, so a first OK
-              // on a TV box did nothing (Android TV emulator, 2026-12-04).
+
               final add = ModeButton(
                 label: tr('Add Playlist'),
                 selected: false,
                 autofocus: true,
                 onTap: () => onRespond(WelcomeChoice.addPlaylist),
               );
-              // Sync, a transfer or a backup from a device that already has
-              // VesperTV (BallerMC, Discord, 2026-11-22: a new Apple TV
-              // install offered only Skip / Add Playlist).
+
               final other = ModeButton(
                 label: tr('From another device'),
                 selected: false,
@@ -134,10 +114,7 @@ class WelcomeAddPlaylistScreen extends StatelessWidget {
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 28),
-                          // ModeButton over plain Outlined/FilledButton for
-                          // the same reason as CatalogSyncPromptScreen — a
-                          // solid fill *only* on real D-pad focus, not
-                          // permanently on one button.
+
                           if (stacked)
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,8 +127,7 @@ class WelcomeAddPlaylistScreen extends StatelessWidget {
                               ],
                             )
                           else
-                            // Same height for all three when one label
-                            // wraps (a longer translation).
+
                             SizedBox(
                               width: 560,
                               child: IntrinsicHeight(

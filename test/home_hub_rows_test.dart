@@ -23,8 +23,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'native_live_zap_test.dart' show ZapStorage;
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// Any Media Hub row on Home (owner, 2026-11-30, for Critical on Discord:
-/// "put a media hub trakt row on the homescreen").
 class _Cache extends ArchiveCache {
   @override
   Future<List<ArchiveMeta>> read(
@@ -95,12 +93,12 @@ void main() {
     await hub.setRowOnHome(_keyOf(hub, 'My watchlist'), true);
     expect(hub.homeRows().map((r) => r.title), ['Top shows', 'My watchlist']);
     expect(hub.rowOnHome(_keyOf(hub, 'Popular')), isFalse);
-    // Hidden in the Media Hub: still on Home (that's where it was asked for).
+
     await hub.setRowFlag(_keyOf(hub, 'Top shows'), 'hidden', true);
     expect(hub.homeRows().map((r) => r.title), ['Top shows', 'My watchlist']);
     await hub.setRowOnHome(_keyOf(hub, 'Top shows'), false);
     expect(hub.homeRows().map((r) => r.title), ['My watchlist']);
-    // Another profile has its own choice.
+
     await storage.setActiveViewerId('kid');
     expect(hub.homeRowKeys, isEmpty);
     hub.dispose();
@@ -149,8 +147,6 @@ void main() {
     expect(find.text('Popular film'), findsNothing,
         reason: 'only the chosen row');
 
-    // Taken off (the Media Hub's row menu, Customize rows, or Home's own
-    // Remove from Home): Home follows at once.
     await hub.setRowOnHome(_keyOf(hub, 'My watchlist'), false);
     await tester.pumpAndSettle();
     expect(find.text('Saved film'), findsNothing);

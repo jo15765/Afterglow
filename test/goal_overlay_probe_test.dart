@@ -162,14 +162,10 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  // Afterglow TV fork: US English only (FORK.md). Even with another
-  // language forced into L10n.code by hand, the overlay texts use the
-  // fork's (renamed) English strings, so they come out in English.
   for (final language in ['en', 'fr', 'es', 'it', 'el', 'de']) {
     test('native test text stays US English ($language); no score or watch data sent',
         () async {
-      // Through apply(), like the app: another language never takes
-      // effect in this fork, so the texts are the English ones.
+
       await L10n.apply(language);
       expect(await GoalOverlayProbe.testPopup(), isTrue);
       final arguments = calls.single.arguments as Map;

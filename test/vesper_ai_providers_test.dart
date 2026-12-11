@@ -111,9 +111,7 @@ void main() {
   });
 
   test('Gemini: every list in every Vesper tool says what it holds', () {
-    // Gemini refuses the whole request when one ARRAY has no `items`
-    // (Discord 2026-12-03: HTTP 400 "...function_declarations[8].parameters
-    // .properties[refs].items: missing field" on every question).
+
     final missing = <String>[];
     void walk(Object? node, String path) {
       if (node is! Map) return;
@@ -139,7 +137,6 @@ void main() {
     expect(lists, greaterThan(0), reason: 'the tools have list settings');
     expect(missing, isEmpty);
 
-    // Nested lists keep their own item type too.
     final nested = GeminiProvider.schema({
       'type': 'object',
       'properties': {
@@ -255,7 +252,7 @@ void main() {
   test('rankByName: exact (provider tag ignored), whole words, then shorter',
       () {
     final names = ['TSN 1 HD', 'CA: TSN 1', 'TSN 1', 'TSN 10', 'RDS'];
-    // "TSN 10" is a different channel: last (2026-11-06 voice report).
+
     expect(rankByName(names, 'tsn 1', (s) => s),
         ['TSN 1', 'CA: TSN 1', 'TSN 1 HD', 'TSN 10']);
     expect(rankByName(names, '', (s) => s), isEmpty);

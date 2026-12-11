@@ -6,29 +6,18 @@ import '../services/app_preferences.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/refined_finish.dart';
 
-/// Settings > Appearance > Look > Frosted tab bar (owner, 2026-12-03, a
-/// photo of a music app on an iPhone: "I like how this app's home bar is
-/// frosted but see through ... both our phone platforms as an option"). The
-/// tab pills at the bottom of a phone ([PhonePillBar]: the TV home's tabs,
-/// the Media Hub's) turn to see-through frosted glass and the page scrolls
-/// on under them ([PhonePillLayout]). Phones only: a live blur over a page
-/// is what weak TV boxes can't afford (NOTES.md §10 frame cost (13)).
 class FrostedTabBar {
   FrostedTabBar._();
 
-  /// Where the setting exists: an Android phone or an iPhone (touch, not a
-  /// TV). Never a TV box, an Apple TV or a computer.
   static bool device({required bool television}) =>
       !television && !isDesktopTarget && !isAppleTv;
 
-  /// The viewer turned it on, on a [device] that has it.
   static bool on(AppPreferences? prefs) =>
       prefs != null &&
       device(television: prefs.isTelevision) &&
       prefs.frostedTabBar;
 }
 
-/// One slot of a [PhonePillBar].
 class PhonePillItem {
   const PhonePillItem({
     required this.icon,
@@ -43,9 +32,6 @@ class PhonePillItem {
   final VoidCallback onTap;
 }
 
-/// One slot's look: an icon over a short label, lit when [selected]. The
-/// tab pill ([PhonePillBar]) and the phone player's pill (`PlayerPill`)
-/// draw their slots with it, so both look the same.
 class PhonePillSlot extends StatelessWidget {
   const PhonePillSlot({
     super.key,
@@ -63,14 +49,10 @@ class PhonePillSlot extends StatelessWidget {
   final VoidCallback onTap;
   final bool selected;
 
-  /// The icon's own colour when not [selected] (a gold star, the red LIVE
-  /// dot); white70 when null.
   final Color? iconColor;
 
-  /// A short value under the label in the accent colour ("+150 ms").
   final String? detail;
 
-  /// What a screen reader says; [label] when null.
   final String? semanticLabel;
 
   @override
@@ -89,7 +71,7 @@ class PhonePillSlot extends StatelessWidget {
           margin: const EdgeInsets.all(5),
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
-            // A lighter bubble of the same glass, not a grey one.
+
             color: selected
                 ? Colors.white.withValues(alpha: 0.10)
                 : Colors.transparent,
@@ -107,9 +89,7 @@ class PhonePillSlot extends StatelessWidget {
                   color:
                       selected ? scheme.primary : iconColor ?? Colors.white70),
               const SizedBox(height: 3),
-              // Shrinks a long label to fit its slot ("Sports Trak" was
-              // cut to "Sports T…" on a narrow phone) instead of an
-              // ellipsis.
+
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 3),
                 child: FittedBox(
@@ -143,36 +123,18 @@ class PhonePillSlot extends StatelessWidget {
   }
 }
 
-/// The pill's own shape: dark glass (owner, 2026-11-30, a photo of the
-/// Apple TV: "Can the pill be more of a frosted/glass type of pill". The
-/// white wash it had read as a grey slab, more so on an Apple TV showing
-/// its menus in Dolby Vision.) A see-through dark body, lighter at the top,
-/// a soft sheen inside the top and a bright rim along the top edge fading
-/// down the sides. No blur: the same on every device, and free on Apple TV,
-/// where every video frame redraws the whole screen. (Phones can ask for a
-/// real frosted one: [frosted].)
 class PhonePillShell extends StatelessWidget {
   const PhonePillShell(
       {super.key, required this.child, this.frosted = false, this.glass});
 
   final Widget child;
 
-  /// A page's own glass ([PillGlass], V-Musik's Look settings); null = the
-  /// app's look above ([frosted]).
   final PillGlass? glass;
 
-  /// See-through frosted glass (phones, [FrostedTabBar]): the page under the
-  /// pill shows through blurred ([frostSigma]) under a lighter dark tint
-  /// (~35 % at the top, ~50 % at the bottom, so the labels stay readable
-  /// over a bright poster), with a thin light edge all round. One
-  /// BackdropFilter clipped to the pill, in its own RepaintBoundary, nothing
-  /// animated; no drop shadow (it would darken the glass from below). Off
-  /// wherever live blurs are ([GlassBlur.backdrop]): the tint alone.
   final bool frosted;
 
   static const radius = 34.0;
 
-  /// How much the frosted pill blurs the page under it.
   static const frostSigma = 24.0;
 
   @override
@@ -209,7 +171,7 @@ class PhonePillShell extends StatelessWidget {
           colors: [Color(0x9E2B3039), Color(0xB80D0F13)],
         ),
         borderRadius: BorderRadius.circular(radius),
-        // No blurred shadow on Apple TV (GlassBlur.shadows).
+
         boxShadow: GlassBlur.shadows(const [
           BoxShadow(color: Colors.black54, blurRadius: 14),
         ]),
@@ -225,8 +187,6 @@ class PhonePillShell extends StatelessWidget {
             borderRadius: BorderRadius.circular(radius - 1), child: child),
       );
 
-  /// [glass]: the same two looks (frosted or not), with its blur, how much
-  /// of the dark glass colour, a tint mixed in, and the light edge on or off.
   Widget _own(PillGlass glass) {
     final shape = BorderRadius.circular(radius);
     final gradient = LinearGradient(
@@ -276,8 +236,6 @@ class PhonePillShell extends StatelessWidget {
   }
 }
 
-/// A page's own glass for [PhonePillShell] (owner, 2026-12-05, after a music
-/// app's Glass page: V-Musik's Look settings).
 @immutable
 class PillGlass {
   const PillGlass({
@@ -288,22 +246,16 @@ class PillGlass {
     this.edgeLight = true,
   });
 
-  /// See-through: the page under the bar shows through blurred.
   final bool frost;
 
-  /// How much it blurs ([frost]).
   final double blur;
 
-  /// How much of the glass's dark colour: 1 = the app's, lower = clearer.
   final double colour;
 
-  /// A colour mixed into the glass; null = none.
   final Color? tint;
 
-  /// The light along the top edge and the sheen inside it.
   final bool edgeLight;
 
-  /// One of the glass's two gradient colours with [colour] and [tint].
   Color colourOf(Color base) {
     final tint = this.tint;
     final mixed = tint == null
@@ -325,7 +277,6 @@ class PillGlass {
   int get hashCode => Object.hash(frost, blur, colour, tint, edgeLight);
 }
 
-/// Light falling on the top of the pill's glass (under its slots).
 class _GlassSheenPainter extends CustomPainter {
   const _GlassSheenPainter(this.radius);
   final double radius;
@@ -353,9 +304,6 @@ class _GlassSheenPainter extends CustomPainter {
   bool shouldRepaint(_GlassSheenPainter old) => old.radius != radius;
 }
 
-/// The glass edge: bright along the top, fading down the sides, a faint
-/// catch of light along the bottom. [frosted]: a thin light edge all round
-/// (over a busy page the sides have to show too).
 class _GlassRimPainter extends CustomPainter {
   const _GlassRimPainter(this.radius, {this.frosted = false});
   final double radius;
@@ -396,9 +344,6 @@ class _GlassRimPainter extends CustomPainter {
       old.radius != radius || old.frosted != frosted;
 }
 
-/// Portrait phone: the floating tab bar under the pages (streaming-app
-/// style). The TV home's tabs (Home, TV, Movies...) and the Media Hub's
-/// (Movies, TV Shows, Sources...) share it, so both look the same.
 class PhonePillBar extends StatelessWidget {
   const PhonePillBar({
     super.key,
@@ -412,15 +357,10 @@ class PhonePillBar extends StatelessWidget {
   final List<PhonePillItem> items;
   final EdgeInsets padding;
 
-  /// See-through frosted glass ([PhonePillShell.frosted]).
   final bool frosted;
 
-  /// A page's own glass ([PhonePillShell.glass]).
   final PillGlass? glass;
 
-  /// The least room under the pill, at the screen's bottom edge: the margin
-  /// the screen's own SafeArea gave it before the page ran on under the
-  /// pill ([PhonePillLayout]), so it keeps its place either way.
   final double bottomMinimum;
 
   @override
@@ -450,14 +390,6 @@ class PhonePillBar extends StatelessWidget {
   }
 }
 
-/// A phone page and its tab pill ([PhonePillBar]) at the bottom. Off: the
-/// page ends above the pill, as it always did. [frosted]: the page runs on
-/// down behind the see-through pill and its lists end above it: like
-/// Scaffold's `extendBody`, the page's MediaQuery bottom padding is the
-/// pill's height (lists with no padding of their own add it themselves),
-/// and [PhonePillInset] says it to lists that set their own padding. The
-/// pill is laid out first, so the page knows its height in the same frame.
-/// Same widgets either way: turning it on or off never remounts the page.
 class PhonePillLayout extends StatelessWidget {
   const PhonePillLayout({
     super.key,
@@ -490,15 +422,12 @@ class PhonePillLayout extends StatelessWidget {
               );
             }),
           ),
-          // Painted last: over the page.
+
           LayoutId(id: _PillPart.pill, child: pill),
         ],
       );
 }
 
-/// How much of a page's bottom the frosted tab pill covers
-/// ([PhonePillLayout]); 0 anywhere else. A list with its own bottom padding
-/// adds it, so its last row still scrolls up above the pill.
 class PhonePillInset extends InheritedWidget {
   const PhonePillInset({super.key, required this.height, required super.child});
 
@@ -545,8 +474,6 @@ class _PillLayoutDelegate extends MultiChildLayoutDelegate {
       oldDelegate.frosted != frosted;
 }
 
-/// The whole height, and how much of it the pill covers (Scaffold's own
-/// body constraints carry its bottom bar's height the same way).
 class _UnderPillConstraints extends BoxConstraints {
   const _UnderPillConstraints({
     required double width,

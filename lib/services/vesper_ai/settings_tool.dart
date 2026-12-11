@@ -1,13 +1,5 @@
 part of 'vesper_tools.dart';
 
-// `settings`: the TV's own settings for an AI (a chosen list it can read
-// and change), clearing histories, and updating the guide now. Left out on
-// purpose: Ask on the TV first, AI keys and apps, the PIN, profiles,
-// playlists and the video troubleshooting switches. An AI app must never be
-// able to turn its own confirmations off.
-
-/// One setting the AI can read and change: a switch, or [choices], or a
-/// number from [min] to [max].
 class _AiSetting {
   const _AiSetting(
     this.key,
@@ -31,13 +23,10 @@ class _AiSetting {
   final String key;
   final String section;
 
-  /// Its title in Settings (English; translated in the TV's confirm).
   final String label;
 
-  /// For the model: what it does.
   final String about;
 
-  /// The values allowed, with their names in Settings.
   final List<(String, String)>? choices;
   final int? min;
   final int? max;
@@ -45,25 +34,16 @@ class _AiSetting {
 
   final bool androidOnly;
 
-  /// An [androidOnly] setting Apple TV has too (its TV home or its player's
-  /// Swift side does it; computers don't).
   final bool appleTv;
 
-  /// Phones only (Android phone, iPhone: [FrostedTabBar.device]): never
-  /// offered on a TV box, an Apple TV or a computer.
   final bool phoneOnly;
 
-  /// Read once at launch: a change applies at the next app start.
   final bool nextStart;
 
-  /// How the TV's confirm names [value], when the choice names alone
-  /// can't (they take a number).
   final String Function(Object value)? shown;
   final Object Function(VesperToolbox box) read;
   final Future<void> Function(VesperToolbox box, Object value) write;
 
-  /// A structured value (the tab layout): [raw] cleaned up into what
-  /// [read] gives, so the two compare.
   final Object Function(Object? raw)? parse;
 
   bool get isSwitch => choices == null && min == null && parse == null;
@@ -88,7 +68,6 @@ _AiSetting _switch(
         phoneOnly: phoneOnly,
         nextStart: nextStart);
 
-/// Live buffer choices: (key, ms, name in Settings).
 const _liveBuffers = [
   ('off', 0, 'Off'),
   ('gradual', -1, 'Gradual (starts fast, builds up)'),
@@ -98,7 +77,6 @@ const _liveBuffers = [
   ('12s', 12000, '12 seconds'),
 ];
 
-/// Colour themes: (key, palette id). The key is the name without accents.
 const _themes = [
   ('platinum', 'minimal'),
   ('rose', 'red_blue'),
@@ -112,7 +90,7 @@ const _themes = [
 ];
 
 final List<_AiSetting> _aiSettings = [
-  // ---- playback
+
   _switch(
       'skip_intro',
       'playback',
@@ -277,9 +255,7 @@ final List<_AiSetting> _aiSettings = [
       "Media Hub's focused card plays the title's trailer, with sound: rows, collections' pages, and Expand collection with Wide cards on.",
       (b) => b.prefs.cardTrailers,
       (b, on) => b.prefs.setCardTrailers(on)),
-  // Media Hub playback (per viewer): which stream a title starts with
-  // (hubBestStream / archive_playback). Preferred source is left out: its
-  // choices are the viewer's sources.
+
   _switch(
       'media_hub_largest_file',
       'playback',
@@ -387,7 +363,7 @@ final List<_AiSetting> _aiSettings = [
           'going like the channel did.',
       (b) => b.storage.getCatchupKeepPlaying(),
       (b, on) => b.storage.setCatchupKeepPlaying(on)),
-  // ---- startup
+
   _AiSetting('open_on', 'startup', 'Open on',
       'The part of the app it opens on after the splash.',
       choices: [
@@ -461,7 +437,7 @@ final List<_AiSetting> _aiSettings = [
       (b) => b.prefs.launchWithProfiles,
       (b, on) => b.prefs.setLaunchWithProfiles(on),
       nextStart: true),
-  // ---- look
+
   _AiSetting('language', 'look', 'Language', 'The app\'s language.',
       choices: const [
         ('auto', 'Automatic'),
@@ -497,7 +473,7 @@ final List<_AiSetting> _aiSettings = [
         b.prefs.setPalette(
             AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == id));
       }),
-  // Owner, 2026-11-25: the colour by voice / AI app, like Settings.
+
   _AiSetting(
       'column_lines',
       'look',
@@ -515,7 +491,7 @@ final List<_AiSetting> _aiSettings = [
           b.prefs.columnLines.isEmpty ? 'default' : b.prefs.columnLines,
       write: (b, v) async =>
           b.prefs.setColumnLines(v == 'default' ? '' : '$v')),
-  // Owner, 2026-12-03: phones only (FrostedTabBar).
+
   _switch(
       'frosted_tab_bar',
       'look',
@@ -526,7 +502,7 @@ final List<_AiSetting> _aiSettings = [
       (b) => b.prefs.frostedTabBar,
       (b, on) => b.prefs.setFrostedTabBar(on),
       phoneOnly: true),
-  // Owner, 2026-12-08: a "less flashy" look (FocusLook).
+
   _AiSetting(
       'focus_style',
       'look',
@@ -565,7 +541,7 @@ final List<_AiSetting> _aiSettings = [
       (b, on) => b.prefs.setPlayerClock(on)),
   _switch('clock_24h', 'look', '24-hour clock', 'Times as 24-hour.',
       (b) => b.prefs.use24h, (b, on) => b.prefs.setUse24h(on)),
-  // ---- guide
+
   _AiSetting('guide_layout', 'guide', 'Guide',
       'Live = one channel\'s now / next at a time; Timeline = a schedule grid.',
       choices: const [('live', 'Live'), ('timeline', 'Timeline')],
@@ -675,7 +651,7 @@ final List<_AiSetting> _aiSettings = [
       'HD / FHD / 4K and the frame rate in a corner of the guide\'s preview.',
       (b) => b.prefs.previewBadges,
       (b, on) => b.prefs.setPreviewBadges(on)),
-  // ---- tabs
+
   _AiSetting(
       'ui_size',
       'tabs',
@@ -717,7 +693,7 @@ final List<_AiSetting> _aiSettings = [
           'favourite shows (this profile). Off by default.',
       (b) => b.prefs.showFavouritesTab,
       (b, on) => b.prefs.setShowFavouritesTab(on)),
-  // Owner, 2026-12-08: the main tabs' order and which live in More.
+
   _AiSetting(
       'tab_order',
       'tabs',
@@ -729,8 +705,7 @@ final List<_AiSetting> _aiSettings = [
           'and Exit always stay in More. Keep at least 2 in tabs.',
       read: (b) => b.prefs.tabLayoutJson,
       parse: (raw) {
-        // Anything else would read as the default layout and replace the
-        // viewer's own.
+
         Object? value = raw;
         if (value is String) {
           try {
@@ -754,7 +729,7 @@ final List<_AiSetting> _aiSettings = [
         final (tabs, more) = AppPreferences.parseTabLayout(v);
         b.prefs.setTabLayout(tabs, more);
       }),
-  // Owner, 2026-12-08: the On Demand tab (Movies / Series).
+
   _AiSetting(
       'on_demand_default',
       'tabs',
@@ -900,7 +875,7 @@ final List<_AiSetting> _aiSettings = [
       'The Vesper row in the menu.',
       (b) => b.prefs.vesperShortcut,
       (b, on) => b.prefs.setVesperShortcut(on)),
-  // ---- Sports Trak
+
   _switch(
       'sports_mode',
       'sports',
@@ -993,7 +968,6 @@ const _subtitleScales = {
 ArchivePlaybackPreferences _hubPlayback(VesperToolbox b) =>
     ArchivePlaybackPreferences.read(b.storage);
 
-/// Saves the viewer's Media Hub playback choices with one of them changed.
 Future<void> _setHubPlayback(VesperToolbox b,
     {bool? autoPlay, String? language, int? maxHeight, bool? avoidHdr}) {
   final p = _hubPlayback(b);
@@ -1011,7 +985,6 @@ String _subtitleSizeKey(double scale) => _subtitleScales.entries
         (a, b) => (a.value - scale).abs() <= (b.value - scale).abs() ? a : b)
     .key;
 
-/// The settings this device has (Android-only ones left out on a computer).
 List<_AiSetting> get _visibleSettings => [
       for (final s in _aiSettings)
         if ((!s.androidOnly ||
@@ -1033,7 +1006,6 @@ _AiSetting _settingFor(String key) {
       'keys.');
 }
 
-/// [raw] as [s] stores it: a bool, a choice key or a number in range.
 Object _settingValue(_AiSetting s, Object? raw) {
   if (s.parse case final parse?) return parse(raw);
   if (s.isSwitch) {
@@ -1065,7 +1037,6 @@ Object _settingValue(_AiSetting s, Object? raw) {
   return n.clamp(s.min!, s.max!);
 }
 
-/// [value] as the TV says it in the confirm.
 String _shownSetting(_AiSetting s, Object value) {
   if (s.shown case final shown?) return shown(value);
   if (s.isSwitch) return tr(value == true ? 'turn on' : 'turn off');
@@ -1095,7 +1066,6 @@ Map<String, Object?> _describeSetting(VesperToolbox box, _AiSetting s) => {
       if (s.nextStart) 'applies': 'at the next app start',
     };
 
-/// What `clear` can empty, for the model.
 const _clearTargets = {
   'searches_and_channels':
       'recent searches and the live channel History (Recent channels)',
@@ -1108,16 +1078,12 @@ const _clearTargets = {
           'the watch list)',
 };
 
-/// The same, as the TV names them in the confirm.
 const _clearNames = {
   'searches_and_channels': 'Clear search & channel history',
   'movies_and_shows': 'Clear Movies & TV Shows history',
   'media_hub': 'Clear Media Hub history',
 };
 
-/// Every English text the TV's confirm can show for this tool (public for
-/// the translations test). Language names and Sports Trak are names: left
-/// out.
 Set<String> get vesperSettingTexts => {
       'turn on',
       'turn off',

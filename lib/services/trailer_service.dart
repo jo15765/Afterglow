@@ -39,8 +39,6 @@ class TrailerRequest {
       ]);
 }
 
-/// Detail-page discovery only. Bounded cache, negative expiry, and one lookup
-/// per identity in flight. Never accepts provider/server credentials or URLs.
 class TrailerService {
   TrailerService({http.Client? client, DateTime Function()? now})
       : _client = client ?? http.Client(),
@@ -52,14 +50,8 @@ class TrailerService {
   final _pending = <String, Future<Uri?>>{};
   final _capabilities = <String, ({DateTime until, ArchiveSource source})>{};
 
-  /// Found trailers by title (type + IMDb id + add-ons): a Media Hub card
-  /// and its title page build different requests for the same title.
   final _byTitle = <String, ({DateTime until, Uri url})>{};
 
-  /// [quick]: a focused Media Hub card, many times a minute. The first
-  /// details page with a trailer wins (the add-ons' and Cinemeta's, all for
-  /// the same IMDb id), and add-ons' stream lists are never asked (each is
-  /// a debrid lookup on their side).
   Future<Uri?> resolve(TrailerRequest request,
       {List<ArchiveSource> addons = const [], bool quick = false}) {
     final key = jsonEncode([
@@ -116,8 +108,7 @@ class TrailerService {
       if (!source.enabled || source.server != null || source.tracker != null) {
         continue;
       }
-      // Older saved sources predate resource declarations. Re-read only their
-      // own manifest in memory; never rewrite user settings or assume IMDb support.
+
       if (source.imdbResources.isEmpty && !source.streamOnly) {
         final cached = _capabilities[source.key];
         if (cached != null && cached.until.isAfter(_now())) {
@@ -159,11 +150,6 @@ class TrailerService {
     return url;
   }
 
-  /// The user's add-ons' details pages first (asked all at once, taken in
-  /// their order), then Cinemeta's, then the add-ons' stream lists one at a
-  /// time, only when nothing had a trailer (each is a debrid lookup for
-  /// Torrentio-like add-ons). Was each add-on's details then stream list in
-  /// turn, then Cinemeta: up to 5 s per request before a trailer showed.
   Future<Uri?> _lookup(String type, String imdb, List<ArchiveSource> sources,
       bool quick, Stopwatch timer) async {
     final metas = [
@@ -183,9 +169,7 @@ class TrailerService {
       try {
         final base = source.baseUrl.replaceAll(RegExp(r'/+$'), '');
         final data = await _get(Uri.parse('$base/stream/$type/$imdb.json'));
-        // A stream add-on answers with the title itself (TorBox,
-        // Torrentio…): only YouTube entries or links labelled as a
-        // trailer count, never "the first playable stream".
+
         final candidates = [
           if (data['streams'] is List)
             for (final row in data['streams'])
@@ -194,13 +178,11 @@ class TrailerService {
                   if (stream.ytId != null || _labelledTrailer(row)) stream
         ];
         if (candidates.isNotEmpty) return candidates.first.playbackUri;
-      } catch (_) {/* A failing add-on does not block the next source. */}
+      } catch (_) {}
     }
     return null;
   }
 
-  /// Cinemeta's meta carries the trailers Stremio itself shows
-  /// (trailerStreams / trailers with YouTube ids) — no add-on needed.
   Future<Uri?> _fromCinemeta(String type, String imdb) async {
     try {
       final data = await _get(
@@ -211,11 +193,10 @@ class TrailerService {
           return _youtube(id);
         }
       }
-    } catch (_) {/* No trailer rather than a wrong one. */}
+    } catch (_) {}
     return null;
   }
 
-  /// The first of [lookups] to find a trailer; null once all found none.
   static Future<Uri?> _first(List<Future<Uri?>> lookups) {
     final found = Completer<Uri?>();
     var left = lookups.length;
@@ -247,7 +228,7 @@ class TrailerService {
       ];
       return candidates.isEmpty ? null : candidates.first.playbackUri;
     } catch (_) {
-      return null; // A failing add-on does not block the next source.
+      return null;
     }
   }
 
@@ -267,7 +248,7 @@ class TrailerService {
             {'api_key': r.tmdbKey}));
         final id = data['imdb_id'];
         if (id is String && RegExp(r'^tt\d+$').hasMatch(id)) return id;
-      } catch (_) {/* Strict catalog identity can still resolve the title. */}
+      } catch (_) {}
     }
     imdb = null;
     if (imdb == null) {

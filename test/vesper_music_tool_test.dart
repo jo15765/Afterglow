@@ -16,11 +16,6 @@ import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The AI apps' V-Musik tool (owner, 2026-12-05: "create a XYZ playlist with
-/// # songs. And someone could even add artists names as references or
-/// specifications"): the AI's own picks first, reference artists fill the
-/// rest from their songs and YouTube Music's radio of them, one song never
-/// twice.
 class _Host implements VesperHost {
   bool answer = true;
   final questions = <String>[];
@@ -103,7 +98,7 @@ const _homeAlbum = MusicCollection(
     kind: MusicCollectionKind.album,
     title: 'Feels Like Home',
     subtitle: 'Album • Norah Jones • 2004');
-// The same title by another artist, ranked first by the search.
+
 const _otherHome = MusicCollection(
     id: 'MPREother',
     kind: MusicCollectionKind.album,
@@ -128,8 +123,7 @@ class _FakeYtm extends YtmClient {
         _ when query.contains('Come Away With Me') =>
           const MusicSearchResults(top: _cawmAlbum, albums: [_cawmAlbum]),
         'Beatles' => const MusicSearchResults(artists: [_beatles]),
-        // YouTube Music's top card is the artist; its songs come without
-        // their artist's name.
+
         'Norah Jones' => MusicSearchResults(top: _norah, topTracks: const [
             MusicTrack(videoId: 'little', title: 'Little Room')
           ], artists: const [
@@ -231,7 +225,7 @@ void main() {
           'count': 8,
           'songs': [
             "Norah Jones - Don't Know Why",
-            'Come Away With Me - Norah Jones', // the other way round
+            'Come Away With Me - Norah Jones',
             'Bon Iver - Holocene',
             'Nobody - Made Up Song',
           ],
@@ -242,11 +236,9 @@ void main() {
     expect(r['not_found'], ['Nobody - Made Up Song']);
     final list = MusicLibrary.instance!.playlists.single;
     expect(idsOf(list.id), [
-      // The AI's picks, in order.
+
       'dkw', 'cawm', 'holo',
-      // Then each artist in turn: Norah's own two are in already; the
-      // remaster of Don't Know Why and Come Away With Me's "(Norah's
-      // Version)" are the same songs.
+
       'feist', 'musha', 'lykke', 'mad', 'gardot',
     ]);
     expect(host.questions, [
@@ -380,8 +372,6 @@ void main() {
     expect(vesperHelpTopics['overview'], contains('- music:'));
   });
 
-  // Discord, 2026-12-06: an AI filling the Library's Albums and Artists from
-  // a viewer's backup "in one go".
   group('saved albums and artists', () {
     List<String> savedIds() =>
         [for (final c in MusicLibrary.instance!.saved) c.id];
@@ -396,7 +386,7 @@ void main() {
             'action': 'save',
             'albums': [
               'Norah Jones - Come Away With Me',
-              'Feels Like Home - Norah Jones', // the other way round
+              'Feels Like Home - Norah Jones',
               'Nobody - No Album',
             ],
             'artists': ['Beatles', 'Feist', 'Nobody Known'],
@@ -406,9 +396,9 @@ void main() {
           r['saved'],
           [
             'album: Come Away With Me (Deluxe Edition) (Album • Norah Jones • 2002)',
-            // Not the same title by Someone Else, though it came first.
+
             'album: Feels Like Home (Album • Norah Jones • 2004)',
-            // "The" left out of the name.
+
             'artist: The Beatles',
           ],
           reason: '$r');

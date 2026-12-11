@@ -13,10 +13,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Playlists per profile (owner, 2026-12-01: "I enabled two playlist on my
-/// main profile and they got enabled on my wife's profile"). The Settings
-/// switch changes the profile in use only; a playlist off for a profile is
-/// hidden everywhere for it and keeps loading while another profile uses it.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -133,7 +129,7 @@ void main() {
     expect(manager.visibleChannels(category: 'tv'), isEmpty);
     expect(manager.isPlaylistLoaded('home'), isTrue);
     expect(manager.liveViewSignature(), isNot(0));
-    // Recall lists and the computers' / Apple player leave it out.
+
     expect(manager.isPlaylistOffForViewer('home'), isTrue);
     expect(manager.isPlaylistOffForViewer('sports'), isFalse,
         reason: 'off for the household is not this profile\'s own choice');
@@ -166,13 +162,13 @@ void main() {
   });
 
   test('a new profile keeps a playlist some regular profile has off', () async {
-    await manager.setPlaylistShown('sports', true); // Main only.
+    await manager.setPlaylistShown('sports', true);
     await storage.copyMainToViewer('vp1', const {}, restricted: false);
     expect(storage.getPlaylistsOff(viewerId: 'vp1'), {'sports'});
   });
 
   test('a deleted playlist leaves no one\'s list', () async {
-    // Deleting asks for the app's folder (a copied M3U file).
+
     final folder = await Directory.systemTemp.createTemp('vesper_pl_files_');
     addTearDown(() => folder.delete(recursive: true));
     const channel = MethodChannel('plugins.flutter.io/path_provider');

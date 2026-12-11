@@ -6,8 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/constants.dart';
 import 'cloud_catalog_secret.dart';
 
-/// Preference names copied to another device. A viewer's own copy of a
-/// name (`name__vp_id`, or a playlist suffix before that) is included.
 const setupPreferenceBases = [
   AppConstants.keyPlaylists,
   AppConstants.keyArchiveSources,
@@ -49,8 +47,6 @@ bool isSetupPreference(String key) {
   return false;
 }
 
-/// One device's playlist, media servers, stars, hidden groups and theme,
-/// carried by a 6-digit code on the catalog API.
 class DeviceSetup {
   static Future<({String code, int expiresIn})> share() async {
     final prefs = await _export();

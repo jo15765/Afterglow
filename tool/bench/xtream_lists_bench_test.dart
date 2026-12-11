@@ -1,12 +1,5 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
-// Update Content against a real Xtream playlist, on this computer: the
-// whole lists in one request each, then again with nothing new. Not part of
-// the suite; runs only with
-//   VESPER_BENCH_PREFS=<the app's shared_preferences.json>
-//   VESPER_BENCH_PLAYLIST=<playlist name>
-//   flutter test tool/bench/xtream_lists_bench_test.dart
-// The account stays in that file: the account name and password are masked
-// in everything printed. Writes to a throwaway database, never the app's.
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -95,7 +88,6 @@ void main() {
         'movies in ${movies.length} categories, '
         '${shows.values.fold(0, (a, b) => a + b)} shows in ${shows.length}');
 
-    // A few categories asked the old way: the same rows?
     String movieRow(c) => [
           c.id,
           c.name,

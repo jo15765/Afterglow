@@ -5,18 +5,6 @@ import 'package:flutter/scheduler.dart';
 import '../l10n/l10n.dart';
 import '../utils/refined_finish.dart';
 
-/// Computers: a horizontal row of posters the mouse can drag (hold the left
-/// button and move) and page with floating arrows at both ends. The arrows
-/// show while the pointer is over the row, and only toward a side with more
-/// to see (owner, 2026-11-19: the TV's jump-to-the-left on every pick felt
-/// weird with a mouse).
-///
-/// The drag is done here, not by the list's own Scrollable: Flutter starts a
-/// mouse drag after 1 px (`computeHitSlop`), so a click with the smallest
-/// hand movement became a drag and never opened the card. This one starts
-/// after [kTouchSlop], the same distance at which the card's tap and the
-/// hold menu's long press give up, so a press is either a click or a drag,
-/// never both.
 class DesktopRowScroller extends StatefulWidget {
   const DesktopRowScroller({
     super.key,
@@ -30,11 +18,9 @@ class DesktopRowScroller extends StatefulWidget {
   final ScrollController controller;
   final Widget child;
 
-  /// The band the arrows centre on (the posters, not their titles).
   final double arrowTop;
   final double? arrowHeight;
 
-  /// Less than one screen of the row left to the right: time to load more.
   final VoidCallback? onNearEnd;
 
   @override
@@ -104,9 +90,7 @@ class _DesktopRowScrollerState extends State<DesktopRowScroller> {
     if (p == null || !p.hasContentDimensions) return;
     final to = (p.pixels + direction * p.viewportDimension * 0.8)
         .clamp(p.minScrollExtent, p.maxScrollExtent);
-    // Computers only, one screen at most per click: the rule against
-    // animateTo (a long jump on a weak TV box froze it) is about remote
-    // focus jumps, not this.
+
     widget.controller.animateTo(to,
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic);

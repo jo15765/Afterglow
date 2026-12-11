@@ -1,4 +1,3 @@
-/// A published episode schedule, separate from playback availability or progress.
 class EpisodeAiring {
   const EpisodeAiring(this.date,
       {required this.dateOnly, this.season, this.episode});
@@ -42,8 +41,6 @@ class EpisodeAiring {
       ? !date.isBefore(DateTime(now.year, now.month, now.day))
       : !date.isBefore(now);
 
-  /// A future release, rather than today's date-only schedule whose exact
-  /// availability is unknown. Used for the episode card's Coming soon tag.
   bool unreleased(DateTime now) => dateOnly
       ? date.isAfter(DateTime(now.year, now.month, now.day))
       : date.isAfter(now);

@@ -22,9 +22,6 @@ import 'package:nox_iptv/widgets/live_style_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Live group styles on the TV (owner, 2026-11-26): Colour… on
-/// Favourites / History too, and Live styles… (moving backgrounds from the
-/// bank) that move only while the remote is on the row.
 class _Groups extends PlaylistManager {
   _Groups(StorageService storage) : super(storage, CatalogDatabase());
 
@@ -66,7 +63,7 @@ class _NoGuide extends EpgService {
 
 void main() {
   setUp(() {
-    // TV boxes: styles follow the remote (touch screens move on show).
+
     DeviceTypeService.television = true;
     addTearDown(() => DeviceTypeService.television = false);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -144,7 +141,6 @@ void main() {
     await settle(tester);
   }
 
-  /// A row with a live style: no pumpAndSettle while one moves.
   Future<void> steps(WidgetTester tester, [int n = 6]) async {
     for (var i = 0; i < n; i++) {
       await tester.pump(const Duration(milliseconds: 150));
@@ -161,22 +157,19 @@ void main() {
     await settle(tester);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 600));
-    // HoldToActivate wants the remote's repeats as proof of a hold.
+
     await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 100));
     await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
     await settle(tester);
   }
 
-  /// Taps a menu row, scrolled into view first (the colour menu scrolls on
-  /// a TV-sized screen).
   Future<void> tapRow(WidgetTester tester, String text) async {
     await tester.ensureVisible(find.text(text).last);
     await tester.pump();
     await tester.tap(find.text(text).last);
   }
 
-  /// The fade behind a Favourites / History row, if any.
   Color? specialFadeOf(WidgetTester tester, String label) {
     for (final box in tester.widgetList<DecoratedBox>(find.ancestor(
         of: specialRow(label).first, matching: find.byType(DecoratedBox)))) {
@@ -199,7 +192,6 @@ void main() {
       .evaluate()
       .isNotEmpty;
 
-  /// The style clock of [row]'s live style (it only runs while moving).
   double clockOf(WidgetTester tester, Finder row) => (tester
           .widget<CustomPaint>(find
               .descendant(of: styleIn(row), matching: find.byType(CustomPaint))
@@ -227,7 +219,6 @@ void main() {
     expect(specialFadeOf(tester, 'Favourites'), GroupColor.of('red'));
     expect(specialFadeOf(tester, 'History'), isNull);
 
-    // What a hold did before is one step away.
     await holdSpecial(tester, 'Favourites');
     await tapRow(tester, 'Clear favourites…');
     await settle(tester);
@@ -262,7 +253,7 @@ void main() {
     expect(find.text('Live styles…'), findsOneWidget);
     await tapRow(tester, 'Live styles…');
     await steps(tester);
-    // By category, each a moving preview.
+
     expect(find.text('Live styles'), findsOneWidget);
     for (final name in ['Seasonal', 'Vesper', 'Sports', 'Fun']) {
       expect(find.text(name), findsOneWidget, reason: name);
@@ -273,7 +264,6 @@ void main() {
     expect(playlist.groupColorOf(null, 'Mine'), 'style:snowfall');
     expect(find.text('Live styles'), findsNothing);
 
-    // On it: moving. Elsewhere: still (no frames asked for).
     Focus.of(tester.element(rowText('Mine').first)).requestFocus();
     await steps(tester);
     expect(hasStyle(tester, rowText('Mine').first), isTrue);
@@ -292,7 +282,6 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
     expect(hasStyle(tester, rowText('Liga').first), isFalse);
 
-    // The menu ticks Live styles…; No colour clears it.
     Focus.of(tester.element(rowText('Mine').first)).requestFocus();
     await steps(tester);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.select);

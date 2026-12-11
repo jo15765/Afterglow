@@ -12,34 +12,25 @@ import '../persistent_image_cache.dart';
 import '../storage_service.dart';
 import 'music_player.dart';
 
-/// Now playing's background.
 enum MusicBackdrop {
-  /// The cover's colours, blurred, under a dark shade (the first look).
+
   cover,
 
-  /// The same, lighter.
   bright,
 
-  /// Plain black.
   black,
 }
 
-/// V-Musik's look (owner, 2026-12-05, after a music app's Glass page): the
-/// glass of the phone's mini player and tab bar, and Now playing's
-/// background. Per profile, synced like the app's other look settings
-/// (StorageService `getMusicLook`).
 class MusicLook extends ChangeNotifier {
   MusicLook({StorageService? Function()? storage})
       : _storage = storage ?? (() => storageHook ?? MusicPlayer.storageHook);
 
   static MusicLook instance = MusicLook();
 
-  /// Tests; the app uses V-Musik's player's storage ([MusicPlayer.storageHook]).
   static StorageService? storageHook;
 
   final StorageService? Function() _storage;
 
-  /// The profile whose look is loaded (another profile = read again).
   String? _loadedFor;
 
   bool _frost = true;
@@ -52,10 +43,8 @@ class MusicLook extends ChangeNotifier {
   static const minBlur = 4.0;
   static const maxBlur = 40.0;
 
-  /// Below this the bar's labels get hard to read over a bright page.
   static const minColour = 0.2;
 
-  /// The tints offered (owner's screenshot: a row of colour dots).
   static const tints = <Color>[
     Color(0xFF4FC3F7),
     Color(0xFFEF5350),
@@ -75,7 +64,6 @@ class MusicLook extends ChangeNotifier {
   bool get edgeLight => _read(() => _edgeLight);
   MusicBackdrop get backdrop => _read(() => _backdrop);
 
-  /// The glass V-Musik's phone bars use.
   PillGlass get glass => PillGlass(
       frost: frost,
       blur: blur,
@@ -83,7 +71,6 @@ class MusicLook extends ChangeNotifier {
       tint: tint,
       edgeLight: edgeLight);
 
-  /// Back to how V-Musik first looked.
   bool get isDefault =>
       glass == const PillGlass() && backdrop == MusicBackdrop.cover;
 
@@ -123,7 +110,7 @@ class MusicLook extends ChangeNotifier {
           .firstOrNull;
       if (backdrop != null) _backdrop = backdrop;
     } catch (_) {
-      // A broken value: the first look.
+
     }
   }
 
@@ -177,7 +164,6 @@ class MusicLook extends ChangeNotifier {
     _changed();
   }
 
-  /// Every look setting back to the first look.
   void reset() {
     _loadIfNeeded();
     _frost = true;
@@ -190,9 +176,6 @@ class MusicLook extends ChangeNotifier {
   }
 }
 
-/// V-Musik's covers: their own cache next to the posters' (they shared the
-/// posters' 1500 files and pushed each other out), which V-Musik settings >
-/// Storage can measure and clear.
 class MusicCovers {
   MusicCovers._();
 
@@ -201,7 +184,6 @@ class MusicCovers {
   static final CacheManager cache = persistentCacheManager(key,
       maxFiles: 2000, stale: const Duration(days: 60));
 
-  /// What the covers take on this device, in bytes.
   static Future<int> bytes() => persistentCacheBytes(key);
 
   static Future<void> clear() => cache.emptyCache();

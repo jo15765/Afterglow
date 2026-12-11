@@ -3,15 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/settings_scaffold.dart';
 import 'package:nox_iptv/widgets/tv_menu_tile.dart';
 
-/// Android 15 draws apps behind the navigation bar: a Settings list with
-/// its own padding must still scroll its last row above the bar (user
-/// photo, Settings > Playback > Resume reminder under Back/Home).
 void main() {
   testWidgets('the last Settings row scrolls clear of the navigation bar',
       (tester) async {
     tester.view.physicalSize = const Size(900, 2000);
     tester.view.devicePixelRatio = 2.25;
-    // 3-button navigation bar, 48 dp.
+
     tester.view.padding = const FakeViewPadding(top: 90, bottom: 108);
     tester.view.viewPadding = const FakeViewPadding(top: 90, bottom: 108);
     addTearDown(tester.view.reset);

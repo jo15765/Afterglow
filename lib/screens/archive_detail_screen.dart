@@ -26,12 +26,6 @@ import '../services/vesper_ai/watch_list.dart';
 import 'archive_playback.dart';
 import '../utils/desktop_platform.dart';
 
-/// An Archive movie's page: backdrop, poster, year/genres, description and
-/// Play. Built from the same `detail_header.dart` pieces as
-/// MovieDetailScreen. Play goes through [playArchiveTitle] (stream lookup,
-/// picker when there are several, then the normal player), so resume
-/// positions work like any VOD. Archive shows open the regular
-/// SeriesDetailScreen instead — see [openArchiveSeries].
 class ArchiveDetailScreen extends StatefulWidget {
   const ArchiveDetailScreen(
       {super.key, required this.source, required this.preview});
@@ -84,9 +78,6 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     });
   }
 
-  /// Trakt / Simkl: a watch or pause made elsewhere fills in this movie's
-  /// mark / resume point (by IMDb id). Its play is registered when it
-  /// starts (`playArchiveTitle`).
   Future<void> _syncTrackers() async {
     final imdb = widget.preview.imdb;
     if (imdb == null) return;
@@ -112,7 +103,6 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     super.dispose();
   }
 
-  /// The full meta has a longer description than the catalog preview.
   Future<void> _loadMeta() async {
     ArchiveMeta? full;
     try {
@@ -120,7 +110,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
           .read<ArchiveService>()
           .meta(widget.source, widget.preview);
     } catch (_) {
-      full = null; // the preview is enough for a movie
+      full = null;
     }
     if (mounted && full != null) {
       context.read<ArchiveService>().registerIdentity(widget.source, full);
@@ -128,7 +118,6 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     }
   }
 
-  /// [external]: Play in external player (the stream picked as Play does).
   Future<void> _play({bool restart = false, bool external = false}) async {
     if (_starting) return;
     await _backgroundTrailer.currentState?.stop();
@@ -143,7 +132,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
       await playArchiveTitle(context,
           source: widget.source, meta: _meta, external: external);
     } finally {
-      if (mounted) setState(() => _starting = false); // + refresh progress
+      if (mounted) setState(() => _starting = false);
     }
   }
 
@@ -153,8 +142,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     final narrow = size.width < 700;
     final meta = _meta;
     final backdrop = meta.backgroundUrl;
-    // Windows has no remote Back: Esc pops, and the arrow is shown at every
-    // width (it was narrow-only, so wide windows had no way out).
+
     return CallbackShortcuts(
       bindings: {
         if (isDesktop)
@@ -191,9 +179,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
                           ),
                         ),
                       ),
-                    // Focus back on Play/Trailer (Up from Explore more) shows the
-                    // whole header again: requestFocus alone never scrolled the
-                    // page, so the title and description stayed cut off.
+
                     Focus(
                         canRequestFocus: false,
                         skipTraversal: true,
@@ -211,8 +197,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
                               DetailPoster(url: meta.posterUrl!, width: 150),
                               const SizedBox(width: 24),
                             ],
-                            // Wide: the text keeps to the left part (same
-                            // split as MovieDetailScreen).
+
                             Expanded(
                               child: narrow
                                   ? _buildInfo(meta)
@@ -253,9 +238,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     final positionMs = storage.getLastPosition(movieId);
     final watched = storage.isFullyWatched(movieId);
     final resume = positionMs > 0 && !watched;
-    // As on the playlist movie page (owner, 2026-12-03): Play in external
-    // player in the Cast button's place (the names are in the line above,
-    // Cast and credits below), on Android with a Player app set up.
+
     final external = ExternalPlayer.inUse(storage);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,7 +332,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
                 scale: 1,
                 onPressed: () => _play(restart: watched, external: true),
               ),
-            // Phones: this movie on a TV, at the same point.
+
             if (PlayOnTv.canSend)
               DetailPillButton(
                 focusNode: _playOnTvNode,
@@ -366,13 +349,6 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     );
   }
 
-  /// Left / Right walk the buttons in order, Up / Down the wrapped rows, as on
-  /// the IPTV movie page. Long labels (German) wrap them onto three rows:
-  /// Trailer ended row 1, so Right from it went by screen position to the
-  /// first poster right of it, far below, and Watch list was never next
-  /// (German Fire TV user, +917's report again, video 2026-11-21). Past the
-  /// last row, Up / Down keep the default search (Back arrow above on phones,
-  /// Explore more below).
   Widget _pillArrows({required List<FocusNode> nodes, required Widget child}) {
     void move(int delta) {
       final active = nodes.where((node) => node.context != null).toList();

@@ -9,25 +9,6 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'phone_pairing_service.dart' show privateLanIpv4;
 import 'playlist_file_import.dart';
 
-/// Add Playlist > File on a TV box or Apple TV, which often has no file
-/// picker: the QR code opens `assets/pair/upload.html` from this TV in the
-/// phone's browser, the phone picks the playlist file (Downloads, Google
-/// Drive, iCloud...) and sends it here over the same Wi-Fi.
-///
-/// Its own small server, not `PhonePairingSession`: that one reads small
-/// JSON forms into memory and its internet relay keeps 8 KB blobs. This one
-/// streams the raw file to disk (up to [maxBytes]), so a 100 MB list never
-/// sits in memory, and never goes through the internet.
-///
-/// `GET /u/<token>` serves the page, `POST /u/<token>` takes the file as the
-/// body (name in `X-File-Name`, URI-encoded). The token in the QR's URL is
-/// the only way in. Each accepted file arrives on [files] already copied
-/// and checked ([PlaylistFileImport.checked]); the server stays open for
-/// another one (it replaces the first on the TV) until [stop] or [lifetime]
-/// passes. Answers: 200 `{"ok":true}`, 404 wrong address, 409 a file is
-/// already on its way, 410 expired, 413 `{"error":"tooLarge"}`, 422
-/// `{"error":"hls" / "notPlaylist" / "empty"}`, 408 the phone stopped
-/// sending for [idleTimeout].
 class PlaylistUploadServer {
   PlaylistUploadServer({
     PlaylistFileImport? files,
@@ -41,22 +22,16 @@ class PlaylistUploadServer {
   final Duration lifetime;
   final int maxBytes;
 
-  /// The longest wait for the next piece of a file being sent.
   final Duration idleTimeout;
 
-  /// The page's HTML (tests); null = the `assets/pair/upload.html` asset.
   final String? page;
 
   final _files = StreamController<PickedPlaylistFile>.broadcast();
 
-  /// Every file a phone sent, copied and checked. A file nobody listens for
-  /// is deleted.
   Stream<PickedPlaylistFile> get files => _files.stream;
 
-  /// Bytes of the file being received now; null when none is.
   final receiving = ValueNotifier<int?>(null);
 
-  /// Becomes true when [lifetime] passed (or [stop] ran).
   final expired = ValueNotifier<bool>(false);
 
   late final String token = _randomToken(10);
@@ -67,14 +42,10 @@ class PlaylistUploadServer {
   bool _busy = false;
   File? _partial;
 
-  /// `http://<ip>:<port>/u/<token>`, or null when this device has no
-  /// private network address a phone could reach.
   String? get lanUrl => _lanUrl;
 
-  /// The port the server listens on (tests), null before [start].
   int? get port => _server?.port;
 
-  /// Throws when no port can be opened.
   Future<void> start() async {
     final template =
         page ?? await rootBundle.loadString('assets/pair/upload.html');
@@ -89,7 +60,6 @@ class PlaylistUploadServer {
     if (ip != null) _lanUrl = 'http://${ip.address}:${server.port}/u/$token';
   }
 
-  /// A file still on its way when [lifetime] ends finishes first.
   void _expire() {
     if (_busy) {
       _expiry = Timer(const Duration(minutes: 1), _expire);
@@ -117,8 +87,7 @@ class PlaylistUploadServer {
       ..set('Referrer-Policy', 'no-referrer')
       ..set('X-Content-Type-Options', 'nosniff');
     PickedPlaylistFile? received;
-    // A request body must be read to its end before the answer, or the
-    // phone sees the connection drop instead of it.
+
     var bodyRead = req.method != 'POST';
     try {
       if (req.uri.path != '/u/$token') {
@@ -145,8 +114,7 @@ class PlaylistUploadServer {
       _busy = true;
       try {
         if (req.contentLength > maxBytes) {
-          // Said up front: nothing is kept (the page checks the size
-          // before sending, so only another client gets here).
+
           await _drain(req, all: true);
           bodyRead = true;
           _json(res, HttpStatus.requestEntityTooLarge, 'tooLarge');
@@ -174,13 +142,13 @@ class PlaylistUploadServer {
       try {
         res.statusCode = HttpStatus.internalServerError;
       } catch (_) {
-        // Headers already sent.
+
       }
     } finally {
       if (!bodyRead) await _drain(req, all: false);
       await res.close().catchError((_) {});
     }
-    // Only after the phone has its answer.
+
     if (received != null) {
       if (_files.isClosed || !_files.hasListener) {
         await _deleteQuietly(received.file);
@@ -190,8 +158,6 @@ class PlaylistUploadServer {
     }
   }
 
-  /// Reads [req]'s body without keeping it: all of it, or (a request that
-  /// was refused anyway) up to 1 MB, then the connection is cut.
   Future<void> _drain(HttpRequest req, {required bool all}) async {
     var seen = 0;
     try {
@@ -200,7 +166,7 @@ class PlaylistUploadServer {
         if (!all && seen > 1 << 20) break;
       }
     } catch (_) {
-      // Already read, or the phone went away.
+
     }
   }
 
@@ -218,15 +184,12 @@ class PlaylistUploadServer {
     } catch (_) {
       name = raw;
     }
-    // Some browsers send a path: keep the file's own name.
+
     name = name.split(RegExp(r'[\\/]')).last.trim();
     if (name.length > 200) name = name.substring(name.length - 200);
     return name.isEmpty ? 'playlist.m3u' : name;
   }
 
-  /// The checked copy, a [PlaylistFileProblem], or null when the phone
-  /// stopped sending for [idleTimeout]. A file over [maxBytes] is still
-  /// read to its end (so the phone gets the answer), keeping nothing.
   Future<Object?> _receive(HttpRequest req, String name) async {
     final target = await _import.local.newCopy(name);
     _partial = target;
@@ -265,13 +228,12 @@ class PlaylistUploadServer {
     try {
       if (await file.exists()) await file.delete();
     } on FileSystemException {
-      // pruneUnused takes it later.
+
     }
   }
 
   static final _rng = Random.secure();
 
-  /// Short, unambiguous (no 0/O/1/l), so the address can be typed by hand.
   static String _randomToken(int n) {
     const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
     return List.generate(n, (_) => alphabet[_rng.nextInt(alphabet.length)])

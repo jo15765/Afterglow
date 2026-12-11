@@ -37,7 +37,6 @@ void main() {
     expect(alerts.notices, isEmpty);
     expect(alerts.show(show().key)!.lastEpisode, 2);
 
-    // Not due yet: nothing is fetched.
     latest = status(1, 3);
     await alerts.checkAll();
     expect(alerts.notices, isEmpty);
@@ -47,12 +46,10 @@ void main() {
     expect(alerts.notices.single.code, 'S1 E3');
     expect(posted.single.title, 'Show ABC');
 
-    // Same episode again: no second alert.
     now = now.add(const Duration(hours: 4));
     await alerts.checkAll();
     expect(posted, hasLength(1));
 
-    // Saved per viewer and reloaded.
     final again = EpisodeAlerts(storage, now: () => now);
     expect(again.notices.single.code, 'S1 E3');
     await again.dismiss(show().key);

@@ -6,8 +6,6 @@ import 'package:nox_iptv/widgets/player_options_order.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The TV player's options row in the viewer's own order: hold OK on a tile,
-/// Left / Right move it, OK or Back is done (Reddit + owner, 2026-11-21).
 void main() {
   group('arrange / merge', () {
     String id(String s) => s;
@@ -22,7 +20,7 @@ void main() {
     });
 
     test('a tile not on screen keeps its place in the saved order', () {
-      // "start_over" only shows on catch-up channels.
+
       expect(
           PlayerOptionsOrder.merge(
               ['reload', 'recall'], ['recall', 'start_over', 'reload']),
@@ -103,7 +101,6 @@ void main() {
       expect(PlayerOptionsOrder.isMoving, isFalse);
       expect(pressed['A'], isNull, reason: 'OK ends the move only');
 
-      // The saved order comes back next time.
       await tester.pumpWidget(const SizedBox());
       await pump(tester);
       expect(x(tester, 'A'), greaterThan(x(tester, 'B')));

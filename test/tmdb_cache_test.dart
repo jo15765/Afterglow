@@ -23,11 +23,6 @@ Channel _movie(String id, String name, {String? tmdb}) => Channel(
     onDemand: true,
     tmdbId: tmdb);
 
-/// Owner, 2026-11-26: Expand catalog's TMDB sort ("Fetching TMDB release
-/// dates... x/y") took forever and started over at every open. A content
-/// update rewrote each category's rows (losing every answer), titles TMDB
-/// doesn't have were searched again each time, and a search hit cost a
-/// second request.
 void main() {
   sqfliteFfiInit();
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -63,7 +58,6 @@ void main() {
       await catalog.setVodProviderImages('p::xt_vod_1',
           posterUrl: 'https://provider.test/big.jpg');
 
-      // Update Content: the provider's list again, now with an id for Heat.
       await catalog.upsertVodCategory('p', 'Movies', [
         _movie('1', 'Heat', tmdb: '949'),
         _movie('2', 'Nowhere'),
@@ -160,7 +154,7 @@ void main() {
     Future<List<Channel>> saved() => catalog.getVodCategory('p', 'Movies');
 
     Future<void> settle() async {
-      // The answers are saved without holding up the next lookup.
+
       for (var i = 0; i < 50; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
@@ -185,9 +179,9 @@ void main() {
       expect(progress.last, 5);
       expect(asked..sort(), [
         'movie/603',
-        'movie/99999999', // not TMDB's id: then the title
+        'movie/99999999',
         'search/movie?Broken',
-        'search/movie?Heat', // no details request after a search hit
+        'search/movie?Heat',
         'search/movie?Nowhere',
         'search/movie?The Matrix Reloaded',
       ]);
@@ -199,12 +193,10 @@ void main() {
           reason: 'a searched id never becomes the provider id Trakt trusts');
       await settle();
 
-      // The next open (fresh rows from the database): only Broken again.
       asked.clear();
       await service().enrichVod(await saved());
       expect(asked, ['search/movie?Broken']);
 
-      // A month later the titles TMDB had nothing for are asked again.
       now = now.add(const Duration(days: 31));
       asked.clear();
       await service().enrichVod(await saved());

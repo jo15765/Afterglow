@@ -20,7 +20,6 @@ import 'ytm_account.dart';
 import 'ytm_client.dart';
 import 'ytm_library.dart';
 
-/// One row of a list in the car.
 @immutable
 class MusicCarItem {
   const MusicCarItem(this.id, this.title,
@@ -31,7 +30,6 @@ class MusicCarItem {
   final String? subtitle;
   final String? art;
 
-  /// A song (else a list the car opens).
   final bool playable;
 
   Map<String, Object?> toMap() => {
@@ -43,8 +41,6 @@ class MusicCarItem {
       };
 }
 
-/// A car list's song id: `s|<list>|<n>|<videoId>` (the list's own id may
-/// hold `|`: a playlist is `p|<id>`, a YouTube Music page `c|<browseId>`).
 @immutable
 class MusicCarSongId {
   const MusicCarSongId(this.list, this.index, this.videoId);
@@ -67,20 +63,6 @@ class MusicCarSongId {
   }
 }
 
-/// V-Musik in Android Auto (owner, 2026-12-06: "do what must be done").
-/// MusicService (MusicCar.kt) is a media library for the car; its questions
-/// come here on `vespertv/music_car`:
-/// - `children` (a list's id): the car's tabs (Quick picks, Liked songs,
-///   Playlists, Recent) and each one's songs or lists;
-/// - `search` (the words): songs for the car's search;
-/// - `play` ({id, query}): a song picked in a list (played the way V-Musik
-///   plays it there) or "play X" by voice;
-/// - `resume`: Play with nothing loaded: V-Musik's last queue;
-/// - `save`: V-Musik's own Dart is going (no car, the music paused): the
-///   queue saved where it is, for the next time.
-///
-/// The app's Dart answers while the app runs; with the app closed,
-/// V-Musik's own does ([musicCarMain]).
 class MusicCar {
   MusicCar({
     MusicPlayer? player,
@@ -99,10 +81,8 @@ class MusicCar {
   static final instance = MusicCar();
   static const channel = MethodChannel('vespertv/music_car');
 
-  /// The longest list sent to the car.
   static const maxRows = 100;
 
-  /// The car's tabs.
   static const quick = 'quick', liked = 'liked', lists = 'lists';
   static const recent = 'recent', search = 'search', root = 'root';
 
@@ -113,16 +93,11 @@ class MusicCar {
   final Future<List<MusicCollection>> Function() _accountPlaylists;
   final bool Function() _kids;
 
-  /// Each list as last sent to the car, by its id: "play" finds the song's
-  /// list (and its place in it) here.
   final _lists = <String, List<MusicTrack>>{};
   final _titles = <String, String>{};
 
-  /// Every song sent to the car lately, by id (a list gone since).
   final _known = <String, MusicTrack>{};
 
-  /// A car's media browser is connected (Android Auto). Leaving the app
-  /// keeps the music then; otherwise the song stops with the app.
   static Future<bool> carConnected() async {
     try {
       return await channel.invokeMethod<bool>('browsing') ?? false;
@@ -133,8 +108,6 @@ class MusicCar {
     }
   }
 
-  /// Android's player plays (or loads) V-Musik now: Android Auto kept it
-  /// going while the app was closed.
   static Future<bool> musicPlaying() async {
     try {
       final state = await const MethodChannel('vespertv/music')
@@ -147,9 +120,6 @@ class MusicCar {
     }
   }
 
-  /// Listens to the car's questions, then tells MusicService this Dart
-  /// answers. First it takes over MusicService's queue when that one plays
-  /// (the car started it, or the app closed): sent again, it restarted.
   static Future<void> attach() async {
     channel.setMethodCallHandler(instance._onCall);
     try {
@@ -160,14 +130,13 @@ class MusicCar {
       try {
         await channel.invokeMethod<void>('ready');
       } on MissingPluginException {
-        // No Android player here (tests, computers).
+
       } on PlatformException catch (e) {
         debugPrint('MusicCar: ready not sent (${e.message})');
       }
     }
   }
 
-  /// A question from MusicCar.kt, as the channel hands it over.
   @visibleForTesting
   Future<Object?> handle(MethodCall call) => _onCall(call);
 
@@ -191,9 +160,6 @@ class MusicCar {
     return null;
   }
 
-  // --- Lists -----------------------------------------------------------------
-
-  /// [parentId]'s rows: the tabs, a tab's songs or lists, a list's songs.
   Future<List<MusicCarItem>> children(String parentId) async {
     try {
       switch (parentId) {
@@ -230,7 +196,6 @@ class MusicCar {
     return const [];
   }
 
-  /// Songs for the car's search (the top song first).
   Future<List<MusicCarItem>> searchSongs(String words) async {
     final query = words.trim();
     if (query.isEmpty) return const [];
@@ -272,8 +237,6 @@ class MusicCar {
     return rows;
   }
 
-  /// Home's Quick picks; signed in, the account's own Home's first row of
-  /// songs; with nothing played yet, YouTube Music's new and popular songs.
   Future<List<MusicTrack>> _quickPicks() async {
     final data = await _home.load();
     if (data.quickPicks.isNotEmpty) return data.quickPicks;
@@ -284,7 +247,6 @@ class MusicCar {
     return data.listenAgain;
   }
 
-  /// What was played, newest first, each song once.
   List<MusicTrack> _recent() {
     final seen = <String>{};
     return [
@@ -293,8 +255,6 @@ class MusicCar {
     ];
   }
 
-  /// V-Musik's playlists, the saved albums / playlists, then a signed-in
-  /// account's own playlists.
   Future<List<MusicCarItem>> _playlists() async {
     final lib = _library();
     final out = <MusicCarItem>[];
@@ -334,10 +294,6 @@ class MusicCar {
     return YtmLibrary.instance.playlists;
   }
 
-  // --- Playing ---------------------------------------------------------------
-
-  /// A song picked in a car list ([id]) or "play X" by voice ([query]).
-  /// False when nothing could play.
   Future<bool> play({String? id, String? query}) async {
     final song = id == null ? null : MusicCarSongId.parse(id);
     if (song != null) return _playListed(song);
@@ -346,11 +302,9 @@ class MusicCar {
     return _playSearch(words);
   }
 
-  /// As V-Musik plays it there: a Quick pick or a search result = the song
-  /// and its radio; a list = that list from the song.
   Future<bool> _playListed(MusicCarSongId picked) async {
     var list = _lists[picked.list];
-    // Another Dart listed it (the app opened or closed since): listed again.
+
     if (list == null && picked.list != search) {
       await children(picked.list);
       list = _lists[picked.list];
@@ -378,7 +332,6 @@ class MusicCar {
     return true;
   }
 
-  /// A song known only by its id: its YouTube Music radio (the song first).
   Future<bool> _playRadioOf(String videoId) async {
     try {
       final radio = await _ytm.radio(videoId);
@@ -390,8 +343,6 @@ class MusicCar {
     }
   }
 
-  /// "Play X": YouTube Music's top result (a song with its radio, an album
-  /// or playlist, an artist's mix), else its first song.
   Future<bool> _playSearch(String words) async {
     final MusicSearchResults found;
     try {
@@ -427,7 +378,7 @@ class MusicCar {
             break;
         }
       } on MusicUnavailable {
-        // Its songs below.
+
       }
     }
     final song = found.topTracks.firstOrNull ?? found.songs.firstOrNull;
@@ -436,8 +387,6 @@ class MusicCar {
     return true;
   }
 
-  /// Play with nothing loaded: V-Musik's last queue, else the first Quick
-  /// pick and its radio.
   Future<bool> resume() async {
     _player.restore();
     if (_player.active) {
@@ -454,16 +403,9 @@ class MusicCar {
   List<MusicTrack>? debugList(String id) => _lists[id];
 }
 
-/// V-Musik's own Dart (MusicBrain in MusicCar.kt): the app is closed and a
-/// car browses V-Musik. Only what the music needs: settings, language, the
-/// library, the YouTube Music sign-in, the player.
-///
-/// Lives in this file, which main.dart imports: a release build leaves out
-/// a library the app doesn't import, and the engine then can't find this.
 @pragma('vm:entry-point')
 void musicCarMain() {
-  // Android Auto only. Kept as an entry point, so said here for App Store
-  // builds to drop what it reaches.
+
   if (kAppStoreBinary) return;
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
@@ -473,13 +415,13 @@ void musicCarMain() {
     await L10n.apply(storage.getLanguage());
     MusicLibrary.instance = MusicLibrary(storage);
     wireYouTubeMusicAccount(storage.getActiveViewerId);
-    // Kids profiles: YouTube's Restricted Mode, no music videos (as the app).
+
     YtmClient.kidsProfile = () => storage
         .getViewerProfiles()
         .any((p) => p.id == storage.getActiveViewerId() && p.isRestricted);
     MusicPlayer.storageHook = storage;
     MusicSound.instance.load();
-    // The account's own Home and playlists in the car's lists.
+
     await YtmAccounts.instance.load();
     await MusicCar.attach();
     debugPrint('MusicCar: V-Musik answers the car (its own Dart, the app '

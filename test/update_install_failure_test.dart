@@ -9,9 +9,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// GitHub #22 (Fire TV Stick 4K Max): the installer said "installed" and the
-// app stayed on 1.0.74-dev.980. MainActivity notes what it handed to the
-// installer and, at the next start, whether it arrived.
 class _Updater extends AppUpdateService {
   _Updater(this.failure);
   final String? failure;

@@ -9,18 +9,11 @@ import '../services/playlist_file_import.dart';
 import '../services/playlist_upload_server.dart';
 import 'live_resume_hint.dart';
 
-/// Add Playlist > File on a TV box or Apple TV: a QR code that opens a page
-/// on the phone, which sends the playlist file to this TV over the same
-/// Wi-Fi ([PlaylistUploadServer]). Owns one server while it's on screen;
-/// the same look as `PhonePairPanel`. Nothing in it takes focus until the
-/// code expires (New code), so the remote passes over it.
 class PlaylistUploadPanel extends StatefulWidget {
   const PlaylistUploadPanel({super.key, required this.onFile, this.files});
 
-  /// A file the phone sent, copied and checked.
   final ValueChanged<PickedPlaylistFile> onFile;
 
-  /// Where the copies go (tests); null = the app's own folder.
   final PlaylistFileImport? files;
 
   @override
@@ -31,8 +24,6 @@ class _PlaylistUploadPanelState extends State<PlaylistUploadPanel>
     with AutomaticKeepAliveClientMixin {
   PlaylistUploadServer? _server;
 
-  /// In a scrolling list (Add Playlist's form): scrolled out of sight it
-  /// stays, or its server would stop in the middle of a file.
   @override
   bool get wantKeepAlive => true;
   StreamSubscription<PickedPlaylistFile>? _sub;
@@ -40,11 +31,8 @@ class _PlaylistUploadPanelState extends State<PlaylistUploadPanel>
   bool _failed = false;
   String? _received;
 
-  /// A VPN on this TV usually also catches the replies to a phone on the
-  /// home Wi-Fi, and a file has no relay to go through instead.
   bool _vpn = false;
 
-  /// The "Hold > to resume" pill sat on top of the steps.
   late final VoidCallback _showResumeHint;
 
   @override

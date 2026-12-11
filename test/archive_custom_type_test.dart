@@ -10,9 +10,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A source with its own catalogs of a custom type ("other") on its own
-/// ids (not IMDb `tt…`): it must be accepted, browsed under Movies, and
-/// every request must carry its own type and ids.
 void main() {
   final hits = <String>[];
   final client = MockClient((req) async {
@@ -39,7 +36,7 @@ void main() {
       case '/own/catalog/other/latest.json':
         body = {
           'metas': [
-            // No type on the preview: the catalog's stands in.
+
             {'id': 'own:42', 'name': 'Clip', 'poster': 'https://img/42.jpg'},
           ]
         };
@@ -96,7 +93,7 @@ void main() {
     expect(back.catalogs.single.type, ArchiveType.movie);
     final m = (await api.fetchCatalog(s.baseUrl, s.catalogs.single)).single;
     expect(ArchiveMeta.fromJson(m.toJson())!.wire, 'other');
-    // A regular movie stays plain.
+
     const plain = ArchiveMeta(id: 'tt1', type: ArchiveType.movie, name: 'A');
     expect(ArchiveMeta.fromJson(plain.toJson())!.wireType, isNull);
   });
@@ -118,7 +115,7 @@ void main() {
 
   test('Movies genre filter offers Other only when a custom type exists',
       () async {
-    // Under Other only when the user turns it on (2026-11-02).
+
     final own = (await api.fetchManifest('https://x.org/own'))
         .copyWith(otherChoice: true);
     const plain = ArchiveSource(
@@ -146,7 +143,7 @@ void main() {
     expect(
         both.genres(ArchiveType.movie), ['Crime', ArchiveService.otherGenre]);
     expect(both.genres(ArchiveType.series), isEmpty);
-    // Regular rows can still be searched; the custom one isn't mixed in.
+
     expect(both.canSearch(ArchiveType.movie), isTrue);
 
     final plainOnly = await service([plain]);

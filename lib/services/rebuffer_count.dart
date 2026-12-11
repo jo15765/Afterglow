@@ -6,28 +6,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
-/// The Data pool's Rebuffers on computers / iPhone / Apple TV (GitHub #32,
-/// ajama-1984: "how many times the playback buffer has run completely empty
-/// during the current stream session"): how often mpv paused a playing
-/// stream to refill its cache (`paused-for-cache`) and for how long. Android's
-/// player counts its own (VideoPlayer.sessionStalls, StatsBridge `rebuffers`).
-///
-/// Pure rules, fed by [MpvRebuffers]: a stall counts once the stream has
-/// really played ([idle] went `no`), never the first fill (Live buffer's
-/// `cache-pause-initial` waits the same way), never within 2 s of a seek,
-/// never while paused. Counted when it starts; [stallMs] includes a stall
-/// still going on.
 class RebufferCount {
   RebufferCount({int Function()? clock}) : _clock = clock ?? _stopwatch();
 
   static final _attached = Expando<RebufferCount>('rebufferCount');
 
-  /// The count kept for [player] (any player object: an mpv [Player], another
-  /// engine's), null when none is. The Data pool overlay and card ask here.
   static RebufferCount? of(Object player) => _attached[player];
 
-  /// Keeps [count] for [player] ([MpvRebuffers.begin]; another engine feeds
-  /// its own and attaches it the same way).
   static void attach(Object player, RebufferCount count) =>
       _attached[player] = count;
 
@@ -48,20 +33,17 @@ class RebufferCount {
   int? _seekAt;
   bool _paused = false;
 
-  /// Stall time so far, a stall still going on included.
   int get stallMs => _stallMs + (_stallAt == null ? 0 : _clock() - _stallAt!);
 
-  /// Another channel / file: 0 again, its first fill not counted.
   void reset() {
     count = 0;
     _stallMs = 0;
     _stallAt = null;
     _started = false;
-    // Already idle (stopped, loading): the next `no` is this stream playing.
+
     _sawIdle = _idle;
   }
 
-  /// mpv's `core-idle`: no = frames are being shown.
   void idle(bool value) {
     _idle = value;
     if (value) {
@@ -71,19 +53,16 @@ class RebufferCount {
     }
   }
 
-  /// mpv's `seeking`: its wait (and 2 s after it) isn't a rebuffer.
   void seeking(bool value) {
     _seeking = value;
     _seekAt = _clock();
   }
 
-  /// The viewer's pause: no new stall, and a stall going on stops timing.
   void paused(bool value) {
     _paused = value;
     if (value) _end();
   }
 
-  /// mpv's `paused-for-cache`.
   void cacheWait(bool value) {
     if (!value) {
       _end();
@@ -104,17 +83,11 @@ class RebufferCount {
   }
 }
 
-/// [RebufferCount] for one mpv [Player], watched for the player's whole life
-/// so a stall while the overlay / card is closed counts too. Started by
-/// `openDesktopStream`.
 class MpvRebuffers {
   MpvRebuffers._();
 
   static final _keys = Expando<String>('mpvRebuffersKey');
 
-  /// Before [player] opens [key] (a channel / file id): another key starts a
-  /// new count; the same one (a reconnect, a reopen) carries on. Read it with
-  /// [RebufferCount.of].
   static void begin(Player player, String key) {
     final native = player.platform;
     if (native is! NativePlayer) return;
@@ -144,7 +117,7 @@ class MpvRebuffers {
       try {
         await native.observeProperty(name, (v) async => apply(v == 'yes'));
       } catch (e) {
-        // Disposed meanwhile, or already observed elsewhere.
+
         debugPrint('MpvRebuffers: not watching $name ($e)');
       }
     }

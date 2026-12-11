@@ -10,9 +10,6 @@ import 'package:nox_iptv/services/xtream_api_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A live list that fails to load was tried again on every build (142 times
-/// in one session, LOG-JREGT4), and a saved list that couldn't be read was
-/// never removed, so it could never load again.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -23,7 +20,7 @@ void main() {
   var status = 200;
 
   setUp(() async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     temp = await Directory.systemTemp.createTemp('vesper_live_cache_');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -48,7 +45,7 @@ void main() {
 
   tearDown(() async {
     await server.close(force: true);
-    // The session may still be noting first-seen channels.
+
     for (var i = 0; i < 20; i++) {
       try {
         await temp.delete(recursive: true);
@@ -97,7 +94,6 @@ void main() {
       expect(downloads, 1);
       expect(await storage.readCacheFile(cache), contains('News'));
 
-      // The next launch reads the new copy.
       final again = session();
       await again.ensureLiveChannelsLoaded();
       expect(again.liveChannels.single.name, 'News');

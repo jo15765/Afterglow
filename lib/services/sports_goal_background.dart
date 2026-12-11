@@ -16,7 +16,6 @@ class PhoneGoalPollResult {
   final List<SportsGame> observed;
 }
 
-/// Testable single pass. Shared GoalsAlerts does all score comparison/checkpoints.
 Future<PhoneGoalPollResult> pollPhoneGoals(
   List<Map> items, {
   required Future<bool> Function() allowed,

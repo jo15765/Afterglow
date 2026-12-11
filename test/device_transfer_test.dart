@@ -7,7 +7,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Real sockets on this machine's LAN address — skipped when it has none.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -43,7 +42,7 @@ void main() {
   });
 
   test('send/receive over the LAN, wrong code rejected', () async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     if (await privateLanIpv4() == null) {
       markTestSkipped('no private IPv4 on this machine');
       return;
@@ -63,7 +62,7 @@ void main() {
     final got = await receiveTransfer(code);
     expect(got['k'], {'t': 's', 'v': 'hello'});
     await session.sent;
-    // One use only.
+
     await expectLater(receiveTransfer(code), throwsA(isA<TransferException>()));
   });
 

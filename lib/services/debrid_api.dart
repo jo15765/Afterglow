@@ -5,10 +5,6 @@ import 'package:http/http.dart' as http;
 
 import 'storage_service.dart';
 
-/// The user's own Real-Debrid / TorBox account (Settings > Media Hub >
-/// Debrid accounts, bring-your-own key). Only used to confirm that a title
-/// the source was still fetching is now in the account (`ArchiveReadyWatch`)
-/// — VesperTV never adds, removes or plays anything through it.
 class DebridApi {
   DebridApi(this._storage, {http.Client? client})
       : _client = client ?? http.Client();
@@ -21,16 +17,11 @@ class DebridApi {
       (_storage.getRealDebridToken()?.isNotEmpty ?? false) ||
       (_storage.getTorBoxKey()?.isNotEmpty ?? false);
 
-  /// The torrent hash in a source's stream URL — debrid-backed sources put
-  /// it in the path (`…/{hash}/{file}`). Null when the URL has none.
   static String? infoHashIn(String url) =>
       RegExp(r'(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])')
           .firstMatch(url)?[0]
           ?.toLowerCase();
 
-  /// Every torrent in the user's accounts, by lower-case hash: true when
-  /// it has finished downloading. Empty when no key is set or every
-  /// account failed to answer.
   Future<Map<String, bool>> torrents() async {
     final out = <String, bool>{};
     final rd = _storage.getRealDebridToken();
@@ -49,7 +40,7 @@ class DebridApi {
       final r = await _client.get(
           Uri.parse('https://api.real-debrid.com/rest/1.0/torrents?limit=500'),
           headers: {'Authorization': 'Bearer $token'}).timeout(_timeout);
-      // 204 = an empty account.
+
       if (r.statusCode == 204) return const {};
       if (r.statusCode != 200) return const {};
       final list = jsonDecode(r.body);
@@ -86,7 +77,6 @@ class DebridApi {
     }
   }
 
-  /// Does Real-Debrid accept [token]? (`/user` answers 200.)
   Future<bool> checkRealDebrid(String token) async {
     try {
       final r = await _client.get(
@@ -98,7 +88,6 @@ class DebridApi {
     }
   }
 
-  /// Does TorBox accept [key]? (`/user/me` answers success.)
   Future<bool> checkTorBox(String key) async {
     try {
       final r = await _client.get(

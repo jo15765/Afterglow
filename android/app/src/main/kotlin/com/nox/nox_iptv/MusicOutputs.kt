@@ -9,24 +9,12 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 
-/**
- * V-Musik settings > Sound > Output: where the music plays (MusicService's ExoPlayer, through
- * `setPreferredAudioDevice`). Only the outputs a viewer picks between: the phone's speaker, wired
- * and USB headphones, Bluetooth, HDMI (the TV, a soundbar), line / optical out, a dock, hearing
- * aids. The earpiece, call and internal routes (telephony, remote submix, echo reference, the
- * "safe" alarm speaker, a car's bus) are left out.
- *
- * A choice is kept by a key made of the kind and the device's address (else its name), never by
- * Android's device id: that id changes each time a device connects again.
- */
 object MusicOutputs {
-    /** An output as Dart shows it: [kind] picks the words, [name] is the device's own name. */
+
     data class Output(val key: String, val kind: String, val name: String)
 
-    /** What an AudioDeviceInfo says, apart from Android (the JVM tests use these). */
     data class Device(val type: Int, val productName: String, val address: String)
 
-    // AudioDeviceInfo.TYPE_* (plain numbers: some are newer than the app's minimum Android).
     private const val SPEAKER = 2
     private const val WIRED_HEADSET = 3
     private const val WIRED_HEADPHONES = 4
@@ -46,7 +34,6 @@ object MusicOutputs {
     private const val HDMI_EARC = 29
     private const val DOCK_ANALOG = 31
 
-    /** The kind Dart names, or null for an output nobody picks music on. */
     fun kindOf(type: Int): String? = when (type) {
         SPEAKER -> "speaker"
         WIRED_HEADSET, WIRED_HEADPHONES -> "wired"
@@ -61,7 +48,6 @@ object MusicOutputs {
         else -> null
     }
 
-    /** List order: the device's own outputs first, then what's plugged in or paired. */
     private val order = listOf(
         "speaker", "wired", "usb", "bluetooth", "hearing", "hdmi", "hdmi_arc", "digital", "line", "dock",
     )
@@ -72,10 +58,6 @@ object MusicOutputs {
         return "$kind|$id"
     }
 
-    /**
-     * The outputs worth offering, each once: a Bluetooth headset can show up twice (classic and
-     * LE audio), an HDMI port once per format it takes.
-     */
     fun pick(devices: List<Device>): List<Output> {
         val seen = mutableSetOf<String>()
         val out = mutableListOf<Output>()
@@ -87,11 +69,6 @@ object MusicOutputs {
         return out.sortedBy { order.indexOf(it.kind) }
     }
 
-    /**
-     * The output music goes to when the app doesn't choose, on Android before 13 (it can't say):
-     * Android's own order for media, near enough (hearing aids, then Bluetooth, then what's
-     * plugged in, then HDMI, the speaker last).
-     */
     fun guessInUse(outputs: List<Output>): String? {
         val rank = listOf("hearing", "bluetooth", "usb", "wired", "dock", "line", "hdmi_arc", "hdmi", "digital", "speaker")
         return outputs.minByOrNull { rank.indexOf(it.kind).let { r -> if (r < 0) rank.size else r } }?.key
@@ -108,16 +85,11 @@ object MusicOutputs {
         return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.isSink }.map { deviceOf(it) to it }
     }
 
-    /** The connected device for [key], or null (not connected, or the system's choice). */
     fun find(context: Context, key: String?): AudioDeviceInfo? {
         if (key == null) return null
         return outputsOf(context).firstOrNull { keyOf(it.first) == key }?.second
     }
 
-    /**
-     * The list for Dart: key, kind, name, and which one plays now ([preferred] when it's
-     * connected; else Android's answer on 13+, a guess before).
-     */
     fun describe(context: Context, preferred: String?): List<Map<String, Any?>> {
         val devices = outputsOf(context)
         val outputs = pick(devices.map { it.first })

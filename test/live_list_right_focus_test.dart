@@ -20,9 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Owner photo, 2026-11-18 (channel list + preview guide, not the
-/// Timeline): "sometimes right arrow to the channels brings me left to the
-/// main tab. Sometimes right arrow doesn't do anything."
 List<Channel> _group(String name, int n) => [
       for (var i = 0; i < n; i++)
         Channel(
@@ -193,8 +190,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// From the tabs, the remote's way: Right into the groups, Down to
-  /// [name], OK (which opens its channels and moves into them).
   Future<void> openGroup(WidgetTester tester, String name) async {
     Focus.of(tester.element(find.text('TV'))).requestFocus();
     await tester.pumpAndSettle();
@@ -217,7 +212,7 @@ void main() {
     Focus.of(tester.element(find.text('TV'))).requestFocus();
     await tester.pumpAndSettle();
     await key(tester, LogicalKeyboardKey.arrowRight);
-    // Favourites is empty here: before, Right sent focus to the TV tab.
+
     expect(focusedLabel(), 'Favourites');
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedLabel(), 'Favourites');
@@ -234,8 +229,7 @@ void main() {
     expect(focusedLabel(), 'Alpha channel 25');
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedLabel(), 'Alpha');
-    // Something put the list back at the top meanwhile (a refresh, Back
-    // from full screen jumping to the playing channel).
+
     Scrollable.of(tester.element(find.text('Alpha channel 25')))
         .position
         .jumpTo(0);

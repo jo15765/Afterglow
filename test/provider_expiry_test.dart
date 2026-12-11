@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/playlist_profile.dart';
 import 'package:nox_iptv/widgets/provider_expiry_overlay.dart';
 
-/// "Subscription ends in N days" (Kal-el23, Discord 2026-11-18).
 void main() {
   final now = DateTime(2026, 11, 18, 14, 30);
   PlaylistProfile p(String name, DateTime? expires, {bool enabled = true}) =>

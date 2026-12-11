@@ -11,9 +11,6 @@ import 'package:nox_iptv/services/play_on_tv/play_on_tv_protocol.dart';
 import 'package:nox_iptv/services/play_on_tv/play_on_tv_receiver.dart';
 import 'package:nox_iptv/services/play_on_tv/play_on_tv_sender.dart';
 
-/// Play on TV for V-Musik: what the phone sends fits a message, an older TV
-/// is never sent music, and the TV plays through its own V-Musik (a kids
-/// profile only what it would show).
 MusicTrack _song(String id, {bool video = false}) => MusicTrack(
     videoId: id,
     title: 'Title $id',
@@ -27,7 +24,6 @@ MusicTrack _song(String id, {bool video = false}) => MusicTrack(
 class _Ytm extends YtmClient {
   _Ytm() : super(country: () => 'US', signIn: () => null);
 
-  /// What this TV's own search shows (a kids profile's is smaller).
   var shown = <String>{};
   var album = <MusicTrack>[];
   MusicWatch? radioOfArtist = const MusicWatch('RDmix', videoId: 'seed');
@@ -92,7 +88,6 @@ void main() {
       ..autoplay = false;
   });
 
-  /// The message as the TV reads it, then what the TV does with it.
   Future<PlayOnTvResult> tvPlays(PlayOnTvItem item,
       {bool kids = false, int? positionMs}) async {
     final sent = PlayOnTvMessage.fromJson(jsonDecode(jsonEncode(
@@ -113,18 +108,18 @@ void main() {
     final bytes = utf8.encode(jsonEncode(
         PlayOnTvMessage(item: item, fromName: 'Pixel 8', positionMs: 61000)
             .toJson()));
-    // The relay takes 16 KB, sealing adds under 40 bytes.
+
     expect(bytes.length, lessThan(14000));
     expect(music.tracks[music.index].videoId, 's200');
     expect(item.name, 'Title s200');
     expect(music.tracks.length, greaterThan(60));
-    // In the queue's order, the playing song with its cover.
+
     expect(
         music.tracks.map((t) => int.parse(t.videoId.substring(1))),
         orderedEquals(
             [for (var i = 200; i < 200 + music.tracks.length; i++) i]));
     expect(music.tracks[music.index].thumbnail, isNotNull);
-    // A short queue goes whole, with everything.
+
     final short = PlayOnTvMusicItems.queue(songs.sublist(0, 20), 5, null);
     expect(short.music!.tracks, hasLength(20));
     expect(short.music!.index, 5);
@@ -135,7 +130,7 @@ void main() {
     expect(await tvPlays(PlayOnTvMusicItems.song(_song('a'))),
         PlayOnTvResult.playing);
     expect(player.current!.videoId, 'a');
-    // The radio fills in just after the song starts.
+
     await Future<void>.delayed(Duration.zero);
     expect(player.queue.map((t) => t.videoId), contains('r1'));
 
@@ -164,7 +159,6 @@ void main() {
         PlayOnTvResult.playing);
     expect(engine.queue.first, 'r1');
 
-    // The phone account's private playlist.
     expect(
         await tvPlays(PlayOnTvMusicItems.page(
             album: false,
@@ -180,7 +174,7 @@ void main() {
   });
 
   test('kids profile: only what its own search shows, never a video', () async {
-    // Not shown to a kids profile: refused, nothing plays.
+
     expect(await tvPlays(PlayOnTvMusicItems.song(_song('bad')), kids: true),
         PlayOnTvResult.refused);
     ytm.shown = {'ok', 'vid', 'next'};
@@ -190,8 +184,6 @@ void main() {
         PlayOnTvResult.refused);
     expect(player.current, isNull);
 
-    // A queue keeps what it shows; the song the phone was on isn't one, so
-    // the next starts from its beginning.
     expect(
         await tvPlays(
             PlayOnTvMusicItems.queue(
@@ -202,7 +194,6 @@ void main() {
     expect(engine.queue, ['next']);
     expect(engine.position, Duration.zero);
 
-    // A private playlist's songs aren't taken on trust.
     expect(
         await tvPlays(
             PlayOnTvMusicItems.page(
@@ -295,10 +286,10 @@ void main() {
     final json = PlayOnTvMessage(
             item: PlayOnTvMusicItems.song(_song('a')), fromName: 'Pixel')
         .toJson();
-    // What an older build does with "music": no such kind, no message.
+
     (json['item'] as Map)['k'] = 'somethingNewer';
     expect(PlayOnTvMessage.fromJson(json), isNull);
-    // A music item without its music is no message either.
+
     (json['item'] as Map)
       ..['k'] = 'music'
       ..remove('mu');

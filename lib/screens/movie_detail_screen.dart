@@ -42,22 +42,6 @@ import '../utils/desktop_platform.dart';
 import '../models/stream_drm.dart';
 import '../utils/refined_finish.dart';
 
-/// A movie's detail page, in the same visual language as
-/// `SeriesDetailScreen` (shared pieces in `widgets/detail_header.dart`):
-/// fanart top-right fading into black (or a side poster when there's no
-/// landscape image), the clean title, metadata chips, plot, cast/director
-/// and Play / Resume (+ Restart) / Favorites.
-///
-/// A stop between "tap a movie" and "it starts playing", rather than
-/// autoplaying the instant something is tapped. Plot and metadata come
-/// from one on-demand `get_vod_info` call ([PlaylistManager.getVodDetails],
-/// cached per session and shared with the Movies browse hero) — Xtream's
-/// list endpoint doesn't carry them, and fetching them for every movie in a
-/// 150k-title catalog isn't worth the request.
-///
-/// D-pad: Play is focused on open; Left/Right across the buttons, Up to the
-/// back button, Down from it back to Play (explicit [CallbackShortcuts],
-/// NOTES.md §10).
 class MovieDetailScreen extends StatefulWidget {
   const MovieDetailScreen(
       {super.key, required this.channel, this.castDiscovery});
@@ -112,16 +96,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     unawaited(_pullServerProgress());
   }
 
-  /// A Tuliprox movie that never played here: where the account stopped
-  /// in another app or on another device (Player API watch progress).
   Future<void> _pullServerProgress() async {
     final changed = await Tuliprox.instance
         .pullVodProgress([widget.channel], context.read<StorageService>());
     if (changed && mounted) setState(() {});
   }
 
-  /// Trakt / Simkl by the provider's TMDB id: the play is reported, and a
-  /// watch or pause made elsewhere fills in this movie's mark / resume.
   Future<void> _syncTrackers() async {
     final tmdb = widget.channel.tmdbId;
     if (tmdb == null || tmdb.isEmpty || tmdb == '0') return;
@@ -136,8 +116,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   Future<void> _load(PlaylistManager playlist) async {
     try {
-      // Cache-first — also stamps the provider's HD poster/backdrop onto
-      // the channel (see PlaylistManager.getVodDetails).
+
       final details = await playlist.getVodDetails(widget.channel);
       if (mounted) setState(() => _details = details);
     } catch (e) {
@@ -169,11 +148,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     super.dispose();
   }
 
-  // --- Actions ------------------------------------------------------------
-
-  /// Progress lives in prefs, written by the player; re-read after it pops
-  /// (same follow-up refreshes as SeriesDetailScreen — Android's player
-  /// saves the final position in a post-frame stop after its route is gone).
   void _refreshProgress() {
     if (!mounted) return;
     setState(() {});
@@ -191,27 +165,22 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     final storage = context.read<StorageService>();
     if (restart) await storage.setLastPosition(channel.id, 0);
     if (!mounted) return;
-    // See TvHomeScreen._selectChannel's matching comment — Windows has no
-    // PlaybackService-compatible player, so its standalone screen handles
-    // the media_kit controller and VOD resume.
+
     if (usesMediaKit) {
-      // Abandons any minimized live channel first, so it can't keep
-      // playing audio in the background behind this unrelated movie.
+
       DesktopMiniPlayer.instance.clear();
       await Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => DesktopPlayerScreen(channel: channel)));
       _refreshProgress();
       return;
     }
-    // Settings > Playback > external player: back here when it closes.
+
     if (await ExternalPlayer.instance.handOff(channel)) {
       _refreshProgress();
       return;
     }
     if (!mounted) return;
-    // Awaited so PlayerScreen's own initState (which also calls play(),
-    // guarded to no-op once this channel is already current) doesn't race
-    // this call — see TvHomeScreen._selectChannel for the full explanation.
+
     await context.read<PlaybackService>().play(channel);
     if (!mounted) return;
     await Navigator.of(context)
@@ -219,9 +188,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _refreshProgress();
   }
 
-  /// Play in external player (owner, 2026-12-03: in the Cast button's
-  /// place): the Player app from where it was left, whatever Settings'
-  /// automatic choice says.
   Future<void> _playExternal() async {
     await _backgroundTrailer.currentState?.stop();
     if (!mounted) return;
@@ -242,8 +208,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     ));
   }
 
-  /// The movie as a download: the provider's own link, its account's
-  /// connection limit (unknown = one, like Multiview and recordings).
   DownloadItem _downloadItem(Channel movie) {
     final profile = context
         .read<PlaylistManager>()
@@ -263,7 +227,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   void _goBack() {
-    // Same stray-Select guard as SeriesDetailScreen._goBack.
+
     FocusManager.instance.primaryFocus?.unfocus();
     Navigator.of(context).maybePop();
   }
@@ -289,15 +253,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     };
   }
 
-  // --- Display helpers -----------------------------------------------------
-
   String get _title => cleanDisplayTitle(widget.channel.name);
 
-  /// TMDB backdrop, then the provider's (get_vod_info backdrop_path).
   String? get _backdropUrl =>
       widget.channel.anyBackdropUrl ?? _details?.backdropUrl;
 
-  /// TMDB poster, then the provider's bigger cover, then the list icon.
   String? get _posterUrl => firstImageUrl([
         widget.channel.posterUrl,
         _details?.posterUrl,
@@ -323,7 +283,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   List<String> _metaChips(bool watched) {
     final chips = <String>[];
-    // The name's year, the provider's (get_vod_info, its list), TMDB's.
+
     final year = yearFromTitle(widget.channel.name) ??
         _details?.year ??
         widget.channel.knownYear;
@@ -367,8 +327,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     return tr('{m} min', {'m': minutes});
   }
 
-  // --- Build ------------------------------------------------------------------
-
   Widget _castPanel(double pad) => Padding(
       padding: EdgeInsets.symmetric(horizontal: pad),
       child: IptvCastPanel(
@@ -383,10 +341,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // The star reads the manager's saved ids, and a toggle here stamps
-    // this copy too: the page follows that one flag. Watching the manager
-    // rebuilt it (and listed every cached movie) on each catalog warm-up
-    // notify, every 400 ms (frame-cost audit, 2026-11-13).
+
     context.select<PlaylistManager, bool>(
         (p) => p.isChannelFavorited(widget.channel.id));
     final current = widget.channel;
@@ -435,15 +390,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // The trailer fills this viewport; its readability fade must share
-        // those bounds, otherwise the old art panel leaves a dark rectangle.
+
         Positioned.fill(
           child: DetailBackdrop(url: backdrop, fadeLeft: true),
         ),
         SingleChildScrollView(
           controller: _pageScroll,
-          // Below a phone's status bar / beside its notch (back arrow sat
-          // under the clock in landscape, owner 2026-11-02).
+
           padding: EdgeInsets.only(
               top: MediaQuery.paddingOf(context).top,
               left: MediaQuery.paddingOf(context).left,
@@ -608,10 +561,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       }
     }
 
-    // Android with a Player app set up (the player's tile rule); the names
-    // are in the header line and the photos below (Down), so no Cast button.
     final external = ExternalPlayer.showsPlayerButton(current, storage);
-    // Phones: this movie on a TV, at the same point.
+
     final tvItem = PlayOnTv.canSend
         ? PlayOnTvItems.channel(context.read<PlaylistManager>(), current)
         : null;
@@ -644,8 +595,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           label: playLabel,
           emphasized: true,
           scale: s,
-          // A finished movie starts over; a started one resumes where the
-          // player saved it (PlaybackService reads the same position).
+
           onPressed: () => _play(restart: watched),
           onFocused: _revealTop,
         ),
@@ -738,8 +688,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (narrow) return content;
     return CallbackShortcuts(
       bindings: _arrows(
-        // The buttons can wrap onto a second row (Favorites, Play in
-        // external player).
+
         up: () =>
             (detailNodeInRow(nodes, down: false) ?? _backNode).requestFocus(),
         down: () {
@@ -756,8 +705,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       child: content,
     );
   }
-
-  // --- Narrow (phone portrait) ---------------------------------------------------
 
   Widget _buildNarrow(BoxConstraints c, Channel current) {
     final backdrop = _backdropUrl;

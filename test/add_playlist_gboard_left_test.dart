@@ -12,8 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'wide_guide_back_test.dart' show GuidePlaylist, GuideEpg;
 
-/// Google TV + Gboard (owner, 2026-11-02): typing in a field, Left went to
-/// the "Playlist source" pane and the remote then seemed stuck there.
 void main() {
   testWidgets('Gboard edits stay in the field; Back restores pane navigation',
       (tester) async {
@@ -47,12 +45,11 @@ void main() {
             null ||
         FocusManager.instance.primaryFocus?.context?.widget is EditableText;
 
-    // Pick Xtream Codes in the left pane (Down, OK).
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
-    // Right into the form (Name), Down to Password.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(inField(), isTrue, reason: focused());
@@ -60,14 +57,13 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
     }
-    // OK = typing (keyboard up), type something.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     tester.testTextInput.enterText('secret');
     await tester.pumpAndSettle();
     final editing = FocusManager.instance.primaryFocus;
-    // Overlay Gboard can forward arrows without reporting a keyboard inset.
-    // Those arrows edit text, rather than switching panes or fields.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     expect(FocusManager.instance.primaryFocus, same(editing));
@@ -77,15 +73,15 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 300));
-    // Once editing has explicitly ended, Left returns to the source pane.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     expect(inField(), isFalse, reason: 'Left should leave the field');
-    // Right: back into the form.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(inField(), isTrue, reason: 'Right should return: ${focused()}');
-    // And Right again reaches Add Playlist.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(inField(), isFalse, reason: focused());

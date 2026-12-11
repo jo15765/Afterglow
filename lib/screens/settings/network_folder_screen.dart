@@ -9,14 +9,6 @@ import '../../widgets/phone_pair_panel.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_text_field_gate.dart';
 
-/// Settings > Recordings > Network folder: a Windows / NAS shared folder
-/// (SMB) for recordings and downloads, so a Fire Stick's few GB aren't the
-/// limit. Test connects and writes a small file; Save keeps the login on
-/// this device only and sends recordings and downloads there. From phone
-/// (focused first: typing with a remote is the hard part) fills the fields
-/// from the phone, same Wi-Fi only. Apple TV / iPhone (no recording or
-/// downloads, [RecordingService.networkBrowseOnly]): Save only, to watch
-/// what another device saved there (Recordings > On the network folder).
 class NetworkFolderScreen extends StatefulWidget {
   const NetworkFolderScreen({super.key});
 
@@ -43,7 +35,6 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
   String? _result;
   bool _ok = false;
 
-  /// This device only reads the folder (Apple TV / iPhone).
   static bool get _browseOnly => !RecordingService.downloadsSupported;
 
   @override
@@ -78,8 +69,6 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
     super.dispose();
   }
 
-  /// Down out of a focused field (EditableText keeps arrow keys, see
-  /// DebridSettingsScreen).
   bool _handleFieldEscapeKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -97,7 +86,6 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
     return true;
   }
 
-  /// The fields as a config, or null with [_result] saying what's missing.
   NetworkFolderConfig? _config() {
     final a = NetworkFolderConfig.parseAddress(_address.text);
     if (a == null || a.share.isEmpty) {
@@ -144,9 +132,6 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
     return r.error == null;
   }
 
-  /// [use]: recordings and downloads go there. Without it (Save only),
-  /// this device keeps saving to itself and only browses the folder
-  /// (Recordings > On the network folder: copy to watch offline).
   Future<void> _save({bool use = true}) async {
     final config = _config();
     if (config == null) return;
@@ -168,8 +153,6 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
     Navigator.of(context).maybePop();
   }
 
-  /// The phone sends the four fields; they land here, are tested at once,
-  /// and Save and use it is focused.
   Future<void> _fromPhone() async {
     final r = await Navigator.of(context).push<PairingResult>(
         MaterialPageRoute(builder: (_) => const _PhoneFolderScreen()));
@@ -226,7 +209,7 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
       (context) => SettingsScaffold(
         title: tr('Network folder'),
         body: ListView(
-          // Sized to its rows: a floating panel hugs them.
+
           shrinkWrap: true,
           padding: const EdgeInsets.all(16),
           children: [
@@ -264,8 +247,7 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            // Two fields per line when there is room (owner, 2026-11-10: a
-            // whole page of full-width fields for a few words each).
+
             LayoutBuilder(builder: (context, box) {
               final address = _field(
                   _address, _addressFocus, _folderFocus, tr('Shared folder'),
@@ -295,8 +277,7 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
               return Column(
                   children: [pair(address, folder), pair(user, password)]);
             }),
-            // Above the buttons: below them it was off screen on a TV
-            // (owner photo, 2026-11-18).
+
             if (_result != null) ...[
               const SizedBox(height: 4),
               Row(children: [
@@ -355,7 +336,6 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
   }
 }
 
-/// The QR page behind From phone; pops with what the phone sent.
 class _PhoneFolderScreen extends StatefulWidget {
   const _PhoneFolderScreen();
 
@@ -369,7 +349,7 @@ class _PhoneFolderScreenState extends State<_PhoneFolderScreen> {
   @override
   void initState() {
     super.initState();
-    // The panel's only focusable control (NOTES.md §10).
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _toggleFocus.requestFocus();
     });

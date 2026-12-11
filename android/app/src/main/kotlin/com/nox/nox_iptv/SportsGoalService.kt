@@ -19,7 +19,6 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin
 import org.json.JSONObject
 
-/** One phone notification session for all overlapping subscribed games. */
 class SportsGoalService : Service() {
     companion object {
         private const val NOTIFICATION = 0x531991

@@ -32,8 +32,6 @@ import '../../widgets/playlist_dns_field.dart';
 import '../../services/playlist_user_agent.dart';
 import '../../services/playlist_wireguard.dart';
 
-/// Playlist selection and management share one route. Highlighting a playlist
-/// only selects its detail pane; it does not enable it or start playback.
 class PlaylistManagerScreen extends StatefulWidget {
   const PlaylistManagerScreen({super.key});
 
@@ -93,7 +91,7 @@ class _PlaylistManagerScreenState extends State<PlaylistManagerScreen> {
               if (!didPop) _backToList();
             },
             child: SettingsScaffold(
-              // A multi-pane tool: the glass panel spans the screen.
+
               wide: true,
               title: tr('Playlist Manager'),
               body: LayoutBuilder(builder: (context, constraints) {
@@ -265,10 +263,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
           tr('This removes "{name}"\'s login and cached catalog from this device. Its favorited channels/movies stay in your shared Favorites list, but will no longer play unless you add this playlist back.',
               {'name': profile.name}),
         ),
-        // Plain TextButton/FilledButton left which one has D-pad focus
-        // ambiguous — FilledButton's permanent solid fill looks the same
-        // whether it's actually focused or not. ModeButton is this app's
-        // established fix elsewhere for exactly this.
+
         actions: [
           ModeButton(
             label: tr('Cancel'),
@@ -321,7 +316,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
             ),
           ],
         ),
-        // Same ModeButton reasoning as _confirmDelete above.
+
         actions: [
           ModeButton(
             label: tr('Cancel'),
@@ -339,11 +334,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
     controller.dispose();
     if (entered == null || entered.trim().isEmpty) return;
     await playlist.addBackupServer(widget.playlistId, entered);
-    // Reported directly: the new entry only appeared after backing out of
-    // this screen and re-entering. The write itself is fine (it *was*
-    // persisted) — this is purely about this screen repainting, so don't
-    // rely solely on the PlaylistManager notification arriving while a
-    // dialog route is unwinding on top of it.
+
     if (mounted) setState(() {});
   }
 
@@ -360,11 +351,9 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
     if (found == null) {
       return const SizedBox.shrink();
     }
-    // A separate, genuinely final binding — `found` above is reassigned
-    // inside the loop, so Dart won't promote its type across the
-    // null-check for the rest of this method.
+
     final profile = found;
-    // No profile service (a page on its own in a test) = one profile.
+
     final viewers = context.watch<ViewerProfileService?>();
     final perProfile = viewers != null && SourceProfiles.shown(viewers);
 
@@ -429,7 +418,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                           ),
                           value: playlist.isPlaylistEnabled(profile.id),
                           onChanged: (value) {
-                            // Only the profile in use (owner, 2026-12-01).
+
                             playlist.setPlaylistShown(profile.id, value);
                             if (value) return;
                             final playback = context.read<PlaybackService>();
@@ -475,14 +464,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                               label: tr('Password'),
                               value:
                                   '•' * (profile.xtreamPassword?.length ?? 0)),
-                          // Only ever shown once a connect has
-                          // actually reported one (see
-                          // PlaylistProfile.expiresAt's doc
-                          // comment) — an M3U playlist, or an
-                          // Xtream account that hasn't connected
-                          // yet or genuinely has no expiry to
-                          // report, shows nothing here rather than
-                          // a fabricated placeholder.
+
                           if (profile.expiresAt != null)
                             _DetailRow(
                               label: tr('Expires'),
@@ -493,13 +475,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                                       ? Colors.redAccent
                                       : null,
                             ),
-                          // Same "only shown once actually reported"
-                          // rule as Expires above — see
-                          // PlaylistProfile.maxConnections' own doc
-                          // comment for why this is worth surfacing:
-                          // a provider's own per-stream connection
-                          // cap is easy to mistake for a playback
-                          // bug, especially in Multiview.
+
                           if (profile.maxConnections != null)
                             _DetailRow(
                               label: tr('Max connections'),
@@ -515,8 +491,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                             _ConnectionsInUseRow(profileId: profile.id),
                         ] else if (LocalPlaylistFiles.isFilePlaylist(
                             profile)) ...[
-                          // Its private copy's path means nothing to the
-                          // viewer (Add Playlist > File).
+
                           _DetailRow(
                               label: tr('File'),
                               value: LocalPlaylistFiles.displayName(profile)),
@@ -560,8 +535,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                                 onRemove: () async {
                                   await playlist.removeBackupServer(
                                       profile.id, backup);
-                                  // Same repaint reasoning as
-                                  // _promptForBackupServer.
+
                                   if (mounted) setState(() {});
                                 },
                               ),
@@ -620,19 +594,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
-                        // Persisted, unlike "Last updated" above
-                        // (only ever set in-memory during a live
-                        // add/edit — resets to nothing on every
-                        // cold restart regardless of which playlist
-                        // it is). Reported directly as needed after
-                        // several failed add attempts against the
-                        // same login silently left duplicate
-                        // profiles behind (fixed separately) — with
-                        // several identically-named entries and no
-                        // "Last updated" to go by post-restart,
-                        // there was no way to tell which one was
-                        // the original, deliberately-configured
-                        // playlist apart from the orphaned retries.
+
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
@@ -706,8 +668,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                                 .toList(),
                             onChanged: (value) {
                               if (value != null) {
-                                // Whole days also go in the legacy
-                                // field, read by older app versions.
+
                                 playlist.updatePlaylist(profile.copyWith(
                                     syncFrequencyDays:
                                         value % 24 == 0 ? value ~/ 24 : null,
@@ -735,9 +696,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                         ],
                       ),
                     ],
-                    // Which DNS finds this provider (PlaylistDns: Android,
-                    // Apple TV, iPhone): its lists, guides and streams. This
-                    // device only.
+
                     if (PlaylistDns.supported) ...[
                       const SizedBox(height: 20),
                       SectionLabel(tr('DNS')),
@@ -746,8 +705,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                         _PlaylistDnsChoice(playlistId: profile.id),
                       ]),
                     ],
-                    // A WireGuard tunnel for this playlist (PlaylistWireGuard,
-                    // Android): this device only.
+
                     if (PlaylistWireGuard.supported) ...[
                       const SizedBox(height: 20),
                       SectionLabel(tr('WireGuard')),
@@ -756,9 +714,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                         _PlaylistTunnelChoice(playlistId: profile.id),
                       ]),
                     ],
-                    // What this playlist says it is to its provider
-                    // (PlaylistUserAgent): every platform, travels with the
-                    // playlist.
+
                     const SizedBox(height: 20),
                     SectionLabel(tr('User agent')),
                     const SizedBox(height: 8),
@@ -776,8 +732,6 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
   }
 }
 
-/// Settings > Playlist Manager > a playlist > DNS (owner, 2026-12-04, from
-/// Nuvio One's list).
 class _PlaylistDnsChoice extends StatefulWidget {
   const _PlaylistDnsChoice({required this.playlistId});
 
@@ -815,11 +769,6 @@ class _PlaylistDnsChoiceState extends State<_PlaylistDnsChoice> {
   }
 }
 
-/// Settings > Playlist Manager > a playlist > User agent (Discord suggestion
-/// "Custom useragent support", 2026-12-07: some providers only play, or only
-/// play without ads, in apps they know): Default (VesperTV's own), an app's
-/// ([UserAgentPreset]) or Custom (typed in a dialog). Saved on the playlist
-/// ([PlaylistProfile.userAgentPreset]), so it syncs and transfers with it.
 class PlaylistUserAgentChoice extends StatefulWidget {
   const PlaylistUserAgentChoice({super.key, required this.profile});
 
@@ -831,17 +780,13 @@ class PlaylistUserAgentChoice extends StatefulWidget {
 }
 
 class _PlaylistUserAgentChoiceState extends State<PlaylistUserAgentChoice> {
-  /// The menu's value for Default.
+
   static const _default = '';
 
-  /// Bumped when Custom is picked and then cancelled: the menu shows the
-  /// saved choice again.
   int _rev = 0;
 
   PlaylistProfile get _profile => widget.profile;
 
-  /// The menu's value for the saved choice; a preset name this build
-  /// doesn't know (a newer build's) shows as Default, which it acts as.
   String get _value {
     final preset = _profile.userAgentPreset;
     if (preset == null) return _default;
@@ -870,7 +815,6 @@ class _PlaylistUserAgentChoiceState extends State<PlaylistUserAgentChoice> {
     }
   }
 
-  /// The typed User-Agent: saved when Save is pressed with text in it.
   Future<void> _editCustom() async {
     final entered = await showDialog<String>(
       context: context,
@@ -882,7 +826,7 @@ class _PlaylistUserAgentChoiceState extends State<PlaylistUserAgentChoice> {
       await _save(_profile.copyWith(
           userAgentPreset: PlaylistUserAgent.custom, userAgentCustom: text));
     } else if (mounted) {
-      // Cancelled or nothing typed: the saved choice stays.
+
       setState(() => _rev++);
     }
   }
@@ -938,9 +882,6 @@ class _PlaylistUserAgentChoiceState extends State<PlaylistUserAgentChoice> {
   }
 }
 
-/// Custom User-Agent: one gated field, Cancel / Save. Pops with the text on
-/// Save. Owns its controller and nodes (the closing animation still builds
-/// the field after the result is back).
 class _UserAgentDialog extends StatefulWidget {
   const _UserAgentDialog({required this.initial});
 
@@ -982,8 +923,7 @@ class _UserAgentDialogState extends State<_UserAgentDialog> {
               labelText: tr('User agent'),
               hintText: UserAgentPreset.tivimate.agent,
             ),
-            // Never pops: Fire OS sends a submit when Back closes its
-            // keyboard. Save is one step away.
+
             onSubmitted: (_) => _save.requestFocus(),
           ),
         ),
@@ -1003,8 +943,6 @@ class _UserAgentDialogState extends State<_UserAgentDialog> {
       );
 }
 
-/// Settings > Playlist Manager > a playlist > WireGuard (owner, 2026-12-04:
-/// "Wired guard. Per playlist."): Off or one of this device's tunnels.
 class _PlaylistTunnelChoice extends StatefulWidget {
   const _PlaylistTunnelChoice({required this.playlistId});
 
@@ -1075,7 +1013,6 @@ class _PlaylistTunnelChoiceState extends State<_PlaylistTunnelChoice> {
   }
 }
 
-/// Ink paints above the panel fill instead of beneath its decoration.
 class _PlaylistPanel extends StatelessWidget {
   const _PlaylistPanel(
       {required this.children, this.padding = const EdgeInsets.all(16)});
@@ -1093,7 +1030,6 @@ class _PlaylistPanel extends StatelessWidget {
       ]);
 }
 
-/// Keep the detail quadrants readable after reserving space for the playlist rail.
 class _PlaylistSections extends StatelessWidget {
   const _PlaylistSections(
       {required this.children,
@@ -1105,8 +1041,7 @@ class _PlaylistSections extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        // Group each column; horizontal movement has
-        // concrete targets rather than skipping the tall enabled tile.
+
         final sections = [
           for (var i = 0; i < children.length; i++)
             FocusTraversalGroup(
@@ -1137,10 +1072,6 @@ class _PlaylistSections extends StatelessWidget {
       });
 }
 
-/// One configured backup server, with its own remove action. Marks the
-/// one this playlist actually connected through last, so a list of
-/// near-identical hostnames still tells you which is currently carrying
-/// the account.
 class _BackupServerRow extends StatelessWidget {
   const _BackupServerRow({
     required this.server,
@@ -1188,10 +1119,6 @@ class _BackupServerRow extends StatelessWidget {
   }
 }
 
-/// "In use now: 2 of 5" (owner, 2026-12-02: "show active connections for
-/// a server with 5 and if 2 people are active on it at the moment"): the
-/// provider's own count (every device on the account), asked once when the
-/// page opens ([ConnectionCheck.inUse]); nothing when it doesn't answer.
 class _ConnectionsInUseRow extends StatefulWidget {
   const _ConnectionsInUseRow({required this.profileId});
   final String profileId;

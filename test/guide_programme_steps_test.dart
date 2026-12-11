@@ -21,10 +21,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Timeline guide Left / Right go programme by programme and move the view
-/// only when the next one would barely show (owner + Reddit, 2026-11-21: a
-/// 10-minute news between two half-hour marks could never be selected, and
-/// every press slid the whole guide).
 final _cu = Channel(
   id: 'p::cu.ca',
   rawId: 'cu.ca',
@@ -63,9 +59,6 @@ class _Playlist extends PlaylistManager {
       [_cu, _plain].where((c) => c.hasCatchup).toList();
 }
 
-/// Around now (base = the current half-hour): a block on now that ends
-/// between two half-hour marks, a 10-minute news covering no :00 / :30
-/// mark, then a half-hour, a three-hour film and two short ones after it.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
@@ -78,7 +71,7 @@ class _Epg extends EpgService {
             now.minute - now.minute % 30);
         EpgProgram p(String title, int from, int to) => EpgProgram(
             channelId: channelId,
-            // The second row's titles end in " 2": rows can be told apart.
+
             title: channelId == 'plain.ca' ? '$title 2' : title,
             start: base.add(Duration(minutes: from)),
             stop: base.add(Duration(minutes: to)));
@@ -93,8 +86,6 @@ class _Epg extends EpgService {
       });
 }
 
-/// Host-independent video view: `flutter test` registers the host's real
-/// video_player plugin (AVFoundation on macOS), whose view throws in tests.
 class _Platform extends VideoPlayerPlatform {
   @override
   Future<void> init() async {}
@@ -186,8 +177,7 @@ void main() {
             navigatorObservers: [appRouteObserver],
             home: const TvHomeScreen())));
     await tester.pumpAndSettle();
-    // TV now starts on Favourites. These catch-up fixtures exercise News,
-    // so choose that group explicitly before the existing remote sequence.
+
     final tabFocus = Focus.of(tester.element(find.text('TV')));
     await tester.tap(find.text('News'));
     await tester.pumpAndSettle();
@@ -222,7 +212,6 @@ void main() {
     return FocusScope.of(primary.context!).debugLabel ?? '';
   }
 
-  /// Tabs -> groups -> guide (first row = the catch-up channel).
   Future<void> intoGuide(WidgetTester tester) async {
     await key(tester, LogicalKeyboardKey.arrowRight);
     await key(tester, LogicalKeyboardKey.arrowRight);
@@ -281,8 +270,7 @@ void main() {
     expect(focusedTitle(), startsWith('Long film'));
     await key(tester, LogicalKeyboardKey.arrowLeft, times: 3);
     expect(focusedTitle(), startsWith('On now'));
-    // Rows of different lengths: back on the programme airing now, the
-    // view is the usual live one again, not that programme's start.
+
     expect(tester.getTopLeft(find.text('Half hour').first), live,
         reason: 'walking back ends at the live position');
     expect(tester.takeException(), isNull);
@@ -320,7 +308,7 @@ void main() {
         reason: "a held Down's repeats don't wrap");
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    // Up and back down: the stop starts over.
+
     await key(tester, LogicalKeyboardKey.arrowUp);
     await key(tester, LogicalKeyboardKey.arrowDown);
     await key(tester, LogicalKeyboardKey.arrowDown);

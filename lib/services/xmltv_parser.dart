@@ -14,15 +14,6 @@ import 'epg_channel_info.dart';
 import 'epg_database.dart';
 import 'epg_service.dart' show normalizeEpgId;
 
-/// The XMLTV guide reader of `EpgService`, on its own so it can run on a
-/// background isolate ([parseXmltvInIsolate]): reading a guide is pure Dart
-/// (UTF-8, XML events, dates) and on the UI isolate it held the TV's
-/// frames while a guide updated (owner, 2026-11-30: ~154,000 programmes,
-/// 5.5 min on the Homatics, while he browsed). The download and the
-/// database writes stay with the app: chunks go in, row batches come out,
-/// each batch written before the reader goes on.
-
-/// What one guide's reading needs; sent to the reading isolate.
 class XmltvParseSetup {
   XmltvParseSetup({
     this.knownChannelIds,
@@ -35,31 +26,21 @@ class XmltvParseSetup {
     this.shiftMinutes = 0,
   });
 
-  /// Settings > TV guide (EPG) > Guide times: minutes added to every
-  /// programme of this guide (a provider whose times are off).
   final int shiftMinutes;
 
-  /// Only these (normalized) guide ids are stored; null = all.
   final Set<String>? knownChannelIds;
 
-  /// Filled by an earlier guide of the same update: left out.
   final Set<String>? skipChannelIds;
 
-  /// The guide's link (relative logo addresses).
   final String sourceUrl;
   final DateTime now;
 
-  /// Normalized id -> days of past programmes kept (catch-up channels).
   final Map<String, int> catchupDays;
 
-  /// A programme without a title (the viewer's language).
   final String noTitle;
 
-  /// A short pause every this many XML events, so a frame can run (UI
-  /// isolate); 0 = never (background isolate).
   final int yieldEvery;
 
-  /// Oldest programme end kept for [normalizedId] (ms since epoch).
   int minStopMsFor(String normalizedId) {
     final days = catchupDays[normalizedId];
     return now
@@ -77,7 +58,6 @@ typedef XmltvParseResult = ({
   Set<String> filled
 });
 
-/// Parses XMLTV timestamps such as `20240101120000 +0000`.
 DateTime parseXmltvTime(String raw) {
   final cleaned = raw.trim();
   final datePart = cleaned.substring(0, 14);
@@ -105,18 +85,6 @@ DateTime parseXmltvTime(String raw) {
       .toLocal();
 }
 
-/// Parses XMLTV as a stream of events rather than building a full DOM —
-/// full program guides (many channels x many days) are routinely well
-/// over 100MB of XML, and loading that into one String plus a full
-/// [XmlDocument] tree is exactly the kind of allocation that triggers an
-/// OutOfMemoryError on a phone's capped per-app heap.
-///
-/// Programmes are handed to [onRows] in batches as they're parsed, never
-/// accumulated — only those inside the stored window
-/// ([AppConstants.epgPastRetention]/[AppConstants.epgFutureWindow]) and,
-/// when [knownChannelIds] is non-null, only for channels in it (a shared
-/// multi-provider source routinely covers far more channels than any
-/// one playlist actually has).
 Future<XmltvParseResult> parseXmltv(
   Stream<List<int>> byteStream,
   XmltvParseSetup setup, {
@@ -128,21 +96,12 @@ Future<XmltvParseResult> parseXmltv(
   const batchSize = 1000;
   var pending = <EpgRow>[];
   var stored = 0;
-  // Every <channel id>'s first <display-name> — never filtered by
-  // [knownChannelIds]: see `EpgService._channelCatalog`'s doc comment for
-  // why the *whole* feed's directory matters here, not just whatever one
-  // playlist already owns.
+
   final channelNames = <String, String>{};
   final channels = <String, EpgChannelInfo>{};
-  // Every <channel id>'s own currently-airing programme, same
-  // unfiltered-by-design reasoning as [channelNames] — "Assign EPG
-  // channel" needs to show what's actually on right now for each
-  // *candidate* id, most of which aren't in [knownChannelIds] at all
-  // (that's the whole point of searching for one). Bounded the same
-  // way [channelNames] is (one entry per channel, not per programme),
-  // so keeping it unfiltered costs nothing worth guarding against.
+
   final nowPlaying = <String, EpgProgram>{};
-  // Channels this guide stored a programme for ([skipChannelIds]).
+
   final filled = <String>{};
   final now = setup.now;
   final minStopMs =
@@ -155,9 +114,7 @@ Future<XmltvParseResult> parseXmltv(
   String? channelId;
   String? startRaw;
   String? stopRaw;
-  // 'title'/'desc' while inside a <programme>, or 'display-name' while
-  // inside a <channel> — safe to share one flag either way since XMLTV
-  // never nests one inside the other.
+
   String? currentTextTag;
   String? title;
   String? desc;
@@ -187,7 +144,7 @@ Future<XmltvParseResult> parseXmltv(
       if (knownChannelIds != null && !knownChannelIds.contains(channelId)) {
         return;
       }
-      // An earlier (higher-priority) guide already fills this channel.
+
       if (skipChannelIds != null && skipChannelIds.contains(channelId)) {
         return;
       }
@@ -208,7 +165,7 @@ Future<XmltvParseResult> parseXmltv(
         description: cleanDesc,
       ));
     } catch (_) {
-      // Unparseable timestamp — skip this one programme, keep going.
+
     }
   }
 
@@ -226,14 +183,6 @@ Future<XmltvParseResult> parseXmltv(
       .normalizeEvents()
       .flatten();
 
-  // A full-catalog EPG can be hundreds of thousands of XML events. Stream
-  // delivery yields between them at the microtask level, but that's not
-  // the same as yielding to the Flutter engine's frame scheduler — on
-  // weak hardware, long enough runs of back-to-back microtask work can
-  // still stall UI responsiveness badly enough to look frozen. Force a
-  // real yield periodically so a frame always gets a chance to run.
-  // On a background isolate ([parseXmltvInIsolate]) nothing waits for a
-  // frame: no yields there ([XmltvParseSetup.yieldEvery] 0).
   var eventsSinceYield = 0;
   final yieldEvery = setup.yieldEvery;
   await for (final event in events) {
@@ -261,8 +210,7 @@ Future<XmltvParseResult> parseXmltv(
               stopRaw = attr.value;
           }
         }
-        // A self-closing <programme/> has no title/desc children and no
-        // matching end event, so it must be recorded right here.
+
         if (event.isSelfClosing) finalizeProgramme();
       } else if (event.name == 'channel') {
         catalogChannelId = null;
@@ -284,9 +232,7 @@ Future<XmltvParseResult> parseXmltv(
               event.name == 'desc' ||
               event.name == 'display-name') &&
           !event.isSelfClosing) {
-        // Self-closing versions of these carry no text — leave
-        // currentTextTag unset so we don't wait on an end event that
-        // will never arrive for them.
+
         currentTextTag = event.name;
       }
     } else if (event is XmlTextEvent) {
@@ -296,9 +242,7 @@ Future<XmltvParseResult> parseXmltv(
         desc = (desc ?? '') + event.value;
       } else if (currentTextTag == 'display-name' &&
           catalogDisplayName == null) {
-        // First <display-name> only — a channel can list several
-        // (language variants, abbreviations); the first is XMLTV's own
-        // convention for "the" name.
+
         catalogDisplayName = event.value;
       }
     } else if (event is XmlEndElementEvent) {
@@ -339,11 +283,6 @@ Future<XmltvParseResult> parseXmltv(
   );
 }
 
-/// [parseXmltv] on a background isolate. [byteStream] is read here (the
-/// download, its stall guard) and handed over chunk by chunk as the reader
-/// asks; each batch of rows comes back to [onRows] (the database), and the
-/// reader waits for it before going on, so it never runs far ahead of the
-/// writes. An error on either side ends both.
 Future<XmltvParseResult> parseXmltvInIsolate(
   Stream<List<int>> byteStream,
   XmltvParseSetup setup, {
@@ -394,7 +333,6 @@ Future<XmltvParseResult> parseXmltvInIsolate(
   }
 }
 
-/// The guide could not be read (bad XML, a reader that stopped).
 class XmltvReadError implements Exception {
   XmltvReadError(this.message);
   final String message;
@@ -418,8 +356,7 @@ Future<void> _readerMain((SendPort, XmltvParseSetup) start) async {
   final (out, setup) = start;
   final inbox = ReceivePort('xmltv-reader-inbox');
   out.send(inbox.sendPort);
-  // The input and the writes are asked for separately: the byte reader
-  // can be asking for its next chunk while a batch waits to be written.
+
   Completer<TransferableTypedData?>? chunkWaiter;
   Completer<void>? ackWaiter;
   inbox.listen((message) {

@@ -1,11 +1,6 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-// cillfog (LOG-D536X5, 1240): "4K: War (1983)", a movie his provider also
-// lists under TV Shows; get_series_info answers 404. The show leaves the
-// TV Shows rows / Expand catalog / Search for the run and its page says
-// why instead of "Failed to load episodes".
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -149,7 +144,7 @@ void main() {
     }
     expect(error, isA<XtreamHttpError>());
     expect((error as XtreamHttpError).statusCode, 404);
-    // Reads like the plain Exception it replaced.
+
     expect(error.toString(), startsWith('Exception: '));
     expect(error.toString(), contains('get_series_info'));
 

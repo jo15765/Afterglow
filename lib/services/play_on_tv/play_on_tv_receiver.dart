@@ -11,33 +11,16 @@ import 'package:http/http.dart' as http;
 
 import 'play_on_tv_protocol.dart';
 
-/// Plays what a message asks for (resolves it in this TV's playlists, the
-/// PIN, the player): play_on_tv_host.dart. [via] is 'wifi' or 'sync'.
 typedef PlayOnTvHandler = Future<PlayOnTvAnswer>
     Function(PlayOnTvMessage message, {required String via});
 
-/// "Allow <phone> to play on this TV?" on screen: true = Allow, false =
-/// Don't allow, null = no answer (nothing is remembered).
 typedef PlayOnTvAsk = Future<bool?> Function(String phoneName);
 
-/// The phones allowed on this TV (device-only storage).
 abstract interface class PlayOnTvTrust {
   List<PlayOnTvAllowed> load();
   Future<void> save(List<PlayOnTvAllowed> allowed);
 }
 
-/// The TV half of Play on TV (play_on_tv_protocol.dart): while VesperTV is
-/// open on a TV box, an Apple TV or a computer with Play on TV on, it
-///
-/// - answers discovery probes on UDP [discoveryPort] (phones on the Wi-Fi),
-/// - runs a small HTTP server ([httpPort], any port when taken) for the
-///   Wi-Fi messages, and
-/// - holds one long-poll on the relay for its own place on the sync (when
-///   the sync lives on VesperTV's relay): messages from the sync's phones
-///   anywhere.
-///
-/// [stop] closes all three (the app going to the background): nothing runs
-/// while idle but that one poll, no timers.
 class PlayOnTvReceiver {
   PlayOnTvReceiver({
     required this.identity,
@@ -62,26 +45,19 @@ class PlayOnTvReceiver {
 
   final Future<PlayOnTvIdentity> Function() identity;
 
-  /// This TV's name on the phones ("Homatics Box R 4K Plus"), and 'tv' or
-  /// 'computer'.
   final String Function() name;
   final String kind;
 
-  /// What this TV takes now ([kPlayOnTvMusicFeature]); null = send no list
-  /// (tests: an older build).
   final List<String>? Function() features;
   final PlayOnTvTrust trust;
   final Future<PlayOnTvSyncAccess?> Function() syncAccess;
   final PlayOnTvHandler handler;
   final PlayOnTvAsk askAllow;
 
-  /// Whether VesperTV can play now: past the splash, a profile chosen.
   final bool Function() ready;
 
-  /// A phone asked while not [ready] (at most one call in 10 s).
   final void Function(String phoneName)? onNotReady;
 
-  /// The longest a question counts as open, whatever [askAllow] does.
   final Duration askTimeout;
   final Map<String, String> appHeaders;
   final int discoveryPort, httpPort;
@@ -98,30 +74,22 @@ class PlayOnTvReceiver {
   bool _running = false;
   int _generation = 0;
 
-  /// Why the relay poll last didn't run (logged once per change).
   String? _relayIdle;
 
-  /// The generation whose relay poll runs, and whether it still does.
   int _loopGen = -1;
   bool _loopActive = false;
 
-  /// The HTTP server's port while running (null = not listening).
   int? get port => _http?.port;
 
   bool get running => _running;
 
-  /// Message ids already handled (the relay path; the Wi-Fi path is
-  /// bound to one-time challenges).
   final _seen = <String>[];
 
-  /// Challenges handed out by `hello`: one use, 60 s.
   final _challenges = <String, DateTime>{};
 
-  /// Requests per address in the current minute.
   final _hits = <String, int>{};
   int _hitsMinute = 0;
 
-  /// A phone the viewer said no to, by key: not asked again for 10 min.
   final _blocked = <String, DateTime>{};
   bool _asking = false;
   final _askTimes = <DateTime>[];
@@ -141,12 +109,11 @@ class PlayOnTvReceiver {
     try {
       udp = await RawDatagramSocket.bind(_bind, discoveryPort);
     } catch (e) {
-      // Taken (another app) or not allowed: the phones still reach this TV
-      // through its sync label's address and the relay.
+
       log('PlayOnTv: discovery port $discoveryPort unavailable '
           '(${e.runtimeType})');
     }
-    // Stopped (the app went to the background) while binding: close them.
+
     if (gen != _generation) {
       udp?.close();
       await server?.close(force: true);
@@ -173,13 +140,10 @@ class PlayOnTvReceiver {
     log('PlayOnTv: stopped listening');
   }
 
-  /// The sync changed (linked, stopped, moved): the relay poll follows.
   void syncChanged() {
     if (!_running || _loopActive) return;
     unawaited(_relayLoop(_generation));
   }
-
-  // ------------------------------------------------------------- discovery
 
   void _listenUdp(RawDatagramSocket socket) {
     var answered = 0, second = 0;
@@ -188,7 +152,7 @@ class PlayOnTvReceiver {
       final d = socket.receive();
       if (d == null || !isLocalAddress(d.address)) return;
       if (!PlayOnTvBeacon.isProbe(d.data)) return;
-      // At most 20 answers a second: never a flood source.
+
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       if (now != second) {
         second = now;
@@ -200,7 +164,7 @@ class PlayOnTvReceiver {
           socket.send(b.encode(), d.address, d.port);
         } catch (_) {}
       }));
-      // A socket error (network gone) must not end up uncaught.
+
     }, onError: (Object _) {});
   }
 
@@ -223,8 +187,6 @@ class PlayOnTvReceiver {
       return null;
     }
   }
-
-  // ------------------------------------------------------------------ Wi-Fi
 
   Future<HttpServer> _bindHttp() async {
     HttpServer server;
@@ -368,7 +330,6 @@ class PlayOnTvReceiver {
     return _handle(message, via: 'wifi', trust: 'allowed');
   }
 
-  /// Asks the viewer about a phone not allowed yet. Null = allowed now.
   Future<PlayOnTvAnswer?> _askFor(String key, String phoneName) async {
     final now = DateTime.now();
     final until = _blocked[key];
@@ -377,8 +338,7 @@ class PlayOnTvReceiver {
     }
     _askTimes.removeWhere((t) => now.difference(t).inMinutes >= 10);
     if (_asking) return const PlayOnTvAnswer(PlayOnTvResult.busy);
-    // A few questions per 10 minutes at most: nobody on the network can
-    // keep the TV asking.
+
     if (_askTimes.length >= 5) {
       return const PlayOnTvAnswer(PlayOnTvResult.busy);
     }
@@ -387,8 +347,7 @@ class PlayOnTvReceiver {
     bool? ok;
     try {
       log('PlayOnTv: asking the viewer about a new phone');
-      // Its own future: [askAllow]'s may be a Future<bool>, whose timeout
-      // can't give null.
+
       Future<bool?> question() async =>
           await askAllow(phoneName.isEmpty ? 'Phone' : phoneName);
       ok = await question().timeout(askTimeout, onTimeout: () => null);
@@ -397,8 +356,7 @@ class PlayOnTvReceiver {
     } finally {
       _asking = false;
     }
-    // Taken down without an answer: nothing is remembered. Who's watching?
-    // taking over counts as not ready, and not as a question either.
+
     if (ok == null) {
       log('PlayOnTv: the question got no answer');
       if (ready()) return const PlayOnTvAnswer(PlayOnTvResult.refused);
@@ -412,7 +370,7 @@ class PlayOnTvReceiver {
     }
     final list = trust.load()..removeWhere((a) => a.key == key);
     list.add(PlayOnTvAllowed(key: key, name: phoneName, since: DateTime.now()));
-    // A handful at most: the oldest goes first.
+
     while (list.length > 20) {
       list.removeAt(0);
     }
@@ -452,8 +410,6 @@ class PlayOnTvReceiver {
     }
   }
 
-  // ------------------------------------------------------------------ relay
-
   Future<void> _relayLoop(int gen) async {
     if (_loopActive && _loopGen == gen) return;
     _loopGen = gen;
@@ -475,7 +431,7 @@ class PlayOnTvReceiver {
               .get(Uri.parse('$root/${access.syncId}/play'),
                   headers: access.headers(appHeaders))
               .timeout(const Duration(seconds: 75));
-          // A message taken just before a restart is still played.
+
           if (!_running) return;
           if (res.statusCode == 200 || res.statusCode == 204) {
             if (_relayIdle != null || failures > 0) {
@@ -495,8 +451,7 @@ class PlayOnTvReceiver {
           } else if (res.statusCode == 403 ||
               res.statusCode == 404 ||
               res.statusCode == 410) {
-            // Not a place of this sync (yet): the next sync, or a change of
-            // sync, starts it again (syncChanged).
+
             _idle('the relay refused the poll (${res.statusCode})');
             return;
           } else if (res.statusCode == 503) {
@@ -517,7 +472,6 @@ class PlayOnTvReceiver {
     }
   }
 
-  /// Logged once per reason: the sync's every change asks again.
   void _idle(String why) {
     if (_relayIdle == why) return;
     _relayIdle = why;
@@ -549,8 +503,6 @@ class PlayOnTvReceiver {
   }
 }
 
-/// Loopback, private (10/8, 172.16/12, 192.168/16), link-local or IPv6
-/// unique-local / link-local: someone on this network, never the internet.
 bool isLocalAddress(InternetAddress a) {
   if (a.isLoopback || a.isLinkLocal) return true;
   final b = a.rawAddress;
@@ -560,7 +512,7 @@ bool isLocalAddress(InternetAddress a) {
         (b[0] == 192 && b[1] == 168);
   }
   if (a.type == InternetAddressType.IPv6 && b.length == 16) {
-    // An IPv4 client on a dual-stack socket: ::ffff:a.b.c.d.
+
     final mapped =
         b.sublist(0, 10).every((x) => x == 0) && b[10] == 0xff && b[11] == 0xff;
     if (mapped) {

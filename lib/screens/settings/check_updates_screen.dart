@@ -11,23 +11,11 @@ import '../../widgets/release_notes_view.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../l10n/l10n.dart';
 
-/// Settings > Check for Updates — the in-app replacement for a Play Store
-/// auto-update, since this is a sideloaded app with no store distribution.
-/// See AppUpdateService's doc comment for the full check/download/install
-/// mechanism and its one hard limit: Android itself, not this app, decides
-/// whether the actual install step needs a fresh user tap on its own
-/// confirmation dialog — nothing past handing the APK to the installer can
-/// be automated further.
-///
-/// Update channel (2026-11-21): Stable = the weekly release, Test builds =
-/// GitHub pre-releases too ([UpdateChannel]); this device only.
 class CheckUpdatesScreen extends StatefulWidget {
   const CheckUpdatesScreen({super.key, this.startWith, this.updateService});
 
   final AppUpdateService? updateService;
 
-  /// From the launch update popup's "Update": skip the check and start
-  /// the download (Android) / open the download page (Windows) at once.
   final UpdateInfo? startWith;
 
   @override
@@ -54,14 +42,12 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
   String? _downloadedApkPath;
   late UpdateChannel _channel;
 
-  /// The version the last Install handed to Android that never arrived
-  /// (GitHub #22), shown under the current version.
   String? _lastFailure;
 
   @override
   void initState() {
     super.initState();
-    // Optional: a screen built without the app around it (tests) is Stable.
+
     _channel = UpdateChannel.parse(
         context.read<StorageService?>()?.getUpdateChannel());
     PackageInfo.fromPlatform().then((info) {
@@ -102,10 +88,6 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
     }
   }
 
-  /// Windows' entire update flow — see AppUpdateService.openInBrowser's
-  /// doc comment for why there's no download/install state machine to
-  /// drive here the way Android's [_download]/[_install] do: nothing past
-  /// opening the browser can be automated on this platform at all yet.
   Future<void> _openWindowsDownload() async {
     final update = _update;
     if (update == null) return;
@@ -150,8 +132,6 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
     }
   }
 
-  /// The other channel picked: saved, then checked at once (a download in
-  /// progress keeps going).
   Future<void> _setChannel(UpdateChannel channel) async {
     if (channel == _channel) return;
     setState(() => _channel = channel);
@@ -175,10 +155,7 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
           content: Text(
             tr('Android needs one-time permission for Afterglow TV to install an update it downloaded. The next screen is Android\'s own settings — turn the toggle on, then come back here and press Install again.'),
           ),
-          // Plain TextButton/FilledButton left which one has D-pad focus
-          // ambiguous — FilledButton's permanent solid fill looks the
-          // same whether it's actually focused or not. ModeButton is this
-          // app's established fix elsewhere for exactly this.
+
           actions: [
             ModeButton(
               label: tr('Cancel'),
@@ -207,7 +184,7 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
         (context) => SettingsScaffold(
               title: tr('Check for Updates'),
               body: ListView(
-                // Sized to its rows: a floating panel hugs them.
+
                 shrinkWrap: true,
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -293,7 +270,7 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              // macOS gets the release's .dmg (since 1.0.73), Windows a zip.
+
               defaultTargetPlatform == TargetPlatform.macOS
                   ? tr(
                       'Opens in your browser — open the downloaded file and drag Afterglow TV into Applications, replacing the old one.')
@@ -302,8 +279,7 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ] else
-            // ModeButton, not FilledButton: the solid pastel fill looked the
-            // same focused or not, so the remote's cursor was invisible.
+
             ModeButton(
               autofocus: true,
               icon: Icons.download,
@@ -311,10 +287,7 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
               selected: false,
               onTap: _download,
             ),
-          // After the button, in a box of its own: long release notes used
-          // to push the button below the fold of a lazy list, out of the
-          // remote's reach (1.0.40); then they were cut at 12 lines. Down
-          // from the button scrolls them (2026-12-04).
+
           if (update.releaseNotes.isNotEmpty) ...[
             const SizedBox(height: 12),
             ConstrainedBox(
@@ -368,8 +341,6 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
     }
   }
 
-  /// Stable / Test builds, under the check (the check button keeps the
-  /// first focus).
   List<Widget> _buildChannel(BuildContext context) {
     final small = Theme.of(context).textTheme.bodySmall;
     return [

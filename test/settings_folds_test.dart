@@ -7,9 +7,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Owner, 2026-11-29: "a sub group has a drop down. Make it easier for
-/// users to navigate and see more. In appearance if I want to tweak my live
-/// tv I need to scroll through all the tabs toggles."
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -66,16 +63,15 @@ void main() {
   testWidgets('TV: Appearance shows its sections folded, one opens at a time',
       (tester) async {
     await pump(tester, const SettingsMenuScreen());
-    await key(tester, LogicalKeyboardKey.arrowDown); // Appearance
+    await key(tester, LogicalKeyboardKey.arrowDown);
     for (final title in ['Look', 'Home', 'Tabs', 'Live TV']) {
       expect(header(title), findsOneWidget, reason: title);
     }
-    // Folded: the rows aren't there, their names are, under the title.
+
     expect(find.widgetWithText(SettingRowFinder.type, 'Theme color'),
         findsNothing);
     expect(find.textContaining('Theme color'), findsWidgets);
 
-    // Right lands on the first header; OK opens it, Down goes into it.
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedTitle(), 'Look');
     await key(tester, LogicalKeyboardKey.select);
@@ -84,14 +80,13 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedTitle(), 'Theme color');
 
-    // Another section folds the first (scrolled to: Look is a long section).
     await tester.ensureVisible(header('Live TV'));
     await tester.pumpAndSettle();
     await tester.tap(header('Live TV'));
     await tester.pumpAndSettle();
     expect(find.text('Theme color'), findsNothing);
     expect(find.text('Mix playlists in Favourites'), findsOneWidget);
-    // OK again folds it.
+
     await tester.tap(header('Live TV'));
     await tester.pumpAndSettle();
     expect(find.text('Mix playlists in Favourites'), findsNothing);
@@ -120,7 +115,6 @@ void main() {
   });
 }
 
-/// The type of a Settings row, for finders.
 abstract final class SettingRowFinder {
   static const type = SettingsItemTile;
 }

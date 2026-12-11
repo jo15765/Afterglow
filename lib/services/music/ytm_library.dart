@@ -12,9 +12,6 @@ import 'ytm_account.dart';
 import 'music_server_catalog.dart';
 import 'music_catalog.dart';
 
-/// The signed-in account's own YouTube Music library, for V-Musik's Library:
-/// its playlists (Liked Music among them), saved albums and followed
-/// artists. Kept 10 minutes per sign-in.
 class YtmLibrary extends ChangeNotifier {
   YtmLibrary({
     MusicCatalog? ytm,
@@ -35,7 +32,6 @@ class YtmLibrary extends ChangeNotifier {
   List<MusicCollection> artists = const [];
   bool loading = false;
 
-  /// A list YouTube Music didn't give (the others still show).
   bool failed = false;
 
   String? _owner;
@@ -45,8 +41,6 @@ class YtmLibrary extends ChangeNotifier {
 
   bool get isEmpty => playlists.isEmpty && albums.isEmpty && artists.isEmpty;
 
-  /// Whose library: the signed-in account here, or on Apple the box's
-  /// profile when it is signed in (its address and this login).
   String? _ownerKey() {
     final account = _account();
     if (account != null) return account.key;
@@ -80,7 +74,7 @@ class YtmLibrary extends ChangeNotifier {
       try {
         return [
           for (final item in await _client.library(browseId))
-            // "Episodes for later" (podcasts) isn't music.
+
             if (item is MusicCollection &&
                 item.kind == kind &&
                 item.id != 'VLSE')
@@ -98,7 +92,7 @@ class YtmLibrary extends ChangeNotifier {
       list('FEmusic_library_corpus_artists', MusicCollectionKind.artist),
     ]);
     loading = false;
-    // Another sign-in (or none) while it loaded: its own load comes next.
+
     if (_ownerKey() != owner) {
       notifyListeners();
       return;
@@ -120,9 +114,6 @@ class YtmLibrary extends ChangeNotifier {
   }
 }
 
-/// The app root's wiring of the YouTube Music sign-in (main.dart): the
-/// profile in use, a song liked in V-Musik liked on the account too, a
-/// counted play in the account's history (when the viewer leaves it on).
 void wireYouTubeMusicAccount(String Function() viewer) {
   YtmAccounts.instance.viewer = viewer;
   unawaited(YtmAccounts.instance.load());

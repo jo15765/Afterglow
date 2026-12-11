@@ -7,28 +7,16 @@ import android.os.StatFs
 import android.util.Log
 import java.io.File
 
-/**
- * Settings > Check for Updates: did the update the app handed to Android's installer arrive?
- * GitHub #22 (Fire TV Stick 4K Max, 1.0.74-dev.980 -> 1013): "it downloads, says it is
- * installed, but doesn't update", and the log had no updater line at all. The installer runs in
- * its own app and tells us nothing back (ACTION_VIEW), so the attempt is written down here
- * (version in the APK, the installed one, free storage) and checked at the next start: same
- * version = the install didn't take. Send log gets `VesperUpdater:` lines either way, and
- * [lastFailure] lets the Check for Updates screen say so.
- *
- * Own SharedPreferences file (not Flutter's), so Transfer, sync and backups never carry it.
- */
 internal class UpdateAttempts(private val context: Context) {
     private val prefs = context.getSharedPreferences("vesper_update_attempt", Context.MODE_PRIVATE)
 
-    /** Before the installer opens: what goes in, what is installed, the room left. */
     fun record(apk: File, installer: String?) {
         try {
             val target = context.packageManager.getPackageArchiveInfo(apk.path, 0)
             val targetName = target?.versionName ?: "?"
             val targetCode = target?.let { versionCode(it) } ?: -1L
             if (target != null && target.packageName != context.packageName) {
-                // Another app (the remote buttons add-on): nothing to check at our next start.
+
                 Log.i(TAG, "VesperUpdater: installing ${target.packageName} $targetName")
                 return
             }
@@ -56,7 +44,6 @@ internal class UpdateAttempts(private val context: Context) {
         }
     }
 
-    /** At start: the last attempt's result, once. */
     fun checkAtStart() {
         try {
             val at = prefs.getLong("at", 0L)
@@ -97,11 +84,9 @@ internal class UpdateAttempts(private val context: Context) {
     companion object {
         private const val TAG = "VesperUpdater"
 
-        /** The version whose install didn't take, found at this start (null = none). */
         @Volatile
         var lastFailure: String? = null
 
-        /** True when the APK's version never arrived (unknown target = can't tell = no). */
         fun outcome(targetCode: Long, installedCode: Long): Boolean =
             targetCode > 0 && installedCode in 0 until targetCode
     }

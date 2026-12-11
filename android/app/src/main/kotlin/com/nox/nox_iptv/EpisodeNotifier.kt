@@ -13,11 +13,6 @@ import android.os.Build
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
-/**
- * "Notify me" new-episode alerts (Dart `EpisodeAlerts`): one system
- * notification per show, replaced by a newer one; tapping it opens the app,
- * where Home has the "New episodes" row. Channel `vespertv/notify`.
- */
 class EpisodeNotifier(private val context: Context, private val activity: Activity? = context as? Activity) {
     companion object {
         private const val CHANNEL_ID = "episodes"
@@ -79,7 +74,7 @@ class EpisodeNotifier(private val context: Context, private val activity: Activi
         try {
             nm.notify("episode", id, n)
         } catch (_: SecurityException) {
-            // Notifications denied: the Home row still shows it.
+
         }
     }
 }

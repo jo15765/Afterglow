@@ -39,8 +39,6 @@ void main() {
     await storage.init();
   });
 
-  // User report 2026-11-05: games on at the same time all pointed to one
-  // 4K station.
   test('a station the guide shows on one game is not guessed for another',
       () async {
     final start = DateTime.now().toUtc().add(const Duration(hours: 1));
@@ -101,7 +99,7 @@ void main() {
     final shown = ChannelMatch(
         channel('hd', 'US: ESPN2 HD'), MatchReason.guide, 80,
         gameEvidence: true);
-    // Matches arrive best score first; the 4K guess used to jump ahead.
+
     expect(preferSportsSources([shown, guess]).first, same(shown));
   });
 

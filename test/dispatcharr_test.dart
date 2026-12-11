@@ -7,7 +7,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/dispatcharr.dart';
 import 'package:nox_iptv/services/phone_pairing_service.dart';
 
-/// Answers recorded from a real Dispatcharr 0.34.1 (2026-11-18).
 const _server = 'http://10.0.0.5:9191';
 const _uuid = 'ea2c9f8a-2ac2-4aa6-9fbd-9044d2baf38b';
 
@@ -241,7 +240,7 @@ void main() {
               .where((c) => c == 'POST /api/channels/channels/by-uuids/')
               .length,
           1);
-      // Streams are cached for 30 s too.
+
       expect(
           calls
               .where((c) => c == 'GET /api/channels/channels/1/streams/')

@@ -24,31 +24,16 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
-/**
- * Settings > Interface > TV home screen: the launcher's Watch Next row (Continue watching,
- * next episodes, Watch list), our "Favourites" app channel and "Live now in Sports" (live games
- * a channel carries, pictures drawn by [LauncherArt], emptied by [LauncherLiveExpiry] when the
- * app stops refreshing it), through Android TV's TvProvider. That is what Projectivy and the stock Android TV home read; Fire OS has it too.
- * Dart (lib/services/launcher_channels.dart) sends the whole wanted set each time; this diffs
- * it against our own rows by internal provider id, so unchanged cards are not rewritten
- * (every write makes the launcher reload). Channel `vespertv/launcher`.
- *
- * A card opens MainActivity with vespertv://launcher/open?k=<key>. Each card has its own
- * link: Projectivy tells cards apart by it (spocky/miproja1#521, an episode card that kept
- * the show's link never changed to the next episode).
- */
 class LauncherChannels(activity: Activity) {
     companion object {
         private const val TAG = "VesperLauncher"
         private const val HOST = "launcher"
 
-        /** vespertv://play?...: plays one live channel (lib/services/play_link.dart). */
         private const val PLAY_HOST = "play"
     }
 
     private val context: Context = activity.applicationContext
 
-    /** vespertv, or vespertv-alpha in the alpha build installed beside it. */
     private val scheme = AppLinks.scheme(context)
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -61,16 +46,10 @@ class LauncherChannels(activity: Activity) {
         }
     }
 
-    /**
-     * The app was opened (or brought back) from one of our cards, from the launcher's search
-     * (LauncherSearchProvider.kt): a picked result's vespertv://launcher/find link, or "search in
-     * VesperTV" (ACTION_SEARCH), which becomes a find link with the text (`q`), or from a
-     * channel's own vespertv://play link.
-     */
     fun onIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEARCH) {
             val text = intent.getStringExtra(SearchManager.QUERY)?.trim()
-            // Once: recreating the activity must not search again.
+
             intent.action = Intent.ACTION_MAIN
             if (text.isNullOrEmpty()) return
             pendingLink = Uri.Builder().scheme(scheme).authority(HOST).path("find")
@@ -81,7 +60,7 @@ class LauncherChannels(activity: Activity) {
         val data = intent?.data ?: return
         if (data.scheme != scheme || (data.host != HOST && data.host != PLAY_HOST)) return
         pendingLink = data.toString()
-        // Once: recreating the activity must not open the card again.
+
         intent.data = null
         channel?.invokeMethod("link", null)
     }
@@ -95,7 +74,7 @@ class LauncherChannels(activity: Activity) {
                 pendingLink = null
             }
             "liveAlive" -> {
-                // The app is on screen with live cards sent: they stay until it's hidden.
+
                 worker.execute { LauncherLiveExpiry.fresh(context, true) }
                 result.success(null)
             }
@@ -110,7 +89,7 @@ class LauncherChannels(activity: Activity) {
                     val report: Map<String, Any?> = try {
                         publish(watchNext, channels)
                     } catch (e: Exception) {
-                        // No TvProvider on this device ("Unknown URL"), or it refused us.
+
                         Log.w(TAG, "publish failed", e)
                         mapOf("error" to "${e.javaClass.simpleName}: ${e.message}")
                     }
@@ -121,7 +100,6 @@ class LauncherChannels(activity: Activity) {
         }
     }
 
-    /** Preview channels and Watch Next exist from Android 8 on TV devices. */
     private fun supported(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val pm = context.packageManager
@@ -134,7 +112,7 @@ class LauncherChannels(activity: Activity) {
         channels: List<Map<String, Any?>>?
     ): Map<String, Any?> {
         val report = mutableMapOf<String, Any?>("supported" to true)
-        // Null = leave that part as it is (Dart's data for it isn't loaded yet).
+
         if (watchNext != null) report["watchNext"] = syncWatchNext(watchNext)
         if (channels != null) report["channels"] = syncChannels(channels)
         return report
@@ -159,7 +137,7 @@ class LauncherChannels(activity: Activity) {
                     continue
                 }
                 existing[key] = p
-                // Not readable on some devices: then it counts as shown.
+
                 if (browsable >= 0 && !c.isNull(browsable) && c.getInt(browsable) == 0) {
                     hidden.add(key)
                 }
@@ -174,8 +152,7 @@ class LauncherChannels(activity: Activity) {
             when {
                 old == null -> if (insertWatchNext(wanted)) added++
                 key in hidden -> {
-                    // The viewer removed it in the launcher: it comes back only
-                    // once it was watched again since.
+
                     if (wanted.lastEngagementTimeUtcMillis > old.lastEngagementTimeUtcMillis) {
                         deleteWatchNext(old.id)
                         if (insertWatchNext(wanted)) added++
@@ -221,10 +198,6 @@ class LauncherChannels(activity: Activity) {
         return b.build()
     }
 
-    /**
-     * What Watch Next and Favourites cards share. Every field is set, null included, so a
-     * value that went away (a description, an episode title) is cleared on update.
-     */
     private fun fill(b: BasePreviewProgram.Builder<*>, m: Map<String, Any?>, key: String) {
         b.setType(
             when (m["type"]) {
@@ -284,7 +257,7 @@ class LauncherChannels(activity: Activity) {
                     out.append("$id not created; ")
                     continue
                 }
-                // Our first channel: the system shows it without asking.
+
                 try {
                     TvContractCompat.requestChannelBrowsable(context, channelId)
                 } catch (e: Exception) {
@@ -292,7 +265,7 @@ class LauncherChannels(activity: Activity) {
                 }
             } else {
                 channelId = old.id
-                // Logo untouched (not set here); only a new name is written.
+
                 helper.updatePreviewChannel(
                     channelId,
                     PreviewChannel.Builder()
@@ -311,9 +284,9 @@ class LauncherChannels(activity: Activity) {
             }
             out.append("; ")
         }
-        // Live cards stay only while the app keeps sending them.
+
         LauncherLiveExpiry.fresh(context, liveCards > 0)
-        // A channel Dart no longer sends (the setting was turned off) leaves the launcher.
+
         for (c in mine.values) helper.deletePreviewChannel(c.id)
         if (mine.isNotEmpty()) out.append("deleted ${mine.size}")
         return out.toString().trimEnd(' ', ';')
@@ -347,9 +320,9 @@ class LauncherChannels(activity: Activity) {
         var updated = 0
         items.forEachIndexed { i, sent ->
             val key = sent["key"] as? String ?: return@forEachIndexed
-            // A live game card: its picture drawn here (else the channel's logo).
+
             val m = LauncherArt.withArt(context, sent, art)
-            // Higher weight = earlier in the row: the app's own order.
+
             val b = PreviewProgram.Builder().setChannelId(channelId).setWeight(items.size - i)
             fill(b, m, key)
             val wanted = b.build()
@@ -371,10 +344,6 @@ class LauncherChannels(activity: Activity) {
         return "${items.size} (+$added ~$updated -$removed)"
     }
 
-    /**
-     * [version] (a live card's picture hash) changes the link when the score does: Projectivy
-     * tells cards apart by their link and wouldn't redraw one that kept it. Dart reads only `k`.
-     */
     private fun cardLink(key: String, version: String?): Uri {
         val builder = Uri.Builder().scheme(scheme).authority(HOST).path("open")
             .appendQueryParameter("k", key)
@@ -386,7 +355,6 @@ class LauncherChannels(activity: Activity) {
         return Uri.parse(intent.toUri(Intent.URI_INTENT_SCHEME))
     }
 
-    /** The channel row's own link: just opens the app. */
     private fun appLink(): Uri {
         val intent = Intent(Intent.ACTION_MAIN)
             .setComponent(ComponentName(context, MainActivity::class.java))

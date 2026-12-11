@@ -67,9 +67,6 @@ void main() {
     expect(finished.second.score, null);
   });
 
-  // Owner, 2026-12-01: "Add bkfc in the leagues". TheSportsDB 4567 lists
-  // every BKFC card at 00:00 UTC (no time) and names it "BKFC Fight Night
-  // Hershey Pague vs Richman" (no fighters in the home / away fields).
   test('BKFC: TheSportsDB league, headliners from the title, date-only card',
       () {
     final league = sportsLeagueById('boxing.bkfc')!;
@@ -83,8 +80,7 @@ void main() {
     expect(g.first.name, 'Pague');
     expect(g.second.name, 'Richman');
     expect(g.event!.title, 'BKFC Fight Night Hershey Pague vs Richman');
-    // Midnight UTC = no time: that day (US Eastern midnight), not the
-    // evening before.
+
     expect(g.start, DateTime.utc(2026, 10, 27, 4));
     expect(g.end, g.start);
 
@@ -97,7 +93,6 @@ void main() {
     expect(card.isEventOnly, true);
     expect(card.title, 'BKFC 77');
 
-    // A real time stays a time.
     final timed = parse('boxing.bkfc', 'BKFC 80 Smith vs Jones',
         extra: {'strTimestamp': '2026-10-28T01:00:00'});
     expect(timed.start, DateTime.utc(2026, 10, 28, 1));

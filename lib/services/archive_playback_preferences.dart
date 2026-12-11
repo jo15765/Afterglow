@@ -17,16 +17,10 @@ class ArchivePlaybackPreferences {
       this.appLanguage = ''});
   final bool autoPlay;
 
-  /// Settings > Media Hub > Playback > language: only streams whose label
-  /// fits it (see [streamLanguageFit]: for English, also untagged ones).
   final String language;
 
-  /// Settings > Playback > Audio (per viewer), when [language] is unset:
-  /// streams that fit it come first; the others stay, after them.
   final String audioLanguage;
 
-  /// The app's language, when neither is set: only streams naming nothing
-  /// but other languages (a dub) go last.
   final String appLanguage;
   final int maxHeight;
   final String sourceKey;
@@ -87,12 +81,6 @@ class ArchivePlaybackPreferences {
     return true;
   }
 
-  /// How well [o]'s label fits the viewer's language: 2 = it has it (only
-  /// that language or among others, see [streamLanguageFit]), 1 = maybe,
-  /// 0 = only other languages; 1 for every stream when no language
-  /// applies. Having it is enough: the player picks that audio track, so
-  /// an English + Russian remux counts like an English-only one (owner,
-  /// 2026-11-09: largest file = largest with English, not English only).
   int languageTier(ArchiveStreamOption o) {
     final text =
         archiveStreamLabel('${o.stream.name ?? ''} ${o.stream.title ?? ''}');
@@ -106,11 +94,6 @@ class ArchivePlaybackPreferences {
     return 1;
   }
 
-  /// The acceptable streams, best first: language fit, preferred source,
-  /// quality, then the add-on's order. With [language] set, a stream whose
-  /// label doesn't fit it is left out (unknown is never taken as that
-  /// language, except untagged releases for English). [strict] false keeps
-  /// every stream and only orders them (a fallback when none is acceptable).
   List<ArchiveStreamOption> ranked(List<ArchiveStreamOption> options,
       {bool strict = true}) {
     final tiers = {for (final o in options) o: languageTier(o)};
@@ -138,9 +121,6 @@ class ArchivePlaybackPreferences {
     return result;
   }
 
-  /// The leading streams of [ranked] that fit the language best (every
-  /// stream that has it): "play the largest file" picks among these, so a
-  /// bigger dub never wins.
   List<ArchiveStreamOption> bestLanguage(List<ArchiveStreamOption> ranked) {
     if (ranked.isEmpty) return ranked;
     final top = languageTier(ranked.first);

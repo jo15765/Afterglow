@@ -6,10 +6,6 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/tuliprox.dart';
 
-/// Tuliprox failover groups in the player's Sources (owner, 2026-11-19).
-/// Fixtures follow Tuliprox 3.3.204's JSON (snake_case, `StreamInfo`,
-/// `StreamFailoverMembersDto`).
-
 const _base = 'https://tv.example.com/admin';
 
 Channel _channel(String url) => Channel(
@@ -134,18 +130,17 @@ void main() {
       switched = null;
       Tuliprox.instance.api = TuliproxApi(client: MockClient((req) async {
         final p = req.url.path;
-        // A server whose playlist user has no player routes (or an older
-        // Tuliprox): the playlist sign-in is refused, the admin routes list.
+
         if (p == '/admin/auth/token') return http.Response('', 403);
         calls.add('${req.method} ${req.url.path}');
         expect(req.headers['Authorization'], 'Bearer t');
         if (p == '/admin/api/v1/streams') {
           return http.Response(
               jsonEncode([
-                _stream(5, 'someone', 1234, group: 1234), // another user
+                _stream(5, 'someone', 1234, group: 1234),
                 _stream(9, 'labuser', 88001, group: 1234, started: 50),
                 _stream(11, 'labuser', 88002,
-                    group: 1234, started: 200, member: 88002), // newest
+                    group: 1234, started: 200, member: 88002),
               ]),
               200);
         }
@@ -220,7 +215,7 @@ void main() {
           _channel('https://tv.example.com/live/labuser/labpass/1234.ts');
       final g = (await Tuliprox.instance.groupFor(own))!;
       final url = Tuliprox.instance.notePick(own, g.uid, g.members[2]);
-      // The row's URL is the channel's own, with a fragment no server sees.
+
       expect(Uri.parse(url).removeFragment().toString(), own.url);
       final row = Channel(
           id: own.id,

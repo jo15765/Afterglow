@@ -15,18 +15,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 
-/**
- * Where VLC stopped a hand-off (owner, 2026-12-03: "There's no way VLC or vesper remembers the
- * stop/resume point?"). VLC opened in its own task sends no activity result (and its player is
- * singleTask: Android cancels a result anyway), and VLC kept no resume point for the stream.
- * VLC's PlaybackService is a MediaBrowserService that lets any app connect (vlc-android
- * `onGetRoot`: every caller gets a root once VLC may read storage), and its media session
- * carries the title VesperTV sent (`title` extra = `MediaWrapper.title`), the length
- * (`METADATA_KEY_DURATION`, -1 when unknown) and the time + rate on every play / pause / seek
- * (`publishState`). This follows that session while VLC plays and keeps the place from the last
- * PLAYING / PAUSED state of the handed-over title, run forward to the moment it changed: VLC
- * publishes STOPPED at 0 when its player closes, which must never become the place.
- */
 class VlcProgressWatch(private val context: Context, title: String?) {
     companion object {
         private const val TAG = "VesperExternalPlayer"
@@ -43,10 +31,8 @@ class VlcProgressWatch(private val context: Context, title: String?) {
     private var reconnects = 0
     private var connected = false
 
-    /** VLC turned VesperTV away (no storage access): Dart says so once. */
     private var refused = false
 
-    /** The handed-over title is the one VLC's session describes now. */
     private var ours = false
     private var sawTitle = false
     private var firstTitle: String? = null
@@ -71,7 +57,6 @@ class VlcProgressWatch(private val context: Context, title: String?) {
         }
     }
 
-    /** VLC starts its player and service first: connecting at once could start the service alone. */
     fun start() {
         main.postDelayed({ connect() }, CONNECT_DELAY_MS)
     }
@@ -129,15 +114,13 @@ class VlcProgressWatch(private val context: Context, title: String?) {
         val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: metadata.getText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.toString()
         val shown = title?.let { normalize(it) }
-        // VLC was opened in a cleared task for this one link 2.5 s before: the first title its
-        // session shows is ours even when the file's own tag replaced the one sent (an MKV's
-        // Title); another title after it is something else played in VLC.
+
         if (!sawTitle && shown != null) {
             sawTitle = true
             firstTitle = shown
         }
         val was = ours
-        // Before another title takes the session, the handed-over one's last place stays.
+
         if (was) settle()
         ours = matches(title) || (shown != null && shown == firstTitle)
         if (ours) {
@@ -156,7 +139,6 @@ class VlcProgressWatch(private val context: Context, title: String?) {
         settle()
     }
 
-    /** The last PLAYING / PAUSED state run forward to now (a STOPPED / 0 never counts). */
     private fun settle() {
         val s = lastState ?: return
         if (!ours) return
@@ -187,11 +169,6 @@ class VlcProgressWatch(private val context: Context, title: String?) {
         browser = null
     }
 
-    /**
-     * VesperTV is back: the place and length VLC had for the handed-over title (MX Player's
-     * result shape, read by Dart's ExternalPlayResult; none when VLC never showed it) and `vlc`
-     * = `refused` when VLC turned the connection away (no storage access).
-     */
     fun finish(): Map<String, Any?>? {
         if (finished) return null
         settle()

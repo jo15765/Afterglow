@@ -4,13 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-/// Reads one mpv property as text ('' = mpv doesn't report it now). May
-/// throw when the player is gone.
 typedef MpvPropertyRead = Future<String> Function(String name);
 
-/// What [MpvFreezeGuard] watches: one open of a live stream ([key]; a new
-/// key starts over), its name for Send log ([label], never the address),
-/// and media_kit's playing / buffering state.
 typedef MpvFreezeTarget = ({
   String key,
   String label,
@@ -18,54 +13,6 @@ typedef MpvFreezeTarget = ({
   bool buffering
 });
 
-/// Android's `LiveFreezeGuard` rules for the media_kit (libmpv) players:
-/// computers, iPhone, Apple TV. Driven by `DesktopLiveRecovery` (started in
-/// `watch` for a live channel, stopped in `stop` / catch-up / dispose); its
-/// reload is DesktopLiveRecovery's own reopen.
-///
-/// Polls mpv once a second while a live stream is watched. A picture stuck
-/// [stuckFor] polls while it plays, after it showed video, with at least a
-/// second cached (data came, it isn't a stall): Pause/Play once; still stuck
-/// after another [stuckFor]: one reload, at most [maxReloads] per
-/// [reloadWindow] (an automatic reopen races the provider's connection
-/// limit). Never while paused, while mpv waits for data or restarts
-/// (`paused-for-cache`, `core-idle`, media_kit's buffering), before the
-/// first picture, for audio-only channels or a picture slower than 1 fps.
-/// Also: no new picture for [starvedFor] polls with under a second cached
-/// while [starvedBytes] arrived = a reload (same limit), as on Android.
-/// And [noData]: no new picture for [noDataFor] polls with under a second
-/// cached while under [noDataBytes] arrived = the provider stopped sending:
-/// DesktopLiveRecovery's reconnect at once, not its 25 s buffering timer
-/// (owner's ESPN 4K, LOG-2WYQKG, Apple TV 1160: 24 s of "Reconnecting"
-/// before the first try).
-///
-/// **Which mpv property says "a new frame was shown"** (checked with the
-/// app's own libmpv, v0.36.0-403 / FFmpeg 6.0 from the Windows build, with
-/// the render API in software mode, against local live .ts streams,
-/// 2026-11-28):
-/// * `time-pos` (used): with a video track mpv sets the position from the
-///   timestamp of the last frame handed to the video output, so it moves
-///   per shown frame and stops with the picture (it followed the video, not
-///   the sound, when the two were 11 s apart). Any change counts, a jump
-///   back too (a server switch restarts the timestamps; mpv shows it).
-/// * `estimated-frame-number` (not used, logged): mpv computes it from
-///   `time-pos` x length x `container-fps` (0 / unavailable without a
-///   length or a declared rate, which live .ts often lacks): nothing more
-///   than `time-pos`.
-/// * `frame-drop-count` / `decoder-frame-drop-count` /
-///   `vo-delayed-frame-count` (logged only): drops, not shown frames. With
-///   the render client not drawing, `time-pos` went on and
-///   `frame-drop-count` rose 25 a second; a slow PC drops frames while the
-///   picture moves. A reopen can't fix the drawing side either.
-///
-/// The frozen picture this catches, reproduced there: the audio track
-/// went silent while video kept arriving. mpv's picture AND sound stopped
-/// (`time-pos`, `audio-pts` still) with `paused-for-cache` no, `core-idle`
-/// no and `demuxer-cache-duration` growing (16 s), `demuxer-cache-state`
-/// `underrun` true: media_kit said playing, not buffering, so nothing else
-/// ever reconnected. Pause/Play didn't help, a reopen did. A video gap or
-/// a timestamp jump back / ahead went through `paused-for-cache` (buffering)
-/// or a resync instead, never this.
 class MpvFreezeGuard {
   MpvFreezeGuard({
     required this.target,
@@ -87,46 +34,32 @@ class MpvFreezeGuard {
   })  : _clock = clock ?? DateTime.now,
         _log = log ?? ((line) => debugPrint(line));
 
-  /// The live stream to watch, null when nothing should be watched
-  /// (stopped, catch-up, reconnecting, app in the background).
   final MpvFreezeTarget? Function() target;
 
-  /// One mpv property of that player.
   final MpvPropertyRead read;
 
-  /// Pause/Play on the player.
   final Future<void> Function() nudge;
 
-  /// Reopen the channel (DesktopLiveRecovery's reconnect).
   final Future<void> Function() reload;
 
-  /// The stream stopped coming ([noDataFor], [noDataBytes]): reconnect.
-  /// Not counted against [maxReloads] (the reconnect has its own waits).
   final void Function(String why)? noData;
 
   final DateTime Function() _clock;
   final void Function(String line) _log;
   final Duration interval;
 
-  /// Polls without a new picture before acting.
   final int stuckFor;
 
-  /// Polls without a new picture, data arriving, before a reload.
   final int starvedFor;
 
-  /// Bytes that must reach mpv's cache meanwhile (it isn't the network).
   final int starvedBytes;
 
-  /// Polls without a new picture, nearly nothing arriving, before [noData].
   final int noDataFor;
 
-  /// Under this much in [noDataFor] polls = the stream stopped (a 1.5
-  /// Mbit/s SD channel brings ~1.5 MB in 8 s).
   final int noDataBytes;
   final int maxReloads;
   final Duration reloadWindow;
 
-  /// Polls between two `LiveFreeze: watch` lines.
   final int reportEvery;
 
   Timer? _timer;
@@ -142,7 +75,6 @@ class MpvFreezeGuard {
   bool _busy = false;
   final List<DateTime> _reloads = [];
 
-  // Send log (per stream).
   DateTime? _lastLineAt;
   final Set<String> _noted = {};
   final Set<String> _saidThisFreeze = {};
@@ -159,8 +91,6 @@ class MpvFreezeGuard {
     _timer ??= Timer.periodic(interval, (_) => unawaited(tick()));
   }
 
-  /// Stops polling (the channel stopped, catch-up started, the player is
-  /// going away).
   void stop() {
     _timer?.cancel();
     _timer = null;
@@ -194,8 +124,6 @@ class MpvFreezeGuard {
     _lastLineAt = null;
   }
 
-  /// One Send-log line, at most one a second per stream ([force]: an
-  /// action or the stream's last line, always written). False = left out.
   bool _say(String line, {bool force = false}) {
     final now = _clock();
     final last = _lastLineAt;
@@ -207,13 +135,11 @@ class MpvFreezeGuard {
     return true;
   }
 
-  /// A line said once per freeze (cleared when the picture moves).
   void _sayOnce(String id, String line) {
     if (_saidThisFreeze.contains(id)) return;
     if (_say(line)) _saidThisFreeze.add(id);
   }
 
-  /// A property that read empty or failed: once per stream.
   void _note(String name, String what) {
     final id = '$name $what';
     if (_noted.contains(id)) return;
@@ -243,7 +169,6 @@ class MpvFreezeGuard {
         _ => null,
       };
 
-  /// `demuxer-cache-state` (a JSON map: mpv reports no sub-keys of it).
   Future<({int? fwBytes, bool? underrun, int? inputRate})> _cacheState() async {
     final text = await _get('demuxer-cache-state');
     if (text.isEmpty) return (fwBytes: null, underrun: null, inputRate: null);
@@ -261,7 +186,6 @@ class MpvFreezeGuard {
     }
   }
 
-  /// A reload unless [maxReloads] happened within [reloadWindow].
   Future<bool> _reload(String why, String values) async {
     final now = _clock();
     _reloads.removeWhere((at) => now.difference(at) > reloadWindow);
@@ -313,7 +237,7 @@ class MpvFreezeGuard {
   Future<void> _check(MpvFreezeTarget t) async {
     _polls++;
     final pos = await _num('time-pos');
-    if (target()?.key != _key) return; // another stream during the read
+    if (target()?.key != _key) return;
     if (!t.playing) {
       _stuck = 0;
       _starved = 0;
@@ -323,7 +247,7 @@ class MpvFreezeGuard {
     }
     final last = _lastPos;
     _lastPos = pos;
-    // Nothing shown yet / reopening, or the first reading.
+
     if (pos == null || last == null) {
       _stuck = 0;
       _starved = 0;
@@ -355,7 +279,6 @@ class MpvFreezeGuard {
       return;
     }
 
-    // No new picture since the last poll.
     if (_stuckSince == null) {
       _stuckSince = _clock().subtract(interval);
       _audioAtStuck = await _num('audio-pts');
@@ -368,7 +291,6 @@ class MpvFreezeGuard {
         'pausedForCache=${_yn(pausedForCache)} coreIdle=${_yn(coreIdle)} '
         'buffering=${_yn(t.buffering)} h=$h';
 
-    // Stuck waiting while data keeps coming (Android's "starved" rule).
     if (_hadPicture && cached < 1) {
       final cache = await _cacheState();
       final fw = cache.fwBytes;
@@ -473,7 +395,7 @@ class MpvFreezeGuard {
     } else if (_step == 1) {
       _step = await _reload('still stuck after Pause/Play', values) ? 2 : 3;
     } else {
-      // Reloaded / limit reached: nothing more until it moves.
+
       _sayOnce(
           'done',
           'LiveFreeze: still stuck on "$_label" after '
@@ -482,7 +404,6 @@ class MpvFreezeGuard {
     }
   }
 
-  /// Every [reportEvery] polls: what mpv says, for Send log.
   Future<void> _maybeReport(MpvFreezeTarget t, double? pos) async {
     if (_polls % reportEvery != 0) return;
     final efn = await _num('estimated-frame-number');
@@ -494,10 +415,7 @@ class MpvFreezeGuard {
     final coreIdle = await _flag('core-idle');
     final h = (await _num('video-params/h'))?.toInt();
     final fps = await _num('estimated-vf-fps');
-    // The download speed right now (`cache-speed`, bytes/s). Apple TV 1058,
-    // LOG-RH94RB: a provider channel's buffer drained to 0 and 0 KB came
-    // for 10 s while the same channel read from the PC on the same line
-    // stayed 9-13 s ahead: this says how fast the stream reached the box.
+
     final speed = await _num('cache-speed');
     final now = _Report(pos, efn, drops, decoderDrops, audio);
     final was = _lastReport;
@@ -509,8 +427,6 @@ class MpvFreezeGuard {
       return whole ? '+${d.round()}' : '${d >= 0 ? '+' : ''}${_f(d)}';
     }
 
-    // Once every [reportEvery] polls: always written (a property noted
-    // empty during these reads would take this second's line).
     final line = 'LiveFreeze: watch "$_label" pos=${delta(pos, was?.pos)}s '
         'frames=${delta(efn, was?.frames, whole: true)} '
         'drops=${delta(drops, was?.drops, whole: true)}/'

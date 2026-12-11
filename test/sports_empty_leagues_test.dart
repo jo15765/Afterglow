@@ -46,9 +46,6 @@ void main() {
     expect(requests.length, 3);
   });
 
-  // Clocks went back on 2026-11-01 in North America: midnight + 24 h was
-  // 23:00 the same day, so the next day's games were never fetched (and
-  // the day strip's "tomorrow" showed today). Calendar days, not hours.
   test('the day after a clock change is still fetched', () async {
     final requests = <String>[];
     final client = MockClient((r) async {
@@ -116,7 +113,7 @@ void main() {
       final service = SportsService.forTesting(client);
       expect(await service.gamesForDay([league], day), isEmpty);
       expect(service.hasReliableSchedule(league, day), known);
-      // One per UTC date the local day spans (two away from UTC).
+
       expect(requests, SportsService.sportsDbDatesFor(day).length);
     }
   });
@@ -201,7 +198,7 @@ void main() {
       await tester.ensureVisible(category);
       await tester.tap(category);
       await tester.pumpAndSettle();
-      // A switch right in the Settings list now (2026-11-10), no page.
+
       final entry =
           find.widgetWithText(SettingRow, 'Hide leagues with no games');
       await tester.scrollUntilVisible(entry, 120,

@@ -10,26 +10,6 @@ import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../../l10n/l10n.dart';
 
-/// Lets the user fix a channel whose EPG programme data is missing or
-/// wrong even though a third-party XMLTV source is configured and parses
-/// fine — see `Channel.epgIdOverride`'s doc comment for why a provider's
-/// own `epg_channel_id`/`tvg-id` can simply not line up with whatever
-/// feed is configured (reported directly: Trex channels with no match at
-/// all against an otherwise-working third-party feed). No custom D-pad
-/// handling here — see `EpgSettingsScreen`'s own doc comment for why
-/// plain Flutter default focus traversal is the right call for a
-/// Settings-family screen like this one.
-///
-/// Embedded as the "EPG Matching" tab of [EpgSettingsScreen] — not a
-/// screen of its own (no `SettingsScaffold` here; the parent already
-/// provides one, shared across all its tabs) despite the name and the
-/// `State`/`Screen` naming left as-is from when it was one, to keep the
-/// rename contained to what's actually user-visible.
-///
-/// Lists every visible live channel with its current match state; tapping
-/// one opens [_AssignEpgScreen] to search the loaded feed's own channel
-/// directory and assign a specific entry (or clear back to automatic via
-/// the trailing X once one's assigned).
 class EpgChannelMatchingScreen extends StatefulWidget {
   const EpgChannelMatchingScreen({super.key});
 
@@ -43,24 +23,10 @@ class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
   final _searchFocus = FocusNode(debugLabel: 'epg-matching-search');
   final _autoPairFocus = FocusNode(debugLabel: 'epg-matching-auto-pair');
 
-  /// The currently-first row's own node — retargeted to whichever channel
-  /// is actually first after every filter/search change (see [build]) so
-  /// Down from the search field always has a real, live node to jump to.
   final _firstResultFocus = FocusNode(debugLabel: 'epg-matching-first-result');
 
-  /// See `ChannelLinkingScreen._reviewFilter`'s doc comment — same idea,
-  /// for this screen's own "Auto-Pair Channels".
   Set<String>? _reviewFilter;
 
-  /// Escapes the search field in either direction — plain default arrow-
-  /// key traversal doesn't reliably escape a focused `TextField` at all
-  /// on real remote hardware, the exact same root cause
-  /// `AddPlaylistScreen._handleFieldEscapeKey` already documents and
-  /// fixes for its own fields. Reported directly here too: stuck in the
-  /// search field either way, unable to reach the buttons above *or* the
-  /// list below it (an Up-only version of this fix shipped first, on the
-  /// assumption Down was already reaching the list fine on its own —
-  /// confirmed wrong, it needs the exact same explicit handling as Up).
   bool _handleSearchEscape(KeyEvent event) {
     if (TvTextFieldGate.isEditing(_searchFocus)) return false;
     if (event is! KeyDownEvent) return false;
@@ -129,9 +95,7 @@ class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
   Widget build(BuildContext context) {
     final playlist = context.watch<PlaylistManager>();
     final epg = context.watch<EpgService>();
-    // Live TV only, and already excludes hidden channels — the same list
-    // the sidebar itself shows, so nothing turns up here the user can't
-    // otherwise see and wouldn't recognize.
+
     final channels = playlist.visibleChannels(category: 'tv');
     final query = _searchController.text.trim().toLowerCase();
     final reviewFilter = _reviewFilter;
@@ -168,9 +132,7 @@ class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
         ),
         Padding(
           padding: const EdgeInsets.all(16),
-          // Keyboard only on OK (TvTextFieldGate): it opened as soon as the
-          // D-pad reached the field, so the channels below were unreachable
-          // on a Fire TV (user report, 2026-10-19).
+
           child: TvTextFieldGate(
             focusNode: _searchFocus,
             builder: (context, readOnly) => TextField(
@@ -263,13 +225,6 @@ class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
   }
 }
 
-/// Searches [EpgService.channelCatalog] — the loaded feed's own directory
-/// of `<channel id>` -> display name — and pops the picked id back to
-/// [EpgChannelMatchingScreen]. [channelName] is shown for context only
-/// (the search starts empty rather than prefilled with it: this app's
-/// own branded channel names, e.g. "4K| ESPN UHD", routinely share no
-/// substring at all with a feed's plain "ESPN", so prefilling would often
-/// show zero results by default instead of actually helping).
 class _AssignEpgScreen extends StatefulWidget {
   const _AssignEpgScreen({required this.channelName});
   final String channelName;
@@ -294,9 +249,7 @@ class _AssignEpgScreenState extends State<_AssignEpgScreen> {
     final entries = epg.channelCatalog.entries
         .where((e) => query.isEmpty || e.value.toLowerCase().contains(query))
         .toList()
-      // A candidate with something airing right now is far more likely
-      // to be the actual right pick than one the feed has no current
-      // data for at all — surfaced first, alphabetical within each group.
+
       ..sort((a, b) {
         final aHas = epg.currentProgramInCatalog(a.key) != null;
         final bHas = epg.currentProgramInCatalog(b.key) != null;
@@ -305,7 +258,7 @@ class _AssignEpgScreenState extends State<_AssignEpgScreen> {
       });
 
     return SettingsScaffold(
-          // A multi-pane tool: the glass panel spans the screen.
+
           wide: true,
       title: tr('Assign "{channelName}"', {'channelName': widget.channelName}),
       body: Column(
@@ -333,13 +286,7 @@ class _AssignEpgScreenState extends State<_AssignEpgScreen> {
           ),
           Expanded(
             child: epg.channelCatalog.isEmpty
-                // Distinct from a genuine no-match below — otherwise this
-                // reads as "nothing matched your search" when the real
-                // cause is "nothing's been loaded into memory this app
-                // process at all yet" (reported directly: a reinstall —
-                // which always restarts the process, and this catalog
-                // isn't persisted to disk — silently emptied it out from
-                // under an otherwise-correct search).
+
                 ? Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
@@ -358,13 +305,7 @@ class _AssignEpgScreenState extends State<_AssignEpgScreen> {
                               epg.currentProgramInCatalog(entry.key);
                           return GlassFocusFrame(child: ListTile(
                             title: Text(entry.value),
-                            // What this candidate is airing right now,
-                            // when the feed has that — the actual fix for
-                            // picking between several plausible-looking
-                            // candidates (e.g. espn.us vs espn2.us vs
-                            // espnu.us) without trial and error: match it
-                            // against whatever the real channel is
-                            // showing (reported directly).
+
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [

@@ -1,11 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/vod_stall_log.dart';
 
-/// Send log for movie / episode buffering (owner, 2026-11-17: 4K movies of
-/// one IPTV server average up to 100 Mbit/s and viewers report buffering).
 void main() {
   const movie = Duration(minutes: 92);
-  const size = 67200000000; // 67.2 GB over 92 min = 97.4 Mbit/s
+  const size = 67200000000;
 
   Map<Object?, Object?> stats(int nowMs, int bytes,
           {int stalls = 0,
@@ -40,7 +38,7 @@ void main() {
 
   test('file bitrate, then a freeze while the download was too slow', () {
     final t = VodStallTracker();
-    // 50 Mbit/s = 6.25 MB/s = 31.25 MB per 5 s.
+
     const step = 31250000;
     final first = t.add(1, stats(0, 0), duration: movie);
     expect(first.single,
@@ -74,7 +72,7 @@ void main() {
         ]);
     final fast = t.add(
         1,
-        stats(5000, 75000000, // 120 Mbit/s
+        stats(5000, 75000000,
             stalls: 1,
             lastStallMs: 1500,
             lastStallPosMs: 600000,
@@ -101,11 +99,11 @@ void main() {
       'VodBuffer: audio ran dry +2 (total 2); buffer 0.0 s',
       'VodBuffer: 40 frames dropped since the last check (decoder behind); buffer 0.0 s',
     ]);
-    // 10 s later: too soon for another line of either kind.
+
     expect(
         t.add(2, stats(15000, 0, dropped: 90, underruns: 5), duration: movie),
         isEmpty);
-    // 30 s after the first: the underruns since then in one line.
+
     expect(
         t.add(2, stats(35000, 0, dropped: 90, underruns: 6), duration: movie),
         ['VodBuffer: audio ran dry +4 (total 6); buffer 0.0 s']);
@@ -115,7 +113,7 @@ void main() {
     final t = VodStallTracker();
     var lines = <String>[];
     for (var i = 0; i < 60; i++) {
-      lines = t.add(1, stats(i * 5000, i * 62500000), // 100 Mbit/s
+      lines = t.add(1, stats(i * 5000, i * 62500000),
           duration: movie,
           position: Duration(seconds: i * 5));
     }
@@ -126,8 +124,6 @@ void main() {
     ]);
   });
 
-  // Owner's Homatics, 2026-11-21: a 65 Mbit/s remux froze when its source
-  // slowed for minutes; big files now read ahead onto storage.
   test('read-ahead: big files qualify, the log says how long it covers', () {
     final t = VodStallTracker();
     expect(t.fileMbps, isNull);
@@ -143,7 +139,7 @@ void main() {
           {
             ...stats(i * 5000, i * 62500000),
             'readAheadOn': true,
-            // 3840 MB of a 97.4 Mbit/s file = 5:31 of it.
+
             'readAheadMb': 3840,
             if (i >= 30) 'readAheadNote': 'HTTP 503, retry 1 in 1 s',
           },
@@ -182,12 +178,9 @@ void main() {
     ]);
   });
 
-  // LOG-88RB32 (KPN box): a 6.3 Mbit/s episode came in at 3.2-5.4 Mbit/s and
-  // froze at 0:34 / 1:21 while another player played it. Owner: extend the
-  // read-ahead to every file, only when the provider allows 2+ connections.
   group('read-ahead for any file that comes in slower than it plays', () {
     const episode = Duration(minutes: 50);
-    const episodeSize = 2362500000; // 6.3 Mbit/s over 50 min
+    const episodeSize = 2362500000;
 
     Map<Object?, Object?> s(int nowMs, int bytes,
             {int bufferedMs = 2000, int stalls = 0}) =>
@@ -204,13 +197,13 @@ void main() {
 
     test('a thin buffer with the download behind the file = behind', () {
       final t = VodStallTracker();
-      // 3.3 Mbit/s = 2.06 MB per 5 s.
+
       const step = 2062500;
       for (var i = 0; i <= 2; i++) {
         t.add(1, s(i * 5000, i * step), duration: episode);
         expect(t.downloadBehind, isFalse, reason: 'too early ($i)');
       }
-      // The 4th look (15 s in).
+
       t.add(1, s(15000, 3 * step), duration: episode);
       expect(t.fileMbps!, closeTo(6.3, 0.05));
       expect(t.downloadBehind, isTrue);
@@ -230,7 +223,7 @@ void main() {
 
     test('a download that keeps up = not behind', () {
       final t = VodStallTracker();
-      const step = 6250000; // 10 Mbit/s
+      const step = 6250000;
       for (var i = 0; i <= 8; i++) {
         t.add(1, s(i * 5000, i * step), duration: episode);
       }
@@ -241,14 +234,14 @@ void main() {
       int? plan(double mbps, {bool behind = true, int? allowed}) =>
           VodStallLog.readAheadPlan(
               fileMbps: mbps, behind: behind, allowed: allowed);
-      // A small file: never ahead of the download falling behind.
+
       expect(plan(6.3, behind: false, allowed: 3), isNull);
-      // 1 connection or unknown: a second one would cut the first.
+
       expect(plan(6.3, allowed: 1), isNull);
       expect(plan(6.3), isNull);
       expect(plan(6.3, allowed: 2), 2);
       expect(plan(6.3, allowed: 5), 3);
-      // Big files as before (3), fewer when the source says so.
+
       expect(plan(80), 3);
       expect(plan(80, allowed: 1), 1);
       expect(plan(80, allowed: 2), 2);

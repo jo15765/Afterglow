@@ -26,11 +26,8 @@ import 'storage_service.dart';
 import '../l10n/l10n.dart';
 import '../utils/title_search.dart';
 
-/// One playlist's EPG URL plus the channel ids it's allowed to populate
-/// programmes for — see [EpgService.refresh]'s doc comment.
 typedef EpgSource = ({String url, Set<String> knownChannelIds});
 
-/// A live channel that may borrow a show's episode guide (`/output/epg`).
 typedef ShowGuideChannel = ({
   String server,
   String playlistId,
@@ -39,18 +36,8 @@ typedef ShowGuideChannel = ({
   String name,
 });
 
-/// A guide update running now ([EpgService.updating]): [guide] = the guide
-/// it's on (1-based; 0 = still waiting for the live lists) of [guides].
 typedef GuideUpdateProgress = ({int guide, int guides});
 
-/// Every EPG channel id this service touches — a feed's own `<channel id>`,
-/// a provider's `epg_channel_id`, a manual override, an M3U `tvg-id` — is
-/// normalized through this before it's ever used as a map key or compared.
-/// Two real providers were confirmed to disagree on casing for the exact
-/// same channel (`espn.us` vs `ESPN.us`) despite XMLTV ids conventionally
-/// being case-insensitive identifiers in practice; a plain exact-string
-/// map lookup silently failed on that alone, with no error to show for
-/// it — indistinguishable from "the feed just doesn't have this channel".
 String normalizeEpgId(String id) => id.trim().toLowerCase();
 
 EpgProgram _toProgram(EpgRow r) => EpgProgram(
@@ -61,12 +48,6 @@ EpgProgram _toProgram(EpgRow r) => EpgProgram(
       stop: DateTime.fromMillisecondsSinceEpoch(r.stopMs),
     );
 
-/// One channel's rows as a clean timeline. Some providers' XMLTV lists two
-/// programmes for the same time slot (owner, 2026-10-16: RDS showed two
-/// titles drawn on top of each other in the Timeline guide). By start
-/// time, the earlier programme keeps its slot; a later one that starts
-/// inside it is trimmed to begin when it ends, or dropped if it ends
-/// inside it too.
 List<EpgProgram> _untangle(List<EpgRow> rows) {
   final sorted = [...rows]..sort((a, b) => a.startMs.compareTo(b.startMs));
   final out = <EpgProgram>[];
@@ -88,22 +69,6 @@ List<EpgProgram> _untangle(List<EpgRow> rows) {
   return out;
 }
 
-/// Fetches and parses XMLTV EPG data into [EpgDatabase], and serves it.
-///
-/// Programmes live on disk in [EpgDatabase] and are only ever *queried* —
-/// the old design decoded one big JSON cache of every programme into memory
-/// on each cold start (measured on a Formuler: 24.8 s for 167k programmes,
-/// after the splash) and rewrote the whole file after every refresh (20 s,
-/// and the step that ran Fire Sticks out of memory).
-///
-/// The getters stay synchronous so no caller had to change:
-/// - [getCurrentProgram]/[getNextProgram] read [_soonRows] — every channel's
-///   programmes for the next few hours, preloaded at startup in one query.
-/// - [getPrograms] (the Timeline guide) returns a cached full window for a
-///   channel, or queues a batched load for the channels being built and
-///   returns the [_soonRows] slice meanwhile; [guideRowsLoaded] ticks when the
-///   rows arrive.
-/// - [hasPrograms] reads [_withData].
 class EpgService extends ChangeNotifier {
   EpgService(this._storage, {@visibleForTesting EpgDatabase? database})
       : _db = database ?? EpgDatabase() {
@@ -113,83 +78,43 @@ class EpgService extends ChangeNotifier {
   final StorageService _storage;
   final EpgDatabase _db;
 
-  /// The guide database's queue wait ([PerfDiagnostics]).
   Future<void> pingDatabase() => _db.ping();
 
-  /// How far ahead [_soonRows] reaches — comfortably past "next" for any
-  /// channel, and reloaded every [_soonReloadEvery] so it never runs dry.
   static const _soonAhead = Duration(hours: 4);
   static const _soonReloadEvery = Duration(minutes: 15);
 
-  /// Cap on [_full] — the Timeline only ever shows a screenful of rows, so
-  /// this is just a bound on memory while scrolling a big channel list.
   static const _fullCacheLimit = 400;
 
   static const _minFirstRefreshDelay = Duration(seconds: 30);
 
-  /// Normalized EPG id -> days of past programmes to keep, for channels
-  /// with catch-up (`PlaylistManager.catchupDaysByEpgId`). Every other
-  /// channel keeps [AppConstants.epgPastRetention]. Read again on every
-  /// refresh and cache reload, so a playlist update is picked up.
   Map<String, int> Function()? catchupDaysProvider;
   Map<String, int> _catchupDays = const {};
   DateTime? _catchupDaysReadAt;
 
-  /// Awaited before a refresh parses anything: the live channel lists
-  /// (PlaylistManager.ensureLiveChannelsLoaded). At launch they load after
-  /// this service, so the catch-up list read too early was empty: rows kept
-  /// only 2 h of past, and a refresh then dropped the catch-up past
-  /// (owner, +460: only Update EPG brought it back).
   Future<void> Function()? beforeRefresh;
 
-  /// The guides' channel filters as they are now, by guide link
-  /// (`PlaylistManager.guideFilters`): read once [beforeRefresh] loaded
-  /// the live lists. The sources an update gets were built when it was
-  /// asked for (at launch, after a playlist switch: before the lists), and
-  /// an empty filter stores the whole guide, hidden channels included.
-  /// Null for a link = its playlist's live list isn't loaded: that guide is
-  /// skipped (its rows stay) and retried like a failed one; an empty set =
-  /// every channel hidden (skipped). Unset (tests) = the sources' own.
   Map<String, Set<String>?> Function()? guideFilters;
 
-  /// Each live stream's own guide (`get_short_epg`). The provider XMLTV
-  /// file leaves a lot of those channel ids empty, and the listings it does
-  /// have are not the schedule the stream itself returns. Unset in tests.
-  Future<List<XtreamGuideListing>> Function()? streamGuideListings;
+  Future<void> Function(
+          Future<void> Function(List<XtreamGuideListing> listings) onChunk)?
+      streamGuideListings;
 
-  /// Live channels that can use a show's episode guide, and where to save
-  /// the link ([PlaylistManager]). Unset in tests.
   List<ShowGuideChannel> Function()? showGuideChannels;
   Future<void> Function(Map<String, Map<String, String>> links)?
       applyShowGuideLinks;
 
-  /// How long a guide download may go without a byte arriving or a batch
-  /// being stored before it counts as stalled. It used to be 10 minutes
-  /// for the whole guide however it went: a big guide on a slow box was
-  /// cut off every time and retried forever (an onn 4K Pro, LOG-RJQ6N6;
-  /// the owner's Homatics wrote one guide's ~154,000 programmes in 5.5 min
-  /// while playing, 2026-11-30).
   @visibleForTesting
   static Duration stallLimit = const Duration(minutes: 2);
 
-  /// Guides are read on a background isolate ([parseXmltvInIsolate]); off
-  /// = on the UI isolate, as before (tests in a fake-time zone).
   @visibleForTesting
   static bool readOffMainThread = true;
 
-  /// A download still going after this long stops anyway (a server that
-  /// never ends the file).
   @visibleForTesting
   static Duration downloadLimit = const Duration(minutes: 60);
 
   @visibleForTesting
   static Duration stallCheckEvery = const Duration(seconds: 5);
 
-  /// [input] passed through, each chunk noted with [onProgress]. While it
-  /// still downloads, no chunk and no [lastProgress] move (a stored batch)
-  /// for [stallLimit], or [downloadLimit] in all, ends it with a
-  /// [TimeoutException] and cancels the download. Once the download is in
-  /// (a `.xz` unpacking, the last batches stored) nothing can stall it.
   @visibleForTesting
   static Stream<List<int>> stallGuard(Stream<List<int>> input,
       {required void Function() onProgress,
@@ -235,9 +160,7 @@ class EpgService extends ChangeNotifier {
       },
       onPause: () => upstream?.pause(),
       onResume: () => upstream?.resume(),
-      // The download's own cancel isn't waited for: a stalled one can take
-      // as long as the stall, and a listener's error waits for the cancel
-      // its error caused (StreamIterator, await for).
+
       onCancel: () {
         stopChecking();
         _cancelQuietly(upstream);
@@ -251,8 +174,6 @@ class EpgService extends ChangeNotifier {
     unawaited(subscription.cancel().catchError((Object _) {}));
   }
 
-  /// A guide link for the log: its host only (the link carries the
-  /// account's user and password).
   static String _hostOf(String url) => Uri.tryParse(url)?.host ?? '?';
 
   static String _secondsSince(DateTime t) =>
@@ -269,13 +190,8 @@ class EpgService extends ChangeNotifier {
     }
   }
 
-  /// Checked before each batch of parsed programmes is written: true ends
-  /// the refresh like a failed download (the source keeps its old rows).
-  /// Content updates with the app closed (ContentUpdates) stop when the
-  /// app opens or their time is up.
   bool Function()? shouldStop;
 
-  /// Re-reads the catch-up list; true when it changed.
   bool _readCatchupDays() {
     try {
       final next = catchupDaysProvider?.call() ?? const <String, int>{};
@@ -292,8 +208,6 @@ class EpgService extends ChangeNotifier {
   @visibleForTesting
   static Duration catchupRecheckEvery = const Duration(seconds: 20);
 
-  /// [_readCatchupDays] at most every 20 s, for row loads: channels that
-  /// load after launch then get their catch-up past without a refresh.
   bool _readCatchupDaysIfStale() {
     final at = _catchupDaysReadAt;
     if (at != null && DateTime.now().difference(at) < catchupRecheckEvery) {
@@ -302,24 +216,13 @@ class EpgService extends ChangeNotifier {
     return _readCatchupDays();
   }
 
-  /// Normalized EPG id -> the event a live channel's name announces
-  /// (`PlaylistManager.channelNameEventsByEpgId`). Added to that channel's
-  /// listings where the provider has nothing real ([mergeChannelNameEvent]):
-  /// event channels often have no guide at all (USA | NBA, 2026-11-07).
-  /// Read at most every [catchupRecheckEvery]; [hasPrograms] still means
-  /// the provider's own guide (EPG matching, the editor's no-guide cleanup).
   Map<String, ChannelNameEvent> Function()? nameEventsProvider;
   Map<String, ChannelNameEvent> _nameEvents = const {};
   DateTime? _nameEventsReadAt;
 
-  /// Normalized EPG ids of idle event slots (`TSN+ 07: NO EVENT`,
-  /// `PlaylistManager.idleEventChannelEpgIds`): without any provider
-  /// listing their row says "No game at this time" ([noGameRow]).
   Set<String> Function()? idleEventIdsProvider;
   Set<String> _idleEventIds = const {};
 
-  /// id -> (listings it was merged into, merged result), so a guide row gets
-  /// the same list back on every build.
   final Map<String, (List<EpgProgram>, List<EpgProgram>)> _merged = {};
 
   void _readNameEventsIfStale() {
@@ -342,8 +245,6 @@ class EpgService extends ChangeNotifier {
     }
   }
 
-  /// [programs] for [id] plus the event its channel name announces, or a
-  /// "No game at this time" row for an idle event slot without a guide.
   List<EpgProgram> _withNameEvent(String id, List<EpgProgram> programs) {
     _readNameEventsIfStale();
     final event = _nameEvents[id];
@@ -352,8 +253,7 @@ class EpgService extends ChangeNotifier {
     }
     final memo = _merged[id];
     if (memo != null && identical(memo.$1, programs)) return memo.$2;
-    // Memoized until the name events are re-read: the filled window's
-    // "now" moves on with them.
+
     final merged = event == null
         ? noGameRow(id, DateTime.now())
         : mergeChannelNameEvent(programs, event, id,
@@ -363,7 +263,6 @@ class EpgService extends ChangeNotifier {
     return merged;
   }
 
-  /// Oldest programme end kept for [normalizedId] (ms since epoch).
   int _minStopMsFor(String normalizedId, DateTime now) {
     final days = _catchupDays[normalizedId];
     return now
@@ -372,13 +271,9 @@ class EpgService extends ChangeNotifier {
         .millisecondsSinceEpoch;
   }
 
-  /// The preloaded next-hours slice, as read: each channel's rows become
-  /// programmes when first asked for ([_soonOf]). Converting all ~8000 at
-  /// once held the main thread ~1 s at launch (Homatics, 2026-11-19).
   Map<String, List<EpgRow>> _soonRows = {};
   final Map<String, List<EpgProgram>> _soonDone = {};
 
-  /// The launch's slice is in ([getPrograms] trusts [_withData] then).
   bool _sliceReady = false;
 
   List<EpgProgram>? _soonOf(String id) {
@@ -392,13 +287,10 @@ class EpgService extends ChangeNotifier {
   final Map<String, List<EpgProgram>> _full = {};
   Set<String> _withData = {};
 
-  /// Tests: the channels [hasPrograms] reports guide data for.
   @visibleForTesting
   void debugSetChannelsWithData(Set<String> ids) =>
       _withData = {for (final id in ids) normalizeEpgId(id)};
 
-  /// Tests: a guide source's channel directory ([channelsFromSource]) and
-  /// what its channels air now ([currentProgramInCatalog]).
   @visibleForTesting
   void debugSetSourceChannels(String url, List<EpgChannelInfo> channels,
       {Map<String, EpgProgram> now = const {}}) {
@@ -412,45 +304,22 @@ class EpgService extends ChangeNotifier {
   final Set<String> _inFlightLoads = {};
   bool _loadScheduled = false;
 
-  /// Bumped whenever the database changes under the caches, so a load that
-  /// was in flight across a refresh doesn't put old rows back into [_full].
   int _cacheEpoch = 0;
 
   Timer? _soonTimer;
   Future<void>? _initFuture;
 
-  /// Ticks when [getPrograms] rows finish loading — see [_loadPending].
   final ValueNotifier<int> guideRowsLoaded = ValueNotifier(0);
 
-  /// Every `<channel id>` -> its first `<display-name>` this session has
-  /// seen, across every source refreshed so far — *not* scoped to any one
-  /// playlist's [EpgSource.knownChannelIds] the way stored programmes are
-  /// (see [refresh]'s doc comment): the whole point is letting "Assign
-  /// EPG channel" browse the *feed's* full channel directory to search
-  /// for a match, independent of which ids a given playlist happens to
-  /// already own. Small either way (a few thousand short strings, not
-  /// full programme data) so keeping every source's entries around at
-  /// once costs nothing worth guarding. Rebuilt fresh each app launch
-  /// (not stored in [EpgDatabase]) — "Update EPG Now" is right there in
-  /// the same settings screen that would use this.
   final Map<String, String> _channelCatalog = {};
+  Map<String, List<String>>? _guidesByShow;
+  final Map<String, String?> _altGuide = {};
   Map<String, String> get channelCatalog => Map.unmodifiable(_channelCatalog);
 
-  // Keep source identity for editor branding choices. Publish after a complete
-  // parse only; failed refreshes retain the last successful source directory.
   final Map<String, List<EpgChannelInfo>> _sourceChannels = {};
   List<EpgChannelInfo> channelsFromSource(String url) =>
       _sourceChannels[url] ?? const [];
 
-  /// Every `<channel id>`'s own currently-airing programme, as of
-  /// whenever it was last refreshed — lets "Assign EPG channel" show what
-  /// a *candidate* id is airing right now (e.g. telling `espn.us` apart
-  /// from `espn2.us`/`espnu.us` by matching it against what the real
-  /// channel is actually showing), not just its display name. Reported
-  /// directly: several plausible-looking candidates for the same channel,
-  /// no way to tell which one is actually right without trial and error.
-  /// Same unfiltered-by-[EpgSource.knownChannelIds] reasoning as
-  /// [_channelCatalog] — see [_parseXmltvStream]'s doc comment.
   final Map<String, EpgProgram> _nowPlayingCatalog = {};
   EpgProgram? currentProgramInCatalog(String id) =>
       _nowPlayingCatalog[normalizeEpgId(id)];
@@ -459,26 +328,10 @@ class EpgService extends ChangeNotifier {
   bool isLoading = false;
   String? error;
 
-  /// The full guide update running now (automatic, Update EPG Now, the
-  /// first load, Settings changes that load guides; not the retry of the
-  /// guides that failed, owner 2026-12-03), null when none: the guide's
-  /// "Updating TV guide…" cue listens to this alone. Its own notifier, not
-  /// [notifyListeners]: `TvHomeScreen` watches this whole service, and a
-  /// step from one guide to the next must not rebuild the TV screen.
   final ValueNotifier<GuideUpdateProgress?> updating = ValueNotifier(null);
 
-  /// No guide update has finished yet this run while the first one is due
-  /// ([startAutoRefresh] with no update ever stored): see [loadingGuide].
   bool _firstLoadPending = false;
 
-  /// Rows / lines without programmes say "Loading guide…" instead of "No
-  /// program data (available)": a full update is running ([updating]), or
-  /// the first one is about to. Back to the normal text once it ends,
-  /// loaded or not (it used to stay "Loading" for good while no update had
-  /// ever succeeded, a playlist without any guide included). Changes only
-  /// when an update starts or ends: the player's panels and Search's lines
-  /// listen to it alone (`NoGuideDataText`), the TV screen reads
-  /// [guideLoading] when it rebuilds.
   final ValueNotifier<bool> loadingGuide = ValueNotifier(false);
   bool get guideLoading => loadingGuide.value;
 
@@ -492,50 +345,32 @@ class EpgService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// When the last full update (every guide, counted as an update)
-  /// started: the auto-refresh skips a tick right after one
-  /// ([autoRefreshTick]).
   DateTime? _lastUpdateStart;
 
-  /// The refresh running now ([_runRefresh]): [refreshOnce] waits for it.
   Future<void>? _running;
 
   Timer? _refreshTimer;
 
-  /// Guide rows last loaded from the catalog API. Later XMLTV downloads
-  /// leave these channels alone.
   Set<String> _cloudGuideChannels = {};
   Timer? _cloudGuideTimer;
   Future<void>? _cloudGuideRun;
 
-  /// `get_short_epg` rows, so a second pass in the same refresh doesn't
-  /// ask the panel again.
   static const _streamGuideSource = 'xtream://short-epg';
   DateTime? _streamGuideAt;
   Future<void>? _streamGuideRun;
   static const _showGuideSource = 'output://epg';
   DateTime? _showGuideAt;
 
-  /// The interval [startAutoRefresh] was given.
   Duration _autoInterval =
       const Duration(minutes: AppConstants.defaultRefreshIntervalMinutes);
 
-  /// Evaluated fresh on every auto-refresh tick (not a frozen snapshot
-  /// taken once at `startAutoRefresh` time) — playlists can be
-  /// added/removed/enabled/disabled while the timer is running, and the
-  /// next tick should reflect whichever playlists are enabled *then*, not
-  /// whatever was true when the timer was first started.
   List<EpgSource> Function()? _sourcesProvider;
 
-  /// Opens the database and preloads the small always-in-memory slices.
-  /// Idempotent: `main.dart` starts it during the splash (cheap — a few
-  /// thousand rows, and SQLite does the work on its own thread) and awaits
-  /// the same future after the splash.
   Future<void> init() => _initFuture ??= _init();
 
   Future<void> _init() async {
     lastUpdated = _storage.getEpgLastUpdated();
-    // Leftover from the pre-database JSON cache — tens of MB on a big feed.
+
     unawaited(_storage
         .deleteCacheFile(AppConstants.cacheFileEpgPrograms)
         .catchError((_) {}));
@@ -544,8 +379,7 @@ class EpgService extends ChangeNotifier {
       await _reloadCaches(launch: true);
       unawaited(
           Future<void>.delayed(const Duration(seconds: 25), _db.logStats));
-      // Search's programme index, off the launch: a Fire Stick's first minute
-      // is the next hours' slice (35 s) and then the guide update.
+
       unawaited(Future<void>.delayed(
           const Duration(minutes: 3), buildSearchIndexWhenIdle));
     } catch (e) {
@@ -558,14 +392,6 @@ class EpgService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Reloads [_soonRows]/[_withData] from the database and drops [_full],
-  /// so every guide row re-queries on its next build.
-  ///
-  /// [launch]: the guide rows wait for [_withData] before loading, and the
-  /// exact set is a scan of every future programme; until it's in (15 s
-  /// after, off the launch's busy seconds), the channels in the slice
-  /// count as having guide data (they do). Every row stayed empty for
-  /// 13+ s after a cold launch (owner, 2026-11-19).
   Future<void> _reloadCaches({bool launch = false}) async {
     _readCatchupDays();
     final now = DateTime.now();
@@ -575,8 +401,7 @@ class EpgService extends ChangeNotifier {
             now.add(_soonAhead).millisecondsSinceEpoch));
     _soonRows = soon;
     _soonDone.clear();
-    // The launch's rows loaded meanwhile are as fresh as the slice: kept
-    // (dropping them emptied the guide again for a moment).
+
     if (!launch) {
       _full.clear();
       _cacheEpoch++;
@@ -601,21 +426,6 @@ class EpgService extends ChangeNotifier {
     _withData = await _db.channelIdsWithData(now.millisecondsSinceEpoch);
   }
 
-  /// (Re)starts auto-refresh every [minutes], refreshing every source
-  /// [sourcesProvider] returns (one per enabled playlist with a non-empty
-  /// EPG URL — see [EpgSource]). The first tick is due when the stored data
-  /// reaches [minutes] old — immediately if it already is, or if the
-  /// database is empty (first launch after upgrading from the JSON cache) —
-  /// so a box that was off for a day refreshes at launch instead of waiting
-  /// a full interval. Call again whenever the interval changes.
-  ///
-  /// Never sooner than [_minFirstRefreshDelay]: a refresh parses on the UI
-  /// isolate for ~30 s on a Formuler, and the first seconds after the
-  /// splash are when weak boxes used to crash under load (see main.dart's
-  /// splash comments). The stored guide is already on screen meanwhile.
-  ///
-  /// Each tick goes through [autoRefreshTick], which skips it right after
-  /// another update (Every hour, 2026-12-03).
   void startAutoRefresh(
       int minutes, List<EpgSource> Function() sourcesProvider) {
     _refreshTimer?.cancel();
@@ -635,8 +445,7 @@ class EpgService extends ChangeNotifier {
       _refreshTimer =
           Timer.periodic(interval, (_) => unawaited(autoRefreshTick()));
     });
-    // The catalog worker refreshes the guide every 15 minutes. Pull that
-    // copy on the same cadence, including once as soon as refresh starts.
+
     if (CloudCatalog.instance.isConfigured) {
       _cloudGuideTimer ??= Timer.periodic(const Duration(minutes: 15),
           (_) => unawaited(_pullCloudThenStreams()));
@@ -644,26 +453,13 @@ class EpgService extends ChangeNotifier {
     }
   }
 
-  /// Catalog guide, then each stream's own listings. The catalog copy is
-  /// the provider file, which is missing the schedule the stream returns.
   Future<void> _pullCloudThenStreams() async {
-    await pullCloudGuide();
-    await _applyStreamGuide();
-    await _pullShowGuide();
+    await Future.wait(
+        [pullCloudGuide(), _applyStreamGuide(), _pullShowGuide()]);
   }
 
-  /// A full update that started less than this before a tick, and loaded,
-  /// makes the tick skip: 45 min for Every hour (Update EPG Now at 10:50
-  /// and the hourly tick at 11:00 read every guide twice in ten minutes on
-  /// a box where one update is heavy work). From the update's start, not
-  /// its end: an hourly update that takes 20 min still runs every hour.
   static Duration minAutoGap(Duration interval) => interval * 3 ~/ 4;
 
-  /// The auto-refresh timer's tick: [refreshAll], unless an update is
-  /// running (that one is the update) or a full update started less than
-  /// [minAutoGap] ago and loaded. A failed one doesn't count (its guides
-  /// are retried on their own schedule, [_scheduleRetry], and the next tick
-  /// tries everything again). True when it refreshed. [now]: tests.
   Future<bool> autoRefreshTick({DateTime? now}) async {
     final at = now ?? DateTime.now();
     if (isLoading) {
@@ -693,24 +489,11 @@ class EpgService extends ChangeNotifier {
     _retryTimer = null;
   }
 
-  /// A failed refresh used to wait for the next interval tick (12 h by
-  /// default), so the guide stayed a day old: an onn 4K Pro went to standby
-  /// mid-refresh and the 10-minute limit failed it (LOG-RJQ6N6). Retried
-  /// after 15 min, then 30, 60, 120; a success resets it.
-  ///
-  /// Per guide since 2026-11-26: a refresh counted as done when ANY guide
-  /// loaded, so a guide that failed beside one that worked waited the whole
-  /// interval while its listings ran out (owner's Homatics: the 4K channels'
-  /// rows empty, the other guide's channels fine; Update EPG fixed it). Now
-  /// the failed guides alone are downloaded again on that schedule.
   Timer? _retryTimer;
   int _failedRefreshes = 0;
 
-  /// Guides asked before their live list was in memory. A few short tries,
-  /// then the normal failure backoff.
   int _notReadyTries = 0;
 
-  /// The guides (URLs) the pending retry downloads again.
   Set<String> _retryUrls = const {};
 
   void _scheduleRetry(Set<String> failedUrls, {required int of}) {
@@ -725,7 +508,7 @@ class EpgService extends ChangeNotifier {
     final minutes = 15 << _failedRefreshes.clamp(0, 3);
     _failedRefreshes++;
     _retryUrls = failedUrls;
-    // Hosts only: a guide link carries the account's user and password.
+
     final hosts = {for (final u in failedUrls) Uri.tryParse(u)?.host ?? '?'};
     debugPrint('EpgService: ${failedUrls.length} of $of guide(s) failed '
         '(${hosts.join(', ')}), retry in $minutes min');
@@ -733,66 +516,48 @@ class EpgService extends ChangeNotifier {
         Timer(Duration(minutes: minutes), () => unawaited(_retryFailed()));
   }
 
-  /// Downloads the guides that failed again ([_scheduleRetry]); the ones
-  /// that loaded keep their rows and their channels.
   Future<void> _retryFailed() async {
     final urls = _retryUrls;
     final provider = _sourcesProvider;
-    // A refresh running now schedules its own retry.
+
     if (isLoading || urls.isEmpty || provider == null) return;
     final sources = provider();
     if (!sources.any((s) => urls.contains(s.url))) {
       _scheduleRetry(const {}, of: 0);
       return;
     }
-    // Quiet: no "Updating TV guide…" cue for one guide tried again.
+
     await _runRefresh(sources, only: urls, cue: false);
   }
 
-  /// Tests: the guides the pending retry downloads again.
   @visibleForTesting
   Set<String> get debugRetryUrls => _retryUrls;
 
-  /// Tests: the pending retry, now.
   @visibleForTesting
   Future<void> debugRunRetry() {
     _retryTimer?.cancel();
     return _retryFailed();
   }
 
-  /// Refreshes every source [_sourcesProvider] currently returns, one at a
-  /// time — each source only ever replaces its own rows (see
-  /// [EpgDatabase.finishSync]), and running them sequentially
-  /// keeps `isLoading`/`error` meaningful for whichever one is in flight.
-  /// Skipped while another refresh is already running.
   Future<void> refreshAll() async {
     if (isLoading) return;
-    // No sources wired (tests): nothing to refresh, keep what's loaded.
+
     if (_sourcesProvider == null) return;
     final sources = _sourcesProvider?.call() ?? const [];
     _sourceChannels.removeWhere((url, _) => !sources.any((s) => s.url == url));
     if (sources.isEmpty) {
-      // No playlist has a guide: nothing is coming.
+
       _setFirstLoadPending(false);
       return;
     }
     await _runRefresh(sources);
   }
 
-  /// Refreshes one EPG source — the entry point for every *single*-playlist
-  /// caller (adding a playlist).
   Future<void> refresh(String url,
       {required Set<String> knownChannelIds}) async {
     await _runRefresh([(url: url, knownChannelIds: knownChannelIds)]);
   }
 
-  /// One refresh of [sources], no timer: content updates with the app
-  /// closed (ContentUpdates). True when the guide was updated, by this call
-  /// or by the refresh already running when it came. The app's own refresh
-  /// timer and the hourly job wake together when Android lets a hidden app
-  /// run again: this used to give up at once ("guide=failed took=0s" every
-  /// hour in Send logs), the job ended and Android 14 froze the app again
-  /// mid-download, so neither finished.
   Future<bool> refreshOnce(List<EpgSource> sources) async {
     final before = lastUpdated;
     while (_running != null) {
@@ -806,10 +571,6 @@ class EpgService extends ChangeNotifier {
     return lastUpdated != before;
   }
 
-  /// Guides that just became a playlist's own (its M3U names them:
-  /// `PlaylistManager.onGuidesFound`), loaded now or right after the update
-  /// already running. Not a guide update: [lastUpdated] and the retry timer
-  /// stay as they are, so the other guides still update when they're due.
   Future<void> loadAdded(List<EpgSource> sources) async {
     while (isLoading) {
       await Future<void>.delayed(const Duration(seconds: 2));
@@ -817,10 +578,6 @@ class EpgService extends ChangeNotifier {
     await _runRefresh(sources, countsAsUpdate: false);
   }
 
-  /// Downloads just [urls] of [sources] now, or right after the update
-  /// running: guides a playlist just got (free guides by country). The
-  /// others keep the channels they fill (the order is still the priority).
-  /// Not a guide update: [lastUpdated] and the retries stay as they are.
   Future<void> loadGuides(List<EpgSource> sources, Set<String> urls) async {
     while (isLoading) {
       await Future<void>.delayed(const Duration(seconds: 2));
@@ -828,9 +585,6 @@ class EpgService extends ChangeNotifier {
     await _runRefresh(sources, countsAsUpdate: false, only: urls);
   }
 
-  /// The channels guide [url] fills: this run's, else what it left in the
-  /// database (after a restart this run knows none, and a guide loaded
-  /// alone would mix its rows into channels an earlier guide fills).
   Future<Set<String>> _filledBy(String url) async {
     final known = _filledBySource[url];
     if (known != null) return known;
@@ -842,12 +596,6 @@ class EpgService extends ChangeNotifier {
     }
   }
 
-  /// [only]: a retry ([_retryFailed]) downloads just these guides; the
-  /// others keep the channels they filled (the guides' order is still the
-  /// priority) and [lastUpdated] stays (their next update stays due).
-  ///
-  /// [cue]: [updating] / [loadingGuide] follow this run (the guide's
-  /// "Updating TV guide…" and "Loading guide…"); false for a retry.
   Future<void> _runRefresh(List<EpgSource> sources,
       {bool countsAsUpdate = true, Set<String>? only, bool cue = true}) {
     final run = _refreshSources(sources,
@@ -875,9 +623,7 @@ class EpgService extends ChangeNotifier {
         debugPrint('EpgService: channels not ready for refresh: $e');
       }
       _readCatchupDays();
-      // One pass per URL, its playlists' channel ids together (an empty set
-      // = no filter): two playlists sharing a guide downloaded it twice,
-      // and the second pass dropped the first one's rows as stale.
+
       final merged = <String, Set<String>?>{};
       for (final source in sources) {
         if (source.url.isEmpty) continue;
@@ -890,12 +636,7 @@ class EpgService extends ChangeNotifier {
           merged[source.url]?.addAll(source.knownChannelIds);
         }
       }
-      // In order = priority: a channel an earlier guide filled is left out
-      // of the later ones (a playlist's own guide first, then its extra
-      // guides), so a second guide only fills the gaps instead of mixing
-      // two schedules into one row.
-      // The filters as they are now that the live lists loaded ([sources]
-      // were built when the update was asked for).
+
       final fresh = _currentFilters();
       await pullCloudGuide();
       final covered = <String>{..._cloudGuideChannels};
@@ -903,7 +644,7 @@ class EpgService extends ChangeNotifier {
       final notReady = <String>{};
       final started = DateTime.now();
       var loaded = 0;
-      // "2 of 5" on the guide's cue: the guides this update downloads.
+
       final guides =
           merged.keys.where((u) => only == null || only.contains(u)).length;
       var guide = 0;
@@ -919,9 +660,7 @@ class EpgService extends ChangeNotifier {
         if (fresh != null && fresh.containsKey(url)) {
           final shown = fresh[url];
           if (shown == null) {
-            // The live list is not in memory yet. Trying again in a few
-            // seconds, not the long failure backoff: a brand-new playlist
-            // used to wait a quarter hour with an empty guide.
+
             debugPrint('EpgService: guide ${_hostOf(url)} waiting: its '
                 "playlist's channels are not loaded yet");
             notReady.add(url);
@@ -968,14 +707,21 @@ class EpgService extends ChangeNotifier {
           lastUpdated = DateTime.now();
           await _storage.setEpgLastUpdated(lastUpdated!);
         }
-        // Search's title list, on the update's own connection (a guide
-        // without the title index gets both from buildSearchIndexWhenIdle).
+
         if (await _db.hasTitleIndex()) await _db.rebuildTitleList();
       }
-      // After the file-based guides: a stream's own listings replace the
-      // file for that channel id, including channels the file left empty.
-      await _applyStreamGuide();
-      await _pullShowGuide();
+
+      final listings = _applyStreamGuide();
+      final episodes = _pullShowGuide();
+
+      if (cue) {
+        updating.value = null;
+        _syncLoadingGuide();
+        notifyListeners();
+      }
+      _firstLoadPending = false;
+      _syncLoadingGuide();
+      await Future.wait([listings, episodes]);
       await _reloadCaches();
     } finally {
       isLoading = false;
@@ -992,7 +738,6 @@ class EpgService extends ChangeNotifier {
     }
   }
 
-  /// Wipes every stored programme ("Clear Cache" in EPG settings).
   Future<void> clearAll() async {
     _sourceChannels.clear();
     await _db.clearAll();
@@ -1005,22 +750,6 @@ class EpgService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Downloads and parses one EPG source, writing its programmes into
-  /// [EpgDatabase] in small batches *while* parsing — the full feed is
-  /// never held in memory. Returns how many programmes were stored, or null
-  /// on failure. A failed/aborted refresh leaves that source's previous
-  /// rows alone (stale-removal only runs after a complete parse), so a
-  /// network error never empties the guide.
-  ///
-  /// [knownChannelIds] scopes the stored programmes — a shared
-  /// multi-provider EPG source can cover vastly more channels than one
-  /// playlist actually has. Empty [knownChannelIds] disables filtering
-  /// entirely rather than risking an empty guide if this ever races ahead
-  /// of the playlist's own channels finishing their load.
-  ///
-  /// [covered]: channels an earlier guide of the same refresh filled. They
-  /// are skipped here, and this guide's own channels are added to it (on a
-  /// failed download, the ones it filled last time: its old rows stay).
   Future<int?> _refreshOne(String url,
       {required Set<String> knownChannelIds, Set<String>? covered}) async {
     if (url.isEmpty || (shouldStop?.call() ?? false)) return null;
@@ -1036,8 +765,7 @@ class EpgService extends ChangeNotifier {
     final client = http.Client();
     try {
       final request = http.Request('GET', Uri.parse(url));
-      // A provider's own guide (its xmltv.php, an M3U's url-tvg on its
-      // server) asks with the playlist's User-Agent; other guides as before.
+
       final agent = PlaylistUserAgent.instance.forUrl(url);
       if (agent != null) request.headers['User-Agent'] = agent;
       final streamedResponse =
@@ -1047,16 +775,10 @@ class EpgService extends ChangeNotifier {
             {'code': streamedResponse.statusCode}));
       }
 
-      // Normalized the same way the parser normalizes the feed's own ids
-      // (see [normalizeEpgId]) — these are Channel.epgId values (rawId or
-      // a manual override), compared against the feed's <channel>/
-      // <programme channel="..."> ids below, and a caller's casing
-      // convention won't generally match the feed's own.
       final effectiveFilter = knownChannelIds.isEmpty
           ? null
           : knownChannelIds.map(normalizeEpgId).toSet();
-      // Progress = a chunk arriving or a batch stored ([stallGuard]): a big
-      // guide on a slow box takes as long as it takes, a stalled one stops.
+
       var lastProgress = DateTime.now();
       final setup = XmltvParseSetup(
         knownChannelIds: effectiveFilter,
@@ -1068,9 +790,7 @@ class EpgService extends ChangeNotifier {
         noTitle: tr('No Title'),
         shiftMinutes: _storage.getGuideShifts()[url] ?? 0,
       );
-      // Only new and changed rows are written, the ones this guide no
-      // longer sends deleted after it was read to the end
-      // ([EpgDatabase.startSync]); rows gone past are left to the trim.
+
       final sync = _db.startSync(url, keepFrom: setup.minStopMsFor);
       Future<void> onRows(List<EpgRow> rows) async {
         if (shouldStop?.call() ?? false) {
@@ -1084,29 +804,22 @@ class EpgService extends ChangeNotifier {
       final bytes = await _autoDecompress(stallGuard(streamedResponse.stream,
           onProgress: () => lastProgress = DateTime.now(),
           lastProgress: () => lastProgress));
-      // Read on a background isolate: on the UI isolate a big guide held
-      // the TV's frames for minutes.
+
       final result = readOffMainThread
           ? await parseXmltvInIsolate(bytes, setup, onRows: onRows)
           : await parseXmltv(bytes, setup, onRows: onRows);
       _filledBySource[url] = result.filled;
       covered?.addAll(result.filled);
       _sourceChannels[url] = List.unmodifiable(result.channels.values);
-      // First-seen wins on a duplicate id across sources — an arbitrary
-      // but harmless tie-break; these are just display labels for a
-      // picker, not something correctness depends on.
+
       for (final entry in result.channelNames.entries) {
         _channelCatalog.putIfAbsent(entry.key, () => entry.value);
+        _guidesByShow = null;
+        _altGuide.clear();
       }
-      // Overwrite (not putIfAbsent) — unlike a channel's name, "what's on
-      // right now" for a given id goes stale, so a fresh refresh's answer
-      // should replace whatever an earlier one found.
+
       _nowPlayingCatalog.addAll(result.nowPlaying);
 
-      // Only this URL's own rows from earlier refreshes that it didn't
-      // re-send (channel dropped, programme rescheduled) — never another
-      // source's, which used to wrongly wipe a manual override pointing at
-      // a different playlist's feed.
       await _db.finishSync(sync);
       debugPrint('EpgService: guide $host: ${result.stored} programmes for '
           '${result.filled.length} of ${result.channels.length} channel(s) in '
@@ -1125,9 +838,6 @@ class EpgService extends ChangeNotifier {
 
   Timer? _guidePreviewNotify;
 
-  /// Adds this batch's programmes that fall in the next few hours. The
-  /// screen reads that slice from memory. Re-reading it from the database
-  /// on every batch took 7–20 seconds on a set-top and stalled the picture.
   void _previewGuideRows(List<EpgRow> rows) {
     final now = DateTime.now().millisecondsSinceEpoch;
     final until = now + _soonAhead.inMilliseconds;
@@ -1145,31 +855,10 @@ class EpgService extends ChangeNotifier {
     _guidePreviewNotify = Timer(const Duration(seconds: 2), notifyListeners);
   }
 
-  /// The channels each guide stored programmes for in its last refresh
-  /// this run ([_refreshOne]'s `covered`).
   final Map<String, Set<String>> _filledBySource = {};
 
-  /// How many channels guide [url] filled in its last refresh this run
-  /// (null = not refreshed yet). A later guide only fills the channels the
-  /// guides before it left empty.
   int? filledCount(String url) => _filledBySource[url]?.length;
 
-  /// Transparently decompresses gzip — plenty of third-party XMLTV sources
-  /// (large ones especially) are served as `.xml.gz` to save bandwidth,
-  /// and a plain file host (unlike a real web server) commonly serves that
-  /// as its literal bytes with no `Content-Encoding: gzip` header, so
-  /// there's nothing for the HTTP client to auto-decompress — confirmed
-  /// directly against a real feed advertised for this app. Detected by
-  /// sniffing the gzip magic number on the stream's first chunk rather
-  /// than trusting the URL's extension (a redirect, or a server not
-  /// bothering to name it `.gz`, would defeat that). Still fully
-  /// streaming either way — `gzip.decoder` decompresses incrementally, so
-  /// this never buffers the whole (routinely much larger, decompressed)
-  /// file in memory, matching [_parseXmltvStream]'s own reason for
-  /// avoiding a full DOM parse.
-  ///
-  /// XZ too (`.xml.xz`, magic `FD 37 7A 58 5A 00`): M3UPT's playlist names
-  /// only .xz guides and VesperTV showed none (2026-11-22). See [_unxz].
   Future<Stream<List<int>>> _autoDecompress(Stream<List<int>> input) async {
     final it = StreamIterator(input);
     if (!await it.moveNext()) return const Stream.empty();
@@ -1187,7 +876,6 @@ class EpgService extends ChangeNotifier {
     return rebuilt();
   }
 
-  /// The XZ stream header's magic bytes.
   @visibleForTesting
   static bool isXz(List<int> head) =>
       head.length >= 6 &&
@@ -1198,17 +886,9 @@ class EpgService extends ChangeNotifier {
       head[4] == 0x5A &&
       head[5] == 0x00;
 
-  /// Its own function so the isolate's closure only captures the two paths
-  /// (one made inside [_unxz] would carry its stream along: not sendable).
   static Future<bool> _unxzInBackground(String from, String to) =>
       Isolate.run(() => _unxzFile(from, to));
 
-  /// An `.xz` guide, unpacked. There is no streaming XZ decoder in Dart:
-  /// the download goes to a temporary file, `package:archive` unpacks it
-  /// file to file on a background isolate (M3UPT's 1.7 MB file is 39 MB of
-  /// XML; never all in memory, never on the UI isolate), and the XML is
-  /// read back as a stream like any other guide. Both files are deleted
-  /// when the read ends, fails or is cancelled.
   Stream<List<int>> _unxz(Stream<List<int>> compressed) async* {
     final dir = await Directory.systemTemp.createTemp('vesper_epg_');
     try {
@@ -1252,29 +932,6 @@ class EpgService extends ChangeNotifier {
     return null;
   }
 
-  /// Search's programmes (Discord suggestion "Program search", like
-  /// TiviMate's): the airings on now or within [ahead] of the titles that
-  /// hold every word of [query] (folded: case, accents, any script; the
-  /// [maxTitles] best titles), soonest first, at most [limit]. Channel ids
-  /// come back normalized ([normalizeEpgId]).
-  ///
-  /// Asked as the viewer types ([programmeSearchMinLetters] letters on),
-  /// never when Search opens: the database sieves the titles
-  /// ([programmeSievePatterns], at most [sieve] titles) on the read
-  /// connection and Dart ranks those few. The whole guide's titles were read
-  /// at every open before (2026-12-08: 4.6 s on the Homatics, 241 s on a
-  /// Fire Stick with a 715k-programme guide during an update).
-  ///
-  /// While a guide update writes: on Android it still asks, on the read
-  /// connection, and waits [updateSearchWait] (an update can run 20 minutes
-  /// of every hour on a Fire Stick). Too slow, or no separate connection =
-  /// the last answer to the same words, or none.
-  ///
-  /// With the title list ([EpgDatabase.titlesFromList], made after each
-  /// guide update) a keystroke reads only that list and the chosen titles'
-  /// airings, whatever [ahead] is: the 26 s keystroke on a Fire Stick
-  /// (LOG-63BD76) sieved the window's programmes. Without it yet (a guide
-  /// from before, until the background build): the sieve over 48 hours.
   Future<List<EpgProgram>> searchProgrammes(String query,
       {Duration ahead = const Duration(days: 7),
       int maxTitles = 60,
@@ -1293,8 +950,6 @@ class EpgService extends ChangeNotifier {
       return last != null && last.key == key ? last.found : const [];
     }
 
-    // One at a time: a slow one also holds up the guide's own reads on
-    // that connection. One whose time ran out while waiting isn't started.
     final waited = Stopwatch()..start();
     final asked = _searchBesideUpdate.then((_) async {
       if (waited.elapsed >= updateSearchWait ||
@@ -1303,13 +958,12 @@ class EpgService extends ChangeNotifier {
       }
       return ask();
     });
-    // A failed search must not fail every later one in the chain.
+
     _searchBesideUpdate =
         asked.then<Object?>((_) => null, onError: (_) => null);
     return asked.timeout(updateSearchWait, onTimeout: lastAnswer);
   }
 
-  /// How long a programme search waits for its answer during a guide update.
   @visibleForTesting
   Duration updateSearchWait = const Duration(seconds: 3);
 
@@ -1339,18 +993,14 @@ class EpgService extends ChangeNotifier {
         _lastProgrammeSearch = (key: key, found: found);
         return found;
       }
-      // No title list yet (its one-time build is waiting for a quiet
-      // moment): on Android nothing, at once. The sieve took 6-7.6 s per
-      // search on a Fire Stick (LOG-EV8DPH). Elsewhere the sieve, over 48
-      // hours at most (7 days cost ~2.5x per keystroke, 4x with no match).
+
       if (!sieveWithoutTitleList) {
         debugPrint('EpgService: programme search waits for the title list');
         return const [];
       }
       final to = math.min(until.millisecondsSinceEpoch,
           now.add(const Duration(hours: 48)).millisecondsSinceEpoch);
-      // Titles starting with the first word first (the best rank), then the
-      // rest that hold the longest word.
+
       final titles = {
         ...await _db.titlesMatching(
             programmeSievePatterns(search, starts: true), from, to,
@@ -1359,8 +1009,7 @@ class EpgService extends ChangeNotifier {
       }.toList();
       var picked = rankProgrammeTitles(search, prepareProgrammeTitles(titles),
           max: maxTitles);
-      // Nothing, for a long word: it may be written apart in the guide
-      // ("spiderman" / "Spider-Man"). Sieve by its start, rank as typed.
+
       if (picked.isEmpty && search.terms.first.runes.length >= 6) {
         final start = String.fromCharCodes(search.terms.first.runes.take(4));
         final more = await _db.titlesMatching(
@@ -1386,20 +1035,11 @@ class EpgService extends ChangeNotifier {
 
   ({String key, List<EpgProgram> found})? _lastProgrammeSearch;
 
-  /// Whether a guide without its title list is searched the slow way.
   @visibleForTesting
   static bool sieveWithoutTitleList = kIsWeb || !Platform.isAndroid;
 
-  /// [EpgDatabase.buildSearchIndex] (a guide saved before 2026-12-08),
-  /// after a guide update that runs now ends.
   bool _searchIndexAfterUpdate = false;
 
-  /// Never during a guide update or the launch's work (PerfDiagnostics'
-  /// jobs: a minute later then), never from a search: the owner's first
-  /// search 40 s after a launch built it on top of the launch (LOG-XDMFCK:
-  /// a 21 s programme search). A guide without it is searched as is.
-  /// A job that never ends (a sync server that stopped answering) holds it
-  /// back [_maxIndexWaits] minutes at most.
   @visibleForTesting
   void buildSearchIndexWhenIdle([int waited = 0, int held = 0]) {
     if (isLoading) {
@@ -1412,8 +1052,7 @@ class EpgService extends ChangeNotifier {
           () => buildSearchIndexWhenIdle(waited + 1, held)));
       return;
     }
-    // The remote in use: when it rests, half an hour at most (LOG-EV8DPH:
-    // built during a search, the guide's reads waited 10.8 s).
+
     if (UserActivity.holdBuild(held)) {
       unawaited(Future<void>.delayed(const Duration(seconds: 30),
           () => buildSearchIndexWhenIdle(waited, held + 1)));
@@ -1424,9 +1063,6 @@ class EpgService extends ChangeNotifier {
 
   static const _maxIndexWaits = 10;
 
-  /// Programmes starting between [from] and [to] whose title contains any
-  /// of [terms] — see [EpgDatabase.programmesStartingWithTitle]. Channel ids
-  /// come back normalized (see [normalizeEpgId]).
   Future<List<EpgProgram>> findProgrammesByTitle(
       DateTime from, DateTime to, List<String> terms) async {
     try {
@@ -1439,10 +1075,6 @@ class EpgService extends ChangeNotifier {
     }
   }
 
-  /// [channelId]'s programmes that haven't started yet, read from the
-  /// database (not the Timeline's lazy cache, which may not hold this row):
-  /// series recording looks for the next airings here. Same clean
-  /// timeline as the guide ([_untangle]), so the start times match.
   Future<List<EpgProgram>> upcomingPrograms(String channelId) async {
     final id = normalizeEpgId(channelId);
     try {
@@ -1461,13 +1093,6 @@ class EpgService extends ChangeNotifier {
   DateTime? _coverageStamp;
   final Map<int, Future<int>> _airingCounts = {};
 
-  /// How much of the guide reaches [at]: channels with a programme on then,
-  /// over channels with one on now (0 = none, about 1 = as well covered as
-  /// today), or null without a guide. Sports Trak uses it to tell "your
-  /// guide doesn't reach this game yet" apart from "nothing names this
-  /// game". Not the guide's latest end: a few channels listed a week ahead
-  /// made a provider's 2-day guide look like it reached Friday (owner,
-  /// 2026-10-21). Counts are per hour and kept until the next refresh.
   Future<double?> guideCoverageAt(DateTime at) async {
     if (_coverageStamp != lastUpdated) {
       _coverageStamp = lastUpdated;
@@ -1490,8 +1115,6 @@ class EpgService extends ChangeNotifier {
     }
   }
 
-  /// [getPrograms] limited to programmes overlapping [from]..[to] — the
-  /// catch-up guide's view of the past. Same lazy loading.
   List<EpgProgram> programsBetween(
           String channelId, DateTime from, DateTime to) =>
       [
@@ -1499,23 +1122,13 @@ class EpgService extends ChangeNotifier {
           if (p.stop.isAfter(from) && p.start.isBefore(to)) p
       ];
 
-  /// Channels that have at least one programme still on the clock.
   int get channelsWithGuide => _withData.length;
 
-  /// Whether [channelId] has any programme that hasn't ended — without
-  /// loading its rows.
   bool hasPrograms(String channelId) =>
       _withData.contains(normalizeEpgId(channelId));
 
-  /// Every stored programme for [channelId], ordered by start. Served from
-  /// memory when loaded; otherwise queues a batched database load (every
-  /// channel requested in the same frame shares one query) and returns the
-  /// preloaded next-few-hours slice meanwhile — [guideRowsLoaded] ticks when
-  /// the full rows arrive. Safe to call from `build`: the load and its
-  /// notification always happen after the current frame.
   List<EpgProgram> getPrograms(String channelId) {
-    // Catch-up channels known now (live lists load after launch): rows in
-    // memory were cut at 2 h of past, so they all load again.
+
     if (_readCatchupDaysIfStale()) {
       _full.clear();
       debugPrint('EpgService: catch-up channels: ${_catchupDays.length}');
@@ -1523,8 +1136,7 @@ class EpgService extends ChangeNotifier {
     final id = normalizeEpgId(channelId);
     final full = _full[id];
     if (full != null) return _withNameEvent(id, full);
-    // Before the launch slice is in, [_withData] knows nothing: every row
-    // asks (its own query is quick; the slice took 13+ s on the Homatics).
+
     if (_sliceReady &&
         !_withData.contains(id) &&
         !_catchupDays.containsKey(id)) {
@@ -1538,6 +1150,119 @@ class EpgService extends ChangeNotifier {
       }
     }
     return _withNameEvent(id, _soonOf(id) ?? const []);
+  }
+
+  List<EpgProgram> displayPrograms(String epgId, String channelName) {
+    final own = getPrograms(epgId);
+    if (_hasEpisode(own)) return own;
+    final binge = bingeShowName(channelName) != null;
+    if (!binge && !_stationChannel(channelName)) return own;
+    if (!binge && _hasAiringTitle(channelName, own)) return own;
+    final alt = _alternateGuide(epgId, channelName,
+        episodes: binge, stations: !binge && _stationChannel(channelName));
+    if (alt == null) return own;
+    final list = getPrograms(alt);
+    if (list.isEmpty) return own;
+    if (binge && _hasEpisode(list)) return list;
+    if (!binge && _hasAiringTitle(channelName, list)) return list;
+    return own;
+  }
+
+  EpgProgram? displayCurrent(String epgId, String channelName) {
+    final now = DateTime.now();
+    EpgProgram? echo;
+    for (final program in displayPrograms(epgId, channelName)) {
+      if (program.start.isAfter(now) || !program.stop.isAfter(now)) continue;
+      if (guideTitleIsFiller(program.title)) continue;
+      if (!guideTitleFitsChannel(channelName, program.title)) continue;
+      if (guideTitleEchoesChannel(channelName, program.title)) {
+        echo ??= program;
+        continue;
+      }
+      return program;
+    }
+    return echo;
+  }
+
+  bool _hasEpisode(List<EpgProgram> programs) =>
+      programs.any((program) => guideTitleIsEpisode(program.title));
+
+  bool _stationChannel(String name) {
+    if (bingeShowName(name) != null) return false;
+    final tokens = normalizedChannelTokens(name);
+    if (tokens.isEmpty) return false;
+    if (tokens.length == 1) return true;
+    return tokens.contains('TV') ||
+        tokens.contains('NEWS') ||
+        tokens.contains('NETWORK') ||
+        tokens.contains('CHANNEL');
+  }
+
+  bool _hasAiringTitle(String channelName, List<EpgProgram> programs) =>
+      programs.any((program) => _isAiringTitle(channelName, program.title));
+
+  bool _isAiringTitle(String channelName, String title) =>
+      !guideTitleIsFiller(title) &&
+      !guideTitleEchoesChannel(channelName, title);
+
+  String? _alternateGuide(String epgId, String channelName,
+      {required bool episodes, required bool stations}) {
+    if (!episodes && !stations) return null;
+    final cacheKey = '${normalizeEpgId(epgId)}|$channelName|$episodes|$stations';
+    if (_altGuide.containsKey(cacheKey)) return _altGuide[cacheKey];
+    final key = _showGuideKey(channelName);
+    if (key.isEmpty) return _altGuide[cacheKey] = null;
+    final index = _guidesByShow ??= _indexGuides();
+    final ids = index[key];
+    if (ids == null || ids.isEmpty) return _altGuide[cacheKey] = null;
+    final ownId = normalizeEpgId(epgId);
+    String? episodeId;
+    var episodeCount = 0;
+    String? realId;
+    var realCount = 0;
+    var checked = 0;
+    var waiting = false;
+    for (final id in ids) {
+      if (id == ownId) continue;
+      if (checked++ >= 12) break;
+      if (!_full.containsKey(id) && _soonOf(id) == null) waiting = true;
+      final list = getPrograms(id);
+      var episodes = 0;
+      var real = 0;
+      for (final program in list) {
+        if (guideTitleIsEpisode(program.title)) {
+          episodes++;
+        } else if (!guideTitleIsFiller(program.title) &&
+            _showGuideKey(program.title) != key) {
+          real++;
+        }
+      }
+      if (episodes > episodeCount) {
+        episodeCount = episodes;
+        episodeId = id;
+      }
+      if (real > realCount) {
+        realCount = real;
+        realId = id;
+      }
+    }
+    final chosen = episodes && episodeId != null && episodeCount >= 1
+        ? episodeId
+        : stations && realId != null && realCount >= 3
+            ? realId
+            : null;
+    if (chosen == null && waiting) return null;
+    return _altGuide[cacheKey] = chosen;
+  }
+
+  Map<String, List<String>> _indexGuides() {
+    final map = <String, List<String>>{};
+    for (final entry in _channelCatalog.entries) {
+      final key = _showGuideKey(entry.value);
+      if (key.isEmpty) continue;
+      (map[key] ??= []).add(entry.key);
+    }
+    return map;
   }
 
   Future<void> _loadPending() async {
@@ -1560,17 +1285,14 @@ class EpgService extends ChangeNotifier {
       if (epoch != _cacheEpoch) return;
       if (_full.length + ids.length > _fullCacheLimit) _full.clear();
       for (final id in ids) {
-        // One query for the batch reaches the oldest catch-up horizon;
-        // channels without catch-up still only show their usual past.
+
         final minStop = _minStopMsFor(id, now);
         _full[id] = _untangle([
           for (final r in rows[id] ?? const <EpgRow>[])
             if (r.stopMs > minStop) r
         ]);
       }
-      // Not notifyListeners(): TvHomeScreen watches this whole service, and
-      // rebuilding all of it for every guide row scrolled into view would
-      // jank a weak box. Only the Timeline listens to this.
+
       guideRowsLoaded.value++;
     } catch (e) {
       debugPrint('EpgService: guide load failed: $e');
@@ -1579,8 +1301,6 @@ class EpgService extends ChangeNotifier {
     }
   }
 
-  /// The catalog API's guide, stored under its own source so a later
-  /// provider XMLTV file only fills channels this copy does not cover.
   Future<void> pullCloudGuide() {
     if (!CloudCatalog.instance.isConfigured) return Future.value();
     return _cloudGuideRun ??= _pullCloudGuide()
@@ -1593,8 +1313,7 @@ class EpgService extends ChangeNotifier {
     if (guide.unchanged) {
       final stored = await _db.channelIdsFromSource('cloud://catalog');
       if (stored.isNotEmpty) return;
-      // The server said nothing changed, and this device has no catalog
-      // guide. That stamp was an empty reply. Ask for the body.
+
       await CloudCatalog.instance.forgetGuideStamp();
       guide = await CloudCatalog.instance.fetchGuide(ignoreStamp: true);
     }
@@ -1613,10 +1332,6 @@ class EpgService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Asks each live stream for its own guide and stores those listings
-  /// under the guide channel id the stream returns. That id is the same
-  /// one the channel already carries, so the row lines up without renaming
-  /// anything. Listings replace whatever the XMLTV file had for that id.
   Future<void> _applyStreamGuide() {
     return _streamGuideRun ??= _applyStreamGuideNow()
         .whenComplete(() => _streamGuideRun = null);
@@ -1630,46 +1345,46 @@ class EpgService extends ChangeNotifier {
         DateTime.now().difference(at) < const Duration(minutes: 12)) {
       return;
     }
-    List<XtreamGuideListing> listings;
+    var stored = 0;
+    var channels = 0;
     try {
-      listings = await load();
+      await load((listings) async {
+        if (listings.isEmpty) return;
+        final rows = <EpgRow>[
+          for (final listing in listings)
+            (
+              channelId: normalizeEpgId(listing.channelId),
+              startMs: listing.startMs,
+              stopMs: listing.stopMs,
+              title: listing.title,
+              description: listing.description,
+            ),
+        ];
+        final ids = {for (final row in rows) row.channelId};
+        await _db.deleteChannels(ids);
+        final sync = _db.startSync(_streamGuideSource);
+        const batch = 400;
+        for (var i = 0; i < rows.length; i += batch) {
+          final end = math.min(i + batch, rows.length);
+          final slice = rows.sublist(i, end);
+          await _db.syncBatch(sync, slice);
+          _previewGuideRows(slice);
+        }
+        stored += rows.length;
+        channels += ids.length;
+        await _reloadCaches();
+        notifyListeners();
+      });
     } catch (e) {
       debugPrint('EpgService: stream guide: $e');
-      return;
+      if (stored == 0) return;
     }
-    if (listings.isEmpty) return;
-    final rows = <EpgRow>[
-      for (final listing in listings)
-        (
-          channelId: normalizeEpgId(listing.channelId),
-          startMs: listing.startMs,
-          stopMs: listing.stopMs,
-          title: listing.title,
-          description: listing.description,
-        ),
-    ];
-    final ids = {for (final row in rows) row.channelId};
-    await _db.deleteChannels(ids);
-    final sync = _db.startSync(_streamGuideSource);
-    const batch = 400;
-    for (var i = 0; i < rows.length; i += batch) {
-      final end = math.min(i + batch, rows.length);
-      final slice = rows.sublist(i, end);
-      await _db.syncBatch(sync, slice);
-      _previewGuideRows(slice);
-    }
+    if (stored == 0) return;
     _streamGuideAt = DateTime.now();
-    await _reloadCaches();
-    notifyListeners();
-    debugPrint('EpgService: stream guide ${rows.length} programmes, '
-        '${ids.length} channels');
+    debugPrint('EpgService: stream guide $stored programmes, '
+        '$channels channels');
   }
 
-  /// The panel's full guide (`/output/epg`) names episodes ("S7.E3 ·
-  /// Pimemento") on the show's own channel. A 24/7 stream often carries a
-  /// different id, whose rows are only the hourly block or another
-  /// channel that shares it. When the show names match and that guide
-  /// channel is the one with the episodes, the stream uses it.
   Future<void> _pullShowGuide() async {
     final channels = showGuideChannels;
     final apply = applyShowGuideLinks;
@@ -1747,7 +1462,7 @@ class EpgService extends ChangeNotifier {
       }
       if (wanted.isEmpty) return const <String, Map<String, String>>{};
       final episodeCounts = <String, int>{};
-      final sync = _db.startSync(_showGuideSource);
+      final realCounts = <String, int>{};
       final result = await parseXmltvInIsolate(
         file.openRead(),
         XmltvParseSetup(
@@ -1759,19 +1474,27 @@ class EpgService extends ChangeNotifier {
         onRows: (rows) async {
           for (final row in rows) {
             if (_episodeTitle.hasMatch(row.title)) {
-              episodeCounts[row.channelId] = (episodeCounts[row.channelId] ?? 0) + 1;
+              episodeCounts[row.channelId] =
+                  (episodeCounts[row.channelId] ?? 0) + 1;
+            }
+            final showKey = keyOfGuide[row.channelId];
+            if (showKey != null &&
+                !guideTitleIsFiller(row.title) &&
+                _showGuideKey(row.title) != showKey) {
+              realCounts[row.channelId] =
+                  (realCounts[row.channelId] ?? 0) + 1;
             }
           }
-          await _db.syncBatch(sync, rows);
-          _previewGuideRows(rows);
         },
       );
-      await _db.finishSync(sync);
       for (final entry in names.channelNames.entries) {
         _channelCatalog.putIfAbsent(entry.key, () => entry.value);
+        _guidesByShow = null;
+        _altGuide.clear();
       }
-      debugPrint('EpgService: show guide ${result.stored} programmes, '
-          '${episodeCounts.length} shows with episodes');
+      debugPrint('EpgService: show guide ${episodeCounts.length} shows '
+          'with episode titles (${result.stored} rows seen)');
+      final winners = <String>{};
       final links = <String, Map<String, String>>{};
       for (final group in liveKeys.entries) {
         final ids = [
@@ -1780,23 +1503,57 @@ class EpgService extends ChangeNotifier {
         ];
         String? best;
         var bestCount = 0;
-        var tie = false;
         for (final id in ids) {
           final count = episodeCounts[id] ?? 0;
           if (count > bestCount) {
             best = id;
             bestCount = count;
-            tie = false;
-          } else if (count == bestCount && count > 0) {
-            tie = true;
           }
         }
-        if (tie || best == null || bestCount < 3) continue;
+        String? chosen = best != null && bestCount >= 3 ? best : null;
+        if (chosen == null) {
+          final station =
+              group.value.any((channel) => _stationChannel(channel.name));
+          if (station) {
+            String? realBest;
+            var realBestCount = 0;
+            for (final id in ids) {
+              final count = realCounts[id] ?? 0;
+              if (count > realBestCount) {
+                realBest = id;
+                realBestCount = count;
+              }
+            }
+            if (realBest != null && realBestCount >= 3) chosen = realBest;
+          }
+        }
+        if (chosen == null) continue;
+        winners.add(chosen);
+        final episodeWinner = (episodeCounts[chosen] ?? 0) >= 3;
         for (final channel in group.value) {
-          if (channel.epgId == best) continue;
-          (links[channel.playlistId] ??= {})[channel.rawId] = best;
+          if (!episodeWinner && !_stationChannel(channel.name)) continue;
+          if (channel.epgId == chosen) continue;
+          (links[channel.playlistId] ??= {})[channel.rawId] = chosen;
         }
       }
+      if (winners.isEmpty) return links;
+      final sync = _db.startSync(_showGuideSource);
+      final stored = await parseXmltvInIsolate(
+        file.openRead(),
+        XmltvParseSetup(
+          knownChannelIds: winners,
+          sourceUrl: _showGuideSource,
+          now: DateTime.now(),
+          noTitle: tr('No Title'),
+        ),
+        onRows: (rows) async {
+          await _db.syncBatch(sync, rows);
+          _previewGuideRows(rows);
+        },
+      );
+      await _db.finishSync(sync);
+      debugPrint('EpgService: show guide kept ${stored.stored} episode '
+          'listings on ${winners.length} channels');
       return links;
     } finally {
       client.close();
@@ -1818,22 +1575,84 @@ class EpgService extends ChangeNotifier {
   }
 }
 
-final RegExp _episodeTitle = RegExp(r'S\d+\.E\d+');
+final RegExp _episodeTitle = RegExp(
+  r'(?:S\s*\d+\s*[. ]\s*E\s*\d+|\b\d{1,2}x\d{1,3}\b)',
+  caseSensitive: false,
+);
+
+bool guideTitleIsEpisode(String title) => _episodeTitle.hasMatch(title);
+
+bool guideTitleEchoesChannel(String channelName, String title) {
+  if (guideTitleIsEpisode(title)) return false;
+  final show = _showGuideKey(channelName);
+  final got = _showGuideKey(title);
+  return show.isNotEmpty && show == got;
+}
+
+bool guideTitleIsFiller(String title) {
+  final t = title.trim().toLowerCase();
+  if (t.isEmpty || t == 'no title') return true;
+  if (t.contains('streaming on this service')) return true;
+  if (t.contains('placeholder')) return true;
+  if (t.contains('no event')) return true;
+  if (t.startsWith('episodes of ')) return true;
+  if (RegExp(r'\b24\s*/\s*7\b').hasMatch(t) && !_episodeTitle.hasMatch(title)) {
+    return true;
+  }
+  return false;
+}
+
+bool _groupIs247(String? group) {
+  if (group == null) return false;
+  final g = group.trim().toLowerCase();
+  return g == '24/7 channels' || g.startsWith('24/7') || g.startsWith('24 / 7');
+}
+
+bool guideTitleFitsChannel(String channelName, String title, {String? group}) {
+  final trimmed = title.trim();
+  final low = trimmed.toLowerCase();
+  if (trimmed.isEmpty || low == 'no title') return false;
+  if (low.contains('streaming on this service')) return false;
+  if (low.contains('placeholder')) return false;
+  if (low.contains('no event')) return false;
+  if (low.startsWith('episodes of ')) return false;
+  if (_episodeTitle.hasMatch(trimmed)) return true;
+  final show = bingeShowName(channelName) ??
+      (_groupIs247(group) ? channelName.trim() : null);
+  if (show == null || show.isEmpty) return true;
+  final want = normalizedChannelTokens(show);
+  if (want.isEmpty) return true;
+  final got = normalizedChannelTokens(trimmed);
+  return want.every(got.contains);
+}
+
+String? bingeGuideLabel(String name, {String? group}) {
+  final show = bingeShowName(name) ??
+      (_groupIs247(group) ? name.trim() : null);
+  if (show == null || show.isEmpty) return null;
+  return '$show 24/7';
+}
+
+String? bingeShowName(String name) {
+  final trimmed = name.trim();
+  if (!RegExp(r'^(?:24\s*/\s*7|cm)\b', caseSensitive: false).hasMatch(trimmed)) {
+    return null;
+  }
+  var show = trimmed.replaceFirst(_showPrefix, '');
+  show = show.replaceFirst(RegExp(r'^\|\s*'), '');
+  show = show.replaceFirst(_showSuffix, '').trim();
+  return show.isEmpty ? null : show;
+}
 final RegExp _showPrefix =
     RegExp(r'^(?:24\s*/\s*7|cm)\s*:?\s*', caseSensitive: false);
 final RegExp _showSuffix = RegExp(r'\s+(?:fhd|hd)$', caseSensitive: false);
 
-/// Show name with a leading "24/7" or "CM:" and a trailing quality tag
-/// taken off, so "24/7 Brooklyn Nine Nine" and "Brooklyn Nine-Nine" agree.
 String _showGuideKey(String name) {
   var show = name.trim().replaceFirst(_showPrefix, '');
   show = show.replaceFirst(_showSuffix, '');
   return canonicalChannelKey(show);
 }
 
-/// [EpgService._unxz]'s unpacking, file to file (runs on a background
-/// isolate). False when the file isn't a whole XZ stream: the decoder says
-/// so, or (a cut download) reads past the end and throws a RangeError.
 bool _unxzFile(String from, String to) {
   final input = InputFileStream(from);
   final output = OutputFileStream(to);

@@ -8,7 +8,7 @@ import 'native_live_zap_test.dart' show ZapStorage, ZapPlaylist, ZapController;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  // dispose releases the screen wake lock even when no switch was confirmed.
+
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMessageHandler(
           'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
@@ -40,7 +40,7 @@ void main() {
       expect(opens, 0);
       await playback.play(channel.copyWith(url: 'https://example.com/b'));
       expect(opens, 1);
-      // No confirmed switch: the existing stream remains selected.
+
       expect(playback.currentChannel, same(channel));
     } finally {
       PlaybackService.confirmOpen = null;

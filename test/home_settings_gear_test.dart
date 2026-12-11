@@ -17,9 +17,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'native_live_zap_test.dart' show ZapStorage;
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// Owner, 2026-11-25: "At the left of the first profile. Can we have a
-/// little gear icon for a setting shortcut. Focus should always land on the
-/// first profile but going left should show the setting icon."
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -67,8 +64,7 @@ void main() {
 
     final gear = find.byIcon(Icons.settings_outlined);
     expect(gear, findsOneWidget);
-    // Owner, 2026-11-26: "kind of hidden to the left with a small
-    // indicator": a slim tab until Left reaches it.
+
     double gearWidth() => tester
         .getSize(find
             .ancestor(of: gear, matching: find.byType(AnimatedContainer))
@@ -81,7 +77,6 @@ void main() {
             ?.findAncestorWidgetOfExactType<ProfileCard>() !=
         null;
 
-    // Up from the rows lands on the profile, never on the gear.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pumpAndSettle();
     expect(onProfile(), isTrue);
@@ -92,7 +87,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(focused(), 'home settings');
     expect(gearWidth(), greaterThan(40));
-    // Still the full-size row while the gear has the remote.
+
     expect(
         tester
             .widgetList<ProfileCard>(find.byType(ProfileCard))
@@ -104,7 +99,6 @@ void main() {
     expect(focused(), 'home profile 0');
     expect(gearWidth(), lessThan(10));
 
-    // Down then Up again: back on the profile, not the gear.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -114,7 +108,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(focused(), 'home profile 0');
 
-    // Left twice: the gear, then out of Home as before.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);

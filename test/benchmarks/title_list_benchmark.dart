@@ -1,12 +1,6 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// Run manually: flutter test test/benchmarks/title_list_benchmark.dart
-// Search's programmes on a big guide, keystroke by keystroke: the title list
-// (one row per title, remade after each guide update) against the LIKE
-// sieve over the window's programmes. LOG-63BD76 (owner's work Fire Stick,
-// 2026-12-08): one sieve keystroke took 26 s on ~200k programmes. PC timings;
-// a Fire Stick ran this guide's queries ~40-400x slower (see the dev-notes).
+
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -90,11 +84,10 @@ void main() {
           .openDatabase('${dir.path}/guide.db');
       await db.rawQuery('PRAGMA journal_mode=WAL');
       await EpgDatabase.createSchema(db);
-      // A guide from before the title list: its index made after the fill,
-      // as the background build would.
+
       await db.execute('DROP INDEX idx_programme_title');
       final r = math.Random(9);
-      // ~40k distinct titles: series names that repeat, a few with numbers.
+
       final pool = [
         for (var i = 0; i < 40000; i++)
           [
@@ -153,7 +146,7 @@ void main() {
       final build = w.elapsedMilliseconds;
       final count = (await db.rawQuery('SELECT COUNT(*) AS n FROM title_list'))
           .single['n'];
-      // An update that brought 200 new titles: only those come into Dart.
+
       final add = db.batch();
       for (var i = 0; i < 200; i++) {
         add.insert('programme', {

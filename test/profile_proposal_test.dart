@@ -196,7 +196,7 @@ void main() {
     expect(await viewers.deleteProfile(p.id), true);
     expect(await (await viewers.photoFile(p.id)).exists(), false);
     expect(await viewers.deleteProfile('main'), false);
-    await storage.importForBackup({}); // Old backup, no photos.
+    await storage.importForBackup({});
     expect(storage.getViewerProfiles().single.photoVersion, 0);
   });
   test('LAN photo parser rejects oversized, MIME-spoofed and other payloads',

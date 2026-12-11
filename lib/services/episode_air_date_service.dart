@@ -5,8 +5,6 @@ import 'package:http/http.dart' as http;
 import '../models/episode_airing.dart';
 import '../models/series_details.dart';
 
-/// Uses supplied episode dates first, then existing metadata services by exact
-/// identity only. Never receives a playlist URL, provider login or watch state.
 class EpisodeAirDateService {
   EpisodeAirDateService({http.Client? client, DateTime Function()? now})
       : _client = client ?? http.Client(),
@@ -68,7 +66,7 @@ class EpisodeAirDateService {
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       return data is Map ? data : {};
     } catch (_) {
-      return {}; // Metadata failures must never interrupt the show or Play.
+      return {};
     }
   }
 

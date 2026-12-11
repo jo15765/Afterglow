@@ -7,8 +7,6 @@ import 'package:nox_iptv/services/local_playlist_files.dart';
 import 'package:nox_iptv/services/m3u_parser.dart';
 import 'package:nox_iptv/services/playlist_file_import.dart';
 
-/// Add Playlist > File (2026-12-05): the light check, the copy and its
-/// name, what counts as a playlist from a file, and the clean-up.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temp;
@@ -39,14 +37,14 @@ void main() {
         PlaylistFileImport.problemOf(await write(name, content));
 
     expect(await check('a.m3u', m3u), isNull);
-    // Byte order mark, CRLF, comments and blank lines before the first entry.
+
     expect(
         await check('b.m3u',
             '\uFEFF#EXTM3U\r\n\r\n# my list\r\n#EXTINF:-1,One\r\nhttp://x/1\r\n'),
         isNull);
-    // No #EXTM3U line at all: still a list.
+
     expect(await check('c.txt', '#EXTINF:-1,One\nhttp://x/1\n'), isNull);
-    // One stream's segments, or its qualities: #EXT-X- comes first.
+
     expect(
         await check('media.m3u8',
             '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nseg0.ts\n'),
@@ -61,7 +59,7 @@ void main() {
         PlaylistFileProblem.notPlaylist);
     expect(await check('empty.m3u', ''), PlaylistFileProblem.empty);
     expect(await check('blank.m3u', '\n\n  \n'), PlaylistFileProblem.empty);
-    // A big file without line breaks (a video): only its first 4 MB are read.
+
     expect(await check('video.m3u', List<int>.filled(5 * 1024 * 1024, 0x41)),
         PlaylistFileProblem.notPlaylist);
   });
@@ -82,11 +80,11 @@ void main() {
     expect(LocalPlaylistFiles.isCopyUrl(url), isTrue);
     expect(LocalPlaylistFiles.isLocalCopy(url), isTrue);
     expect(LocalPlaylistFiles.pickedNameOf(url), 'My List.m3u');
-    // The original can go: the playlist reads the copy (Update Content too).
+
     await source.delete();
     final channels = await M3uParser.fetchAndParse(url, playlistId: 'f');
     expect(channels.single.url, 'https://example.com/one.ts');
-    // Leaving Add Playlist without adding deletes it.
+
     await files.discard(picked);
     expect(await picked.file.exists(), isFalse);
   });
@@ -119,7 +117,7 @@ void main() {
         .toString();
     expect(LocalPlaylistFiles.pickedNameOf(url('1733400000000000-My List.m3u')),
         'My List.m3u');
-    // Import from storage's copies have only a number.
+
     expect(
         LocalPlaylistFiles.pickedNameOf(url('1733400000000000.m3u')), isNull);
     expect(LocalPlaylistFiles.isCopyUrl(url('1733400000000000.m3u')), isTrue);
@@ -184,8 +182,7 @@ void main() {
     final copy = await File('${temp.path}/imported_playlists/5-a.m3u')
         .create(recursive: true);
     final here = copy.uri.toString();
-    // Another device's copy synced by an older build: a path like ours, no
-    // such file here. Leaving it out would delete it on its own device.
+
     final elsewhere =
         File('${temp.path}/imported_playlists/9-b.m3u').uri.toString();
     expect(

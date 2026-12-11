@@ -85,18 +85,18 @@ void main() {
               audioTracks: audio);
       expect(radio(), isTrue);
       expect(radio(codec: ''), isTrue);
-      // A 4K channel slow to show its first picture already has its codec.
+
       expect(radio(codec: 'hevc'), isFalse);
       expect(radio(height: 2160), isFalse);
       expect(radio(first: true), isFalse);
-      expect(radio(audio: 0), isFalse); // nothing read yet
+      expect(radio(audio: 0), isFalse);
     });
 
     test('RadioWatch: three readings in a row turn it on, a picture off', () {
       final w = RadioWatch();
       expect(w.add(true), isFalse);
       expect(w.add(true), isFalse);
-      expect(w.add(false), isFalse); // a picture resets the run
+      expect(w.add(false), isFalse);
       expect(w.add(true), isFalse);
       expect(w.add(true), isFalse);
       expect(w.add(true), isTrue);
@@ -113,7 +113,7 @@ void main() {
     expect(find.text('BBC Radio 4'), findsOneWidget);
     expect(find.text('Radio'), findsOneWidget);
     expect(find.byIcon(Icons.radio), findsOneWidget);
-    expect(find.byType(AnimatedAlign), findsNothing); // no drift in previews
+    expect(find.byType(AnimatedAlign), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

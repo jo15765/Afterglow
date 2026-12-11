@@ -24,7 +24,7 @@ void main() {
   final meta = _show([
     (2, 200, '2026-10-29T00:00:00.000Z'),
     (2, 201, '2026-10-30T00:00:00.000Z'),
-    (3, 1, '2026-12-29T00:00:00.000Z'), // upcoming: not the latest season
+    (3, 1, '2026-12-29T00:00:00.000Z'),
   ]);
 
   MockClient tmdb({required bool sameNumbering}) => MockClient((req) async {

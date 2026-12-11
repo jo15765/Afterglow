@@ -1,11 +1,6 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-// cillfog (LOG-2VLXYL, 1241): his trimmed Dispatcharr's names carry no
-// year ("WAR", "Warrior"), so Search's Year chip had nothing to filter by.
-// The provider's own list does: Dispatcharr sends `year` + `release_date`
-// on movies and `releaseDate` / `release_date` on shows.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -36,7 +31,7 @@ void main() {
         1983.0: 1983,
         '15/01/2026': 2026,
         '15.01.1999': 1999,
-        // Nothing to go on.
+
         '0': null,
         0: null,
         '': null,
@@ -77,7 +72,7 @@ void main() {
       server.listen((request) {
         final action = request.uri.queryParameters['action'];
         final body = switch (action) {
-          // Dispatcharr's get_vod_streams item shape.
+
           'get_vod_streams' => [
               {'stream_id': 1, 'name': 'War', 'year': 1983, 'release_date': ''},
               {
@@ -93,7 +88,7 @@ void main() {
                 'release_date': ''
               },
             ],
-          // Dispatcharr's get_series item shape.
+
           'get_series' => [
               {
                 'series_id': 1,
@@ -181,12 +176,12 @@ void main() {
         providerYear: 2026,
         releaseDate: DateTime(2025, 5, 1));
     expect(p.knownYear, 2026);
-    // Survives the JSON caches.
+
     expect(XtreamSeries.fromJson(p.toJson()).providerYear, 2026);
   });
 
   group("cillfog's TV Shows through the provider year", () {
-    // WAR: no year in the name, 2026 from the list; War (1983): the name.
+
     final shows = [
       XtreamSeries(
           seriesId: 1,
@@ -199,7 +194,7 @@ void main() {
           playlistId: 'p',
           name: '4K: War (1983)',
           categoryId: 'TV',
-          providerYear: 1999), // the name's year wins
+          providerYear: 1999),
       XtreamSeries(
           seriesId: 3,
           playlistId: 'p',

@@ -10,19 +10,6 @@ import '../../widgets/settings_panel.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../l10n/l10n.dart';
 
-/// Lets a user with more than one playlist set which one's groups show
-/// first in a given tab — independently per tab. Requested directly: an
-/// OTT and a TREX playlist where the preferred order for Live TV ("TREX's
-/// groups first") was the *opposite* of the preferred order for Movies/
-/// TV Shows ("OTT's first"), which `PlaylistProfile.sortOrder`'s single
-/// shared order could never express — every merged list (Live, Movies,
-/// Shows) used the exact same playlist order before this existed. See
-/// `PlaylistProfile.liveSortOrder`'s doc comment for the actual field.
-///
-/// Up/Down buttons, not drag-to-reorder — this app is D-pad/remote-first
-/// (see NOTES.md), and a `ReorderableListView`'s drag gesture has no
-/// remote-control equivalent at all. A button is just an ordinary
-/// focusable/selectable target, the same as everything else here.
 class PlaylistPriorityScreen extends StatefulWidget {
   const PlaylistPriorityScreen({super.key});
 
@@ -43,7 +30,7 @@ class _PlaylistPriorityScreenState extends State<PlaylistPriorityScreen> {
     return withTvThemeIfNeeded(
         context,
         (context) => SettingsScaffold(
-          // A multi-pane tool: the glass panel spans the screen.
+
           wide: true,
               title: tr('Playlist Priority'),
               body: ListView(

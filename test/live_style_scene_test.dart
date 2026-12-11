@@ -10,8 +10,6 @@ import 'package:nox_iptv/services/live_style_scene.dart';
 import 'package:nox_iptv/services/my_live_styles.dart';
 import 'package:nox_iptv/widgets/live_style_view.dart';
 
-/// Sprite scenes (engine 2): owner, 2026-11-27: "loop on focus, rest when
-/// out of focus", an editor page and the AI connector.
 void main() {
   Map<String, Object?> sceneJson({
     double length = 8,
@@ -98,7 +96,7 @@ void main() {
       expect(notes.join('\n'), contains('"ghost": no such sprite'));
       expect(notes.join('\n'), contains('no "at" and no "path"'));
       expect(notes.join('\n'), contains('frame set "fly" not in the sprite'));
-      // Nothing to draw at all: no scene.
+
       expect(
           LiveStyleScene.fromJson(sceneJson(actors: [
             {
@@ -183,7 +181,7 @@ void main() {
     test('straight between points, a hop peaking halfway', () {
       expect(dotAt(2).x, closeTo(0.5, 1e-9));
       expect(dotAt(2).y, closeTo(1, 1e-9));
-      // 4 -> 6: x 1 -> 0.5, y 1 -> 0.5 with a 0.5 row hop.
+
       final mid = dotAt(5);
       expect(mid.x, closeTo(0.75, 1e-9));
       expect(mid.y, closeTo(0.75 - 0.5, 1e-9));
@@ -260,8 +258,7 @@ void main() {
         'at': [0.5, 1.0]
       },
     ]))!;
-    // A 44 px row, grid 22: 2 px a sprite pixel; the 3 x 3 box = 6 x 6 px,
-    // feet on the bottom, middle at x 50.
+
     final image = await tester.runAsync(() async {
       final recorder = ui.PictureRecorder();
       paintScene(Canvas(recorder), const Size(100, 44), scene, 0, 1);
@@ -319,8 +316,7 @@ void main() {
 
     testWidgets('moves even when the device has animations off',
         (tester) async {
-      // LOG-D6MCDD (onn 4K Pro): the box's animation scale at 0 made Flutter
-      // report disableAnimations, and every live style stayed still.
+
       await tester.pumpWidget(MaterialApp(
         home: MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
@@ -358,8 +354,7 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
       expect(elapsed(tester), closeTo(10, 0.1),
           reason: 'still going past one 8 s loop');
-      // The 30 s visit is 4 whole loops (32 s): past 30 s it still moves,
-      // then it stops on the rest moment.
+
       await tester.pump(const Duration(seconds: 21));
       expect(elapsed(tester), closeTo(31, 0.1));
       await tester.pump(const Duration(milliseconds: 1500));
@@ -420,7 +415,7 @@ void main() {
       expect(s['engine'], 2, reason: '${s['id']}');
       expect(LiveStyleScene.check(s['scene']), isEmpty, reason: '${s['id']}');
       final scene = LiveStyleScene.fromJson(s['scene'])!;
-      // The rest moment shows something.
+
       expect(scene.at(scene.rest), isNotEmpty, reason: '${s['id']}');
     }
   });

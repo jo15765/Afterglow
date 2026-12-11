@@ -246,8 +246,7 @@ void main() {
                                       type: ArchiveType.movie),
                                   discovery: _Discovery(),
                                   entryNode: entry,
-                                  // Like the real pages: back on Play shows
-                                  // the header again.
+
                                   onReturn: () {
                                     top.requestFocus();
                                     Scrollable.ensureVisible(top.context!);
@@ -257,9 +256,7 @@ void main() {
     entry.requestFocus();
     await tester.pumpAndSettle();
     await _capture(tester, 'media-hub-discovery');
-    // The page scrolls to whatever has focus, and never down on an Up
-    // (owner, +521/+522: rows didn't come into view; Up to Explore more
-    // scrolled to the cast row).
+
     double page() => tester
         .state<ScrollableState>(find.byType(Scrollable).first)
         .position

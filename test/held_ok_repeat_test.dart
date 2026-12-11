@@ -4,9 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/held_ok_repeat.dart';
 import 'package:nox_iptv/widgets/hold_to_activate.dart';
 
-/// The Siri Remote sends a key-down at the click and a key-up at the
-/// release, never a repeat in between: these tests press keys the same way
-/// (sendKeyDownEvent ... pump ... sendKeyUpEvent).
 void main() {
   HeldOkRepeat attach() {
     final repeat = HeldOkRepeat()..attach();
@@ -194,13 +191,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(find.text('Stats'), findsOneWidget);
-    // Still held: the repeats and the release land on the dialog.
+
     await tester.pump(const Duration(milliseconds: 500));
     await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
     await tester.pump();
     expect(picked, isEmpty);
 
-    // The next click is a real one.
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump();
     expect(picked, ['first row']);

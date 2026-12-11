@@ -7,12 +7,6 @@ import '../l10n/l10n.dart';
 import '../services/watch_game_offer.dart';
 import '../utils/refined_finish.dart';
 
-/// The white "Watch game" pill above the player bar (Settings > Sports Trak
-/// > Watch game button): a reminded game just started. Same look and remote
-/// model as `SkipSegmentButton`: Up from the player bar focuses it (above
-/// the skip pill when both show), OK switches, Down goes back. It never
-/// switches by itself. Always returns a `Positioned` (it sits straight in
-/// the player's Stack).
 class WatchGameButton extends StatelessWidget {
   const WatchGameButton({
     super.key,
@@ -24,11 +18,9 @@ class WatchGameButton extends StatelessWidget {
     this.onDown,
   });
 
-  /// Null = hidden.
   final WatchGameOffer? offer;
   final double bottom;
 
-  /// The player bar has the focus: the pill shows ▲ (Up reaches it).
   final bool showUpHint;
   final ValueChanged<WatchGameOffer> onWatch;
   final FocusNode focusNode;
@@ -78,8 +70,6 @@ class WatchGameButton extends StatelessWidget {
     );
   }
 
-  /// Floating glass (owner, +546): see-through dark blur, a soft shadow and
-  /// a thin gold rim; gold and a little bigger when focused.
   Widget _pill(WatchGameOffer offer, bool focused) {
     const gold = Color(0xFFD4AF37);
     final hint = focused || showUpHint;
@@ -101,7 +91,7 @@ class WatchGameButton extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(40),
           child: BackdropFilter(
-            // Apple TV: a darker tint, never a live blur.
+
             enabled: GlassBlur.backdrop,
             filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
             child: Material(

@@ -9,8 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catchup_back_to_now_test.dart' show CuPlaylist, CuStorage, FakePlayer;
 
-/// Android's player notes where catch-up was left (CatchupResume): while it
-/// plays, when it stops, on a channel change; caught up with live = none.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -33,7 +31,7 @@ void main() {
       name: 'Plain',
       group: 'News',
       url: 'http://host:80/live/u/pw/12.ts');
-  // Hour-long programmes from 16:00 to midnight.
+
   final guide = [
     for (var h = 16; h < 24; h++)
       EpgProgram(
@@ -106,7 +104,7 @@ void main() {
     final place = DateTime.utc(2026, 11, 30, 18, 24, 30);
     expect(
         CatchupResume.placeFor(live.id, DateTime.utc(2026, 11, 30, 18)), place);
-    // The guide's OK on that programme: from the place.
+
     final reopened = CatchupResume.reopen(live, DateTime.utc(2026, 11, 30, 18));
     expect(reopened.at, place);
     expect(reopened.notice, startsWith('Resumed at '));
@@ -138,7 +136,7 @@ void main() {
 
   cuTest('Back to now keeps the place; catching up with live forgets it',
       (tester) async {
-    // Watch from the start of the programme on now (22:00-23:00).
+
     clockNow = DateTime.utc(2026, 11, 30, 22, 40);
     await playback.playCatchup(live, DateTime.utc(2026, 11, 30, 22));
     await settle(tester);
@@ -147,8 +145,7 @@ void main() {
     await settle(tester);
     expect(CatchupResume.placeFor(live.id, DateTime.utc(2026, 11, 30, 22)),
         DateTime.utc(2026, 11, 30, 22, 12));
-    // Carried on through catch-up until live: the rest of the programme
-    // plays live, so there is nothing to come back to.
+
     await playback.playCatchup(live, DateTime.utc(2026, 11, 30, 22, 12));
     await settle(tester);
     clockNow = DateTime.utc(2026, 11, 30, 22, 55);

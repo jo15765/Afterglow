@@ -11,9 +11,6 @@ import 'package:nox_iptv/widgets/hub_spotlight.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Owner's photo of Netflix's home, 2026-11-29: "That's how Netflix does it.
-/// And it's a slide show. Build it for tv show also and add an option to
-/// show it on home".
 List<ArchiveMeta> _films(int n) => [
       for (var i = 1; i <= n; i++)
         ArchiveMeta(
@@ -97,7 +94,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Film 2'), findsOneWidget);
 
-      // A fresh slideshow on a covered page (TickerMode off).
       await tester.pumpWidget(const SizedBox());
       await pump(tester, ticking: false);
       await tester.pump(HubSpotlight.advanceEvery * 2);
@@ -106,7 +102,7 @@ void main() {
     });
 
     test('a show says which season and where', () {
-      // HubDigitalReleases.pickShows keeps the season + network.
+
       final shows = HubDigitalReleases.pickShows([
         {
           'first_aired': '2026-11-11T01:00:00.000Z',
@@ -152,20 +148,19 @@ void main() {
       await tester.pump();
       expect(find.byType(HubSpotlight), findsOneWidget);
 
-      // Right from the rail = the spotlight's Play.
       await _press(tester, LogicalKeyboardKey.arrowRight);
       expect(_focused, 'hub-spotlight-play');
-      // Down = the first row; the usual hero comes back.
+
       await _press(tester, LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       expect(_focused, 'archive-card');
       expect(find.byType(HubSpotlight), findsNothing);
-      // Up from the first row = the spotlight again.
+
       await _press(tester, LogicalKeyboardKey.arrowUp);
       await tester.pumpAndSettle();
       expect(find.byType(HubSpotlight), findsOneWidget);
       expect(_focused, 'hub-spotlight-play');
-      // Left on Play (first) = the rail, as from a row's first card.
+
       await _press(tester, LogicalKeyboardKey.arrowLeft);
       expect(_focused, 'hub-spotlight-play',
           reason: 'with several slides, Left is the previous slide');

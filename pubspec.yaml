@@ -1,7 +1,7 @@
 name: nox_iptv
 description: "Afterglow TV - a fork of VesperTV (GPL-3.0): an M3U/EPG IPTV player for Android phones, boxes, and Firesticks. Eastern Time, 12-hour, US English."
 publish_to: 'none'
-version: 1.0.76+1246
+version: 1.0.76+1254
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -23,86 +23,86 @@ dependencies:
   wakelock_plus: ^1.8.0
   cached_network_image: ^4.1.1
   package_info_plus: ^10.2.1
-  # Already pulled in transitively by cached_network_image — added
-  # explicitly to build a persistent-storage CacheManager directly (see
-  # lib/services/persistent_image_cache.dart) rather than relying on an
-  # undeclared transitive API surface.
+  
+  
+  
+  
   flutter_cache_manager: ^3.4.1
   file: ^7.0.0
   file_selector: ^1.1.0
-  # Already present through the icon tooling; normalize private profile photos.
+  
   image: ^4.9.2
-  # Already pulled in transitively by other packages — added explicitly
-  # for ParentalPin's own PIN hashing rather than relying on an undeclared
-  # transitive API surface (same reasoning as flutter_cache_manager above).
+  
+  
+  
   crypto: ^3.0.3
-  # Already pulled in transitively — added explicitly for `.xml.xz` TV
-  # guides (EpgService._unxz: M3UPT names only .xz guides).
+  
+  
   archive: ^4.2.0
-  # Windows/Linux desktop only — plain sqflite has no implementation for
-  # either (Android/iOS/macOS keep using its native one, untouched). See
-  # main.dart's `databaseFactory` setup.
+  
+  
+  
   sqflite_common_ffi: ^2.3.3
-  # Already pulled in transitively (sqflite_common_ffi, path_provider) —
-  # added explicitly for DesktopRecorder's disk-space call on Windows.
+  
+  
   ffi: ^2.2.0
-  # IANA time-zone rules (pure Dart, every platform): a Dispatcharr weekly
-  # recording is set in the server's own time zone (DispatcharrDvr
-  # .weeklyPlan). Only the 10-year data set is loaded (~67 KB).
+  
+  
+  
   timezone: ^0.11.2
-  # Windows-only playback — video_player_hdr (used on every other platform,
-  # untouched) has no Windows implementation at all. Deliberately only the
-  # Windows native-library package below, not macos/linux/android/ios ones
-  # — see lib/screens/desktop_player_screen.dart's doc comment for why this
-  # is a wholly separate, standalone player screen rather than a shared
-  # abstraction threaded through PlaybackService/the existing mobile player
-  # widgets.
+  
+  
+  
+  
+  
+  
+  
   media_kit: ^1.1.11
-  # 2.0.1: Linux GPU video in its own OpenGL ES context (GitHub #30: Flutter's
-  # Linux window draws with OpenGL ES, 1.3.1 set mpv up for desktop OpenGL ->
-  # blue picture). Windows / Mac / iPhone / Android code unchanged from 1.3.1.
+  
+  
+  
   media_kit_video: ^2.0.1
   media_kit_libs_windows_video: ^1.0.10
-  # macOS desktop build: same media_kit (mpv) stack as Windows.
+  
   media_kit_libs_macos_video: ^1.1.4
-  # iPhone/iPad: media_kit too (usesMediaKit). Apple's AVPlayer can't open
-  # raw MPEG-TS live streams or MKV files.
+  
+  
   media_kit_libs_ios_video: ^1.1.4
-  # Linux desktop: media_kit links the system libmpv (libmpv-dev to build).
+  
   media_kit_libs_linux: ^1.2.1
-  # Used directly (not just transitively through video_player_hdr) by
-  # multiview_screen.dart, to reach our vendored video_player_android's
-  # setAudioTrackTypeDisabled — see third_party/video_player_android's own
-  # doc comment on that method for why.
+  
+  
+  
+  
   video_player_android: ^2.12.2
   video_player_platform_interface: ^6.9.0
-  # Windows only — Check for Updates has no silent-install path there
-  # (unlike Android's FileProvider + package-installer intent, see
-  # AppUpdateService's own doc comment), so it hands the release zip's
-  # URL to the system browser instead and lets the user grab it that way.
+  
+  
+  
+  
   url_launcher: ^6.3.1
-  # Official YouTube IFrame in Android System WebView / Windows WebView2.
+  
   flutter_inappwebview: ^6.1.5
-  # Windows only — this app never had real OS-level fullscreen on Windows
-  # at all; the native runner (windows/runner/win32_window.cpp) only ever
-  # shows a normal bordered window, so even maximizing it still leaves the
-  # title bar (and the taskbar, unless auto-hidden) visible. Reported
-  # directly as "can't go truly full screen, only like 98%". The app
-  # always launches fullscreen now (main.dart's own WindowOptions) — no
-  # toggle, no windowed mode — matching the TV-style, always-immersive
-  # identity the Android TV layout already has. window_manager gives that
-  # a real, well-tested `fullScreen`/`show` instead of hand-rolling raw
-  # Win32 window-style changes.
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   window_manager: ^0.7.2
-  # Add Playlist > "From my phone": the QR code the phone scans, and the
-  # AES-GCM decrypt for the VPS-relay path (the phone encrypts with
-  # WebCrypto; the key only ever travels inside the QR). Both pure Dart.
-  # See lib/services/phone_pairing_service.dart.
+  
+  
+  
+  
   qr_flutter: ^4.1.0
   cryptography: ^2.9.0
-  # Apple TV (flutter-tvos engine, dev-notes/apple-tv.md): the tvOS halves
-  # of the plugins above. Each declares only a `tvos:` platform, so Android,
-  # iPhone and the computers never load them.
+  
+  
+  
   shared_preferences_tvos: ^0.0.2
   path_provider_tvos: ^0.0.3
   sqflite_tvos: ^0.0.2
@@ -110,21 +110,21 @@ dependencies:
   package_info_plus_tvos: ^0.0.2
   url_launcher_tvos: ^0.0.1
   video_player_tvos: ^0.0.1
-  # Siri Remote touch surface tuning (services/apple_tv_remote.dart); does
-  # nothing on other platforms.
+  
+  
   flutter_tvos: ^1.1.3
-  # media_kit's video output on Apple TV + libmpv built on CI
-  # (third_party/media_kit_video_tvos/README.md).
+  
+  
   media_kit_video_tvos:
     path: third_party/media_kit_video_tvos
-  # The AetherEngine player on iOS / tvOS 18+ (third_party/vesper_aether,
-  # dev-notes/aether-engine.md); native only, the Dart side is
-  # lib/services/aether/.
+  
+  
+  
   vesper_aether:
     path: third_party/vesper_aether
-  # Apple TV storage (services/apple_tv_storage.dart) replaces the path and
-  # settings stores; already in the tree through path_provider and
-  # shared_preferences.
+  
+  
+  
   path_provider_platform_interface: ^2.1.0
   shared_preferences_platform_interface: ^2.4.0
   flutter_localizations:
@@ -139,27 +139,27 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  # icon_flat.png doubles as the animated cold-start splash logo (see
-  # main.dart's bootstrap screen) — it already carries its own gradient
-  # backdrop, so it reads cleanly pulsing on its own rather than needing
-  # the adaptive-icon foreground/background layers composited by hand.
+  
+  
+  
+  
   assets:
     - assets/icon/icon_flat.png
-    # The phone-side form for Add Playlist > "From my phone" — served by the
-    # TV over Wi-Fi; the same file is deployed to the pairing relay.
+    
+    
     - assets/pair/pair.html
-    # Add Playlist > File on a TV: the phone picks the playlist file and
-    # sends it to the TV over Wi-Fi (PlaylistUploadServer).
+    
+    
     - assets/pair/upload.html
     - assets/editor/editor.html
     - assets/vesper_ai/phone.html
 
-# Generates android/ic_launcher (legacy + adaptive) and the ios/web/macos/
-# windows app icons from assets/icon/*.png (see assets/icon/gen_icon.py for
-# how those source images were built). Run with `dart run
-# flutter_launcher_icons`. The Android TV banner is separate — Android TV's
-# leanback launcher has no adaptive-icon equivalent, so that's just a plain
-# drawable replaced by hand (see android/app/src/main/res/drawable*/vespertv_banner.png).
+
+
+
+
+
+
 flutter_launcher_icons:
   android: "vespertv_launcher"
   ios: true
@@ -177,30 +177,30 @@ flutter_launcher_icons:
     generate: true
     image_path: "assets/icon/icon_flat.png"
 
-# Vendored, patched copy of video_player_android (the real engine
-# video_player_hdr delegates to on Android) — adds the Jellyfin FFmpeg
-# audio-decoder extension and prefers it as a fallback when the device's
-# own hardware decoder can't handle the format (fixes AC3/E-AC3 audio
-# playing silently on Android TV boxes with no licensed Dolby decoder).
-# See third_party/video_player_android's two patched files for exactly
-# what changed from the plain pub.dev package (currently pinned to 2.12.2,
-# matching what video_player_hdr 2.1.0 resolves against) — needs manual
-# re-sync if that version ever changes.
+
+
+
+
+
+
+
+
+
 dependency_overrides:
-  # sqflite_tvos 0.0.2 + sqflite's privacy manifest (third_party/sqflite_tvos/VESPERTV.md).
+  
   sqflite_tvos:
     path: third_party/sqflite_tvos
-  # media_kit 1.2.6 + an Apple TV ('tvos') libmpv entry, nothing else
-  # (third_party/media_kit/VESPERTV.md).
+  
+  
   media_kit:
     path: third_party/media_kit
   video_player_android:
     path: third_party/video_player_android
-  # video_player_hdr 2.1.0, with kotlin-android removed from its Android
-  # build so Flutter's built-in Kotlin is used (third_party/video_player_hdr).
+  
+  
   video_player_hdr:
     path: third_party/video_player_hdr
-  # Patched copy of 1.1.3: its build.gradle used proguard-android.txt, which
-  # the current Android Gradle Plugin refuses (release build failed).
+  
+  
   flutter_inappwebview_android:
     path: third_party/flutter_inappwebview_android

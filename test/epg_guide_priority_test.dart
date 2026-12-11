@@ -9,9 +9,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// More guides for one playlist (a Windows viewer, 2026-11-14): guides load
-/// in order and a channel an earlier guide fills keeps it, so a second
-/// guide only fills the gaps instead of mixing two schedules in one row.
 void main() {
   sqfliteFfiInit();
 
@@ -22,9 +19,6 @@ void main() {
         '${two(d.hour)}${two(d.minute)}${two(d.second)} +0000';
   }
 
-  /// Programmes on [ch] starting [offsetMin] minutes past the hour, so two
-  /// guides' rows for one channel don't share a start (they would replace
-  /// each other in the database instead of mixing).
   String feed(Map<String, String> titleByChannel, {int offsetMin = 0}) {
     final b = StringBuffer('<?xml version="1.0"?><tv>');
     final hour = DateTime.utc(now.year, now.month, now.day, now.hour);
@@ -123,9 +117,7 @@ void main() {
   });
 
   test('a guide that failed beside one that loaded is retried alone', () async {
-    // Owner's Homatics, 2026-11-26: one guide loaded, the 4K channels' guide
-    // didn't, and the update still counted as done: their rows ran out until
-    // Update EPG by hand.
+
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
@@ -161,13 +153,11 @@ void main() {
     final updated = service.lastUpdated;
     expect(updated, isNotNull);
 
-    // Still down: retried again later, alone.
     requested.clear();
     await run(service.debugRunRetry);
     expect(requested, ['http://extra/ca.xml']);
     expect(service.debugRetryUrls, {'http://extra/ca.xml'});
 
-    // Back up: its channels fill, the main guide keeps its own.
     requested.clear();
     extraUp = true;
     await run(service.debugRunRetry);
@@ -181,9 +171,6 @@ void main() {
     service.dispose();
   });
 
-  // Send logs (onn 4K Pro, SHIELD): "app result=partial guide=failed took=0s"
-  // every hour. With the app hidden (Back), its own refresh timer and the
-  // hourly job wake together; the job gave up on the refresh already running.
   test('refreshOnce waits for the refresh already running', () async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
@@ -195,9 +182,9 @@ void main() {
     final release = Completer<void>();
     var downloads = 0;
     await http.runWithClient(() async {
-      final timer = service.refreshAll(); // the app's own timer
+      final timer = service.refreshAll();
       expect(service.isLoading, isTrue);
-      final job = service.refreshOnce(sources); // the hourly job, meanwhile
+      final job = service.refreshOnce(sources);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       release.complete();
       expect(await job, isTrue, reason: 'it was updated');

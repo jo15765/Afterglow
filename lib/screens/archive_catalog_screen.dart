@@ -24,22 +24,6 @@ import 'archive_playback.dart';
 import 'hub_folder_screen.dart';
 import '../utils/refined_finish.dart';
 
-/// One Media Hub row (Popular / New / Featured / Recently watched / a
-/// source's catalog) expanded into a full poster grid — "Expand catalog" in
-/// the menu that rolls down when a floating-bar row button is held (see
-/// `_ArchiveScreenState._showRowMenu`). The Media Hub twin of the IPTV
-/// [GroupCatalogScreen]: a pushed route, so Back is just Navigator's pop.
-///
-/// Reads the row live from [ArchiveService] by key, so pages appended by
-/// [ArchiveService.loadMore] (asked for as focus nears the end) show up in
-/// place; the grid keeps whatever order the source sent.
-///
-/// [ArchiveCatalogScreen.folder]: a collection tile (Netflix, Disney+...)
-/// expanded instead: every title of all its catalogs in one grid, each
-/// title once (hold OK on the tile, Media Hub tab and Home).
-///
-/// Settings > Interface > Tabs > Wide cards gives 16:9 backdrop cards, as
-/// in the IPTV Movies / TV Shows expanded catalog.
 class ArchiveCatalogScreen extends StatefulWidget {
   const ArchiveCatalogScreen({
     super.key,
@@ -60,11 +44,9 @@ class ArchiveCatalogScreen extends StatefulWidget {
 
   final ArchiveType? type;
 
-  /// [ArchiveRow.key] of the expanded row.
   final String? rowKey;
   final String title;
 
-  /// The expanded collection tile (instead of [rowKey]).
   final HubFolder? folder;
 
   @override
@@ -72,18 +54,11 @@ class ArchiveCatalogScreen extends StatefulWidget {
 }
 
 class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
-  /// The first poster takes focus on entry — the lazy grid otherwise left
-  /// the remote with nothing (or a random visible card) focused.
+
   final FocusNode _firstPoster = FocusNode(debugLabel: 'archive-grid-first');
 
-  /// The focused title, shown full screen behind the grid like the IPTV
-  /// expanded catalog (owner, 1.0.51). A notifier: moving focus must not
-  /// rebuild the grid.
   final ValueNotifier<ArchiveMeta?> _spot = ValueNotifier(null);
 
-  /// Settings > Playback > Trailers on Media Hub cards with Wide cards on
-  /// (owner, 2026-11-26: "Inside the focused card"): the focused 16:9 card
-  /// plays the title's trailer. A poster grid plays none.
   final _cardTrailer = CardTrailerSlot();
 
   void _armCardTrailer(
@@ -101,20 +76,14 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
         find: () => CardTrailer.findIn(context, meta, source));
   }
 
-  /// A tile mixing movies and shows: All / Movies / TV Shows at the top
-  /// (owner: no way to tell them apart). null = All.
   ArchiveType? _type;
 
-  /// Sort ▾ and Filter ▾ (owner, 2026-11-13: Latest / Popular / Year): the
-  /// order, and one choice per filter kind (a tile's catalog, a genre, a
-  /// decade). Kept per tile / row for the app run, like the type.
   HubSort _sort = HubSort.source;
   String? _catalog;
   String? _genre;
   int? _decade;
   static final Map<String, _GridChoice> _last = {};
 
-  /// All, Movies, TV Shows.
   static const _types = <ArchiveType?>[
     null,
     ArchiveType.movie,
@@ -126,17 +95,11 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     for (var i = 0; i < 3; i++) FocusNode(debugLabel: 'archive-grid-filter')
   ];
 
-  /// The header's buttons in order, as last built (Left / Right walk them).
   List<FocusNode> _header = const [];
 
-  /// The focused card's index and the grid's columns: Up from the top row
-  /// goes to the header (explicit: default traversal can land on the back
-  /// arrow, NOTES.md §10).
   int _focusIndex = 0;
   int _columns = 1;
 
-  /// A sort or filter needs the whole catalog: its remaining pages load
-  /// once (rows by key), with a spinner beside the buttons.
   final Set<String> _restAsked = {};
   bool _loadingRest = false;
 
@@ -153,8 +116,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
       _genre = last.genre;
       _decade = last.decade;
     }
-    // A tile's catalogs: the saved ones at once, the network for the rest
-    // (the tab's refresh skips catalogs inside tiles).
+
     final folder = widget.folder;
     if (folder != null) {
       context.read<ArchiveService>().loadFolder(folder);
@@ -180,7 +142,6 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     _cardTrailer.stop();
   }
 
-  /// The rest of [rows]' pages, once per row (see [_restAsked]).
   void _loadRest(List<ArchiveRow> rows) {
     final fresh = [
       for (final r in rows)
@@ -221,7 +182,6 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     return KeyEventResult.ignored;
   }
 
-  /// Up from the grid's top row: the selected type, else Sort.
   KeyEventResult _onGridKey(KeyEvent event, bool hasType) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.arrowUp ||
@@ -261,7 +221,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     final decades = hubDecades(items);
     final catalogs = widget.folder != null && rows.length > 1;
     final any = _catalog != null || _genre != null || _decade != null;
-    // The first option takes focus: Clear when something is on.
+
     var first = true;
     bool focusFirst() {
       final f = first;
@@ -351,8 +311,6 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
 
   bool _firstFocused = false;
 
-  /// The first card, once there is one (a tile's grid can start empty
-  /// while its catalogs load).
   void _focusFirst() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _firstFocused) return;
@@ -363,9 +321,6 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     });
   }
 
-  /// The grid's titles, the source of each and the rows (catalogs) each
-  /// came from: one row's, or every catalog of the tile in order, each
-  /// title once.
   (List<ArchiveMeta>, List<ArchiveSource>, List<ArchiveRow>, List<Set<String>>)
       _content(ArchiveService service) {
     final folder = widget.folder;
@@ -406,9 +361,6 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     return (items, sources, rows, inRows);
   }
 
-  /// The last [_view] and what it was made from: build runs on every
-  /// change of the Media Hub and every focus step, and filtering and
-  /// sorting a 2,100-title tile each time froze the UI (owner, 2026-11-14).
   List<Object?> _viewKey = const [];
   ({
     List<ArchiveMeta> all,
@@ -421,8 +373,6 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     List<ArchiveSource> sources,
   })? _lastView;
 
-  /// The grid's titles in order (type, filters, sort), remade only when a
-  /// catalog's titles or a choice changed.
   ({
     List<ArchiveMeta> all,
     List<ArchiveRow> rows,
@@ -440,7 +390,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
             for (final r in service.rows(widget.type!))
               if (r.key == widget.rowKey) r
           ];
-    // A catalog's list is replaced (not grown) when pages arrive.
+
     final key = <Object?>[
       for (final r in current) ...[r.key, r.items],
       _type,
@@ -459,12 +409,12 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
       if (same) return last;
     }
     final (all, allSources, rows, inRows) = _content(service);
-    // The type switch only when the tile has both kinds.
+
     final hasType = folder != null &&
         all.any((m) => m.type == ArchiveType.movie) &&
         all.any((m) => m.type == ArchiveType.series);
     final type = hasType ? _type : null;
-    // The menus offer what the shown kind carries.
+
     final ofType = [
       for (var i = 0; i < all.length; i++)
         if (type == null || all[i].type == type) i
@@ -495,8 +445,6 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     );
   }
 
-  /// Wide cards, as on the IPTV expanded catalog (a portrait phone keeps
-  /// posters).
   bool _wide(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final portraitPhone = size.width < 600 && size.height > size.width;
@@ -611,7 +559,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
       (context) => Stack(
         children: [
           const Positioned.fill(child: ColoredBox(color: Colors.black)),
-          // Same backdrop as GroupCatalogScreen: full height, faded left.
+
           Positioned.fill(
             child: ValueListenableBuilder<ArchiveMeta?>(
               valueListenable: _spot,
@@ -670,15 +618,13 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
                 : Focus(
                     canRequestFocus: false,
                     skipTraversal: true,
-                    // Up to the buttons, a title page, a hold menu: the
-                    // card's trailer stops (a page under another stays
-                    // built and would play on).
+
                     onFocusChange: (has) {
                       if (!has) _cardTrailer.stop();
                     },
                     onKeyEvent: (_, e) => _onGridKey(e, hasType),
                     child: LayoutBuilder(builder: (context, box) {
-                      // SliverGridDelegateWithMaxCrossAxisExtent's columns.
+
                       final extent = (wide
                               ? PosterCard.wideStyleWidth
                               : PosterCard.width) +
@@ -743,8 +689,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
             tapToPreview: touchPreview,
             onTap: () => _open(source, meta),
             isFavorite: context.read<ArchiveService>().isFavorite(source, meta),
-            // Same hold as the row it came from; a tile's
-            // grid: favourite / mark watched.
+
             onToggleFavorite: () => folder == null
                 ? holdArchiveTitle(context, rows.first, source, meta)
                 : holdHubTitleMenu(context, source, meta),
@@ -752,9 +697,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
               _focusIndex = i;
               _spot.value = meta;
               _armCardTrailer(i, meta, source, wide);
-              // A grid row holds several cards: ask for the
-              // next page a few rows before the end (a tile:
-              // of each of its catalogs).
+
               if (i >= items.length - 24) {
                 final service = context.read<ArchiveService>();
                 for (final r in rows) {
@@ -768,8 +711,6 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     );
   }
 
-  /// The focused title with its year and rating, one line (the IPTV
-  /// expanded catalog's spotlight line).
   Widget _spotLine(BuildContext context, ArchiveMeta? spot) {
     if (spot == null) return const SizedBox.shrink();
     final info = [
@@ -799,7 +740,6 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
   }
 }
 
-/// The grid's choices for one tile / row, kept for the app run.
 class _GridChoice {
   const _GridChoice(
       {this.type,

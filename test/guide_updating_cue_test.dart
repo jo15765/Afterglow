@@ -20,12 +20,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Users (2026-12-03): "Have a visual cue that it's still loading" while the
-/// guide updates; the owner keeps the current guide on screen (TiviMate
-/// blanks it). The Timeline guide's hours line and the live list's video
-/// show "Updating TV guide…" during an update, and rows without programmes
-/// say "Loading guide…" instead of "No program data available" until it
-/// ends.
 Channel _channel(String raw, String name) => Channel(
     id: 'p::$raw',
     rawId: raw,
@@ -60,14 +54,10 @@ class _Playlist extends PlaylistManager {
   List<Channel> catchupLiveChannels() => const [];
 }
 
-/// Half-hour programmes around the clock on the full channel, one game on
-/// the event channel (holes around it), nothing on the last one.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
 
-  /// An update running (on guide [guide] of [guides]) or not, as
-  /// `_refreshSources` sets it.
   void fakeUpdate({int? guide, int guides = 2}) {
     isLoading = guide != null;
     updating.value = guide == null ? null : (guide: guide, guides: guides);
@@ -178,7 +168,6 @@ void main() {
     return epg;
   }
 
-  /// The cue's text, wherever it is drawn.
   Finder cueText(String text) => find.descendant(
       of: find.byType(GuideUpdatingCue), matching: find.text(text));
 
@@ -186,8 +175,7 @@ void main() {
       'Timeline: the cue shows on the hours line while the guide updates, '
       'rows without data say Loading guide…, then back', (tester) async {
     final epg = await pumpHome(tester, view: 'timeline');
-    // Before: no cue, the usual placeholders (the empty row + the event
-    // channel's two holes).
+
     expect(find.text('Updating TV guide…'), findsNothing);
     expect(find.text(_noData), findsNWidgets(3));
     expect(find.text(_loading), findsNothing);
@@ -198,12 +186,10 @@ void main() {
     expect(find.text(_loading), findsNWidgets(3),
         reason: 'the empty row and the holes around the game');
     expect(find.text(_noData), findsNothing);
-    // The guide already loaded stays on screen.
+
     expect(find.text('The big game'), findsOneWidget);
     expect(find.textContaining('Show #'), findsWidgets);
 
-    // The next guide: the notifier alone moves the cue (no TV screen
-    // rebuild needed).
     epg.updating.value = (guide: 2, guides: 2);
     await tester.pump();
     expect(cueText('Updating TV guide… 2 of 2'), findsOneWidget);
@@ -232,7 +218,7 @@ void main() {
       'Live list: the cue over the video beside the list, rows without data '
       'say Loading guide…', (tester) async {
     final epg = await pumpHome(tester, view: 'live');
-    // The list reads now / next (none in this fake): every row says so.
+
     expect(find.text('No program data'), findsNWidgets(3));
     expect(find.textContaining('Updating TV guide'), findsNothing);
 

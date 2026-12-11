@@ -12,29 +12,11 @@ import 'pt.dart';
 import 'uk.dart';
 import '../utils/app_store.dart' show kAppStoreBinary;
 
-/// App-wide UI language. English strings in the code are the keys
-/// (`tr('Settings')`); [_dictionaries] maps them to each other language
-/// ([kFr], [kEs], [kIt], [kEl], [kDe], [kPl], [kUk], [kPt]). A missing entry falls back to the English text, so
-/// a forgotten string shows in English, never blank.
-///
-/// Deliberately not Flutter's gen-l10n: many strings live in services and
-/// dialogs without a BuildContext, and English-as-key keeps the code readable.
-/// The language is applied once at startup (before `runApp`) and again from
-/// Settings > General, which remounts the UI so every screen rebuilds.
-///
-/// Adding a language: a dictionary file like fr.dart, an entry in
-/// [_dictionaries] + [supportedLocales], a row in General settings'
-/// `_languages`, and its words for [trSports] in [_sportsLanguages].
 class L10n {
   L10n._();
 
-  /// Kept for stored-settings compatibility. Afterglow TV is US-English
-  /// only (see FORK.md), so this value is recorded but never changes the
-  /// language actually used.
   static String setting = 'en_US';
 
-  /// The language actually in use. This fork ships one language/dialect:
-  /// US English, matching its Eastern-Time clock rule.
   static String code = 'en';
 
   static Locale get locale => const Locale('en', 'US');
@@ -43,10 +25,6 @@ class L10n {
     Locale('en', 'US'),
   ];
 
-  /// Whatever the stored setting or the device says, this fork always
-  /// resolves to US English. The other dictionaries are still compiled in
-  /// (upstream strings, kept for credit and easy re-enable) but are never
-  /// selected.
   static Future<void> apply(String newSetting) async {
     setting = newSetting;
     code = 'en';
@@ -66,9 +44,6 @@ const Map<String, Map<String, String>> _dictionaries = {
   'pt': kPt,
 };
 
-/// Texts that name debrid / torrent / usenet / Stremio services
-/// (`kFrStreams` etc.): read only when the build isn't an App Store one, so
-/// those maps are left out of the iPhone / Apple TV binary.
 const Map<String, Map<String, String>> _streamDictionaries = {
   'fr': kFrStreams,
   'es': kEsStreams,
@@ -80,8 +55,6 @@ const Map<String, Map<String, String>> _streamDictionaries = {
   'pt': kPtStreams,
 };
 
-/// Translate [en] into the current language. `{name}` placeholders are filled
-/// from [args], e.g. `tr('Version {version}', {'version': v})`.
 String tr(String en, [Map<String, Object?> args = const {}]) {
   var s = _dictionaries[L10n.code]?[en] ??
       (kAppStoreBinary ? null : _streamDictionaries[L10n.code]?[en]) ??
@@ -90,7 +63,6 @@ String tr(String en, [Map<String, Object?> args = const {}]) {
   return s;
 }
 
-/// Per-language words and ordinal style for [trSports].
 class _SportsLanguage {
   const _SportsLanguage({
     required this.words,
@@ -101,10 +73,8 @@ class _SportsLanguage {
 
   final Map<String, String> words;
 
-  /// "7" -> "7e" / "7.º" / "7º".
   final String Function(String n) ordinal;
 
-  /// Word used after an ordinal: "2OT" -> "2e prol.", "2SO" -> "2e TB".
   final String overtime;
   final String shootout;
 }
@@ -112,7 +82,7 @@ class _SportsLanguage {
 String _frOrdinal(String n) => n == '1' ? '1re' : '${n}e';
 String _esOrdinal(String n) => '$n.º';
 String _itOrdinal(String n) => '$nº';
-// Neuter ("1ο ημίχρονο", "7ο – …"); the status words below are neuter too.
+
 String _elOrdinal(String n) => '$nο';
 String _deOrdinal(String n) => '$n.';
 String _plOrdinal(String n) => '$n.';
@@ -152,7 +122,7 @@ const Map<String, _SportsLanguage> _sportsLanguages = {
       'Quarter': 'quart',
       'Period': 'période',
       'Inning': 'manche',
-      // Golf / racing.
+
       'Round': 'Ronde',
       'Race': 'Course',
       'Qualifying': 'Qualifications',
@@ -195,7 +165,7 @@ const Map<String, _SportsLanguage> _sportsLanguages = {
       'Quarter': 'cuarto',
       'Period': 'periodo',
       'Inning': 'entrada',
-      // Golf / racing.
+
       'Round': 'Ronda',
       'Race': 'Carrera',
       'Qualifying': 'Clasificación',
@@ -238,7 +208,7 @@ const Map<String, _SportsLanguage> _sportsLanguages = {
       'Quarter': 'período',
       'Period': 'período',
       'Inning': 'entrada',
-      // Golf / racing.
+
       'Round': 'Ronda',
       'Race': 'Corrida',
       'Qualifying': 'Qualificação',
@@ -281,7 +251,7 @@ const Map<String, _SportsLanguage> _sportsLanguages = {
       'Quarter': 'quarto',
       'Period': 'periodo',
       'Inning': 'inning',
-      // Golf / racing.
+
       'Round': 'Giro',
       'Race': 'Gara',
       'Qualifying': 'Qualifiche',
@@ -324,7 +294,7 @@ const Map<String, _SportsLanguage> _sportsLanguages = {
       'Quarter': 'δεκάλεπτο',
       'Period': 'μέρος',
       'Inning': 'inning',
-      // Golf / racing.
+
       'Round': 'Γύρος',
       'Race': 'Αγώνας',
       'Qualifying': 'Κατατακτήριες',
@@ -367,7 +337,7 @@ const Map<String, _SportsLanguage> _sportsLanguages = {
       'Quarter': 'Viertel',
       'Period': 'Drittel',
       'Inning': 'Inning',
-      // Golf / racing.
+
       'Round': 'Runde',
       'Race': 'Rennen',
       'Qualifying': 'Qualifying',
@@ -410,7 +380,7 @@ const Map<String, _SportsLanguage> _sportsLanguages = {
       'Quarter': 'kwarta',
       'Period': 'tercja',
       'Inning': 'inning',
-      // Golf / racing.
+
       'Round': 'Runda',
       'Race': 'Wyścig',
       'Qualifying': 'Kwalifikacje',
@@ -453,7 +423,7 @@ const Map<String, _SportsLanguage> _sportsLanguages = {
       'Quarter': 'чверть',
       'Period': 'період',
       'Inning': 'іннінг',
-      // Golf / racing.
+
       'Round': 'Раунд',
       'Race': 'Гонка',
       'Qualifying': 'Кваліфікація',
@@ -466,19 +436,16 @@ const Map<String, _SportsLanguage> _sportsLanguages = {
   ),
 };
 
-/// ESPN's English game statuses and standing lines ("Final/OT", "End of 2nd",
-/// "Top 5th", "7th in Pacific Division") in the current language. Pattern
-/// based, so an unknown status passes through untouched.
 String trSports(String s) {
-  // Exact app-defined source statuses, before ESPN's phrase patterns.
+
   final translated = tr(s);
   if (translated != s) return translated;
   final lang = _sportsLanguages[L10n.code];
   if (lang == null || s.isEmpty) return s;
-  // "7th in Pacific Division" -> "7e – Pacific Division" (ties: "T-3rd in").
+
   var out = s.replaceFirstMapped(RegExp(r'^(T-)?(\d+)(st|nd|rd|th) in (the )?'),
       (m) => '${m[1] ?? ''}${m[2]}th – ');
-  // "2OT" / "Final/2OT" -> "2e prol.", "2SO" -> "2e TB".
+
   out = out.replaceAllMapped(
       RegExp(r'\b(\d)(OT|SO)\b'),
       (m) => '${lang.ordinal(m[1]!)} '
@@ -492,12 +459,6 @@ String trSports(String s) {
   return out;
 }
 
-/// Picks the singular or plural English form by [n] (French treats 0 as
-/// singular; Spanish and Italian, like English, only 1), then translates it.
-/// `{n}` is filled with [n]. Polish has a third form for 2-4 (also 22-24 ...,
-/// not 12-14): a Polish or Ukrainian dictionary may hold it under
-/// `"$other#few"`. Ukrainian also says 21, 31, ... (not 11) like 1: its
-/// dictionary may hold that form under `"$other#one"`.
 String trPlural(int n, String one, String other,
     [Map<String, Object?> args = const {}]) {
   final singular = L10n.code == 'fr' ? n.abs() < 2 : n == 1;

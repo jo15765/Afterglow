@@ -7,8 +7,6 @@ import 'package:nox_iptv/services/play_on_tv/play_on_tv_protocol.dart';
 import 'package:nox_iptv/services/play_on_tv/play_on_tv_receiver.dart'
     show isLocalAddress;
 
-/// Play on TV's wire format: items, messages, sealing with the sync key or
-/// a phone's pairing key, the Wi-Fi tag and the sync label's extra part.
 void main() {
   final secret = List<int>.generate(16, (i) => i + 1);
   final otherSecret = List<int>.generate(16, (i) => 200 - i);
@@ -41,7 +39,7 @@ void main() {
         hub: PlayOnTvHubRef(
             source: 'h', meta: {'id': 'tt1', 'type': 'movie', 'name': 'Dune'}));
     expect(PlayOnTvItem.fromJson(hub.toJson())!.hub!.meta['id'], 'tt1');
-    // A hub item without its title can't be played.
+
     expect(PlayOnTvItem.fromJson({'k': 'hub', 'n': 'x'}), isNull);
     expect(PlayOnTvItem.fromJson({'k': 'radio', 'n': 'x'}), isNull);
 
@@ -74,10 +72,10 @@ void main() {
     final opened = await openPlayOnTvJson(tv.key, sealed, aad);
     expect(PlayOnTvMessage.fromJson(opened)!.item.name, episode.name);
     expect(await openPlayOnTvJson(stranger.key, sealed, aad), isNull);
-    // Bound to its place: the same box doesn't open for another TV.
+
     expect(await openPlayOnTvJson(tv.key, sealed, PlayOnTvAad.relay('slotB')),
         isNull);
-    // The Wi-Fi tag: equal on the same sync only.
+
     expect(phone.tagFor('tv-1'), tv.tagFor('tv-1'));
     expect(stranger.tagFor('tv-1'), isNot(tv.tagFor('tv-1')));
     expect(tv.tagFor('tv-2'), isNot(tv.tagFor('tv-1')));
@@ -100,12 +98,12 @@ void main() {
     expect(
         await openPlayOnTvJson(await tv.pairKey(other.publicKey), sealed, aad),
         isNull);
-    // Another challenge (a copy sent again) doesn't open.
+
     expect(
         await openPlayOnTvJson(
             phoneKey, sealed, PlayOnTvAad.lan('pair', 'tv', 'challenge2')),
         isNull);
-    // The same seed gives the same identity (kept on the device).
+
     final seed = PlayOnTvIdentity.newSeed();
     expect((await PlayOnTvIdentity.fromSeed('a', seed)).publicKey,
         (await PlayOnTvIdentity.fromSeed('a', seed)).publicKey);
@@ -143,7 +141,7 @@ void main() {
     expect((label.playId, label.lanHost, label.lanPort),
         ('tv1', '192.168.1.20', 47632));
     expect(label.name, 'Homatics');
-    // Without the receiver: nothing extra (an older label reads the same).
+
     final plain = SyncDeviceLabel.decode(base.withPlayOnTv().encode())!;
     expect((plain.playId, plain.lanHost, plain.lanPort), (null, null, null));
     expect(jsonDecode(base.encode()), isNot(contains('r')));

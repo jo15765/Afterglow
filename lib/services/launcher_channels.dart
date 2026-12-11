@@ -28,12 +28,6 @@ import 'vesper_ai/watch_list.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import '../utils/alpha_build.dart';
 
-/// One card on the TV launcher: what it shows ([toMap], read by
-/// LauncherChannels.kt) and what it opens (screens/launcher_open.dart):
-/// [channel] (an IPTV movie's page, or a live channel to play), [series]
-/// (an IPTV show's page), [hubItem] (a Media Hub title to resume),
-/// [hubTitle] (a Media Hub title's page), [followed] (a "Notify me" show's
-/// page) or [game] (a live game: its [channel] full screen).
 class LauncherCard {
   LauncherCard({
     required this.key,
@@ -61,18 +55,10 @@ class LauncherCard {
     this.game,
   });
 
-  /// The card's own id, also in its link: one per episode, so a show's
-  /// card changes (and Projectivy redraws it) when the next episode starts.
-  /// Hashed ([LauncherChannels.cardKey]): launchers read it, and a Media Hub
-  /// source's address can hold a debrid key.
   final String key;
 
-  /// Watch Next: 'continue', 'next', 'new' or 'watchlist'; a channel row:
-  /// 'row'; a launcher search result: 'search' (LauncherSearch.resolve).
   final String kind;
 
-  /// 'movie', 'episode', 'series', 'channel' or 'event' (a live game);
-  /// 'search' = the app's Search with [title] typed.
   final String type;
   final String title;
   final String? description;
@@ -81,13 +67,10 @@ class LauncherCard {
   final int? episode;
   final String? image;
 
-  /// [image] is a 2:3 poster (else a 16:9 backdrop or logo).
   final bool poster;
   final int? positionMs;
   final int? durationMs;
 
-  /// When it was last watched (Watch Next's order): see
-  /// [LauncherChannels.stampEngaged].
   int? engagedMs;
 
   final Channel? channel;
@@ -96,19 +79,12 @@ class LauncherCard {
   final HubTitle? hubTitle;
   final FollowedShow? followed;
 
-  /// The show it belongs to, in [FollowedShow.key]'s form (not sent): a
-  /// show already in Continue watching gets no New episode card too.
   final String? showKey;
 
-  /// On now (the launcher's LIVE badge).
   final bool live;
 
-  /// What LauncherArt.kt draws as the card's picture (a live game: logos,
-  /// score, clock, channel); [image] is used if it can't.
   final Map<String, Object?>? art;
 
-  /// A hash of [art]: the picture's file name, and part of the card's link so
-  /// the launcher redraws it when the score changes.
   final String? version;
 
   final SportsGame? game;
@@ -133,39 +109,18 @@ class LauncherCard {
       };
 }
 
-/// Settings > Interface > TV home screen (Android TV, on by default): what's
-/// in progress and the Watch list in the launcher's Watch Next row, the
-/// favourite channels as our own app channel, "Favourite channels", and the
-/// live games one of the viewer's channels carries, "Live now in Sports"
-/// (its own switch; sent again every few minutes while the app is away, see
-/// [_liveTick]). Android
-/// TV launchers read these from the system (TvProvider): Projectivy, the
-/// stock Android TV home, Projectivy on a Fire TV stick. Native side:
-/// android/.../LauncherChannels.kt, channel `vespertv/launcher`.
-///
-/// A launcher shows only what the app sends, and only while the app is
-/// away, so this publishes when the app is hidden (and once after startup),
-/// for the active viewer, the same titles as Home's rows. A launcher reads
-/// on its own schedule (Projectivy: about a minute after you come back to
-/// it), so a card can be a minute late.
-///
-/// A card opens the app with its key ([openPending]): resolved again
-/// against the active viewer's data, never against what was sent.
 class LauncherChannels {
   LauncherChannels._();
   static final instance = LauncherChannels._();
 
   static const _channel = MethodChannel('vespertv/launcher');
 
-  /// Watch Next cards of each kind we send (Android TV may keep fewer).
   static const maxContinue = 10;
   static const maxWatchList = 10;
   static const maxNew = 5;
   static const maxFavourites = 30;
   static const maxLive = 15;
 
-  /// How often the live row is sent again while the app is away and games
-  /// are on (LauncherLiveExpiry.kt empties it after 20 min without one).
   static const liveRefresh = Duration(minutes: 3);
 
   StorageService? _storage;
@@ -176,10 +131,8 @@ class LauncherChannels {
   EpisodeAlerts? _alerts;
   EpgService? _epg;
 
-  /// main.dart: true once a card can open (UI up, viewer chosen).
   bool Function() canOpen = () => false;
 
-  /// Opens a card on the app's navigator (screens/launcher_open.dart).
   Future<void> Function(LauncherCard card)? open;
 
   bool _publishing = false;
@@ -187,26 +140,18 @@ class LauncherChannels {
   String? _lastSent;
   DateTime? _openedAt;
 
-  /// The live row as last sent (a card's game and channel for [openPending]).
   List<LauncherCard> _live = const [];
   Timer? _liveTimer;
   bool _hidden = false;
 
-  /// Android TV launchers, and Apple TV's Top Shelf (the area above the
-  /// home screen's top row when VesperTV sits there; native side
-  /// `VesperTopShelf` in tvos/Runner/AppDelegate.swift + the TopShelf
-  /// extension, dev-notes/apple-tv-parity-plan.md point 5).
   bool get _supported =>
       _storage != null &&
       (Platform.isAndroid || isAppleTv) &&
       (_prefs?.isTelevision ?? false);
 
-  /// Tests: stands in for an Android device.
   @visibleForTesting
   bool? debugAndroid;
 
-  /// Links reach every Android device (a channel's own link, [PlayLink],
-  /// works on phones too); the launcher rows and cards are for TVs.
   bool get _takesLinks =>
       _storage != null && ((debugAndroid ?? Platform.isAndroid) || _supported);
 
@@ -232,13 +177,10 @@ class LauncherChannels {
     });
   }
 
-  /// A card opened the app in the last minute: startup's "resume last
-  /// channel" stays out of its way (main.dart).
   bool get openedRecently =>
       _openedAt != null &&
       DateTime.now().difference(_openedAt!) < const Duration(minutes: 1);
 
-  /// A card's link is waiting to be opened.
   Future<bool> get hasPendingLink async {
     if (!_takesLinks) return false;
     try {
@@ -248,7 +190,6 @@ class LauncherChannels {
     }
   }
 
-  /// vespertv://play ([PlayLink]): that channel full screen, or a notice.
   Future<void> _openChannelLink(Uri uri) async {
     final playlist = _playlist;
     if (playlist == null) return;
@@ -268,9 +209,6 @@ class LauncherChannels {
         channel: channel));
   }
 
-  /// Opens the card the app was started with (or brought back by), when the
-  /// app can show it; otherwise it waits for the next call (main.dart calls
-  /// again once the UI is up and a viewer is picked).
   Future<void> openPending() async {
     if (!_takesLinks || !canOpen()) return;
     String? link;
@@ -286,8 +224,7 @@ class LauncherChannels {
     }
     if (!_supported) return;
     if (uri != null && uri.path == '/find') {
-      // The launcher's search (LauncherSearch): a picked result, or a
-      // search typed there for VesperTV.
+
       _openedAt = DateTime.now();
       final card = await LauncherSearch.instance.resolve(uri);
       if (card == null) {
@@ -311,17 +248,17 @@ class LauncherChannels {
       if (c.key == key) card = c;
     }
     if (card == null && isLive) {
-      // Sent by an earlier run of the app: the games as of now.
+
       try {
         for (final c in await liveCards()) {
           if (c.key == key) card = c;
         }
       } catch (_) {}
-      // The game is over (or no channel carries it now): Sports Trak.
+
       card ??= LauncherCard(key: key, kind: 'row', type: 'event', title: '');
     }
     if (card == null) {
-      // Watched to the end, removed, or another viewer's card.
+
       debugPrint('Launcher: card ${key.split(':').first} no longer here');
       return;
     }
@@ -329,9 +266,6 @@ class LauncherChannels {
     await open?.call(card);
   }
 
-  /// The app went to the background: the launcher is about to show. A
-  /// moment later, so the player's last position is saved first (Apple TV:
-  /// sooner, tvOS suspends a hidden app within seconds).
   void appHidden() {
     if (!_supported) return;
     _hidden = true;
@@ -342,12 +276,8 @@ class LauncherChannels {
         publish));
   }
 
-  /// The app is on screen again: the live row needn't follow the scores
-  /// (no launcher shows them) until it's hidden.
   void appShown() => _hidden = false;
 
-  /// Sends the cards. Unchanged since the last send = nothing to do, unless
-  /// [force] (the setting was switched).
   Future<void> publish({bool force = false}) async {
     final storage = _storage;
     if (storage == null || !_supported) return;
@@ -358,8 +288,7 @@ class LauncherChannels {
     _publishing = true;
     try {
       final Map<String, Object?> payload;
-      // Not on Apple TV: Android re-sends the scores every few minutes
-      // with the app closed, which tvOS can't do (they'd go stale).
+
       final liveRow = !isAppleTv &&
           storage.getLauncherRows() &&
           storage.getLauncherLive() &&
@@ -378,7 +307,7 @@ class LauncherChannels {
           try {
             await liveCards();
           } catch (e) {
-            // Scores feed down: the row as last sent.
+
             debugPrint('Launcher: live games failed: $e');
           }
         } else {
@@ -392,8 +321,7 @@ class LauncherChannels {
               'name': tr('Favourite channels'),
               'items': [for (final c in favouriteCards()) c.toMap()],
             },
-            // Left out, the native side deletes the row (switched off, or
-            // no Sports Trak leagues).
+
             if (liveRow)
               {
                 'id': 'live',
@@ -422,10 +350,10 @@ class LauncherChannels {
                   )
                 : payload);
         if (report?['error'] == null) _lastSent = sent;
-        // Send log: counts only, never titles.
+
         debugPrint('Launcher: $report');
       } else if (_live.isNotEmpty) {
-        // Nothing changed: the live cards are still current.
+
         await _channel.invokeMethod<void>('liveAlive');
       }
       await _scheduleLive(liveRow ? storage : null);
@@ -457,12 +385,6 @@ class LauncherChannels {
     }
   }
 
-  /// Watch Next is sorted by when each card was last watched, which nothing
-  /// else here stores. Per card: the time from the last send while its
-  /// position hasn't moved, now when it has (it was watched). New cards keep
-  /// the app's order, a millisecond apart. Cards that come with their own
-  /// time (the Watch list's date added) keep it. Returns the new state:
-  /// key -> [position, time].
   @visibleForTesting
   static Map<String, List<int>> stampEngaged(
       List<LauncherCard> cards, Map<String, List<int>> previous, int now) {
@@ -481,9 +403,6 @@ class LauncherChannels {
     return state;
   }
 
-  /// Only plain public images go to the launcher (other apps load them; the
-  /// launcher's search too, LauncherSearch): a media server's image link carries its access key (Jellyfin / Emby
-  /// `api_key`, Plex `X-Plex-Token`), and a playlist's can carry its login.
   static String? safeImage(String? url) {
     if (url == null || url.isEmpty) return null;
     final uri = Uri.tryParse(url);
@@ -510,8 +429,6 @@ class LauncherChannels {
     return url;
   }
 
-  /// A Media Hub title's art: its own images when they're public, else
-  /// Cinemeta's by IMDb id (a media server's own images carry its key).
   static ({String? image, bool poster}) hubArt(
       {String? background, String? poster, String? imdb}) {
     final wide = safeImage(background);
@@ -527,7 +444,6 @@ class LauncherChannels {
     return (image: null, poster: false);
   }
 
-  /// An IPTV title's art: its backdrop, else its poster / logo.
   static ({String? image, bool poster}) _iptvArt(
       String? backdrop, String? cover) {
     final wide = safeImage(backdrop);
@@ -536,13 +452,9 @@ class LauncherChannels {
     return (image: tall, poster: tall != null);
   }
 
-  /// [prefix] (readable in the Send log) + a hash of what the card is.
   static String cardKey(String prefix, String identity) =>
       '$prefix:${sha1.convert(utf8.encode(identity)).toString().substring(0, 16)}';
 
-  /// Continue watching (playlists' movies and episodes, next episodes,
-  /// Media Hub titles, in Home's order), new episodes of "Notify me" shows,
-  /// then the Watch list's movies and shows.
   List<LauncherCard> watchNextCards() {
     final storage = _storage, playback = _playback, hub = _hub;
     if (storage == null || playback == null || hub == null) return [];
@@ -559,8 +471,6 @@ class LauncherChannels {
     ];
   }
 
-  /// The episode noted after [after] in a show (PlaybackService
-  /// ._rememberNextEpisode), if [after] is still the last one left there.
   static Channel? _nextEpisode(Object? entry, {required String after}) {
     if (entry is! Map || entry['after'] != after || entry['next'] is! Map) {
       return null;
@@ -590,7 +500,6 @@ class LauncherChannels {
     );
   }
 
-  /// Same titles as Home's Continue Watching row (HomeScreen._continueRow).
   List<LauncherCard> _continueCards(
       StorageService storage, PlaybackService playback, ArchiveService hub) {
     final cards = <({int at, LauncherCard card})>[];
@@ -610,7 +519,7 @@ class LauncherChannels {
     for (var i = 0; i < played.length; i++) {
       final c = played[i];
       if (c.isLive || c.playlistId == ArchiveService.playlistId) continue;
-      // A group locked with the PIN, even opened: not on the home screen.
+
       if (_playlist?.isChannelUnderLock(c) ?? false) continue;
       final isEpisode = c.rawId.startsWith('xt_ep_');
       if (isEpisode && c.seriesId != null) {
@@ -623,8 +532,7 @@ class LauncherChannels {
           coverUrl: c.seriesCoverUrl,
         );
         if (storage.isFullyWatched(c.id)) {
-          // Watched to the end: the episode after it, when the show's
-          // queue named one. Not started yet, so no position.
+
           final next = _nextEpisode(nextEpisodes[show], after: c.id);
           if (next == null ||
               storage.getLastPosition(next.id) > 0 ||
@@ -667,13 +575,12 @@ class LauncherChannels {
       }
     }
 
-    // Media Hub: placed where its last play sits among the playlists'.
     for (final entry in [
       ...hub.continueWatching(ArchiveType.movie),
       ...hub.continueWatching(ArchiveType.series)
     ]) {
       final source = entry.source, meta = entry.meta, ep = entry.episode;
-      // A show with no episode list has no place to resume from.
+
       if (meta.type == ArchiveType.series && ep == null) continue;
       final vod = 'arc_vod_${source.key}_${meta.id}';
       final epPrefix = 'arc_ep_${source.key}_${meta.id}';
@@ -692,7 +599,7 @@ class LauncherChannels {
         at: at,
         card: LauncherCard(
           key: cardKey('hub', id),
-          // Not started yet = the next episode after the last one watched.
+
           kind: ep != null && !entry.resume ? 'next' : 'continue',
           type: ep == null ? 'movie' : 'episode',
           title: meta.name,
@@ -713,8 +620,6 @@ class LauncherChannels {
     return [for (final e in cards) e.card];
   }
 
-  /// The Watch list's movies and shows still to watch (live channels have
-  /// Favourites; a title marked done is watched).
   List<LauncherCard> _watchListCards(
       StorageService storage, ArchiveService hub) {
     final cards = <LauncherCard>[];
@@ -749,8 +654,6 @@ class LauncherChannels {
     return cards;
   }
 
-  /// "Notify me" shows with a new episode (Home's New episodes row), newest
-  /// first, unless the show is already in Continue watching.
   List<LauncherCard> _newEpisodeCards(ArchiveService hub, Set<String> shows) {
     final alerts = _alerts;
     if (alerts == null) return [];
@@ -799,9 +702,6 @@ class LauncherChannels {
     return cards;
   }
 
-  /// Next look at the live row: every [liveRefresh] while games are on,
-  /// else a minute after the next one starts (at least [liveRefresh], at
-  /// most an hour away). [storage] null = no live row, no timer.
   Future<void> _scheduleLive(StorageService? storage) async {
     _liveTimer?.cancel();
     _liveTimer = null;
@@ -823,9 +723,6 @@ class LauncherChannels {
     _liveTimer = Timer(wait, () => unawaited(_liveTick()));
   }
 
-  /// Away: the cards again (scores, clocks, games starting or over). On
-  /// screen: only "still current" (no launcher shows them; leaving the app
-  /// sends fresh ones).
   Future<void> _liveTick() async {
     if (_hidden) {
       await publish();
@@ -843,10 +740,6 @@ class LauncherChannels {
     await _scheduleLive(on ? storage : null);
   }
 
-  /// Live now in Sports: games on right now in the viewer's Sports Trak
-  /// leagues (+ followed teams') that one of their channels carries, in
-  /// Home's order (My Teams, the starred league, the rest), each on its best
-  /// channel (the viewer's pick first, as everywhere).
   Future<List<LauncherCard>> liveCards() async {
     final storage = _storage, playlist = _playlist, epg = _epg;
     if (storage == null || playlist == null || epg == null) return const [];
@@ -861,9 +754,6 @@ class LauncherChannels {
     ];
   }
 
-  /// One live game's card: the matchup as its title; the score (unless
-  /// Sports Trak hides scores), clock, league and channel as its
-  /// description; the same drawn as its picture.
   @visibleForTesting
   static LauncherCard liveCard(LiveGameChannel g, {required bool hideScores}) {
     final game = g.game, channel = g.channel;
@@ -917,12 +807,6 @@ class LauncherChannels {
     );
   }
 
-  /// The favourite live channels in the app's order (Home's Favourites row).
-  /// Apple TV's Top Shelf rows from the launcher cards ([LauncherCard.toMap]):
-  /// Continue watching (in progress + next episodes), New episodes, Watch
-  /// list, Favourite channels; empty rows left out. Each item opens the app
-  /// on `vespertv://launcher?k=<key>` ([openPending] reads `k` like an
-  /// Android launcher link).
   @visibleForTesting
   static Map<String, Object?> topShelf({
     required List<Map<String, Object?>> watchNext,
@@ -976,8 +860,7 @@ class LauncherChannels {
     return [
       for (final c in playlist
           .orderedFavoriteLiveChannels(mixPlaylists: prefs.mixFavoritePlaylists)
-          // A group locked with the PIN, even opened: not on the home
-          // screen.
+
           .where((c) => !playlist.isChannelUnderLock(c))
           .take(maxFavourites))
         LauncherCard(

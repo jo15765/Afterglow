@@ -19,7 +19,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _folderChannel = MethodChannel('test/backup_folder');
 const _icloudChannel = MethodChannel('test/icloud');
 
-/// The iOS folder / CloudKit natives, in memory.
 class _Natives {
   String? folder = 'VesperTV Backups';
   final files = <String, String>{};
@@ -146,13 +145,13 @@ void main() {
       expect(natives.files.keys.single, entry.name);
 
       final listed = await backups.list();
-      expect(listed.map((e) => e.name), [entry.name]); // not notes.txt
+      expect(listed.map((e) => e.name), [entry.name]);
       final values = await backups.load(listed.single);
       expect(jsonEncode(values['nox_favorites']), contains('a::1'));
 
       expect(await backups.delete(listed.single), isTrue);
       expect(natives.files, isEmpty);
-      // iCloud is off by default: nothing went there.
+
       expect(natives.calls, isNot(contains('icloud.save')));
     });
 
@@ -288,7 +287,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Restore this backup'));
       await tester.pumpAndSettle();
-      // restoreBackup's own confirmation (Cancel focused): nothing replaced yet.
+
       expect(find.text('Restore backup?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();

@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:io';
 
@@ -19,11 +18,6 @@ import 'package:nox_iptv/widgets/wide_card_art.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// LOG-Y7F953 (Fire Stick 4K, 2026-12-04, the viewer's video): after 2 s on
-/// a title its card widened into an empty box, the logo popped in, then the
-/// backdrop faded in; and the focused poster's top edge was cut flat by its
-/// row. Now the card widens once its backdrop is in memory, and the zoom
-/// draws past the row without covering the row's title.
 const _source = ArchiveSource(
   manifestUrl: 'https://example.com/manifest.json',
   name: 'Kino',
@@ -74,7 +68,6 @@ class _Hub extends ArchiveService {
   Future<void> loadMore(ArchiveRow row, {bool notify = true}) async {}
 }
 
-/// Every picture asked for, each answered when the test says.
 final _asked = <String, Completer<bool>>{};
 
 Future<_Hub> _open(WidgetTester tester, Widget page) async {
@@ -128,7 +121,6 @@ Future<void> _press(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.pump();
 }
 
-/// Answers the picture [url] and lets the screen react.
 Future<void> _answer(WidgetTester tester, String url, bool ok) async {
   _asked[url]!.complete(ok);
   await tester.pump();
@@ -241,7 +233,7 @@ void main() {
       expect(
           find.ancestor(of: _focusedPoster, matching: find.byType(RowSideClip)),
           findsOneWidget);
-      // AnimatedScale 1.10 about the card's middle.
+
       final card = tester.getRect(_focusedPoster);
       final zoomedTop = card.center.dy - card.height / 2 * 1.10;
       final title = tester.getRect(find.text('Kino').last);

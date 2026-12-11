@@ -20,8 +20,6 @@ class ArchiveContinueItem {
           '${episode!.title.isEmpty ? '' : ' · ${episode!.title}'}';
 }
 
-/// Only globally defined IDs can merge catalogs. Source-local IDs keep a
-/// namespace, even when a custom content type happens to look like IMDb.
 String archiveTitleIdentity(ArchiveSource source, ArchiveMeta meta) {
   if (meta.wireType == null) {
     final imdb = meta.imdb;

@@ -5,15 +5,6 @@ import '../utils/channel_name_matching.dart';
 import '../utils/live_group_layout.dart';
 import 'channel_copy_fallback.dart';
 
-/// One playlist editor rule, re-applied on every content update (see
-/// `dev-notes/iptv-editor-plan.md`).
-///
-/// * `replace`: find -> replace in the channel name ([field] 'name') or
-///   the live group's title ([field] 'group', Discord 2026-12-03: "get rid
-///   of USA prefix from my groups without doing each one by one"; see
-///   [PlaylistEdits.ruleGroupTitle]).
-/// * `hide`: hide every live channel whose name/group matches [find] (the
-///   provider's group title).
 class EditRule {
   EditRule({
     required this.type,
@@ -34,8 +25,6 @@ class EditRule {
   RegExp? _compiled;
   bool _invalid = false;
 
-  /// Null for an empty or broken pattern (a typo in a regex never hides or
-  /// renames everything).
   RegExp? get pattern {
     if (_compiled != null || _invalid) return _compiled;
     if (find.isEmpty) {
@@ -84,7 +73,6 @@ class EditRule {
   }
 }
 
-/// What a stream test (or real playback) measured for one channel.
 class ProbeResult {
   ProbeResult({
     required this.ok,
@@ -107,18 +95,10 @@ class ProbeResult {
   final String? codec;
   final String? error;
 
-  /// The richest audio track the stream test found (Discord, 2026-11-19:
-  /// "sort results with 5.1 preferred over 2.0"): `5.1`, `2.0`...,
-  /// `AC-3` / `E-AC-3` / `AAC` / `MP2`..., and the speaker count with the
-  /// LFE (6 for 5.1). Null when not measured (the players record only the
-  /// picture size).
   final String? audioLayout;
   final String? audioCodec;
   final int? audioChannels;
 
-  /// This result with what it didn't measure taken from [older] (the
-  /// full-screen player records only the picture size, which used to wipe
-  /// a stream test's frame rate, codec and audio).
   ProbeResult fillFrom(ProbeResult older) => !ok || !older.ok
       ? this
       : ProbeResult(
@@ -136,7 +116,6 @@ class ProbeResult {
   static const staleAfter = Duration(days: 30);
   bool get isStale => DateTime.now().difference(at) > staleAfter;
 
-  /// "1080p 50fps H.264 · 5.1 AC-3", "dead (HTTP 404)".
   String get label {
     if (!ok) return error == null ? 'dead' : 'dead ($error)';
     final video = [
@@ -183,10 +162,6 @@ class ProbeResult {
   }
 }
 
-/// A playlist's editor layer: never rewrites the provider's data, only
-/// stamps display overrides and computes which live channels to hide.
-/// Keyed by `Channel.rawId` (stable across content updates; made unique by
-/// `Channel.withUniqueIds`). Stored per playlist and per viewer.
 class PlaylistEdits {
   PlaylistEdits({
     Map<String, String>? names,
@@ -208,25 +183,13 @@ class PlaylistEdits {
         probes = probes ?? {},
         groupNames = groupNames ?? {};
 
-  /// Live group renames: provider title -> shown title. Several provider
-  /// groups with the same new title are merged into one group. A name
-  /// given here wins over the group rename rules ([ruleGroupTitle]); a
-  /// title mapped to itself keeps the provider's name despite a rule.
   final Map<String, String> groupNames;
 
-  /// The live group title shown for the provider's [title]. A saved rename
-  /// wins. Otherwise the 24/7 categories (except VOD) share one title.
   String groupTitle(String title) =>
       groupNames[title] ?? shownLiveGroupTitle(ruleGroupTitle(title));
 
-  /// Whether any live group can show under another title than the
-  /// provider's (a rename, a merge or a group rename rule).
   bool get renamesGroups => groupNames.isNotEmpty || _groupRules.isNotEmpty;
 
-  /// The provider's live group [title] after the enabled replace rules
-  /// with [EditRule.field] 'group', in order; spaces tidied; a rule that
-  /// would leave nothing keeps the title. Remembered per title: called for
-  /// every live channel on each recount.
   String ruleGroupTitle(String title) {
     final rules = _groupRules;
     if (rules.isEmpty) return title;
@@ -242,8 +205,6 @@ class PlaylistEdits {
     }();
   }
 
-  // Rules are only added / removed on a copy before it is saved; the
-  // length check also catches a change made in place.
   List<EditRule>? _groupRulesCache;
   int _groupRulesSeen = -1;
   final Map<String, String> _ruleTitles = {};
@@ -263,31 +224,21 @@ class PlaylistEdits {
     return _groupRulesCache!;
   }
 
-  /// rawId -> display name.
   final Map<String, String> names;
 
-  /// rawId -> logo URL.
   final Map<String, String> logos;
 
-  /// Hidden by hand in the editor (separate from the TV's own Hide
-  /// channel list, which stays as it always was).
   final Set<String> hidden;
 
-  /// Always shown, whatever a rule or Collapse copies says.
   final Set<String> shown;
 
-  /// rawId -> ordered composite ids (`playlistId::rawId`) to try when this
-  /// channel fails, before its automatic copies.
   final Map<String, List<String>> fallbacks;
 
   final List<EditRule> rules;
   final Map<String, ProbeResult> probes;
 
-  /// Hide the lower-quality copies of a channel (they stay as automatic
-  /// fallbacks).
   bool hideLowerCopies;
 
-  /// Hide `##### SPORTS #####`-style divider rows.
   bool hideSeparators;
 
   bool get isEmpty =>
@@ -308,7 +259,6 @@ class PlaylistEdits {
 
   static final _spaces = RegExp(r'\s{2,}');
 
-  /// The name after the replace rules (manual names win in [apply]).
   String ruleName(Channel c) {
     var name = c.sourceName;
     for (final r in rules) {
@@ -323,8 +273,6 @@ class PlaylistEdits {
     return name.isEmpty ? c.sourceName : name;
   }
 
-  /// Higher = better copy: measured height first, then the name label.
-  /// A copy measured dead ranks below everything.
   int copyRank(Channel c) {
     final probe = probes[c.rawId];
     if (probe != null && !probe.isStale) {
@@ -340,9 +288,6 @@ class PlaylistEdits {
     return ChannelCopyFallback.qualityRank(c.sourceName);
   }
 
-  /// Within one [copyRank]: the measured frame rate, rounded (50 above 25,
-  /// clayts450 on Discord, 2026-11-21: "1080/50 ranked higher than
-  /// 1080/25"); 0 = not measured. Orders copies only, like [audioRank].
   int fpsRank(Channel c) {
     final probe = probes[c.rawId];
     if (probe == null || probe.isStale || !probe.ok) return 0;
@@ -350,17 +295,12 @@ class PlaylistEdits {
     return fps == null || fps <= 0 ? 0 : fps.round();
   }
 
-  /// Within one [copyRank] and [fpsRank]: 2 = 5.1 or more measured, 1 =
-  /// fewer or not measured. Orders copies (5.1 above 2.0, Discord 2026-11-19); never
-  /// hides one ([apply] keeps using [copyRank]).
   int audioRank(Channel c) {
     final probe = probes[c.rawId];
     if (probe == null || probe.isStale || !probe.ok) return 1;
     return (probe.audioChannels ?? 0) >= 6 ? 2 : 1;
   }
 
-  /// Stamps [Channel.nameOverride]/[Channel.logoOverride] on [live] and
-  /// returns the rawIds the editor hides.
   Set<String> apply(Iterable<Channel> live) {
     final out = <String>{};
     final activeHide = [
@@ -383,9 +323,7 @@ class PlaylistEdits {
         continue;
       }
       if (hideLowerCopies) {
-        // The name the viewer sees: renaming `UK| NOW: Sky Sports PL` and
-        // `VIP: Sky Sports PL HD` alike makes them copies of one channel
-        // (Discord, 2026-11-05). Quality still comes from the source name.
+
         final key = channelCopyKey(display);
         if (key.isNotEmpty) (byCopy[key] ??= []).add(c);
       }
@@ -420,8 +358,6 @@ class PlaylistEdits {
 
   String encode() => jsonEncode(toJson());
 
-  /// Accepts anything: a bad or foreign blob gives an empty layer, never
-  /// an exception (the editor page posts this shape too).
   static PlaylistEdits fromJson(Object? json) {
     if (json is! Map) return PlaylistEdits();
     Map<String, String> strMap(Object? v, int maxLen) => {

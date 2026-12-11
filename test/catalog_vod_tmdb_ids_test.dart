@@ -5,9 +5,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Trakt / Simkl's film backfill reads every movie with a provider TMDB id
-/// straight from the database: at 20 s after launch the in-memory catalog
-/// holds only the categories the pre-load reached (cillfog, 2026-11-30).
 void main() {
   sqfliteFfiInit();
   late Directory temp;

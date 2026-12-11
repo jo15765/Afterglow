@@ -23,10 +23,6 @@ import 'package:nox_iptv/widgets/top_notice_overlay.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// V-Musik: watching a song's music video (owner, 2026-12-05). YouTube
-/// Music's answers are real ones (2026-12-05, scrubbed: test/fixtures/music);
-/// the Song / Video pair shape is put on real rows (signed-out answers never
-/// carry one, signed-in ones couldn't be recorded).
 void main() {
   Object? fixture(String name) =>
       jsonDecode(File('test/fixtures/music/$name').readAsStringSync());
@@ -65,8 +61,7 @@ void main() {
       expect(first.isVideo, isFalse);
       expect(first.musicVideoId, '4NRXx6U8ABQ');
       expect(first.watchVideoId, '4NRXx6U8ABQ');
-      // A video in the queue: its pair is its song, nothing more to watch,
-      // and that song isn't listed as one of its own.
+
       final video = radio.tracks[1];
       expect(video.isVideo, isTrue);
       expect(video.musicVideoId, isNull);
@@ -91,7 +86,7 @@ void main() {
       final video = MusicTrack.fromJson(jsonDecode(jsonEncode(
           clip('XXYlFuWEuKI', 'Save Your Tears', 'The Weeknd').toJson())))!;
       expect(video.watchVideoId, 'XXYlFuWEuKI');
-      // A save from before (no video) reads as before.
+
       expect(MusicTrack.fromJson({'v': 'abcdefghijk', 't': 'x'})!.watchVideoId,
           isNull);
     });
@@ -109,7 +104,7 @@ void main() {
                   videos('blinding'))
               ?.videoId,
           '4NRXx6U8ABQ');
-      // "(Digital Remaster)" is the video's own note.
+
       expect(
           bestMusicVideo(
                   song('BSTsnWoslP4', 'Bohemian Rhapsody', 'Queen',
@@ -136,14 +131,14 @@ void main() {
             song('songonly000', 'Levitating', 'Dua Lipa'),
           ]),
           isNull);
-      // "Artist - Title (Official Music Video)" is the same title.
+
       expect(
           bestMusicVideo(hello, [
             clip('official000', 'Dua Lipa - Levitating (Official Music Video)',
                 'Dua Lipa'),
           ])?.videoId,
           'official000');
-      // The artist's own page names no artist on its cards.
+
       expect(
           bestMusicVideo(
                   hello, [clip('page0000000', 'Levitating', '36M views')],
@@ -160,10 +155,10 @@ void main() {
           isNot(musicTitleKey('Song', [])));
       expect(musicTitleKey("Love Story (Taylor's Version)", []),
           isNot(musicTitleKey('Love Story (Official Video)', [])));
-      // A radio edit is the same recording.
+
       expect(musicTitleKey('Song (Radio Edit)', []),
           musicTitleKey('Song (Official Music Video)', []));
-      // Greek, Ukrainian...: letters of any script count.
+
       expect(musicTitleKey('Πες μου (Official Video)', []), isNotEmpty);
       expect(musicTitleKey('Πες μου (Official Video)', []),
           musicTitleKey('ΠΕΣ ΜΟΥ', []));
@@ -178,7 +173,7 @@ void main() {
       final blinding = song('J7p4bzqLvCw', 'Blinding Lights', 'The Weeknd');
       expect(await videos.find(blinding), '4NRXx6U8ABQ');
       expect(ytm.asked, ['radio J7p4bzqLvCw']);
-      // A paired answer without a pair for this song: it has none.
+
       expect(await videos.find(song('v6HFc5I0hr8', 'Ghost', 'The Weeknd')),
           isNull);
       expect(ytm.asked, ['radio J7p4bzqLvCw', 'radio v6HFc5I0hr8']);
@@ -195,8 +190,7 @@ void main() {
           artistId: 'UClYV6hHlupm_S_ObS1W-DYw');
       expect(await videos.find(blinding), '4NRXx6U8ABQ');
       expect(ytm.asked, ['search Blinding Lights The Weeknd']);
-      // The search missing it (its answers vary): the artist page's Videos
-      // row, not its live performances.
+
       ytm.searchAnswer = parseSearch(searches['levitating']);
       final tears = song('RmYCOm4ehKs', 'Save Your Tears', 'The Weeknd',
           artistId: 'UClYV6hHlupm_S_ObS1W-DYw');
@@ -257,12 +251,12 @@ void main() {
           songLength: const Duration(seconds: 200),
           video: video);
       expect(point(watched(120, 207)), const Duration(seconds: 120));
-      // To the end: the song's last second, then the queue goes on.
+
       expect(
           point(watched(207, 207, ended: true)), const Duration(seconds: 199));
-      // A longer video (an intro, a story): where the song was.
+
       expect(point(watched(120, 262)), const Duration(seconds: 50));
-      // YouTube's web player doesn't say.
+
       expect(point(const MusicVideoResult()), const Duration(seconds: 50));
       expect(point(null), const Duration(seconds: 50));
     });
@@ -275,7 +269,7 @@ void main() {
       await watchMusicVideo(run.context, run.song, player: run.player,
           show: (context, videoId, song) async {
         opened = videoId;
-        // While the video plays, the music is paused.
+
         expect(run.player.playWhenReady, isFalse);
         expect(run.engine.calls.last, 'pause');
         return watched(120, 205);
@@ -302,7 +296,7 @@ void main() {
       final run = await _Run.start(tester, playing: false);
       await watchMusicVideo(run.context, run.song,
           player: run.player, show: (_, __, ___) async => watched(120, 205));
-      // Moved to the video's place, not started.
+
       expect(run.engine.calls.last, 'seek 120');
       expect(run.player.playWhenReady, isFalse);
       run.player.debugReset();
@@ -382,7 +376,7 @@ void main() {
       expect(button, findsOneWidget);
       expect(ytm.asked, ['search Blinding Lights The Weeknd']);
       expect(MusicPlayer.instance.current?.musicVideoId, '4NRXx6U8ABQ');
-      // The queue's save (2 s later) carries it.
+
       await tester.pump(const Duration(seconds: 3));
       final saved = jsonDecode(MusicPlayer.storageHook!.getMusicQueue()!);
       expect((saved['songs'] as List).first['mv'], '4NRXx6U8ABQ');
@@ -423,8 +417,7 @@ void main() {
                   song: song('J7p4bzqLvCw', 'Blinding Lights', 'The Weeknd'),
                   stream: (_) async => stream,
                   maker: video.make)));
-      // Not pumpAndSettle: the spinner and the bar's clock keep drawing
-      // while the page is open.
+
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       return result;
@@ -476,7 +469,7 @@ void main() {
       final result = await open(tester, video: video);
       expect(
           video.uri.toString(), 'https://www.youtube.com/watch?v=4NRXx6U8ABQ');
-      // YouTube's web player ends before any picture: an error.
+
       video.onFinished!();
       await tester.pumpAndSettle();
       final closed = await result;
@@ -486,8 +479,6 @@ void main() {
   });
 }
 
-/// A player with a fake engine, playing (or paused on) one song at 50 s,
-/// and a context to open pages from.
 class _Run {
   _Run(this.player, this.engine, this.context, this.song);
 
@@ -523,7 +514,6 @@ class _Run {
   }
 }
 
-/// Mirrors what [MusicPlayer] asks of its engine.
 class _Engine implements MusicEngine {
   final calls = <String>[];
   final _events = StreamController<MusicEngineEvent>.broadcast(sync: true);
@@ -581,7 +571,6 @@ class _Engine implements MusicEngine {
   Future<void> stop() async => calls.add('stop');
 }
 
-/// YouTube Music's answers for the video lookup, and what was asked.
 class _VideoYtm extends YtmClient {
   _VideoYtm(
       {bool signedIn = false,
@@ -631,7 +620,6 @@ class _VideoYtm extends YtmClient {
   }
 }
 
-/// The video page's player: records what the page asks of it.
 class _FakeVideo implements MusicVideoControls {
   Uri? uri;
   VoidCallback? onPlaying, onFinished, onFailed;

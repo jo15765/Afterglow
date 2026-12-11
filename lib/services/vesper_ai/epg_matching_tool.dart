@@ -1,17 +1,5 @@
 part of 'vesper_tools.dart';
 
-// TV guide (EPG) matching for AI apps (owner, 2026-11-12: "paste an EPG
-// link in my AI chat and say: fill in my missing EPG on playlist XYZ").
-// Adds guides to a playlist (an XMLTV link, or another playlist's guide) as
-// its Extra guides, suggests guide channels for the channels without guide
-// data ([GuideMatcher]: prefixes, spacing, typos), and links them (the same
-// per-channel EPG id override as Settings > EPG > channel matching and the
-// editor page's Guide popup). Every change goes in [GuideLinkLog] for undo.
-// The manual for the model is `vesper_help` topic `epg_matching`. See
-// dev-notes/vesper-ai.md (EPG matching tool).
-
-/// Guide addresses can carry a login (Xtream `xmltv.php?username=…`): the
-/// AI only ever sees the host.
 String _guideHost(String url) => Uri.tryParse(url)?.host ?? '';
 
 GuideLinkLog _guideLog(VesperToolbox box) =>
@@ -20,26 +8,21 @@ GuideLinkLog _guideLog(VesperToolbox box) =>
 Future<void> _saveGuideLog(VesperToolbox box, GuideLinkLog log) =>
     box.storage.setAiGuideUndo(log.encode());
 
-/// The one playlist an action is about ([name]: name or id).
 PlaylistSession _guideSession(VesperToolbox box, String name) =>
     _editorSessions(box, name, allowAll: false).single;
 
-/// A channel guide matching works on: shown in Live TV, not a divider row
-/// or a dated event channel ("NBA 01: Nuggets @ 7 Nov 7:00 PM", its guide
-/// comes from its name).
 bool _guideChannel(VesperToolbox box, Channel c) =>
     box.isVisibleLive(c) &&
     !PlaylistEdits.isSeparator(c) &&
     !isEventChannelName(c.sourceName);
 
-/// [s]'s channels without guide data now, filtered by [group] / [query].
 List<Channel> _withoutGuide(VesperToolbox box, PlaylistSession s,
     {String group = '', String query = ''}) {
   final inGroup = TitleSearch(group);
   final named = TitleSearch(query);
   return [
     for (final c in s.allLiveChannels)
-      // The cheap check first: big playlists have 100,000+ channels.
+
       if (!box.epg.hasPrograms(c.epgId) &&
           _guideChannel(box, c) &&
           (inGroup.isEmpty || inGroup.matches(s.liveGroupOf(c))) &&
@@ -50,9 +33,6 @@ List<Channel> _withoutGuide(VesperToolbox box, PlaylistSession s,
   ];
 }
 
-/// Every guide channel [s]'s channels can be linked to: its own guides'
-/// channel lists, the names of its channels that have guide data, and with
-/// [from] that playlist's guides and channels too.
 List<GuideEntry> _guideEntries(
     VesperToolbox box, PlaylistSession s, PlaylistSession? from) {
   final byId = <String, GuideEntry>{};
@@ -101,10 +81,6 @@ List<GuideEntry> _guideEntries(
   return byId.values.toList();
 }
 
-/// One guide update after the AI's changes, 20 s after the last one (like
-/// the editor page): the guide only keeps programmes for channel ids it
-/// knows, so new links show data once it has run. Waits for an update
-/// already running (it started before the change).
 Timer? _guideReloadTimer;
 void _reloadGuideSoon(VesperToolbox box) {
   _guideReloadTimer?.cancel();
@@ -120,8 +96,6 @@ void _reloadGuideSoon(VesperToolbox box) {
   _guideReloadTimer = Timer(const Duration(seconds: 20), attempt);
 }
 
-/// Starts a guide update with the latest sources now and waits up to [wait]
-/// for it (an AI request has about a minute in all). True = done.
 Future<bool> _updateGuideNow(VesperToolbox box, Duration wait) async {
   _guideReloadTimer?.cancel();
   final deadline = DateTime.now().add(wait);
@@ -173,10 +147,9 @@ Map<String, Object?> _guideStatus(VesperToolbox box, String playlist) {
                   'n': i + 1,
                   'name': labels[i]['name'],
                   'host': _guideHost(urls[i]),
-                  // 0 = its channel list isn't loaded in this app run yet.
+
                   'channels': box.epg.channelsFromSource(urls[i]).length,
-                  // The channels it gave programmes to in the last update
-                  // (an earlier guide keeps the channels it fills).
+
                   if (box.epg.filledCount(urls[i]) case final n?) 'filled': n,
                 }
             ],
@@ -204,7 +177,6 @@ Map<String, Object?> _guideStatus(VesperToolbox box, String playlist) {
   };
 }
 
-/// Refuses work that needs a loaded guide.
 void _needGuide(VesperToolbox box) {
   if (box.epg.isLoading) {
     throw VesperToolError('The TV guide is updating right now; call status '
@@ -215,7 +187,6 @@ void _needGuide(VesperToolbox box) {
   }
 }
 
-/// [entries] empty: the guides' channel lists aren't loaded in this app run.
 void _needEntries(VesperToolbox box, List<GuideEntry> entries) {
   if (entries.isNotEmpty) return;
   _reloadGuideSoon(box);
@@ -461,9 +432,6 @@ Future<Map<String, Object?>> _guideRemove(VesperToolbox box,
   };
 }
 
-/// Settings > EPG > More guides' Move up for AI apps: the guides load in
-/// order and an earlier one keeps the channels it fills, so the order is
-/// the priority. The playlist's own guide stays first (n 1).
 Future<Map<String, Object?>> _guideMove(VesperToolbox box,
     Map<String, Object?> args, VesperCaller caller, bool preview) async {
   final s = _guideSession(box, _str(args, 'playlist'));
@@ -484,7 +452,7 @@ Future<Map<String, Object?>> _guideMove(VesperToolbox box,
     throw VesperToolError('Give to: top, bottom, up, down or a position n '
         'from status.');
   }
-  // Positions are status' n; the extras start after the own guide.
+
   final first = urls.length - before.length + 1;
   final position = int.tryParse(to);
   final target = position != null
@@ -532,7 +500,7 @@ Future<Map<String, Object?>> _guideLink(VesperToolbox box,
     Map<String, Object?> args, VesperCaller caller, bool preview) async {
   _needGuide(box);
   final fromName = _str(args, 'from_playlist');
-  // playlist -> rawId -> guide entry.
+
   final plan = <PlaylistSession, Map<String, GuideEntry>>{};
   final names = <String, String>{};
   final skipped = <String>[];
@@ -587,7 +555,7 @@ Future<Map<String, Object?>> _guideLink(VesperToolbox box,
       names[c.rawId] = c.name;
     }
   }
-  // Already linked that way: nothing to do.
+
   for (final e in plan.entries) {
     e.value.removeWhere((raw, g) =>
         normalizeEpgId(e.key.epgIdOverrides[raw] ?? '') ==
@@ -595,7 +563,7 @@ Future<Map<String, Object?>> _guideLink(VesperToolbox box,
   }
   plan.removeWhere((_, m) => m.isEmpty);
   final count = plan.values.fold(0, (n, m) => n + m.length);
-  // Guides of another playlist the links need: added as extra guides.
+
   final guidesToAdd = <PlaylistSession, List<String>>{};
   for (final e in plan.entries) {
     final own = editorGuideUrls(e.key.profile);
@@ -791,11 +759,6 @@ bool _sameStrings(List<String> a, List<String> b) =>
     a.length == b.length &&
     Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
 
-/// Free guides by country ([FreeGuides], the free site's list read now):
-/// without countries, the list for the playlist (suggested = the countries
-/// its groups name, with channels to fill); with countries, adds them (or
-/// removes them, [remove]) like Settings > EPG > Free guides by country.
-/// Adding runs on after the answer (downloads, links, loads: minutes).
 Future<Map<String, Object?>> _freeGuides(VesperToolbox box,
     Map<String, Object?> args, VesperCaller caller, bool preview) async {
   final s = _guideSession(box, _str(args, 'playlist'));

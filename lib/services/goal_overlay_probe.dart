@@ -18,7 +18,6 @@ class OverlayProbeStatus {
   final String? result;
 }
 
-/// One-shot native capability test. No score service, subscriptions or storage.
 class GoalOverlayProbe {
   static const channel = MethodChannel('vespertv/goal_overlay_probe');
 

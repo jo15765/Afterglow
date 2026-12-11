@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/widgets/sports_widgets.dart';
 
-/// Sports banners (user request): the picked league's / team's logo behind
-/// the page, or the sport's icon when there is no logo.
 void main() {
   test('each sport gets its own icon', () {
     IconData icon(String id) => SportsBackdrop.sportIcon(sportsLeagueById(id));

@@ -1,42 +1,5 @@
 part of 'dispatcharr.dart';
 
-// Dispatcharr's DVR (Discord suggestion, owner 2026-12-03: "Dispatcharr DVR
-// integration, similar to the existing Record on the server for Tuliprox").
-// The server records a channel of the viewer's Dispatcharr even with this
-// device off; Recordings lists, plays and deletes what it recorded.
-//
-// API (Dispatcharr 0.34.1, apps/channels/api_views.py), all with the saved
-// `X-API-Key`:
-// - `GET/POST /api/channels/recordings/`, `DELETE …/recordings/{id}/`,
-//   `POST …/recordings/{id}/stop/` (keeps what was recorded). A recording
-//   with `custom_properties.program` gets the server's own DVR padding and
-//   its file named from the guide (season / episode when the programme's
-//   `tvg_id` + times match the server's guide).
-// - Playback: `…/recordings/{id}/file/` (the finished MKV, HTTP Range) and,
-//   while it records, `…/recordings/{id}/hls/index.m3u8` (segments through
-//   the same route). Both take `X-API-Key` on every request
-//   (RECORDING_PLAYBACK_AUTHENTICATORS); no key = 403. `?token=` takes only
-//   a 30-minute sign-in token, never the API key.
-// - Series rules (`/api/channels/series-rules/`, + `evaluate/`): the
-//   server records every airing (`all`) or the ones its guide marks new
-//   (`new`) of a title on a guide channel (`tvg_id`). Kept server-wide, not
-//   per user. Deleting one also cancels its recordings to come.
-// - Who may do what (`custom_properties.dvr_access`, apps/channels
-//   /dvr_access.py): admins manage; a standard user views (lists and plays)
-//   unless the admin set `manage` (records, deletes) or `none`; a streamer
-//   (level 0) has no DVR. Recordings are the server's, not the user's:
-//   everyone who may view sees every recording on the channels they may
-//   watch.
-// - Weekly: Recurring rules (`/api/channels/recurring-rules/`, manage
-//   only): days 0 = Monday, wall-clock times in the server's time zone
-//   (`/api/core/settings/` `system_settings.time_zone`, any user may read
-//   it) and a start + end date; creating one makes every recording up to
-//   the end date at once, deleting one cancels those still to come. The
-//   show's time is turned into the server's clock with the IANA rules of
-//   package:timezone ([dispatcharrWeeklyPlan]).
-// - Not used: comskip, extend.
-
-/// What the signed-in account may do with the server's DVR.
 enum DispatcharrDvrAccess {
   none,
   view,
@@ -45,8 +8,6 @@ enum DispatcharrDvrAccess {
   bool get canView => this != none;
   bool get canRecord => this == manage;
 
-  /// From `users/me`: admins manage, streamers have none, a standard user
-  /// `custom_properties.dvr_access` (unset = view, Dispatcharr's default).
   static DispatcharrDvrAccess of(Map<dynamic, dynamic> me) {
     final level = me['user_level'];
     if (level is num && level >= 10) return manage;
@@ -60,7 +21,6 @@ enum DispatcharrDvrAccess {
   }
 }
 
-/// One recording on the server (`/api/channels/recordings/`).
 class DispatcharrRecording {
   const DispatcharrRecording({
     required this.id,
@@ -115,27 +75,18 @@ class DispatcharrRecording {
   final DateTime start;
   final DateTime end;
 
-  /// `''` (not started yet), `recording`, `completed`, `stopped` (stopped
-  /// early, kept), `interrupted` (the stream failed, kept).
   final String status;
   final String title;
   final String subtitle;
 
-  /// The guide channel of its programme, when it came from the guide.
   final String tvgId;
 
-  /// What was written (known once it finished).
   final int bytes;
 
-  /// `recurring` for one a weekly rule made.
   final String ruleType;
 
-  /// The weekly rule ([DispatcharrRecurringRule]) that made it.
   final int? ruleId;
 
-  /// Stopped early a moment ago: the server still turns what it recorded
-  /// into the file (`remux_success` comes when it's done; until then the
-  /// file route sends the HLS playlist).
   final bool finalizing;
 
   bool get finished =>
@@ -143,13 +94,10 @@ class DispatcharrRecording {
   bool get running => status == 'recording';
   bool upcoming(DateTime now) => !finished && !running && end.isAfter(now);
 
-  /// It never started (or the server lost it) and its time is over.
   bool failed(DateTime now) =>
       status == 'failed' || (!finished && !running && !end.isAfter(now));
 }
 
-/// A series rule (`/api/channels/series-rules/`): every airing of [title]
-/// on the guide channel [tvgId] ([newOnly]: only those marked new).
 class DispatcharrSeriesRule {
   const DispatcharrSeriesRule({
     required this.tvgId,
@@ -180,23 +128,16 @@ class DispatcharrSeriesRule {
   final String title;
   final bool newOnly;
 
-  /// Dispatcharr's page can also match words or a pattern; VesperTV makes
-  /// exact ones only.
   final bool exactTitle;
   final int? channelId;
   final int? epgSourceId;
 
-  /// [r] is one of the airings this rule scheduled (same guide channel and
-  /// title, as the server matches them).
   bool covers(DispatcharrRecording r) =>
       exactTitle &&
       (tvgId.isEmpty || r.tvgId == tvgId) &&
       r.title.toLowerCase() == title.toLowerCase();
 }
 
-/// A weekly rule (`/api/channels/recurring-rules/`): channel [channelId]
-/// on [days] (0 = Monday) from [startTime] to [endTime] (`HH:MM:SS`, the
-/// server's clock), from [startDate] to [endDate] (both days included).
 class DispatcharrRecurringRule {
   const DispatcharrRecurringRule({
     required this.id,
@@ -240,7 +181,6 @@ class DispatcharrRecurringRule {
   final bool enabled;
 }
 
-/// A weekly rule to ask Dispatcharr for ([dispatcharrWeeklyPlan]).
 typedef DispatcharrWeeklyPlan = ({
   int weekday,
   String startTime,
@@ -250,14 +190,6 @@ typedef DispatcharrWeeklyPlan = ({
   bool clipped,
 });
 
-/// The weekly rule that records the show from [start] to [end] every week
-/// for [months] on a Dispatcharr whose clock is [server] (its IANA zone):
-/// the day and times on the server's clock, and the last day. Each week
-/// is checked against this device's clock ([device], null = the device's
-/// own): where the two change to or from summer time on different dates,
-/// the server would record an hour off from then on, so the rule ends the
-/// week before ([clipped]). Null when not even the first week matches or
-/// the show is a day or longer; [why] says which.
 DispatcharrWeeklyPlan? dispatcharrWeeklyPlan(
     {required DateTime start,
     required DateTime end,
@@ -276,7 +208,7 @@ DispatcharrWeeklyPlan? dispatcharrWeeklyPlan(
   String clock(tz.TZDateTime t) =>
       '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
   final first = DateTime.utc(s.year, s.month, s.day);
-  // Calendar months; a day the month doesn't have = its last day.
+
   final lastOfMonth = DateTime.utc(s.year, s.month + months + 1, 0).day;
   final wanted = DateTime.utc(
       s.year, s.month + months, s.day > lastOfMonth ? lastOfMonth : s.day);
@@ -326,17 +258,11 @@ DispatcharrWeeklyPlan? dispatcharrWeeklyPlan(
   );
 }
 
-/// The DVR refused or couldn't take a request; [code]: `forbidden` (this
-/// account may not record), `ended` (the show is over), `no_guide` (the
-/// server has no guide for the channel: no series rule), `clock` (the
-/// server's weekly recordings wouldn't be at the show's time), `not_found`
-/// (the channel isn't on the server for this account), `refused`.
 class DispatcharrDvrError extends DispatcharrException {
   DispatcharrDvrError(this.code, {super.status}) : super(code);
   final String code;
 }
 
-/// What a DVR refusal means for the viewer.
 String dispatcharrRecordingErrorText(Object error) {
   final code = error is DispatcharrDvrError ? error.code : '';
   return switch (code) {
@@ -350,13 +276,9 @@ String dispatcharrRecordingErrorText(Object error) {
   };
 }
 
-/// For an account that may watch Dispatcharr's recordings but not record
-/// (DVR Access View or None): said where Record on the server would be.
 String dispatcharrNeedsManageText() => tr(
     'Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.');
 
-/// One Dispatcharr's recordings for the Recordings page
-/// ([DispatcharrDvr.serverRecordings]).
 class DispatcharrServerRecordings {
   const DispatcharrServerRecordings({
     required this.login,
@@ -371,24 +293,19 @@ class DispatcharrServerRecordings {
   final DispatcharrLogin login;
   final DispatcharrDvrAccess access;
 
-  /// `http://host:port` for the section title.
   final String server;
   final List<DispatcharrRecording> recordings;
   final List<DispatcharrSeriesRule> rules;
 
-  /// Weekly rules (only an account that may record can list them).
   final List<DispatcharrRecurringRule> weekly;
 
-  /// A channel of a playlist on that server: its playlist plays the
-  /// recordings ([DispatcharrDvr.recordingChannel]).
   final Channel channel;
 
-  /// The server's channel names by id.
   final Map<int, String> channelNames;
 }
 
 extension DispatcharrDvrApi on DispatcharrApi {
-  /// A request whose refusal keeps the server's words (a 400's reason).
+
   Future<dynamic> _dvr(String method, DispatcharrLogin l, String path,
       {Object? body}) async {
     final req = http.Request(method, Uri.parse('${l.server}$path'))
@@ -413,7 +330,6 @@ extension DispatcharrDvrApi on DispatcharrApi {
     }
   }
 
-  /// Every recording this account may see (no paging on 0.34.1).
   Future<List<DispatcharrRecording>> recordings(DispatcharrLogin l) async {
     final j = await _dvr('GET', l, '/api/channels/recordings/');
     final list = j is List ? j : (j is Map ? j['results'] : null);
@@ -425,10 +341,6 @@ extension DispatcharrDvrApi on DispatcharrApi {
     ];
   }
 
-  /// Asks the server to record channel [channelId] from [start] to [end];
-  /// [program] (title, times, guide channel) is what Dispatcharr's own
-  /// guide sends: the server pads it with its DVR settings and names the
-  /// file from it.
   Future<DispatcharrRecording?> createRecording(DispatcharrLogin l,
       {required int channelId,
       required DateTime start,
@@ -445,12 +357,9 @@ extension DispatcharrDvrApi on DispatcharrApi {
         : null;
   }
 
-  /// Cancels a recording to come, or ends one recording now and deletes
-  /// it with its file.
   Future<void> deleteRecording(DispatcharrLogin l, int id) =>
       _dvr('DELETE', l, '/api/channels/recordings/$id/');
 
-  /// Ends a recording early; what it recorded stays.
   Future<void> stopRecording(DispatcharrLogin l, int id) =>
       _dvr('POST', l, '/api/channels/recordings/$id/stop/', body: const {});
 
@@ -464,7 +373,6 @@ extension DispatcharrDvrApi on DispatcharrApi {
     ];
   }
 
-  /// Adds (or replaces: same guide channel + title) a series rule.
   Future<void> addSeriesRule(DispatcharrLogin l, DispatcharrSeriesRule rule) =>
       _dvr('POST', l, '/api/channels/series-rules/', body: {
         'tvg_id': rule.tvgId,
@@ -475,9 +383,6 @@ extension DispatcharrDvrApi on DispatcharrApi {
         if (rule.epgSourceId != null) 'epg_source_id': rule.epgSourceId,
       });
 
-  /// Schedules what the rules of guide channel [tvgId] match now (the
-  /// server also does it after each guide update). Returns how many it
-  /// scheduled.
   Future<int> evaluateSeriesRules(DispatcharrLogin l, String tvgId) async {
     final j = await _dvr('POST', l, '/api/channels/series-rules/evaluate/',
         body: {'tvg_id': tvgId});
@@ -485,7 +390,6 @@ extension DispatcharrDvrApi on DispatcharrApi {
     return n is num ? n.toInt() : 0;
   }
 
-  /// Removes [rule] and the recordings it has to come.
   Future<void> deleteSeriesRule(
       DispatcharrLogin l, DispatcharrSeriesRule rule) {
     final q = Uri(queryParameters: {
@@ -496,9 +400,6 @@ extension DispatcharrDvrApi on DispatcharrApi {
     return _dvr('DELETE', l, '/api/channels/series-rules/?$q');
   }
 
-  /// The server's time zone (Settings > System, `system_settings
-  /// .time_zone`; Dispatcharr's own fallback is UTC), null when this
-  /// account can't read the settings.
   Future<String?> serverTimeZone(DispatcharrLogin l) async {
     final j = await _dvr('GET', l, '/api/core/settings/');
     final list = j is List ? j : (j is Map ? j['results'] : null);
@@ -530,8 +431,6 @@ extension DispatcharrDvrApi on DispatcharrApi {
     ];
   }
 
-  /// Adds a weekly rule on channel [channelId] ([plan]); the server makes
-  /// every recording up to its end date at once.
   Future<DispatcharrRecurringRule?> createRecurringRule(DispatcharrLogin l,
       {required int channelId,
       required DispatcharrWeeklyPlan plan,
@@ -550,11 +449,9 @@ extension DispatcharrDvrApi on DispatcharrApi {
     return DispatcharrRecurringRule.fromJson(j);
   }
 
-  /// Removes weekly rule [id] and the recordings it has to come.
   Future<void> deleteRecurringRule(DispatcharrLogin l, int id) =>
       _dvr('DELETE', l, '/api/channels/recurring-rules/$id/');
 
-  /// Channel [id]'s name and guide (`effective_*`: what the server uses).
   Future<({String name, int? epgDataId})?> channelDetails(
       DispatcharrLogin l, int id) async {
     final j = await _dvr('GET', l, '/api/channels/channels/$id/');
@@ -567,7 +464,6 @@ extension DispatcharrDvrApi on DispatcharrApi {
     );
   }
 
-  /// The guide channel id (`tvg_id`) and guide source of EPG entry [id].
   Future<({String tvgId, int? sourceId})?> epgData(
       DispatcharrLogin l, int id) async {
     final j = await _dvr('GET', l, '/api/epg/epgdata/$id/');
@@ -578,17 +474,12 @@ extension DispatcharrDvrApi on DispatcharrApi {
     return (tvgId: tvg, sourceId: source is num ? source.toInt() : null);
   }
 
-  /// Where recording [r] plays: the finished file, or while it records
-  /// the HLS playlist the server writes (`file/` would answer with a
-  /// redirect to it, which the Android player can't tell is HLS).
   static String recordingUrl(String server, DispatcharrRecording r) =>
       r.running || r.finalizing
           ? '$server/api/channels/recordings/${r.id}/hls/index.m3u8'
           : '$server/api/channels/recordings/${r.id}/file/';
 }
 
-/// The connected Dispatcharr's DVR: what this account may do, "Record on
-/// the server" from the guide, and its recordings for the Recordings page.
 class DispatcharrDvr {
   DispatcharrDvr._() {
     _d.login.addListener(_loginChanged);
@@ -597,46 +488,31 @@ class DispatcharrDvr {
 
   Dispatcharr get _d => Dispatcharr.instance;
 
-  /// The connected Dispatcharr lists its recordings for this account and a
-  /// playlist of this profile plays from it, as of [checkOnce]. A device
-  /// that can't record itself (Apple TV, iPhone, computers) shows
-  /// Recordings for it then.
   final serverDvr = ValueNotifier<bool>(false);
 
-  /// Bumped when this device changed the server's recordings or rules.
   final recordingsChanged = ValueNotifier<int>(0);
 
   Future<DispatcharrDvrAccess>? _access;
   DispatcharrDvrAccess? _known;
 
-  /// Channel details by server channel id, and their guides.
   final Map<int, ({String name, int? epgDataId})?> _details = {};
   final Map<int, ({String tvgId, int? sourceId})?> _guides = {};
 
   bool _checked = false;
 
-  /// The first channel of each playlist [checkOnce] saw: checked again
-  /// after a sign-in to another server.
   List<Channel> _firstOfEach = const [];
 
-  /// The server's time zone (weekly rules), asked once per sign-in;
-  /// [_zone] null after the answer = unknown or not in the IANA rules.
   Future<tz.Location?>? _zoneLookup;
   tz.Location? _zone;
   bool _zoneRead = false;
 
-  /// Why a weekly row was hidden, said once per show in Send log.
   final Set<String> _weeklyHidden = {};
 
-  /// Recordings to tell the viewer about when they end: seen recording
-  /// (or starting within [_soon]) by this device, or asked from it.
   final Map<int, DispatcharrRecording> _tracked = {};
 
-  /// Recordings already told about (once each).
   final Set<int> _told = {};
   Timer? _pollTimer;
 
-  /// Looking is on ([checkOnce] or a recording asked here).
   bool _watching = false;
   int _pollFailures = 0;
 
@@ -662,7 +538,6 @@ class DispatcharrDvr {
     }
   }
 
-  /// Tests: back to a fresh run.
   @visibleForTesting
   void resetForTest() {
     _loginChanged();
@@ -670,7 +545,6 @@ class DispatcharrDvr {
     _firstOfEach = const [];
   }
 
-  /// What the signed-in account may do, asked once per sign-in.
   Future<DispatcharrDvrAccess> access() {
     final l = _d.login.value;
     if (l == null) return Future.value(DispatcharrDvrAccess.none);
@@ -686,8 +560,6 @@ class DispatcharrDvr {
     });
   }
 
-  /// One channel per playlist among [channels] that plays from the
-  /// connected Dispatcharr (its first channel decides).
   List<Channel> onePerPlaylist(Iterable<Channel> channels) {
     if (_d.login.value == null) return const [];
     final checked = <String>{};
@@ -697,7 +569,6 @@ class DispatcharrDvr {
     ];
   }
 
-  /// Whether [serverDvr] is on, once a run when the live lists are in.
   Future<void> checkOnce(Iterable<Channel> channels) async {
     if (_checked) return;
     _checked = true;
@@ -718,8 +589,7 @@ class DispatcharrDvr {
     serverDvr.value = a.canView && _d.login.value != null;
     debugPrint('DispatcharrDvr: ${mine.length} playlist(s) on the server, '
         'serverDvr=${serverDvr.value}');
-    // Ready / failed notices: one look now, then only while something
-    // records or is about to.
+
     if (serverDvr.value && !_watching) {
       _watching = true;
       await checkRecordings();
@@ -747,8 +617,6 @@ class DispatcharrDvr {
     return _details[id];
   }
 
-  /// The server's guide channel for its channel [id], or null when it has
-  /// none (no series rule then).
   Future<({String tvgId, int? sourceId})?> _guideOf(
       DispatcharrLogin l, int id) async {
     if (_guides.containsKey(id)) return _guides[id];
@@ -757,25 +625,18 @@ class DispatcharrDvr {
     return _guides[id] = guide;
   }
 
-  /// [channel] (a live playlist channel of the connected Dispatcharr) may
-  /// be recorded there, as known now: menus that open at once ask this;
-  /// [warm] learns it.
   bool canRecordNow(Channel channel) =>
       _known == DispatcharrDvrAccess.manage &&
       channel.isLive &&
       !channel.transientPlayback &&
       _d.refOf(channel) != null;
 
-  /// [canRecordNow], and the server has a guide for it (Record every
-  /// episode).
   bool canRecordSeriesNow(Channel channel) {
     if (!canRecordNow(channel)) return false;
     final id = _idNow(_d.refOf(channel)!);
     return id != null && _guides[id] != null;
   }
 
-  /// [warm] would learn something (a channel of this server, not known
-  /// yet).
   bool needsWarm(Channel channel) {
     final ref = _d.refOf(channel);
     if (ref == null || !channel.isLive) return false;
@@ -786,9 +647,6 @@ class DispatcharrDvr {
     return id == null || !_guides.containsKey(id);
   }
 
-  /// [channel] is the connected Dispatcharr's and this account may watch
-  /// its recordings but not record (DVR Access View or None), as known
-  /// now: the menus say so where Record on the server would be.
   bool recordNeedsAccess(Channel channel) =>
       _known != null &&
       !_known!.canRecord &&
@@ -796,7 +654,6 @@ class DispatcharrDvr {
       !channel.transientPlayback &&
       _d.refOf(channel) != null;
 
-  /// Learns what [canRecordNow] / [canRecordSeriesNow] need for [channel].
   Future<void> warm(Channel channel) async {
     final l = _d.login.value;
     final ref = _d.refOf(channel);
@@ -813,19 +670,16 @@ class DispatcharrDvr {
 
   static bool _tzLoaded = false;
 
-  /// Tests: this device's clock as an IANA zone (null = the device's own).
   @visibleForTesting
   static tz.Location? debugDeviceZone;
 
-  /// Loads the IANA rules (once) and returns zone [name], or null.
   @visibleForTesting
   static tz.Location? zoneNamed(String name) {
     if (!_tzLoaded) {
       tzdata.initializeTimeZones();
       _tzLoaded = true;
     }
-    // Dispatcharr's default is "UTC", which the 10-year rules keep as
-    // tz.UTC only (Etc/UTC is a zone there).
+
     final upper = name.toUpperCase();
     if (upper == 'UTC' ||
         upper == 'ETC/UTC' ||
@@ -840,14 +694,11 @@ class DispatcharrDvr {
     }
   }
 
-  /// [t] on this device's clock.
   static DateTime _here(DateTime t) {
     final zone = debugDeviceZone;
     return zone == null ? t.toLocal() : tz.TZDateTime.from(t, zone);
   }
 
-  /// The server's clock as IANA rules, once per sign-in; null when it
-  /// can't be read or isn't a zone the rules know.
   Future<tz.Location?> _serverZone(DispatcharrLogin l) =>
       _zoneLookup ??= () async {
         String? name;
@@ -871,10 +722,6 @@ class DispatcharrDvr {
         return zone;
       }();
 
-  /// The weekly rule for [start] - [end] on [channel] for [months] (see
-  /// [dispatcharrWeeklyPlan]), as known now; null = no weekly row (this
-  /// account may not record, the server's clock is unknown, or it
-  /// doesn't give the show's time: said once in Send log).
   DispatcharrWeeklyPlan? weeklyPlanNow(Channel channel,
       {required DateTime start, required DateTime end, int months = 1}) {
     final zone = _zone;
@@ -900,11 +747,6 @@ class DispatcharrDvr {
         });
   }
 
-  /// Asks the server to record [title] on [channel] every week at the
-  /// show's time for [months]. Throws [DispatcharrDvrError] (`clock` when
-  /// the server's clock can't give the show's time; also when the
-  /// recordings it made aren't at the show's time on this device: the
-  /// rule is removed again). Returns the rule's plan.
   Future<DispatcharrWeeklyPlan> recordWeekly(Channel channel,
       {required String title,
       required DateTime start,
@@ -935,7 +777,7 @@ class DispatcharrDvr {
       throw _refusal(e);
     }
     if (rule == null) throw DispatcharrDvrError('refused');
-    // What the server made must be at the show's time here.
+
     try {
       final all = await _d.api.recordings(at.login);
       _watching = true;
@@ -993,8 +835,6 @@ class DispatcharrDvr {
     return DispatcharrDvrError('refused', status: e.status);
   }
 
-  /// Asks the server to record [title] on [channel] from [start] to [end]
-  /// (its own DVR padding applies). Throws [DispatcharrDvrError].
   Future<DispatcharrRecording?> recordOnce(Channel channel,
       {required String title,
       required DateTime start,
@@ -1005,7 +845,7 @@ class DispatcharrDvr {
     try {
       guide = await _guideOf(at.login, at.id);
     } catch (_) {
-      // No guide details: the server names the file from the title.
+
     }
     debugPrint('DispatcharrDvr: record once channel ${at.id}: '
         '${end.difference(start).inMinutes} min, starts in '
@@ -1032,8 +872,7 @@ class DispatcharrDvr {
     }
     debugPrint('DispatcharrDvr: recording ${made?.id} scheduled');
     if (made != null) {
-      // Asked here: told how it went, whenever it starts (one look sets
-      // the next one).
+
       _tracked[made.id] = made;
       _watching = true;
       unawaited(checkRecordings());
@@ -1042,9 +881,6 @@ class DispatcharrDvr {
     return made;
   }
 
-  /// Asks the server to record every airing of [title] on [channel]
-  /// ([newOnly]: those its guide marks new). Returns how many it scheduled
-  /// now. Throws [DispatcharrDvrError] (`no_guide` without a server guide).
   Future<int> recordSeries(Channel channel,
       {required String title, bool newOnly = false}) async {
     final at = await _recordable(channel);
@@ -1075,21 +911,18 @@ class DispatcharrDvr {
     try {
       scheduled = await _d.api.evaluateSeriesRules(at.login, guide.tvgId);
     } catch (e) {
-      // The rule is saved; the server matches it after its next guide
-      // update.
+
       debugPrint('DispatcharrDvr: series rule saved, not matched yet ($e)');
     }
     debugPrint('DispatcharrDvr: series rule on channel ${at.id} '
         '(${newOnly ? 'new' : 'all'}): $scheduled scheduled');
     recordingsChanged.value++;
-    // Its airings: told how each went.
+
     _watching = true;
     unawaited(checkRecordings());
     return scheduled;
   }
 
-  /// The connected server's recordings and series rules, when this account
-  /// may see them and a playlist among [channels] plays from it.
   Future<DispatcharrServerRecordings?> serverRecordings(
       Iterable<Channel> channels) async {
     final l = _d.login.value;
@@ -1098,7 +931,7 @@ class DispatcharrDvr {
     if (mine.isEmpty) return null;
     final a = await access();
     if (!a.canView) {
-      // Nothing to list: the page only says what the account needs.
+
       return a == DispatcharrDvrAccess.none && _d.login.value != null
           ? DispatcharrServerRecordings(
               login: l,
@@ -1117,7 +950,7 @@ class DispatcharrDvr {
       debugPrint('DispatcharrDvr: recordings not read ($e)');
       return null;
     }
-    // The page's list is also a look for the ready / failed notices.
+
     _observe(recordings, bump: false);
     var rules = const <DispatcharrSeriesRule>[];
     try {
@@ -1152,8 +985,6 @@ class DispatcharrDvr {
     );
   }
 
-  /// Recording [r] as something to play (the account's key in the
-  /// request headers; never logged).
   Channel recordingChannel(
           DispatcharrServerRecordings at, DispatcharrRecording r) =>
       Channel(
@@ -1179,8 +1010,6 @@ class DispatcharrDvr {
           DispatcharrServerRecordings at, DispatcharrSeriesRule rule) =>
       _change(() => _d.api.deleteSeriesRule(at.login, rule), 'remove a rule');
 
-  /// Removes a weekly rule; the server cancels its recordings to come (one
-  /// recording now and the finished ones stay).
   Future<void> deleteWeekly(
           DispatcharrServerRecordings at, DispatcharrRecurringRule rule) =>
       _change(() => _d.api.deleteRecurringRule(at.login, rule.id),
@@ -1198,22 +1027,11 @@ class DispatcharrDvr {
     }
   }
 
-  // --- Ready / stopped early / failed notices ---
-  // Owner, 2026-12-03 ("do what you would recommend"): for every recording
-  // the server makes (one-offs, series and weekly rules), not only those
-  // asked here. One list request every [pollEvery], only while the app is
-  // on screen and something records or starts within [_soon]; otherwise
-  // no request until [_soon] before the next start.
-
-  /// Between two looks while something records or is about to.
   static const pollEvery = Duration(seconds: 150);
   static const _soon = Duration(minutes: 10);
 
-  /// A recording still "recording" this long after its end counts as
-  /// stuck: no more looks for it (it's told about once it changes).
   static const _stuck = Duration(minutes: 30);
 
-  /// Tests: whether the app is on screen (null = Flutter's lifecycle).
   @visibleForTesting
   static bool Function()? debugForeground;
 
@@ -1235,9 +1053,6 @@ class DispatcharrDvr {
     _pollTimer = Timer(wait, () => unawaited(checkRecordings()));
   }
 
-  /// One look at the server's recordings: tells the viewer how the ones it
-  /// was following ended, then sets the next look. Off screen: no request,
-  /// looked at again later. An account without the DVR: nothing.
   @visibleForTesting
   Future<void> checkRecordings({DateTime? now}) async {
     _pollTimer?.cancel();
@@ -1254,7 +1069,7 @@ class DispatcharrDvr {
       list = await _d.api.recordings(l);
       _pollFailures = 0;
     } catch (e) {
-      // No answer: tried again a few times, then until a page reads it.
+
       if (++_pollFailures <= 5) _arm(pollEvery);
       return;
     }
@@ -1262,11 +1077,6 @@ class DispatcharrDvr {
     _observe(list, now: now);
   }
 
-  /// [list] (the server's recordings, as read now): follows the ones
-  /// recording or starting soon, tells once about each followed one that
-  /// ended (ready / stopped early / failed), and sets the next look while
-  /// looking is on. Recordings never seen before they ended are never told
-  /// about (no flood of old ones at launch).
   void _observe(List<DispatcharrRecording> list,
       {DateTime? now, bool bump = true}) {
     if (_d.login.value == null) return;
@@ -1282,7 +1092,7 @@ class DispatcharrDvr {
     for (final id in _tracked.keys.toList()) {
       final r = byId[id];
       if (r == null) {
-        _tracked.remove(id); // deleted
+        _tracked.remove(id);
         continue;
       }
       if (r.running || r.upcoming(at)) {

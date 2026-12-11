@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../services/desktop_live_recovery.dart';
 
-/// Windows: "Reconnecting…" over a live video while [recovery] works on it
-/// (nothing otherwise). Sits in the player's Stack.
 class DesktopReconnectingBadge extends StatelessWidget {
   const DesktopReconnectingBadge({super.key, required this.recovery});
 

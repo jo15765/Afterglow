@@ -14,10 +14,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// V-Musik with a TV remote (owner, 2026-12-05): rows stop at their ends
-/// (Right past an album row's end went on into the Songs grid and moved its
-/// place), the mini player is a small pill that opens with the remote on
-/// it, and holding Down / Up goes to it / to the tabs.
 void main() {
   Future<AppPreferences> setUpApp({String? queue}) async {
     SharedPreferences.setMockInitialValues(
@@ -66,7 +62,6 @@ void main() {
     await tester.pump();
     expect(focused(), 'music-filters-0', reason: 'a search lands on its chips');
 
-    // Only the videos that share the words typed.
     expect(find.text('The Trespassers - Old Number Seven'), findsOneWidget);
     expect(find.text('Bass Hit'), findsNothing);
     expect(find.text('Lesbian Love'), findsNothing);
@@ -123,8 +118,6 @@ void main() {
     expect(pill().width, 400, reason: 'a small pill, not the whole width');
     expect(find.byTooltip('Previous'), findsNothing);
 
-    // Down held: the first press moves as usual, two seconds in the remote
-    // is on the player, which opens into the bar.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(focused(), 'music-chips-0');
@@ -136,13 +129,11 @@ void main() {
     expect(find.byTooltip('Previous'), findsOneWidget);
     expect(focused(), 'music-mini-tile', reason: 'the release changed nothing');
 
-    // Up: back where it was; the bar closes into the pill.
     await key(tester, LogicalKeyboardKey.arrowUp);
     expect(focused(), 'music-chips-0');
     await tester.pump(const Duration(milliseconds: 400));
     expect(pill().width, 400);
 
-    // Up held from further down: the tabs.
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focused(), isNot('music-chips-0'));
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);

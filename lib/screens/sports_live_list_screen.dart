@@ -27,17 +27,6 @@ import '../utils/desktop_platform.dart';
 import '../services/game_highlights.dart';
 import '../widgets/game_highlights_sheet.dart';
 
-/// "See all" beside Live now: every live game of the day as one dense row
-/// (clock + down & distance / outs, both teams, the top performers, the
-/// channel) — for fantasy players following many games at once (owner,
-/// 2026-10-17). OK on a row = the detail pop-up (box score, leaders,
-/// injuries, team stats, both teams' standings); ▶❚❚ = watch it full
-/// screen. Back from the player stops the stream and lands back here.
-///
-/// Games that were live when the list opened stay listed after they end
-/// (marked Final), so a row never vanishes from under the focus.
-///
-/// D-pad: explicit Up/Down over a non-lazy list (NOTES.md §10).
 class SportsLiveListScreen extends StatefulWidget {
   const SportsLiveListScreen({
     super.key,
@@ -55,12 +44,9 @@ class SportsLiveListScreen extends StatefulWidget {
     this.service,
   });
 
-  /// What the hub already has, so the list (backdrop, rows, channels) is
-  /// drawn from the first frame instead of after its own load and search.
   final Map<String, List<ChannelMatch>> initialMatches;
   final List<SportsGame> initialGames;
 
-  /// The hub supplies the same cards used by its Later today grid.
   final Widget Function(SportsGame, ChannelMatch?, bool, FocusNode,
       VoidCallback, VoidCallback, VoidCallback)? cardBuilder;
   final double cardWidth;
@@ -73,11 +59,8 @@ class SportsLiveListScreen extends StatefulWidget {
   final Future<Map<String, List<ChannelMatch>>> Function(List<SportsGame>)
       matchGames;
 
-  /// Full-screen [Channel] (Sports' own player path).
   final Future<void> Function(Channel channel) onWatch;
 
-  /// Hold OK: the hub's game menu (other channels / pick / forget), with
-  /// [watch] playing the choice full screen from here.
   final Future<void> Function(SportsGame game, List<ChannelMatch> matches,
       Future<void> Function(Channel, SportsGame) watch) onMenu;
 
@@ -99,7 +82,6 @@ class _SportsLiveListScreenState extends State<SportsLiveListScreen>
   late bool _matching =
       _games.any((g) => !widget.initialMatches.containsKey(_key(g)));
 
-  /// My Teams' games first, then the start order (like Live now).
   List<SportsGame> _ordered(List<SportsGame> games) => games
     ..sort((a, b) {
       final fa = widget.follows.involves(a) ? 0 : 1;
@@ -141,8 +123,6 @@ class _SportsLiveListScreenState extends State<SportsLiveListScreen>
   Timer? _pollTimer;
   bool _covered = false;
 
-  /// Resting on a row for a moment loads its stats in the background, so
-  /// OK opens the pop-up already filled (scrolling past rows fetches none).
   Timer? _prefetchTimer;
 
   void _prefetchSoon(SportsGame g) {
@@ -204,7 +184,7 @@ class _SportsLiveListScreenState extends State<SportsLiveListScreen>
       for (final g in all)
         if (g.state == GameState.live || _keys.contains(_key(g))) g,
     ]);
-    // Keep the focused row's game under the focus when the order moves.
+
     final focusedKey =
         _games.isEmpty ? null : _games[_focused.clamp(0, _games.length - 1)];
     setState(() {
@@ -221,7 +201,7 @@ class _SportsLiveListScreenState extends State<SportsLiveListScreen>
         if (mounted) _focusRow(0);
       });
     }
-    // Only games nobody has searched yet (the hub did most of them).
+
     final missing = [
       for (final g in games)
         if (!_matches.containsKey(_key(g))) g,
@@ -234,7 +214,7 @@ class _SportsLiveListScreenState extends State<SportsLiveListScreen>
     try {
       matches = {..._matches, ...await widget.matchGames(missing)};
     } catch (e) {
-      // Rows would say "Looking…" forever.
+
       debugPrint('SportsLiveList: channel matching failed: $e');
       matches = _matches;
     }
@@ -252,15 +232,14 @@ class _SportsLiveListScreenState extends State<SportsLiveListScreen>
     final key = _key(_games[i]);
     _node(key).requestFocus();
     final ctx = _rowKeys[key]?.currentContext;
-    // No duration = a jump (NOTES.md §10: no animateTo on a TV list).
+
     if (ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.4);
   }
 
   Future<void> _watch(Channel channel, SportsGame g) async {
     await widget.onWatch(channel);
     if (!mounted || usesMediaKit) return;
-    // Back from the player lands here: the stream would keep playing
-    // unseen under the list.
+
     final playback = context.read<PlaybackService>();
     if (playback.currentChannel?.id == channel.id) await playback.stop();
   }
@@ -279,7 +258,7 @@ class _SportsLiveListScreenState extends State<SportsLiveListScreen>
   Future<void> _openMenu(SportsGame g) async {
     await widget.onMenu(g, _matches[_key(g)] ?? const [], _watch);
     if (!mounted) return;
-    // A channel may have been picked or forgotten: search this game again.
+
     setState(() => _matches = {..._matches}..remove(_key(g)));
     unawaited(_load());
   }
@@ -425,7 +404,7 @@ class _SportsLiveListScreenState extends State<SportsLiveListScreen>
         );
       });
     }
-    // Not lazy: Up/Down focus rows that may be off screen (NOTES.md §10).
+
     return SingleChildScrollView(
       controller: _scroll,
       padding: const EdgeInsets.only(bottom: 32),
@@ -454,8 +433,6 @@ class _SportsLiveListScreenState extends State<SportsLiveListScreen>
 String? _backdropUrl(SportsLeague l, {bool dark = true}) =>
     sportsLogoUrl(dark ? sportsDarkLogoUrl(l.logoUrl) : l.logoUrl, size: 500);
 
-/// Downloads [league]'s backdrop logo ahead (focus on "See all"), so the
-/// list opens with it already drawn.
 void precacheLeagueBackdrop(BuildContext context, SportsLeague league) {
   final url = _backdropUrl(league);
   if (url == null) return;
@@ -463,9 +440,6 @@ void precacheLeagueBackdrop(BuildContext context, SportsLeague league) {
       onError: (_, __) {}));
 }
 
-/// The focused game's league logo, big and faded behind the list (owner:
-/// an NHL list should look like the NHL). Cross-fades when focus moves to
-/// another league's game.
 class _LeagueBackdrop extends StatelessWidget {
   const _LeagueBackdrop({required this.league});
   final SportsLeague? league;
@@ -485,8 +459,7 @@ class _LeagueBackdrop extends StatelessWidget {
                   alignment: const Alignment(0.55, 0.35),
                   child: Opacity(
                     opacity: 0.10,
-                    // Not SportsLogo: no disc, and a sharper fetch than its
-                    // 200 px cap. Dark variant first (navy logos on black).
+
                     child: CachedNetworkImage(
                       imageUrl: _backdropUrl(l) ?? '',
                       width: size.shortestSide * 0.85,
@@ -509,9 +482,6 @@ class _LeagueBackdrop extends StatelessWidget {
   }
 }
 
-// ==================================================================== rows
-
-/// "Q3 7:48" etc.; ESPN's short status, translated where we know it.
 String _clock(SportsGame g) => g.state == GameState.post
     ? tr('Final')
     : (g.statusText.isEmpty ? tr('LIVE') : trSports(g.statusText));
@@ -762,7 +732,6 @@ class _LiveRowState extends State<_LiveRow> {
             ),
           );
 
-    // Remote OK: short = stats, hold = channel menu (like the game cards).
     return HoldToActivate(
         onTap: widget.onTap,
         onHold: widget.onHold,
@@ -797,14 +766,6 @@ class _LiveRowState extends State<_LiveRow> {
   }
 }
 
-// ================================================================== dialog
-
-/// A game's details drawn to the middle of the screen: the score line, the
-/// channels to watch it on (pops the chosen [Channel]), then each team's
-/// top performers, box score and injuries side by side, the team stats
-/// compared, soccer scorers and the standings groups of both teams.
-/// Refreshes every 30 s while live. Up/Down scroll (the content has no
-/// focusable rows), Left/Right move along the Watch buttons.
 class SportsGameDetailsDialog extends StatefulWidget {
   const SportsGameDetailsDialog({
     super.key,
@@ -820,23 +781,13 @@ class SportsGameDetailsDialog extends StatefulWidget {
   final List<ChannelMatch> matches;
   final bool hideScores;
 
-  /// "Pull stats" from the fullscreen player's side panel: see-through, and
-  /// to the right of the panel ([leftInset]) so the picture stays visible.
   final bool overStream;
 
-  /// The player's Game stats option (Kal-el23, Discord, 2026-12-05: "have
-  /// them displayed in full screen"): the whole screen with small margins,
-  /// no band left for the side panel; see-through with [overStream]. A
-  /// computer keeps a big centred card (a 4K monitor, see [build]); a
-  /// narrow phone keeps its own layout. It may stay up while the game goes
-  /// on, so its score line follows the scores feed too ([_refreshGame]).
   final bool fullScreen;
 
-  /// Allows the shared popup's two presentation modes to be tested offline.
   final SportsService? service;
   static const double leftInset = 400;
 
-  /// [fullScreen] on a computer: at most this wide, centred.
   static const double fullScreenMaxWidth = 1280;
 
   @override
@@ -854,12 +805,8 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
   final FocusNode _highlightsNode =
       FocusNode(debugLabel: 'sports-details-highlights');
 
-  /// A finished game's videos found (Highlights shows once there are some;
-  /// not over the player: they play full screen themselves).
   int _highlights = 0;
 
-  /// [SportsGameDetailsDialog.game], or its newer copy from the scores feed
-  /// ([SportsGameDetailsDialog.fullScreen] only, [_refreshGame]).
   late SportsGame _game = widget.game;
 
   @override
@@ -873,8 +820,7 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
         }
       }));
     }
-    // Full screen: a game about to start too (the pre-game show), so the
-    // score line goes live with it.
+
     if (widget.game.state == GameState.live ||
         (widget.fullScreen && widget.game.state == GameState.pre)) {
       _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
@@ -897,8 +843,7 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
     final service = widget.service ?? SportsService.instance;
     if (widget.fullScreen) unawaited(_refreshGame(service));
     var s = await service.gameSummary(_game);
-    // Nothing yet: one more try a second later rather than at the next
-    // 30 s refresh.
+
     if (s == null && _summary == null && mounted) {
       await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return;
@@ -911,9 +856,6 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
     });
   }
 
-  /// Full screen: the game again from the scores feed (cached about a
-  /// minute while live), so the score line and clock move with the game.
-  /// A game the feed no longer lists today keeps the copy it has.
   Future<void> _refreshGame(SportsService service) async {
     final key = SportsChannelPicks.eventKey(_game);
     final games = await service.gamesForDay([_game.league], DateTime.now());
@@ -945,25 +887,18 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
     final g = _game;
     final channels = widget.matches.take(3).toList();
     final over = widget.overStream && !narrow;
-    // Full screen (the player's Game stats): no band for the side panel,
-    // small margins all round (TV overscan); a narrow phone keeps its own.
+
     final full = widget.fullScreen && !narrow;
-    // Landscape phone/tablet: the TV's 5% margins left the card short and
-    // the safe area pushed it off the panel. Full height instead, right
-    // against the side panel (its phone width, see PlayerScreen), with a
-    // strip on the right to tap out of it (owner, 2026-10-18). TV unchanged.
+
     final phoneOver = over &&
         !full &&
         Platform.isAndroid &&
         size.width > size.height &&
         !context.read<AppPreferences>().isTelevision;
-    // Windows: a card of its own size beside the panel, not the TV's
-    // "everything right of the panel" (far too big on a 4K monitor, owner
-    // 2026-10-18): at most 980 wide and 88% high, centred vertically.
+
     final desktopOver = over && !full && isDesktop;
     const desktopMaxWidth = 980.0;
-    // Full screen on a computer: centred, at most fullScreenMaxWidth wide
-    // (the whole of a 4K monitor was far too big, owner 2026-10-18).
+
     final fullSide = isDesktop
         ? ((size.width - SportsGameDetailsDialog.fullScreenMaxWidth) / 2)
             .clamp(16.0, double.infinity)
@@ -1067,13 +1002,12 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
                   ],
                 ),
               ),
-              // Focus the first Watch button (or Close) once built.
+
               _AutoFocus(node: channels.isEmpty ? _closeNode : _button(0)),
               const SizedBox(height: 8),
               const Divider(height: 1, color: Colors.white12),
               Expanded(
-                // While the box score loads, the scoreboard's top players
-                // show at once (an empty summary falls back to them).
+
                 child: SingleChildScrollView(
                   controller: _scroll,
                   padding: const EdgeInsets.only(top: 10, bottom: 16),
@@ -1116,11 +1050,6 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
   }
 }
 
-/// The full-screen players' Game stats (Android's options row and phone
-/// pill, Apple TV's options row, the iPhone pill, the computers' bar):
-/// [game]'s stats over the whole picture, see-through
-/// ([SportsGameDetailsDialog.fullScreen]). The channel picked with Watch
-/// on, or null. Its first Watch button (or Close) takes the focus.
 Future<Channel?> showFullScreenGameStats(
   BuildContext context, {
   required SportsGame game,
@@ -1131,8 +1060,7 @@ Future<Channel?> showFullScreenGameStats(
     showDialog<Channel>(
       context: context,
       barrierColor: Colors.transparent,
-      // Pressed on a key-down too (a computer's Enter on the bar's button):
-      // a held key's repeats must not press its first Watch button.
+
       builder: (_) => SwallowHeldActivate(
         child: SportsGameDetailsDialog(
           game: game,
@@ -1145,8 +1073,6 @@ Future<Channel?> showFullScreenGameStats(
       ),
     );
 
-/// Settings > Sports Trak > Betting odds: the scoreboard's lines, away
-/// side first like the score header. Display only.
 class _OddsTable extends StatelessWidget {
   const _OddsTable({required this.game, required this.odds});
   final SportsGame game;
@@ -1379,7 +1305,6 @@ class _ScoreHeader extends StatelessWidget {
   }
 }
 
-/// Section titles of the box score ([SportsPlayerGroup.title]).
 String _groupTitle(String id) => switch (id) {
       'passing' => tr('Passing'),
       'rushing' => tr('Rushing'),
@@ -1543,7 +1468,6 @@ class _SummaryBody extends StatelessWidget {
             ],
           );
 
-    // teamStats are away | home; show them in on-screen order.
     final flip = g.first.id == g.home.id;
     final stats = s.teamStats.take(14).toList();
 
@@ -1564,7 +1488,7 @@ class _SummaryBody extends StatelessWidget {
                 '${goal.penalty ? ' (${tr('pen.')})' : ''}'
                 '${goal.assists.isEmpty ? '' : ' (${goal.assists.join(', ')})'}'
                 '  · ${goal.teamId == g.home.id ? g.home.abbreviation : g.away.abbreviation}'
-                // Running score, in on-screen order like the header.
+
                 '${goal.score == null ? '' : '  ${flip ? goal.score!.split('-').reversed.join('-') : goal.score}'}',
                 style: const TextStyle(fontSize: 13, color: Colors.white),
               ),
@@ -1632,11 +1556,7 @@ class _BoxTable extends StatelessWidget {
   Widget build(BuildContext context) {
     const head = TextStyle(fontSize: 11, color: Colors.white38);
     const cell = TextStyle(fontSize: 12.5, color: Colors.white);
-    // Two teams side by side on a TV panel leave each table ~300 px: seven
-    // basketball columns didn't fit, the names got no width and the extra
-    // columns painted under the other team (owner's Formuler screenshot,
-    // 2026-10-20). Names keep [nameMin]; trailing columns that don't fit
-    // are dropped (the most important come first, see _boxColumns).
+
     const colW = 40.0;
     const nameMin = 96.0;
     return LayoutBuilder(builder: (context, c) {

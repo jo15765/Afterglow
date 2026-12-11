@@ -9,12 +9,6 @@ import 'package:flutter/widgets.dart';
 import '../services/aether/aether_player.dart';
 import '../utils/video_fit.dart';
 
-/// The AetherEngine player's picture (dev-notes/aether-engine.md): the
-/// engine draws into its own view behind the transparent Flutter view
-/// (VesperAetherPlugin's plane); this leaves a clear hole sized for the
-/// picture mode ([VideoFit.sizeIn], like the texture `Video`) and tells the
-/// plugin where it is after every frame that moved it. Hidden while a page
-/// covers it (its route's tickers off) or when it goes.
 class AetherVideo extends StatefulWidget {
   const AetherVideo(
       {super.key,
@@ -25,7 +19,6 @@ class AetherVideo extends StatefulWidget {
   final AetherPlayer player;
   final VideoFit fit;
 
-  /// For Send log: which place.
   final String why;
 
   @override
@@ -76,8 +69,6 @@ class _AetherVideoState extends State<AetherVideo> {
     super.dispose();
   }
 
-  /// After each frame: every hole sends its place when it changed, or hides
-  /// when it isn't painted.
   static void _afterFrame(Duration _) {
     for (final hole in List.of(_all)) {
       hole._place();
@@ -95,8 +86,7 @@ class _AetherVideoState extends State<AetherVideo> {
       }
       return;
     }
-    // Window points, through every transform above (Apple TV draws the app
-    // scaled up, TvCanvas).
+
     final rect = MatrixUtils.transformRect(
         box.getTransformTo(null), Offset.zero & box.size);
     if (_shown && rect == _sent) return;
@@ -125,8 +115,7 @@ class _AetherVideoState extends State<AetherVideo> {
                 pane.height.isFinite &&
                 pane.height > 0;
             final size = known ? widget.fit.sizeIn(pane, ratio) : pane;
-            // Loose both ways: the parent's tight size as a minimum would
-            // stretch a fitted (smaller) box back to the whole pane.
+
             return OverflowBox(
               minWidth: 0,
               minHeight: 0,
@@ -134,8 +123,7 @@ class _AetherVideoState extends State<AetherVideo> {
               maxHeight: double.infinity,
               child: SizedBox.fromSize(
                 size: size,
-                // Own repaint boundary: the clear must be its own small
-                // picture, drawn after what's behind it.
+
                 child: RepaintBoundary(child: _Hole(key: _key)),
               ),
             );

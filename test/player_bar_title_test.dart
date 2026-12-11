@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -46,8 +45,6 @@ void main() {
   Finder clockText() =>
       find.descendant(of: find.byType(FittedBox), matching: find.byType(Text));
 
-  // Afterglow TV fork: the clock is always Eastern 12-hour (FORK.md);
-  // the old 24-hour toggle cannot change it.
   testWidgets('clock is beside the title and always 12-hour',
       (tester) async {
     await tester.pumpWidget(bar());

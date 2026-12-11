@@ -8,8 +8,6 @@ import 'package:nox_iptv/widgets/data_pool_overlay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 
-/// A stream arriving at [mbps] for [seconds], one sample a second; the
-/// buffer moves by [bufferStepMs] each second.
 StreamMeter _feed(double mbps,
     {int seconds = 30,
     int bufferMs = 8000,
@@ -56,8 +54,7 @@ void main() {
 
     test('a slow provider: 4.5 Mbit/s for a 6 Mbit/s stream, buffer draining',
         () {
-      // Each second 1 s played, the buffer lost 0.25 s: 0.75 s of stream
-      // arrived in 4.5 Mbit.
+
       final meter = _feed(4.5, bufferMs: 40000, bufferStepMs: -250);
       expect(meter.mediaBps! / 1e6, closeTo(6, 0.01));
       expect(meter.downloadBps()! / 1e6, closeTo(4.5, 0.01));
@@ -76,7 +73,7 @@ void main() {
 
     test('a dropped buffer (seek, reconnect) is left out', () {
       final meter = _feed(6, seconds: 15);
-      // The buffer drops from 8 s to 0 in one step while 750 KB arrived.
+
       meter.addBytes(16000, 15 * 750000 + 750000, bufferedMs: 0, playing: true);
       expect(meter.mediaBps! / 1e6, closeTo(6, 0.01));
     });
@@ -180,7 +177,7 @@ void main() {
             'nowMs': 5000,
             'bytes': 3000000,
             'bufferedMs': 36000,
-            // 2.25 GB over 50 min = 6 Mbit/s.
+
             'fileSizeBytes': 2250000000,
             'loading': true,
             'width': 1920,
@@ -212,7 +209,7 @@ void main() {
           {'nowMs': 0, 'bytes': 0, 'bitrate': 8000000, 'loading': false},
           const VideoPlayerHdrValue(duration: Duration.zero));
       expect(r.needSource, StreamNeedSource.declared);
-      // A live HLS player waits for the next segment: not "buffer full".
+
       expect(r.idle, isFalse);
     });
 
@@ -308,7 +305,7 @@ void main() {
                   items: {DataOverlayOptions.download},
                   transparency: 50,
                   size: 150))));
-      // 14 points on a TV / computer-sized screen, x 1.5.
+
       expect(tester.widget<Text>(find.text('1.0 Mbps')).style!.fontSize, 21);
     });
 

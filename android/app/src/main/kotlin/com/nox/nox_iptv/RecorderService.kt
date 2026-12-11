@@ -25,25 +25,6 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
-/**
- * Sports Trak recording (lib/services/recording_service.dart). A foreground
- * service so a recording keeps going with the screen off / the box in
- * standby (wake + Wi-Fi lock while anything records). Each recording is one
- * thread that writes the provider's stream to a `.ts` file:
- *
- * - a plain TS stream is copied byte for byte (reconnecting on a drop);
- * - an HLS playlist (also a `.ts` URL that redirects to one, Strong8K) is
- *   polled and its new segments appended, so the file is still one TS.
- *
- * Every recording also feeds [LiveTee]: a tiny HTTP server on 127.0.0.1
- * that hands the same bytes to the app's player, so watching the channel
- * being recorded doesn't open a second provider connection (most accounts
- * allow one).
- *
- * State goes to `<file>.status` (JSON) so Dart can read it even when the
- * service ran while the app was closed: state recording / done / failed /
- * interrupted / stopped, bytes, startedAt, endedAt, error.
- */
 class RecorderService : Service() {
     companion object {
         const val TAG = "VesperRecorder"
@@ -52,7 +33,6 @@ class RecorderService : Service() {
         private const val CHANNEL_ID = "vespertv_recording"
         private const val NOTIFICATION_ID = 4711
 
-        /** Running recordings by id — read by RecorderBridge. */
         val active = ConcurrentHashMap<String, Recording>()
 
         fun start(context: Context, item: JSONObject) {
@@ -66,7 +46,6 @@ class RecorderService : Service() {
             }
         }
 
-        /** Movie / episode downloads by id, queued ones too (Downloader.kt). */
         val downloads = ConcurrentHashMap<String, Download>()
 
         fun stop(context: Context, id: String) {
@@ -77,7 +56,6 @@ class RecorderService : Service() {
             )
         }
 
-        /** Downloads run one at a time, oldest start time first. */
         fun turnOf(d: Download): Boolean {
             val first = downloads.values.filter { !it.finished }
                 .minWithOrNull(compareBy<Download>({ it.startAt }, { it.id }))
@@ -91,8 +69,7 @@ class RecorderService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Foreground first: Android kills a service started with
-        // startForegroundService that doesn't call this within 5 s.
+
         goForeground()
         when (intent?.action) {
             ACTION_START -> intent.getStringExtra("item")?.let { raw ->
@@ -155,8 +132,7 @@ class RecorderService : Service() {
             onChange = { updateNotification() },
             onDone = { d ->
                 downloads.remove(d.id)
-                // Finished for good: a reboot mustn't start it again. An
-                // interrupted one stays scheduled and resumes.
+
                 if (d.finished) RecorderScheduler.remove(applicationContext, d.id)
                 updateNotification()
                 if (active.isEmpty() && downloads.isEmpty()) finish()
@@ -258,14 +234,13 @@ class RecorderService : Service() {
     }
 
     override fun onDestroy() {
-        // Killed with recordings still running (low memory, force stop).
+
         for (r in active.values) r.stop("interrupted")
         for (d in downloads.values) d.stop("interrupted")
         super.onDestroy()
     }
 }
 
-/** One recording: its own thread, writes [target] and its `.status` file. */
 class Recording(
     private val context: Context,
     val id: String,
@@ -278,16 +253,13 @@ class Recording(
     val title: String,
     private val minFreeBytes: Long,
     private val maxBytes: Long,
-    /** Title, teams… written beside the file when it lands in the network folder. */
+
     private val details: String? = null,
-    /**
-     * The channel's own User-Agent or its playlist's choice (Dart `PlaylistUserAgent`); null =
-     * VesperTV's default below.
-     */
+
     private val userAgent: String? = null,
     private val onDone: (Recording) -> Unit,
 ) {
-    /** Where it's written; the device fallback when the network folder fails. */
+
     @Volatile var target: RecTarget = RecTarget.of(context, path)
     @Volatile var bytes = 0L
     @Volatile private var stopReason: String? = null
@@ -318,11 +290,6 @@ class Recording(
         return false
     }
 
-    /**
-     * The file to append to. A network folder that can't be reached when
-     * the game starts: record on the device instead (when Dart gave a
-     * fallback) rather than lose the game.
-     */
     private fun openTarget(): OutputStream {
         try {
             bytes = target.length()
@@ -355,8 +322,7 @@ class Recording(
                         Log.w(RecorderService.TAG, "$id: ${e.message} (try $failures)")
                     }
                     if (shouldStop()) break
-                    // A drop mid-game: reconnect quickly, then back off.
-                    // Give up only after ~5 min of nothing.
+
                     if (failures > 40) {
                         stopReason = "failed"
                         break
@@ -377,7 +343,7 @@ class Recording(
             "full" -> "done"
             else -> reason
         }
-        // Nothing ever arrived: not a recording, whatever the reason.
+
         writeStatus(if (bytes == 0L && state == "done") "failed" else state)
         if (bytes > 0 && (state == "done" || state == "stopped")) {
             NetworkFolder.writeDetails(context, target.path, details)
@@ -385,7 +351,6 @@ class Recording(
         onDone(this)
     }
 
-    /** Opens [u] following redirects (also http <-> https). */
     private fun open(u: String): HttpURLConnection {
         var target = URL(u)
         repeat(6) {
@@ -460,11 +425,10 @@ class Recording(
         }
     }
 
-    /** Live HLS: poll the media playlist, append new segments in order. */
     private fun recordHls(base: URL, first: String, out: OutputStream) {
         var playlistUrl = base
         var text = first
-        // Master playlist: take the highest-bandwidth variant.
+
         if (text.contains("#EXT-X-STREAM-INF")) {
             var best = -1L
             var bestUri: String? = null
@@ -493,7 +457,7 @@ class Recording(
             if (lines.any { it.startsWith("#EXT-X-KEY") && !it.contains("METHOD=NONE") }) {
                 throw java.io.IOException("encrypted HLS is not supported")
             }
-            // First load: start at the live edge (last 3 segments), like a player.
+
             val startIndex = if (lastSeq < 0) maxOf(0, segments.size - 3) else 0
             for ((i, s) in segments.withIndex()) {
                 val thisSeq = seq + i
@@ -540,7 +504,7 @@ class Recording(
                 .put("updatedAt", now)
                 .put("error", error)
             if (state != "recording") o.put("endedAt", now)
-            // Where it really went (the device fallback, see openTarget).
+
             o.put("path", target.path)
             val f = File(statusPath)
             f.parentFile?.mkdirs()
@@ -553,19 +517,10 @@ class Recording(
     }
 }
 
-/**
- * The "watch while recording" tap: `http://127.0.0.1:<port>/rec/<id>.ts`
- * streams whatever [Recording.write] feeds from the moment the player
- * connects (a live TS, like the provider's own). One server for the app,
- * started on first use; nothing listens on other interfaces.
- */
 object LiveTee {
     private var server: ServerSocket? = null
     private val listeners = ConcurrentHashMap<String, CopyOnWriteArrayList<Viewer>>()
 
-    /** One player connection. The recorder only queues ([offer] never
-     *  blocks): a player that stops reading (paused, buffer full) must not
-     *  stall the recording. Past ~32 MB queued, chunks are dropped. */
     private class Viewer(val out: OutputStream) {
         val queue = java.util.concurrent.LinkedBlockingQueue<ByteArray>(512)
         @Volatile var closed = false

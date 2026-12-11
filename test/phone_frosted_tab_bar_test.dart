@@ -29,11 +29,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'wide_guide_back_test.dart' show GuideEpg, MovieGuidePlaylist;
 
-/// Settings > Appearance > Look > Frosted tab bar (owner, 2026-12-03, a
-/// photo of a music app on an iPhone: "frosted but see through ... both our
-/// phone platforms as an option in appearance"): phones only, off by
-/// default; on, the bottom tab pills are a clipped BackdropFilter and the
-/// page runs on under them with its last row still above the pill.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -96,7 +91,7 @@ void main() {
               .firstWhere((s) => s.items.contains(toggle))
               .title,
           'Look');
-      // On its side too.
+
       expect(await row(tester, const Size(844, 390)), isNotNull);
       toggle.onChanged(true);
       expect(prefs.frostedTabBar, isTrue);
@@ -110,7 +105,7 @@ void main() {
     testWidgets('never on a TV box, a tablet or a computer', (tester) async {
       expect(
           await row(tester, const Size(1920, 1080), television: true), isNull);
-      // A TV box whose screen reads phone-sized (1080p at 3x).
+
       expect(await row(tester, const Size(640, 360), television: true), isNull);
       expect(await row(tester, const Size(800, 1280)), isNull,
           reason: 'a tablet: its layout has no tab pill');
@@ -161,7 +156,7 @@ void main() {
         [ScrollController? scroll]) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
-      // An iPhone's home indicator.
+
       tester.view.padding = const FakeViewPadding(bottom: 34);
       addTearDown(tester.view.reset);
       final controller = scroll ?? ScrollController();
@@ -189,11 +184,11 @@ void main() {
           findsOneWidget,
           reason: 'its own RepaintBoundary');
       final pill = shellRect(tester);
-      // The page reaches the screen's bottom edge, behind the pill.
+
       expect(tester.getRect(find.byType(ListView)).bottom, 844);
-      // The pill stays above the home indicator.
+
       expect(pill.bottom, 844 - 34 - 8);
-      // The last row still scrolls up above the pill.
+
       scroll.jumpTo(scroll.position.maxScrollExtent);
       await tester.pump();
       final last = tester.getRect(find.text('Row 29'));
@@ -317,9 +312,9 @@ void main() {
       final pill = shellRect(tester);
       final pillBox = tester.getRect(find.byType(PhonePillBar));
       expect(tester.getRect(rowsList()).bottom, 844);
-      // The pill keeps its place over the home indicator.
+
       expect(pill.bottom, 844 - 34 - 8);
-      // Its own 40 px under the last row, above the pill.
+
       expect(bottomPadding(tester), 40 + (844 - pillBox.top));
       final scroll = tester.widget<ListView>(rowsList()).controller!;
       scroll.jumpTo(scroll.position.maxScrollExtent);
@@ -393,7 +388,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      // The root's once-per-launch update check starts after four seconds.
+
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
     }
@@ -425,15 +420,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(pillBlur(), findsOneWidget);
         expect(shellRect(tester), pill, reason: 'the pill keeps its place');
-        // The screen's 16 px margin, or the home indicator.
+
         expect(pill.bottom, 900 - (indicator > 16 ? indicator : 16) - 8);
         expect(tester.getRect(pages().first).bottom, 900);
         expect(tester.element(pages().first), same(page),
             reason: 'turning it on never remounts the pages');
         final covered = 900 - tester.getRect(find.byType(PhonePillBar)).top;
         expect(inset(tester), covered);
-        // The groups list (its MediaQuery is the screen's own, _uiText)
-        // still ends above the pill.
+
         final groups = find.descendant(
             of: find.byKey(const ValueKey('TV'), skipOffstage: false),
             matching: find.byType(SliverPadding, skipOffstage: false));
@@ -460,7 +454,7 @@ void main() {
       await tester.tap(find.text('Home').hitTestable().last);
       await tester.pumpAndSettle();
       final covered = 900 - tester.getRect(find.byType(PhonePillBar)).top;
-      // Home's page scroll (not the profiles row).
+
       final page = tester.widget<SingleChildScrollView>(find.descendant(
           of: find.byType(PhonePillLayout),
           matching: find.byWidgetPredicate((w) =>

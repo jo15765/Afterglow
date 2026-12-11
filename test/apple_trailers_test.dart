@@ -5,8 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nox_iptv/services/apple_trailers.dart';
 
-/// Apple TV's slideshow trailers (owner, 2026-12-01: "iTunes on Apple TV"):
-/// Apple's own film previews from the iTunes Search API.
 void main() {
   Map<String, Object?> film(String name, String date, {String? preview}) => {
         'kind': 'feature-movie',
@@ -43,7 +41,6 @@ void main() {
           isNotNull);
     });
 
-    // Owner on 1116: every film said "No trailer found".
     test("Apple's name with the year: The Odyssey (2026)", () {
       final odyssey = [
         film('The Odyssey: The Real Story', '2026-06-29'),

@@ -11,46 +11,24 @@ import '../utils/image_urls.dart';
 import '../utils/title_search.dart';
 import 'storage_service.dart';
 
-/// A programme's picture from TMDB ([ProgrammeArt]): its backdrop, and the
-/// title's logo when TMDB has one (asked only where a logo shows).
 class ProgrammeArtImage {
   const ProgrammeArtImage({required this.backdropPath, this.logoPath});
 
-  /// TMDB file paths (`/abc.jpg`).
   final String backdropPath;
   final String? logoPath;
 
-  /// The backdrop at the size a box of [px] device pixels needs.
   String backdropUrl(int px) => hdImageUrl(
       'https://image.tmdb.org/t/p/w780$backdropPath', ImageKind.backdrop, px);
 
-  /// The logo (a transparent PNG / SVG) at [px] wide; null = none.
   String? logoUrl(int px) {
     final path = logoPath;
     if (path == null || path.isEmpty) return null;
-    // Logos use the poster widths' ladder (w500 is plenty for a box).
+
     return hdImageUrl(
         'https://image.tmdb.org/t/p/w500$path', ImageKind.poster, px);
   }
 }
 
-/// Programme pictures from TMDB (.r.o.m.a.n., Discord 2026-12-07: "Benefits
-/// all platforms"): the guide's programme on now, as TMDB pictures it, in
-/// the preview box when nothing plays and on the Dispatcharr server's
-/// recording cards. Only with the viewer's own TMDB key (no embedded key):
-/// without one, nothing here runs and every place keeps its logo.
-///
-/// Matching is strict: the title (its "New" / "Live" tags and an episode
-/// part after a colon taken off when the full one doesn't match) against
-/// TMDB's TV search, then its movie search; only an exact title match,
-/// case and accents aside, is taken. A year in the guide's title must agree
-/// within one; nothing is guessed. Generic titles (News, Paid Programming,
-/// the idle event names) and games (team vs team) are never asked.
-///
-/// One request per title (a logo is a second one, only where a logo shows),
-/// three at a time; TMDB's 429 pauses them all. Results, a miss included,
-/// are kept by folded title for 30 days (memory + one small saved map,
-/// [maxEntries]); this device only, never transferred or synced.
 class ProgrammeArt extends ChangeNotifier {
   ProgrammeArt({http.Client? client, DateTime Function()? now})
       : _client = client ?? http.Client(),
@@ -74,10 +52,8 @@ class ProgrammeArt extends ChangeNotifier {
   DateTime? _pausedUntil;
   Timer? _saveTimer;
 
-  /// Not asked again before this (a request that failed: no network).
   final Map<String, DateTime> _retryAt = {};
 
-  /// Reads the saved map once (the first place that shows a picture).
   void use(StorageService storage) {
     if (identical(_storage, storage)) return;
     _storage = storage;
@@ -95,21 +71,19 @@ class ProgrammeArt extends ChangeNotifier {
         }
       });
     } catch (_) {
-      // A broken map: start again.
+
     }
   }
 
-  /// The title as asked of TMDB, or null when it is never asked: generic
-  /// listings, idle event names, games.
   static String? lookupTitle(String raw) {
     var t = raw.trim();
     if (t.isEmpty) return null;
-    // "New: X", "LIVE - X", "(New) X", "[Live] X".
+
     final tag = RegExp(
         r'^\s*(?:[\(\[]\s*)?(new|live|premiere|en direct|nouveau)\s*[\)\]]?\s*[:\-–|]?\s+',
         caseSensitive: false);
     t = t.replaceFirst(tag, '');
-    // "X (New)", "X - Live", "X *NEW*".
+
     t = t
         .replaceAll(
             RegExp(r'\s*[\(\[\*]\s*(new|live|hd|uhd|4k)\s*[\)\]\*]\s*$',
@@ -125,13 +99,10 @@ class ProgrammeArt extends ChangeNotifier {
     return t;
   }
 
-  /// A sports game in a guide title: two sides with vs / v / @ between
-  /// them ("Leafs vs Canadiens", "NBA: Lakers @ Celtics").
   static bool isGame(String title) =>
       RegExp(r'\S\s+(vs\.?|v\.?|versus|@)\s+\S', caseSensitive: false)
           .hasMatch(title);
 
-  /// Titles that name no programme TMDB could picture.
   static const _generic = {
     'news',
     'the news',
@@ -212,8 +183,6 @@ class ProgrammeArt extends ChangeNotifier {
     return (title.substring(0, m.start).trim(), int.parse(m.group(1)!));
   }
 
-  /// "Deadliest Catch: Runaway Train" -> "Deadliest Catch"; also "X - S2E4"
-  /// and "X S02E04". Null when nothing comes off.
   static String? withoutEpisode(String title) {
     var t = title;
     final colon = RegExp(r'\s*[:|]\s+').firstMatch(t);
@@ -228,8 +197,6 @@ class ProgrammeArt extends ChangeNotifier {
     return t.isEmpty || t == title ? null : t;
   }
 
-  /// What is known for [rawTitle] now: its picture, or null (none, still
-  /// looking, or never asked). Never waits.
   ProgrammeArtImage? peek(String rawTitle) {
     final t = lookupTitle(rawTitle);
     if (t == null) return null;
@@ -240,9 +207,6 @@ class ProgrammeArt extends ChangeNotifier {
         logoPath: e.logo?.isEmpty ?? true ? null : e.logo);
   }
 
-  /// Looks [rawTitle] up with [apiKey] when it isn't known (and its logo
-  /// when [logo] and not asked yet). Returns at once; listeners hear when
-  /// it is in.
   void want(String rawTitle, {required String apiKey, bool logo = false}) {
     final key = apiKey.trim();
     if (key.isEmpty) return;
@@ -305,7 +269,7 @@ class ProgrammeArt extends ChangeNotifier {
       }
       _put(job.folded, logo == null ? found : found.withLogo(logo));
     } on _RateLimited catch (e) {
-      // Back in the queue once TMDB lets us ask again.
+
       _pausedUntil = _now().add(e.wait);
       debugPrint('ProgrammeArt: TMDB says slow down, '
           'waiting ${e.wait.inSeconds} s');
@@ -319,13 +283,10 @@ class ProgrammeArt extends ChangeNotifier {
     }
   }
 
-  /// The backdrop path of TMDB's exact match for [title] ('' = matched,
-  /// no backdrop), or null when nothing matches. Tests.
   @visibleForTesting
   Future<String?> matchBackdrop(String title, String apiKey) async =>
       (await _match(title, apiKey))?.backdrop;
 
-  /// TMDB's exact match for [title] (a TV show first, then a film), or null.
   Future<_Entry?> _match(String title, String apiKey) async {
     final (full, year) = _withoutYear(title);
     final shorter = withoutEpisode(full);
@@ -371,7 +332,6 @@ class ProgrammeArt extends ChangeNotifier {
         backdrop: backdrop is String ? backdrop : '');
   }
 
-  /// The title's logo (English or no language first), '' = none.
   Future<String?> _logo(String apiKey, String type, int id) async {
     final json = await _get(
         '/3/$type/$id/images', {'include_image_language': 'en,null'}, apiKey);
@@ -418,7 +378,6 @@ class ProgrammeArt extends ChangeNotifier {
     _saveTimer = Timer(const Duration(seconds: 3), save);
   }
 
-  /// Writes the map now (tests; otherwise 3 s after the last change).
   @visibleForTesting
   Future<void> save() async {
     _saveTimer?.cancel();
@@ -446,8 +405,6 @@ class _RateLimited implements Exception {
   final Duration wait;
 }
 
-/// One title: its TMDB match ([backdrop] '' = none found), [logo] null =
-/// not asked yet, '' = none.
 class _Entry {
   _Entry(
       {required this.at,

@@ -17,10 +17,6 @@ import '../../widgets/tv_menu_tile.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/refined_finish.dart';
 
-/// Settings > Transfer to another device — see `device_transfer.dart`.
-/// "Include Archive tab data" (on by default) decides whether Send takes
-/// the Archive sources and their watch progress along
-/// (`StorageService.exportForTransfer`).
 class TransferScreen extends StatefulWidget {
   const TransferScreen({super.key});
 
@@ -53,8 +49,7 @@ class _TransferScreenState extends State<TransferScreen> {
               icon: Icons.upload,
               title: tr('Send from this device'),
               subtitle: tr('Shows a code to enter on the other device'),
-              // Internet transfer is the main path; the same-Wi-Fi one is a
-              // link on that screen (works without our relay).
+
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) =>
                       _CloudSendScreen(includeArchive: _includeArchive))),
@@ -85,8 +80,6 @@ class _TransferScreenState extends State<TransferScreen> {
     );
   }
 }
-
-// ------------------------------------------------------------------- send
 
 class _SendScreen extends StatefulWidget {
   const _SendScreen({required this.includeArchive});
@@ -206,8 +199,6 @@ Widget _message(IconData icon, String text, {Color? color}) => Column(
       ],
     );
 
-// ------------------------------------------------------ send (internet)
-
 class _CloudSendScreen extends StatefulWidget {
   const _CloudSendScreen({required this.includeArchive});
 
@@ -220,7 +211,6 @@ class _CloudSendScreen extends StatefulWidget {
 class _CloudSendScreenState extends State<_CloudSendScreen> {
   late final StorageService _storage = context.read<StorageService>();
 
-  /// The live upload, or null = pick a duration.
   CloudTransfer? _upload;
   bool _busy = false;
   String? _error;
@@ -270,7 +260,7 @@ class _CloudSendScreenState extends State<_CloudSendScreen> {
               includeArchive: widget.includeArchive)),
           lifetime);
       await _storage.setCloudTransfer(upload.toJson());
-      // The old upload would otherwise stay readable until it expires.
+
       if (previous != null && previous.isActive) {
         unawaited(deleteCloudTransfer(previous.code).catchError((_) {}));
       }
@@ -475,9 +465,6 @@ class _CloudSendScreenState extends State<_CloudSendScreen> {
   }
 }
 
-// ---------------------------------------------------------------- receive
-
-/// Receive on this device on its own (first launch > From another device).
 MaterialPageRoute<void> transferReceiveRoute() =>
     MaterialPageRoute(builder: (_) => const _ReceiveScreen());
 
@@ -489,8 +476,7 @@ class _ReceiveScreen extends StatefulWidget {
 }
 
 class _ReceiveScreenState extends State<_ReceiveScreen> {
-  /// 9 digits = same Wi-Fi (`device_transfer.dart`), 16 = internet
-  /// (`cloud_transfer.dart`).
+
   static const _codeLength = 9;
   static const _codeKeys = [
     ['1', '2', '3'],
@@ -499,7 +485,6 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
     ['back', '0', 'ok'],
   ];
 
-  /// Address mode adds a dot key.
   static const _addressKeys = [
     ['1', '2', '3'],
     ['4', '5', '6'],
@@ -509,9 +494,6 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
 
   String _code = '';
 
-  /// Non-null = the user is typing the sender's address (a home with two
-  /// routers, where the code's short address can't work — see
-  /// `receiveTransfer`'s `host`).
   String? _address;
   bool _busy = false;
   String? _error;
@@ -658,10 +640,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
       return KeyEventResult.handled;
     }
     if (_received != null) {
-      // The summary's two buttons, explicitly: focus could be left on
-      // nothing once the keypad was swapped out, and default traversal
-      // then had nowhere to start (owner + a user, 2026-10-16: stuck on
-      // "Ready to copy").
+
       if (key == LogicalKeyboardKey.arrowLeft) {
         _cancelNode.requestFocus();
         return KeyEventResult.handled;
@@ -686,7 +665,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
       }
       return KeyEventResult.ignored;
     }
-    // Explicit grid moves (NOTES.md §10: no default traversal guessing).
+
     final dir = switch (key) {
       LogicalKeyboardKey.arrowUp => (-1, 0),
       LogicalKeyboardKey.arrowDown => (1, 0),
@@ -751,8 +730,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
       (context) => SettingsScaffold(
         title: tr('Receive on this device'),
         body: Focus(
-          // Only listens to keys bubbling up from the keys/buttons; never
-          // takes focus itself (it could swallow it when the keypad goes).
+
           canRequestFocus: false,
           onKeyEvent: _onKey,
           child: LayoutBuilder(
@@ -761,10 +739,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
                 padding: const EdgeInsets.all(24),
                 child: _received != null
                     ? _summary(context)
-                    // A TV screen (960x540; Apple TV less its safe area) is
-                    // too short for the code over the keypad: the Back / 0 /
-                    // OK row was cut off (Apple TV photo, 2026-11-22; an
-                    // Android box had to scroll). Wide and short: side by side.
+
                     : box.maxWidth >= 720 && box.maxHeight < 600
                         ? _entrySideBySide(context)
                         : _entry(context),
@@ -785,7 +760,6 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
         ],
       );
 
-  /// The code and its notes on the left, the keypad on the right.
   Widget _entrySideBySide(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -805,9 +779,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
 
   List<Widget> _codeInfo(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // 16 slots (4-4-4-4) — the internet code is the main one; a 9-digit
-    // Wi-Fi code just fills part of it. Address entry (Wi-Fi only) shows the
-    // code 3-3-3 like that sender does.
+
     final String codeText;
     if (_address == null || _isCloudCode) {
       codeText = formatCloudCode(_code.padRight(kCloudCodeLength, '·'));
@@ -830,8 +802,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white54, fontSize: 13)),
       const SizedBox(height: 16),
-      // Shrinks rather than wraps when the column is narrow (the 16-digit
-      // code beside the keypad on Apple TV).
+
       FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
@@ -948,8 +919,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Same look for both — only the focused one fills (owner: a
-            // filled Replace read as "selected" while Cancel had focus).
+
             _ChoiceButton(
               focusNode: _cancelNode,
               autofocus: true,
@@ -1026,9 +996,6 @@ class TransferCodeKey extends StatelessWidget {
   }
 }
 
-/// Outlined until focused, then `ModeButton`'s focus look (dark diagonal
-/// sheen, accent border/text, soft glow) — a solid accent fill read as
-/// pastel on a real TV.
 class _ChoiceButton extends StatelessWidget {
   const _ChoiceButton({
     required this.focusNode,
@@ -1049,8 +1016,7 @@ class _ChoiceButton extends StatelessWidget {
       listenable: focusNode,
       builder: (context, _) {
         final focused = focusNode.hasFocus;
-        // The Container is always there (only its decoration changes) so
-        // the button's FocusNode never changes ancestors between builds.
+
         return Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),

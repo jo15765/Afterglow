@@ -22,8 +22,6 @@ import 'storage_service.dart';
 import 'stream_resolver.dart';
 import 'tracker_api.dart';
 
-/// One row of the Archive browse: a source's catalog and its titles, or
-/// (with [searchQuery]) that catalog's results for a search.
 class ArchiveRow {
   const ArchiveRow({
     required this.source,
@@ -45,29 +43,18 @@ class ArchiveRow {
   final List<ArchiveMeta> items;
   final String? searchQuery;
 
-  /// Set on the watched-history and Favourites rows, whose titles come
-  /// from several sources: the source of each item (else every item is
-  /// [source]'s).
   final List<ArchiveSource>? itemSources;
 
-  /// The Favourites row (also carries [itemSources]).
   final bool isFavorites;
 
-  /// Who the row's titles come from, when that isn't just [source]: a
-  /// search row shared by stream-only add-ons on the same provider names
-  /// every one of them ("Torrentio TB · NoxAIO").
   final String? sourceLabel;
   final List<ArchiveContinueItem>? continuations;
   final bool upcoming;
   final String? customTitle;
 
-  /// A row of collection tiles (the Media Hub tab only, see
-  /// [ArchiveService.collectionRows]): [folders] are its tiles, [items]
-  /// their pictures for the hero. [source] and [catalog] are placeholders.
   final HubCollection? collection;
   final List<HubFolder> folders;
 
-  /// The source name shown for item [i] (hero chip, search row header).
   String labelAt(int i) =>
       itemSources != null ? sourceAt(i).name : sourceLabel ?? source.name;
 
@@ -89,14 +76,10 @@ class ArchiveRow {
                       ? 'search|${ArchiveService._rowKey(source, catalog)}'
                       : ArchiveService._rowKey(source, catalog);
 
-  /// The row header: the catalog's own name, or the source name when the
-  /// catalog has none. Provider row names ("Popular") and search rows are
-  /// translated by the screen.
   String get title =>
       customTitle ?? (catalog.name.isEmpty ? source.name : catalog.name);
 }
 
-/// One stream offered for a title, with the source that offered it.
 class ArchiveStreamOption {
   const ArchiveStreamOption({required this.source, required this.stream});
 
@@ -104,20 +87,10 @@ class ArchiveStreamOption {
   final ArchiveStream stream;
 }
 
-/// The Archive tab's state: the user's sources (Settings > Archive
-/// sources), their catalog rows (cache first, then network), and turning
-/// a picked title into a [Channel] the existing player can play.
-///
-/// Sources are any server that follows the Stremio add-on REST schema
-/// (see [ArchiveApiService]) — the app ships none, so nothing is
-/// contacted until the user adds one. Only direct http(s) streams are
-/// used; torrent/debrid entries are ignored on purpose.
 class ArchiveService extends ChangeNotifier {
-  /// Settings > Media Hub > Custom posters changed: rows rebuild with the
-  /// new poster addresses (`ArchiveMeta.posterUrl`).
+
   void postersChanged() => notifyListeners();
 
-  /// Another device's setup was just written into storage.
   void reloadSources() => notifyListeners();
 
   ArchiveService(this._storage,
@@ -135,8 +108,6 @@ class ArchiveService extends ChangeNotifier {
     _servers.silo.onLoginChanged = _keepServerLogin;
   }
 
-  /// A Silo sign-in was renewed (`SiloApi`): keep the new token pair, or
-  /// the next launch starts from the old one.
   void _keepServerLogin(ArchiveSource source, MediaServerLogin login) {
     unawaited(_saveSources([
       for (final x in _storedSources)
@@ -144,15 +115,10 @@ class ArchiveService extends ChangeNotifier {
     ]));
   }
 
-  /// A V-Musik server's other addresses ([MediaServerLogin.addresses]):
-  /// typed in its Media Hub options, or sent by the box itself.
   Future<void> setMusicServerAddresses(
           String manifestUrl, List<String> addresses) =>
       updateMusicServer(manifestUrl, addresses: addresses);
 
-  /// What a V-Musik server's catalog learned about it: its other
-  /// [addresses], its [serverId], that it [proves] itself
-  /// ([MediaServerLogin]).
   Future<void> updateMusicServer(String manifestUrl,
       {List<String>? addresses, String? serverId, bool? proves}) async {
     final source = _storedSources
@@ -184,36 +150,25 @@ class ArchiveService extends ChangeNotifier {
     _notify();
   }
 
-  /// Settings > Player > Movies & TV Shows > IPTV copies in Sources.
   bool get iptvSources => _storage.getHubIptvSources();
   Future<void> setIptvSources(bool value) async {
     await _storage.setHubIptvSources(value);
     _notify();
   }
 
-  /// Set by the app (main.dart, `HubIptvSources.streams`): the same movie /
-  /// episode from the viewer's IPTV playlists. With [iptvSources] on,
-  /// [searchStreams] asks it as one more source, [iptvSource].
   Future<List<ArchiveStream>> Function(
           ArchiveMeta meta, ArchiveVideo? episode, bool Function() active)?
       iptvStreams;
 
-  /// The Sources list's IPTV row: not a real add-on (never saved, never in
-  /// [enabledSources]); its streams are the playlists' own links.
   static const iptvSource =
       ArchiveSource(manifestUrl: 'vesper:iptv', name: 'IPTV');
   static bool isIptvSource(ArchiveSource s) =>
       s.manifestUrl == iptvSource.manifestUrl;
 
-  /// Jellyfin/Emby sources ([ArchiveSource.server]) go here instead of
-  /// [_api]; everything else (rows, cache, search, history, Play) is the
-  /// same for both kinds of source.
   final MediaServerApi _servers;
 
-  /// Trakt/Simkl accounts ([ArchiveSource.tracker]): their lists are rows.
   final TrackerApi _trackers;
 
-  /// Movies > What's New: films just out on digital ([HubDigitalReleases]).
   final HubDigitalReleases _digital;
 
   Future<List<ArchiveMeta>> _page(ArchiveSource s, ArchiveCatalog c,
@@ -229,7 +184,7 @@ class ArchiveService extends ChangeNotifier {
     try {
       final List<ArchiveMeta> items;
       if (HubDigitalReleases.isSource(s)) {
-        // One list, no search, no next page.
+
         if (search != null || skip > 0) return const [];
         items = await _digital.fetch(c.type, tmdbKey: _storage.getTmdbApiKey());
       } else if (s.tracker != null) {
@@ -255,9 +210,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  // ---- Trakt / Simkl -------------------------------------------------------
-
-  /// [s]'s login, refreshed (and saved) first when it's about to expire.
   Future<TrackerLogin> _freshTracker(ArchiveSource s) async {
     final login = s.tracker!;
     if (!login.needsRefresh) return login;
@@ -269,20 +221,14 @@ class ArchiveService extends ChangeNotifier {
     return fresh;
   }
 
-  /// The tracker account of [kind] this profile uses, if any. One account
-  /// of each kind per profile (Discord, 2026-11-26: people sharing a box
-  /// want their own Trakt / Simkl); a profile with none sees "not
-  /// connected" even when another profile has one ([trackerAccounts]).
   ArchiveSource? trackerSource(TrackerKind kind) =>
       sources.where((s) => s.tracker?.kind == kind && s.enabled).firstOrNull;
 
-  /// Every saved account of [kind], other profiles' too.
   List<ArchiveSource> trackerAccounts(TrackerKind kind) => [
         for (final s in _storedSources)
           if (s.tracker?.kind == kind) s,
       ];
 
-  /// Every enabled account's login, fresh — what `WatchTracker` reports to.
   Future<List<TrackerLogin>> trackerLogins() async {
     final out = <TrackerLogin>[];
     for (final s in enabledSources) {
@@ -296,11 +242,6 @@ class ArchiveService extends ChangeNotifier {
     return out;
   }
 
-  /// Adds a signed-in account for [profileIds] (when null: the profile in
-  /// use, plus the profiles that already had this user). The same user
-  /// signing in again keeps their account (new token); those profiles leave
-  /// any other account of that kind, and an account left on no profile is
-  /// removed (one profile: the old "replace").
   Future<ArchiveSource> addTracker(TrackerLogin login,
       {Set<String>? profileIds}) async {
     final same = sameTrackerUser(login);
@@ -334,7 +275,6 @@ class ArchiveService extends ChangeNotifier {
     return added;
   }
 
-  /// The saved account of [login]'s user, if any (same service, same name).
   ArchiveSource? sameTrackerUser(TrackerLogin login) {
     final name = login.userName.trim().toLowerCase();
     if (name.isEmpty) return null;
@@ -343,8 +283,6 @@ class ArchiveService extends ChangeNotifier {
         .firstOrNull;
   }
 
-  /// `trakt://account` was the only one (still read); later accounts get
-  /// their own address, as every source's key comes from it.
   String _newTrackerUrl(TrackerLogin login) {
     final taken = {for (final s in _storedSources) s.manifestUrl};
     final base = '${login.kind.name}://account';
@@ -357,8 +295,6 @@ class ArchiveService extends ChangeNotifier {
     return url;
   }
 
-  /// [urls]'s tracker accounts now cover [profileIds]: the other accounts
-  /// of their kind leave those profiles, removed when on no profile.
   Future<void> _oneTrackerPerProfile(
       Set<String> urls, Set<String> profileIds) async {
     final kinds = {
@@ -378,18 +314,10 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// Every Archive [Channel] uses this playlist id; `PlaybackService.play`
-  /// lets it through (no playlist profile backs it).
   static const playlistId = 'archive';
 
-  /// A cached catalog younger than this isn't refetched on open.
   static const _staleAfter = Duration(hours: 12);
 
-  /// Trakt / Simkl's Continue watching rows change with every play, here
-  /// or on another device: read again after 5 minutes, and at once after a
-  /// play here ([refreshTrackerContinue]). With the 12 hours of the other
-  /// rows they didn't match Trakt, and closing the app didn't help
-  /// (Critical, Discord, 2026-12-04).
   static const _trackerContinueStaleAfter = Duration(minutes: 5);
 
   static bool _isTrackerContinue(ArchiveSource s, ArchiveCatalog c) =>
@@ -398,7 +326,6 @@ class ArchiveService extends ChangeNotifier {
   static Duration _staleFor(ArchiveSource s, ArchiveCatalog c) =>
       _isTrackerContinue(s, c) ? _trackerContinueStaleAfter : _staleAfter;
 
-  /// Pages fetched per catalog (sources usually send 100 per page).
   static const _pagesPerCatalog = 2;
 
   final Map<String, List<ArchiveMeta>> _items = {};
@@ -409,8 +336,6 @@ class ArchiveService extends ChangeNotifier {
   String? lastError;
 
   bool get refreshing => _refreshing;
-
-  // ---- sources ------------------------------------------------------------
 
   int _viewerState = -1;
   void _ensureViewerState() {
@@ -427,17 +352,13 @@ class ArchiveService extends ChangeNotifier {
     _newest.clear();
   }
 
-  /// The sources as this profile sees them: the shared list with the
-  /// profile's own Enabled / Show under Other (owner, 2026-11-05: turning a
-  /// source off on one profile turned it off for everyone). Never save this
-  /// list back: [_storedSources] is what [_saveSources] writes.
   List<ArchiveSource> get sources {
     _ensureViewerState();
     final prefs = _sourcePrefs();
     final kids = isKidsProfile;
     return [
       for (final s in _storedSources)
-        // App Store build: media servers and Trakt / Simkl only.
+
         if (appStoreBuild && s.server == null && s.tracker == null)
           ...const <ArchiveSource>[]
         else if (prefs[s.manifestUrl] case final p?)
@@ -453,10 +374,6 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
-  /// A kids profile: every source is off until a parent turns it on for
-  /// that profile (Media Hub sources, behind the PIN). Its search, rows and
-  /// Vesper only reach what was turned on (Discord, 2026-11-23: a kids
-  /// profile's search showed adult titles).
   bool get isKidsProfile {
     final generation = _storage.viewerGeneration;
     if (_kidsState != generation) {
@@ -471,7 +388,6 @@ class ArchiveService extends ChangeNotifier {
   int _kidsState = -1;
   bool _kids = false;
 
-  /// This profile's choices (or [viewerId]'s), by manifest URL.
   Map<String, Map<String, dynamic>> _sourcePrefs({String? viewerId}) {
     final raw = _storage.getArchiveSourcePrefsJson(viewerId: viewerId);
     if (raw == null) return const {};
@@ -486,7 +402,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// The profiles [source] is on for (each one's own Enabled), by id.
   Set<String> profilesWith(ArchiveSource source) {
     final stored = _storedSources
             .where((s) => s.manifestUrl == source.manifestUrl)
@@ -503,17 +418,12 @@ class ArchiveService extends ChangeNotifier {
     };
   }
 
-  /// Turns the sources at [urls] on for the profiles in [profileIds] and
-  /// off for every other one (a source's Profiles row). The shared value
-  /// follows too, so a profile made later gets a source only when every
-  /// regular profile has it (owner, 2026-11-24: "for this profile" must
-  /// stay that).
   Future<void> setSourceProfiles(
       Iterable<String> urls, Set<String> profileIds) async {
     final links = urls.toSet();
     if (links.isEmpty) return;
     await _setSourceProfiles(links, profileIds);
-    // A Trakt / Simkl account: one of each kind per profile.
+
     await _oneTrackerPerProfile(links, profileIds);
   }
 
@@ -532,10 +442,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// Sources already added (another profile's import, maybe only for it)
-  /// turned on for [profileIds] too, or the profile in use when null: an
-  /// import gives the importer what they picked. Returns the ones that
-  /// changed.
   Future<List<ArchiveSource>> addSourceProfiles(Iterable<String> links,
       [Set<String>? profileIds]) async {
     final ids = profileIds ?? {_storage.getActiveViewerId()};
@@ -553,14 +459,11 @@ class ArchiveService extends ChangeNotifier {
     return changed;
   }
 
-  /// True when [link] is a source this profile has on.
   bool hasSourceOn(String link) {
     final url = ArchiveApiService.normalizeManifestUrl(link);
     return sources.any((s) => s.manifestUrl == url && s.enabled);
   }
 
-  /// Writes every profile's Enabled for [links]; true when every regular
-  /// profile has them (the shared value to save).
   Future<bool> _writeSourceProfiles(
       Set<String> links, Set<String> profileIds) async {
     final profiles = _storage.getViewerProfiles();
@@ -580,8 +483,6 @@ class ArchiveService extends ChangeNotifier {
         .every((p) => profileIds.contains(p.id));
   }
 
-  /// New sources with the add page's "For" choice: each profile's Enabled
-  /// written before they're saved (no profile sees them come and go).
   Future<List<ArchiveSource>> _forProfiles(
       List<ArchiveSource> added, Set<String>? profileIds) async {
     if (profileIds == null || added.isEmpty) return added;
@@ -600,7 +501,6 @@ class ArchiveService extends ChangeNotifier {
     _notify();
   }
 
-  /// The shared list as saved (every profile's sources and their defaults).
   List<ArchiveSource> get _storedSources {
     final raw = _storage.getArchiveSourcesJson();
     if (raw == null) return const [];
@@ -609,8 +509,7 @@ class ArchiveService extends ChangeNotifier {
         for (final j in jsonDecode(raw) as List)
           if (ArchiveSource.fromJson(Map<String, dynamic>.from(j as Map))
               case final s)
-            // A tracker's rows are always the current set (accounts added
-            // before "Continue watching" existed get it too).
+
             s.tracker == null
                 ? s
                 : s.copyWith(catalogs: TrackerApi.catalogsFor(s.tracker!.kind)),
@@ -620,10 +519,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// The V-Musik server this profile's V-Musik plays from on Apple (a box
-  /// or computer sharing its V-Musik, added as a Jellyfin server): the one
-  /// added last of those turned on (a box added again at a new address
-  /// takes over); null without one (dev-notes/vmusik-server.md).
   ArchiveSource? get musicServer {
     ArchiveSource? found;
     for (final s in sources) {
@@ -633,18 +528,13 @@ class ArchiveService extends ChangeNotifier {
   }
 
   List<ArchiveSource> get enabledSources {
-    // A V-Musik server has no movies or shows: V-Musik plays from it
-    // ([musicServer]), never Media Hub's rows, search or streams.
+
     final list = sources.where((s) => s.enabled && !s.isMusicServer).toList();
-    // First: its row leads the add-on rows until the viewer moves it.
+
     if (_digitalOn(list)) list.insert(0, HubDigitalReleases.source);
     return list;
   }
 
-  /// The What's New titles of [type] for the spotlight slideshow (Media Hub
-  /// Movies / TV Shows, Home), most watched first; empty when the row isn't
-  /// offered ([_digitalOn]) or the calendar can't be read (then the cached
-  /// row, if any).
   Future<List<ArchiveMeta>> whatsNew(ArchiveType type) async {
     if (type != ArchiveType.movie && type != ArchiveType.series) {
       return const [];
@@ -665,8 +555,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// The source of [whatsNew]'s titles (title pages, Play), or null when
-  /// it isn't offered.
   ArchiveSource? get whatsNewSource {
     final enabled = enabledSources;
     return enabled.isNotEmpty && HubDigitalReleases.isSource(enabled.first)
@@ -674,16 +562,6 @@ class ArchiveService extends ChangeNotifier {
         : null;
   }
 
-  /// Movies > What's New ([HubDigitalReleases], Trakt's calendar: no key from
-  /// the viewer): never on a kids profile (no source reaches one until a
-  /// parent turns it on), and only when something can play its titles: an
-  /// add-on with IMDb streams, or the IPTV copies in Sources. Apple TV /
-  /// iPhone (App Store build, no add-ons there; owner, 2026-12-01): the
-  /// viewer's own media server instead of an add-on (a title is looked up on
-  /// it by name, [_serverTitleStreams]). Its own switch ([whatsNewOn]), not
-  /// "Show Cinemeta catalog": viewers whose catalogs come from AIOMetadata /
-  /// AIOStreams hide Cinemeta's rows and lost What's New with them
-  /// (di5cord20, 2026-12-02). Hide / move the row with Customize Media Hub.
   bool _digitalOn(List<ArchiveSource> enabled) =>
       HubDigitalReleases.available &&
       whatsNewOn &&
@@ -699,7 +577,6 @@ class ArchiveService extends ChangeNotifier {
 
   bool get showCinemetaCatalog => _storage.getArchiveCinemetaCatalog();
 
-  /// Settings > Appearance > Movies & TV Shows > What's New ([_digitalOn]).
   bool get whatsNewOn => _storage.getHubWhatsNewRow();
 
   Future<void> setWhatsNewOn(bool on) async {
@@ -717,28 +594,20 @@ class ArchiveService extends ChangeNotifier {
     if (on) await refresh();
   }
 
-  // Hide only the automatic browse/search catalogs. Stream resolution and
-  // metadata still use these enabled sources, including saved titles.
-  /// A TV add-on's catalogs are live channels: Live TV only, never in
-  /// Movies / Other rows, search or genres ([ArchiveSource.isLiveTv]).
   bool _showCatalogs(ArchiveSource source) =>
       !source.isLiveTv &&
       (!source.streamOnly ||
-          // A stream-only add-on (none on App Store builds).
+
           (!kAppStoreBinary &&
               (showCinemetaCatalog ||
                   source.catalogProviderUrl !=
                       ArchiveCatalogProvider.baseUrl)));
 
-  // ---- Live TV add-ons ----------------------------------------------------
-
-  /// Enabled TV add-ons, browsed in Media Hub > Live TV.
   List<ArchiveSource> get liveTvSources =>
       enabledSources.where((s) => s.isLiveTv).toList();
 
   bool get hasLiveTv => enabledSources.any((s) => s.isLiveTv);
 
-  /// The source's "TV add-on" switch (see [ArchiveSource.isLiveTv]).
   Future<void> setLiveTv(ArchiveSource source, bool on) => _saveSources([
         for (final s in _storedSources)
           s.manifestUrl == source.manifestUrl
@@ -746,18 +615,12 @@ class ArchiveService extends ChangeNotifier {
               : s,
       ]);
 
-  /// One catalog of a TV add-on, fresh (live lists change; not cached).
   Future<List<ArchiveMeta>> liveCatalog(
           ArchiveSource source, ArchiveCatalog catalog) =>
       _page(source, catalog);
 
-  /// Live channels handed to the player, by channel id: what
-  /// [resolveLive] asks for a stream when a zap lands on one.
   final Map<String, (ArchiveSource, ArchiveMeta)> _liveById = {};
 
-  /// A TV add-on channel as a live [Channel] without a stream address yet
-  /// ([resolveLive] fills it in). Its own id prefix makes it live
-  /// ([Channel.isLiveId]); transient = no history, resume or tracking.
   Channel liveChannelFor(ArchiveSource source, ArchiveMeta meta,
       {String group = ''}) {
     final hash = sha1.convert(utf8.encode(meta.id)).toString().substring(0, 16);
@@ -778,8 +641,6 @@ class ArchiveService extends ChangeNotifier {
     return channel;
   }
 
-  /// The add-on's stream options for a live channel made by
-  /// [liveChannelFor] (empty when unknown).
   Future<List<ArchiveStreamOption>> liveStreams(String channelId) async {
     final entry = _liveById[channelId];
     if (entry == null) return const [];
@@ -789,8 +650,6 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
-  /// [channel] (from [liveChannelFor]) playing [option]'s stream, its
-  /// redirects followed once like Media Hub titles.
   static Future<Channel> withLiveStream(
       Channel channel, ArchiveStreamOption option) async {
     final link = await resolveLink(option.stream.url,
@@ -801,8 +660,6 @@ class ArchiveService extends ChangeNotifier {
             link.headers.isEmpty ? option.stream.requestHeaders : link.headers);
   }
 
-  /// Zapping (Up/Down, CH+/CH-) onto a channel without an address: its
-  /// first stream (PlaybackService.resolveLive). Null = none playable.
   Future<Channel?> resolveLive(Channel channel) async {
     final options = await liveStreams(channel.id);
     if (options.isEmpty) return null;
@@ -810,8 +667,7 @@ class ArchiveService extends ChangeNotifier {
   }
 
   Future<void> _saveSources(List<ArchiveSource> list) async {
-    // Added on a kids profile (its sources page asks the PIN): on for it,
-    // as a parent adding it there means it.
+
     final added = isKidsProfile
         ? {for (final s in list) s.manifestUrl}
             .difference({for (final s in _storedSources) s.manifestUrl})
@@ -823,7 +679,7 @@ class ArchiveService extends ChangeNotifier {
         for (final e in _sourcePrefs().entries) e.key: {...e.value},
       };
       for (final url in added) {
-        // A "For" choice made while adding wins.
+
         (prefs[url] ??= {}).putIfAbsent('enabled', () => true);
       }
       await _storage.setArchiveSourcePrefsJson(jsonEncode(prefs));
@@ -831,12 +687,6 @@ class ArchiveService extends ChangeNotifier {
     _notify();
   }
 
-  /// Custom sources can replace their catalog ids without changing the
-  /// manifest link. Re-read their definitions on open and explicit Refresh,
-  /// keeping the saved definition if the source cannot answer. With [all]
-  /// (explicit Refresh) every add-on is re-read: a stream-only add-on can
-  /// gain catalogs of its own (an AIOStreams config adding TMDB) and was
-  /// never updated before (owner, 2026-10-27).
   Future<void> _recheckCustomSources({bool all = false}) async {
     for (final s in sources) {
       if (all && s.enabled && s.server != null && !s.isMusicServer) {
@@ -853,9 +703,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// A media server's libraries, re-read on explicit Refresh: an AIOStreams
-  /// configuration's catalogs (or a server's libraries) change after it was
-  /// added. Kept as saved when the server can't answer or lists none.
   Future<void> _refreshLibraries(ArchiveSource s) async {
     try {
       final fresh =
@@ -884,8 +731,7 @@ class ArchiveService extends ChangeNotifier {
       final fresh = await _api
           .fetchManifest(s.manifestUrl)
           .timeout(const Duration(seconds: 10));
-      // Settings may have changed while the network request was pending.
-      // Never resurrect a removed source or overwrite its current choices.
+
       final current = _storedSources;
       final index = current.indexWhere((p) => p.manifestUrl == s.manifestUrl);
       if (index < 0) return;
@@ -909,8 +755,6 @@ class ArchiveService extends ChangeNotifier {
 
   final Map<String, Future<void>> _searchManifestChecks = {};
 
-  /// Upgrade old saved manifests without requiring removal/re-addition.
-  /// Both global search types share the request; failed sources keep working.
   Future<void> _upgradeSearchCatalogs(bool other) async {
     final pending = enabledSources
         .where((s) =>
@@ -931,15 +775,8 @@ class ArchiveService extends ChangeNotifier {
     await Future.wait([worker(), worker(), worker()]);
   }
 
-  /// Checks [link]'s manifest without adding it (same errors as
-  /// [addSource]) — an import checks every link first, then adds them in
-  /// one save with [addCheckedSources].
   Future<ArchiveSource> checkSource(String link) => _api.fetchManifest(link);
 
-  /// Adds sources from [checkSource] in one save and one refresh; a link
-  /// already in the list is left out. Returns the ones added. [profiles]:
-  /// the only profiles that get them (null = as usual: every regular
-  /// profile, see [sources]).
   Future<List<ArchiveSource>> addCheckedSources(List<ArchiveSource> found,
       {Set<String>? profiles}) async {
     final list = _storedSources;
@@ -954,15 +791,11 @@ class ArchiveService extends ChangeNotifier {
     return added;
   }
 
-  /// True when [link] (normalized like a manifest URL) is already a source.
   bool hasSource(String link) {
     final url = ArchiveApiService.normalizeManifestUrl(link);
     return sources.any((s) => s.manifestUrl == url);
   }
 
-  /// Checks [link]'s manifest and adds it. Throws [ArchiveApiException]
-  /// (bad link, no streams/catalogs) or [StateError] (already added).
-  /// [profiles] as in [addCheckedSources].
   Future<ArchiveSource> addSource(String link, {Set<String>? profiles}) async {
     final fetched = await _api.fetchManifest(link);
     final list = _storedSources;
@@ -975,11 +808,6 @@ class ArchiveService extends ChangeNotifier {
     return source;
   }
 
-  /// Signs in to a Jellyfin/Emby server and adds it (signing in again as
-  /// the same user replaces the old login). Throws
-  /// [MediaServerLoginException] (wrong user/password),
-  /// [MediaServerNoLibraryException] or [ArchiveApiException] (no server
-  /// there).
   Future<ArchiveSource> addMediaServer(
       String address, String userName, String password) async {
     final source = await _servers.connect(address, userName, password);
@@ -992,14 +820,9 @@ class ArchiveService extends ChangeNotifier {
     return _addServerSource(source);
   }
 
-  /// Adds a Silo server signed in on `SiloConnectScreen` (signing in again
-  /// as the same account and profile replaces the old sign-in).
   Future<ArchiveSource> addSiloServer(ArchiveSource source) =>
       _addServerSource(source);
 
-  /// Play on a Silo server: a session of its own for the picked file
-  /// ([SiloApi.startPlayback]); the players then report to it through
-  /// `SiloSessions`.
   Future<SiloPlay> startSiloPlayback(ArchiveSource source, String link) =>
       _servers.silo.startPlayback(source, link);
 
@@ -1019,12 +842,9 @@ class ArchiveService extends ChangeNotifier {
     return source;
   }
 
-  /// The source's "Show under Other" switch (see [ArchiveSource.underOther]),
-  /// for this profile only.
   Future<void> setUnderOther(ArchiveSource source, bool on) =>
       _setSourcePref(source, 'other', on);
 
-  /// Enabled, for this profile only (Remove still removes it for all).
   Future<void> setEnabled(ArchiveSource source, bool on) =>
       _setSourcePref(source, 'enabled', on);
 
@@ -1037,7 +857,6 @@ class ArchiveService extends ChangeNotifier {
     _notify();
   }
 
-  /// Removes every source and its cached rows (Clear archives).
   Future<void> clearAll() async {
     await _saveSources(const []);
     _items.clear();
@@ -1045,29 +864,16 @@ class ArchiveService extends ChangeNotifier {
     _notify();
   }
 
-  // ---- catalog rows -------------------------------------------------------
-
   static String _rowKey(ArchiveSource s, ArchiveCatalog c) =>
       '${s.key}|${c.wire}|${c.slug}';
 
-  /// Catalogs of [type] to read, one per distinct row: a provider catalog
-  /// shared by several stream-only sources is listed once (Play still
-  /// asks every stream-only source — see [streams]). While a genre is
-  /// picked ([setGenre]) only the catalogs offering it are listed, narrowed
-  /// to it; [filtered] false lists the plain ones (search ignores genre).
-  ///
-  /// A source [ArchiveSource.underOther] (custom-type catalogs by default,
-  /// or the user's switch) has its catalogs listed only while the
-  /// [otherGenre] filter is picked, and then alone — search follows the
-  /// same split.
   List<(ArchiveSource, ArchiveCatalog)> _catalogs(ArchiveType type,
       {bool filtered = true,
       bool? underOther,
       bool includeSearchOnly = false}) {
     final other = underOther ?? _genre[type] == otherGenre;
     final newest = filtered && !other && _newest.contains(type);
-    // Newest can't narrow server-side (a year catalog has no second filter):
-    // [rows] applies a picked genre to its items instead.
+
     final genre = filtered && !other && !newest ? _genre[type] : null;
     final year = DateTime.now().year;
     final shown = <String>{};
@@ -1091,16 +897,10 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
-  // ---- newest filter ------------------------------------------------------
-
-  /// Types with the "Newest" filter on (floating bar), kept for the session.
   final Set<ArchiveType> _newest = {};
 
   bool newest(ArchiveType type) => _newest.contains(type);
 
-  /// [base] as this year's releases: the provider's New row as it is, or a
-  /// source's own year catalog (`year` in its id, the year among its genre
-  /// options) narrowed to this year. Null for any other catalog.
   static ArchiveCatalog? _newestOf(ArchiveCatalog base, int year) {
     final y = '$year';
     if (base.id == 'year' && base.extra['genre'] == y) return base;
@@ -1121,8 +921,6 @@ class ArchiveService extends ChangeNotifier {
         requestType: base.requestType);
   }
 
-  /// Whether some source offers a release-year catalog for [type] (the
-  /// Newest button is hidden otherwise).
   bool canNewest(ArchiveType type) {
     final year = DateTime.now().year;
     for (final s in enabledSources) {
@@ -1135,8 +933,6 @@ class ArchiveService extends ChangeNotifier {
     return false;
   }
 
-  /// Shows only new releases of [type] (the year catalogs, narrowed by the
-  /// picked genre when there is one), or the normal rows again.
   Future<void> setNewest(ArchiveType type, bool on) async {
     if (_newest.contains(type) == on) return;
     if (on) {
@@ -1159,8 +955,6 @@ class ArchiveService extends ChangeNotifier {
     await refresh();
   }
 
-  /// [items] of a Newest row narrowed to the picked genre. Items that carry
-  /// no genres can't be judged, so they're left out while a genre is picked.
   List<ArchiveMeta> _inGenre(ArchiveType type, List<ArchiveMeta> items) {
     final genre = _genre[type];
     if (genre == null || genre == otherGenre || !_newest.contains(type)) {
@@ -1173,21 +967,12 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
-  // ---- genre filter -------------------------------------------------------
-
-  /// The genre picked per type (rail "Genre"), kept for the session.
   final Map<ArchiveType, String> _genre = {};
 
-  /// The "Other" pick in the genre filter: shows the catalogs of custom
-  /// types (not movie/series) instead of the regular rows. Not a real
-  /// genre name, so it can't collide with one.
   static const otherGenre = '\u0001other';
 
   String? genre(ArchiveType type) => _genre[type];
 
-  /// Every genre a regular catalog of [type] can be narrowed to, in the
-  /// order the sources list them, then [otherGenre] when an enabled source
-  /// shown under Other has catalogs browsed under [type].
   List<String> genres(ArchiveType type) {
     final regular = <String>{};
     var other = false;
@@ -1205,8 +990,6 @@ class ArchiveService extends ChangeNotifier {
     return [...regular, if (other) otherGenre];
   }
 
-  /// Narrows [type]'s rows to [genre] (null = all): the rows offering it
-  /// are shown from cache at once and fetched behind when stale.
   Future<void> setGenre(ArchiveType type, String? genre) async {
     if (_genre[type] == genre) return;
     if (genre == null) {
@@ -1229,7 +1012,6 @@ class ArchiveService extends ChangeNotifier {
     await refresh();
   }
 
-  /// The current search per type: its query and result rows.
   final Map<ArchiveType, (String, List<ArchiveRow>)> _search = {};
   final Map<ArchiveType, int> _searchGeneration = {};
   final Map<ArchiveType, Set<String>> _focusedSearchRows = {};
@@ -1285,8 +1067,7 @@ class ArchiveService extends ChangeNotifier {
         _notify();
       }, onRows: (incoming) {
         if (!current()) return;
-        // Append newly responding sources; later replies cannot move a row
-        // already being browsed to another position in the result list.
+
         final existing = {for (final row in _search[type]!.$2) row.key: row};
         for (final row in incoming) {
           final previous = existing[row.key];
@@ -1318,9 +1099,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// The best Media Hub match for [name] (movies first, then shows; never
-  /// Other titles): what Vesper AI's watch list adds by name. Null when
-  /// nothing matches.
   Future<(ArchiveSource, ArchiveMeta)?> findTitle(String name) async {
     for (final type in ArchiveType.values) {
       for (final row in await searchRows(type, name, underOther: false)) {
@@ -1330,8 +1108,6 @@ class ArchiveService extends ChangeNotifier {
     return null;
   }
 
-  /// Incremental provider results, with bounded work and stale-request guards.
-  /// The returned list remains in configured source order for non-UI callers.
   Future<List<ArchiveRow>> searchRows(ArchiveType type, String q,
       {bool? underOther,
       void Function(List<ArchiveRow>)? onRows,
@@ -1393,7 +1169,6 @@ class ArchiveService extends ChangeNotifier {
         }
       }
 
-      // Make cached matches useful before the first network response.
       for (final (s, c) in group) {
         if (!current()) return;
         if (!c.searchOnly) {
@@ -1472,8 +1247,6 @@ class ArchiveService extends ChangeNotifier {
   bool canSearch(ArchiveType type) =>
       _catalogs(type, includeSearchOnly: true).isNotEmpty;
 
-  // ---- recent searches ----------------------------------------------------
-
   static const _recentSearchMax = 8;
 
   Map<String, dynamic> _recentSearchMap() {
@@ -1487,7 +1260,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// The last searches of [type], newest first (each category its own).
   List<String> recentSearches(ArchiveType type) => [
         for (final q in (_recentSearchMap()[type.wire] as List? ?? const []))
           '$q',
@@ -1509,9 +1281,6 @@ class ArchiveService extends ChangeNotifier {
     _notify();
   }
 
-  // ---- favourites ---------------------------------------------------------
-
-  /// Titles kept in Favourites (both categories together).
   static const _favoritesMax = 200;
 
   String? _favoritesRaw;
@@ -1546,9 +1315,6 @@ class ArchiveService extends ChangeNotifier {
     return _titleIdentity(oldSource, old) == _titleIdentity(source, meta);
   }
 
-  // [isFavorite] runs for every poster on every build (global search with
-  // hundreds of Media Hub results): decoding the saved list per call made
-  // typing in Search crawl, so the decoded list is indexed once per change.
   String? _favIndexRaw;
   int _favIndexRevision = -1, _favIndexViewer = -1;
   Set<String> _favExact = const {}, _favIdentities = const {};
@@ -1583,7 +1349,6 @@ class ArchiveService extends ChangeNotifier {
     _favIdentities = identities;
   }
 
-  /// Same answer as `_favoriteEntries().any(_sameTitle)`, from the index.
   bool isFavorite(ArchiveSource source, ArchiveMeta meta) {
     _ensureFavoriteIndex();
     if (_favExact.contains(_exactFavKey(source.manifestUrl, meta))) {
@@ -1593,8 +1358,6 @@ class ArchiveService extends ChangeNotifier {
     return _favIdentities.contains(_titleIdentity(source, meta));
   }
 
-  /// Hold OK on a title: into Favourites (front of the row), or out again.
-  /// Returns true when it is now a favourite.
   Future<bool> toggleFavorite(ArchiveSource source, ArchiveMeta meta) async {
     registerIdentity(source, meta);
     final entries = _favoriteEntries();
@@ -1611,9 +1374,6 @@ class ArchiveService extends ChangeNotifier {
     return !had;
   }
 
-  // ---- watched history ----------------------------------------------------
-
-  /// Titles kept in the history (both categories together).
   static const _historyMax = 40;
 
   String? _historyRaw;
@@ -1647,8 +1407,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// Called when a title (a movie, or a show's episode) starts playing: it
-  /// moves to the front of its category's "Recently watched" row.
   Future<void> recordWatched(ArchiveSource source, ArchiveMeta meta,
       {ArchiveVideo? episode}) async {
     registerIdentity(source, meta, episode: episode);
@@ -1674,7 +1432,6 @@ class ArchiveService extends ChangeNotifier {
 
   String? _historyTrace;
 
-  /// Why each Recently watched entry shows or not (Send log), once per change.
   void _traceHistory(ArchiveType type, List<Map<String, dynamic>> entries,
       Map<String, ArchiveSource> byUrl) {
     final parts = <String>[];
@@ -1703,8 +1460,6 @@ class ArchiveService extends ChangeNotifier {
     debugPrint(line);
   }
 
-  /// Cloud sync wrote another device's Recently watched into storage; the
-  /// rows re-read it ([_historyEntries]) on the rebuild this triggers.
   void historyChanged() => _notify();
 
   Future<void> removeFromHistory(ArchiveSource source, ArchiveMeta meta) async {
@@ -1715,8 +1470,6 @@ class ArchiveService extends ChangeNotifier {
     _notify();
   }
 
-  /// Forgets every Recently watched title (both categories) of the active
-  /// viewer (Vesper AI's settings tool). Returns how many there were.
   Future<int> clearHistory() async {
     final count = _historyEntries().length;
     await _storage.setArchiveHistoryJson(null);
@@ -1729,10 +1482,7 @@ class ArchiveService extends ChangeNotifier {
       {ArchiveVideo? episode}) {
     final identity = archiveTitleIdentity(source, meta);
     if (!identity.startsWith('${meta.type.wire}:')) return;
-    // An episode the meta already lists is covered by the one whole-show
-    // registration below: keyed per episode, opening a 418-episode show
-    // rebuilt every alias 418 times (~175k ids) and froze the Formuler
-    // (LOG-YV5NC3, 2026-11-02).
+
     final listed =
         episode == null || meta.videos.any((v) => v.id == episode.id);
     final scope = '${_storage.viewerGeneration}|${source.key}|'
@@ -1774,11 +1524,6 @@ class ArchiveService extends ChangeNotifier {
     }));
   }
 
-  /// The enabled source a history entry belongs to. An add-on reconfigured
-  /// in its web page gets a new install link (its settings are in the link),
-  /// which left every title played before it out of Recently watched and
-  /// Continue watching (owner, 2026-11-13: half of the history). An entry
-  /// whose link is gone goes to the one enabled add-on on the same host.
   ArchiveSource? _historySource(Map<String, ArchiveSource> byUrl, Object? src) {
     if (src is! String) return null;
     final exact = byUrl[src];
@@ -1906,7 +1651,7 @@ class ArchiveService extends ChangeNotifier {
           await _storage.setArchiveHistoryJson(jsonEncode(current));
           _notify();
           onProgress?.call();
-        } catch (_) {/* Existing local progress stays usable offline. */}
+        } catch (_) {}
       }
     }
 
@@ -1928,8 +1673,6 @@ class ArchiveService extends ChangeNotifier {
         upcoming: upcoming);
   }
 
-  /// Every played title (movies and shows), newest first, whose source is
-  /// still enabled and not under Other — the Home page's Continue watching.
   List<({ArchiveSource source, ArchiveMeta meta})> recentlyWatched() {
     final byUrl = {for (final s in enabledSources) s.manifestUrl: s};
     return [
@@ -1941,8 +1684,6 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
-  /// "Recently watched" for [type]: played titles whose source is still
-  /// enabled, newest first. Not narrowed by the genre filter.
   ArchiveRow? _historyRow(ArchiveType type) {
     final entries = _historyEntries();
     _traceHistory(
@@ -1951,7 +1692,6 @@ class ArchiveService extends ChangeNotifier {
         ArchiveCatalog(type: type, id: 'history', name: 'Recently watched'));
   }
 
-  /// "Favourites" for [type], newest first — like [_historyRow].
   ArchiveRow? _favoritesRow(ArchiveType type) => _savedRow(
       type,
       _favoriteEntries(),
@@ -1969,15 +1709,14 @@ class ArchiveService extends ChangeNotifier {
       final source = _historySource(byUrl, e['src']);
       final m = e['meta'];
       if (source == null || m is! Map) continue;
-      // Cached per entry: every Media Hub build parsed every saved title
-      // (whole episode lists) again, ~330 ms a build on the Homatics.
+
       final meta = _historyMeta(e);
       if (meta == null ||
           meta.type != type ||
           !seen.add(_titleIdentity(source, meta))) {
         continue;
       }
-      // An Other source's titles only under the Other filter, like its rows.
+
       if (source.underOther != (_genre[type] == otherGenre)) continue;
       items.add(meta);
       sources.add(source);
@@ -1992,9 +1731,6 @@ class ArchiveService extends ChangeNotifier {
     );
   }
 
-  /// Direct title matches, ignoring separators/accents and allowing all
-  /// query words in any order. Title prefixes first, then substrings, then
-  /// separate word matches, retaining source relevance within each rank.
   static List<ArchiveMeta> rankSearch(
       String query, Iterable<ArchiveMeta> items) {
     final search = TitleSearch(query);
@@ -2010,10 +1746,6 @@ class ArchiveService extends ChangeNotifier {
     return [for (var rank = 0; rank <= 3; rank++) ...?ranked[rank]];
   }
 
-  /// Rows of [type] from every enabled source, in source then manifest
-  /// order. Rows not loaded yet (or empty) are left out, and so is a
-  /// provider row an earlier stream-only source already shows (Play still
-  /// asks every stream-only source — see [resolve]).
   Map<String, dynamic> get rowPreferences {
     try {
       return Map<String, dynamic>.from(
@@ -2117,12 +1849,6 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
-  // ---- rows on Home ------------------------------------------------------
-
-  /// Media Hub rows shown on Home, in the order they were added (owner,
-  /// 2026-11-30, for Critical on Discord: "put a media hub trakt row on the
-  /// homescreen"; any row, not just Trakt's). Per profile, beside the rows'
-  /// other flags (hidden / pinned).
   List<String> get homeRowKeys =>
       List<String>.from(rowPreferences['home'] as List? ?? const []);
 
@@ -2130,15 +1856,9 @@ class ArchiveService extends ChangeNotifier {
 
   Future<void> setRowOnHome(String key, bool on) => setRowFlag(key, 'home', on);
 
-  /// A row that can go on Home: a catalog, Favourites or Recently watched
-  /// (Continue watching is Home's own row; search results come and go).
   static bool canShowOnHome(ArchiveRow row) =>
       !row.isSearch && row.collection == null && row.continuations == null;
 
-  /// The rows chosen for Home, in that order, with their titles as loaded.
-  /// A row whose source is gone, off for this profile or not loaded yet is
-  /// left out (it comes back once its catalog loads). Hidden in the Media
-  /// Hub doesn't matter: Home is where it was asked for.
   List<ArchiveRow> homeRows() {
     final keys = homeRowKeys;
     if (keys.isEmpty) return const [];
@@ -2153,9 +1873,6 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
-  // ---- collections (Nuvio's tiles) ---------------------------------------
-
-  /// Saved per profile: `{list: [collections], hideRows: bool}`.
   Map<String, dynamic> get _collectionPrefs {
     try {
       return Map<String, dynamic>.from(
@@ -2169,8 +1886,6 @@ class ArchiveService extends ChangeNotifier {
   Object? _collectionsRaw = '';
   List<HubCollection> _collectionsParsed = const [];
 
-  /// This profile's imported collections, in their order (Settings > Media
-  /// Hub sources > Collections). Parsed once per change.
   List<HubCollection> get collections {
     final raw = _storage.getArchiveOptionsJson('collections');
     if (!identical(raw, _collectionsRaw)) {
@@ -2184,8 +1899,6 @@ class ArchiveService extends ChangeNotifier {
     return _collectionsParsed;
   }
 
-  /// Catalogs shown in a collection leave the tab's rows (on by default:
-  /// the point is less clutter).
   bool get collectionsHideRows => _collectionPrefs['hideRows'] != false;
 
   Future<void> setCollectionsHideRows(bool on) async {
@@ -2203,9 +1916,6 @@ class ArchiveService extends ChangeNotifier {
     _notify();
   }
 
-  /// Reads the collections file at [link] (Nuvio's export, a GitHub page
-  /// link works too) and adds its collections; one already imported (same
-  /// id) is updated in place and keeps its switch. Returns how many.
   Future<int> importCollections(String link) async {
     final url = HubCollection.rawLink(link);
     final uri = Uri.tryParse(url);
@@ -2234,13 +1944,9 @@ class ArchiveService extends ChangeNotifier {
     return found.length;
   }
 
-  /// The switches of collections removed from this profile, by id (`on`,
-  /// `home`): importing one again brings them back (owner, 2026-11-11:
-  /// removing the pack and adding it again lost Streaming's Show on Home).
   Map<String, dynamic> get _removedCollections => Map<String, dynamic>.from(
       _collectionPrefs['removed'] as Map? ?? const {});
 
-  /// Ids of removed collections whose switches an import would bring back.
   Set<String> get rememberedCollectionIds => _removedCollections.keys.toSet();
 
   Future<void> setCollectionEnabled(String id, bool on) => _saveCollections([
@@ -2251,8 +1957,6 @@ class ArchiveService extends ChangeNotifier {
         for (final c in collections) c.id == id ? c.copyWith(onHome: on) : c,
       ]);
 
-  /// The collections shown on Home (on, "Show on Home") with their tiles
-  /// whose catalogs are installed; one with none is left out.
   List<(HubCollection, List<HubFolder>)> homeCollections() => [
         for (final c in collections)
           if (c.enabled && c.onHome)
@@ -2270,7 +1974,7 @@ class ArchiveService extends ChangeNotifier {
     if (gone != null) {
       removed.remove(id);
       removed[id] = {'on': gone.enabled, 'home': gone.onHome};
-      // The newest 100 are enough.
+
       while (removed.length > 100) {
         removed.remove(removed.keys.first);
       }
@@ -2294,8 +1998,6 @@ class ArchiveService extends ChangeNotifier {
   int _indexViewer = -1;
   Map<String, List<(ArchiveSource, ArchiveCatalog)>> _byCatalogId = const {};
 
-  /// This profile's enabled add-on catalogs by `type|id`, rebuilt when the
-  /// sources or their switches change (tiles ask for it on every build).
   Map<String, List<(ArchiveSource, ArchiveCatalog)>> get _catalogsById {
     final raw = _storage.getArchiveSourcesJson();
     final prefs = _storage.getArchiveSourcePrefsJson();
@@ -2310,13 +2012,11 @@ class ArchiveService extends ChangeNotifier {
         if (s.tracker != null || s.isLiveTv) continue;
         for (final c in s.catalogs) {
           if (c.searchOnly) continue;
-          // A media server's library counts when it serves an add-on
-          // catalog (AIOStreams' Jellyfin API), under that catalog's id.
+
           final id = s.server == null ? c.id : c.addonCatalogId;
           if (id == null) continue;
           map.putIfAbsent('${c.wire}|$id', () => []).add((s, c));
-          // AIOStreams as an add-on renames the catalogs it carries
-          // `{instance}.{id}` (AIOMetadata's inside it): also under the id.
+
           if (!kAppStoreBinary && s.server == null && _isAioStreams(s)) {
             if (_aioInstance.firstMatch(c.id)?[1] case final inner?) {
               map.putIfAbsent('${c.wire}|$inner', () => []).add((s, c));
@@ -2333,10 +2033,6 @@ class ArchiveService extends ChangeNotifier {
       s.addonId?.startsWith('com.aiostreams.') ?? false;
   static final _aioInstance = RegExp(r'^[0-9a-z]{4,16}\.(.+)$');
 
-  /// The installed catalog [src] names: from the enabled add-on whose
-  /// manifest id is [HubCollectionSource.addonId], else from any add-on
-  /// with that catalog (sources saved before their manifest id was read),
-  /// narrowed to its genre. Null = not installed.
   (ArchiveSource, ArchiveCatalog)? collectionCatalog(HubCollectionSource src) {
     final found = _catalogsById['${src.type}|${src.catalogId}'];
     if (found == null || found.isEmpty) return null;
@@ -2361,35 +2057,24 @@ class ArchiveService extends ChangeNotifier {
     );
   }
 
-  /// Every catalog a collection tile can use: the enabled add-ons'
-  /// catalogs, rows and the ones kept off the home screen.
   List<(ArchiveSource, ArchiveCatalog)> collectionCatalogs() => [
         for (final list in _catalogsById.values) ...list,
       ];
 
-  /// Saves [list] as this profile's collections (the Vesper AI
-  /// `collections` tool arranges them).
   Future<void> saveCollections(List<HubCollection> list) =>
       _saveCollections(list);
 
-  /// [folder]'s installed catalogs, in its order.
   List<(ArchiveSource, ArchiveCatalog)> folderCatalogs(HubFolder folder) => [
         for (final src in folder.sources)
           if (collectionCatalog(src) case final sc?) sc,
       ];
 
-  /// A name to compare: lowercase words, "+" read as "plus" (Disney+ =
-  /// Disney Plus), no emoji or punctuation.
   static String _nameKey(String s) => s
       .toLowerCase()
       .replaceAll('+', ' plus')
       .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
       .trim();
 
-  /// Other catalogs of the same add-on named after [folder] ("Netflix Top
-  /// 10", "Latest on Netflix"): a tile's page lists them after its own, so
-  /// catalogs added to AIOMetadata later join the right tile (owner,
-  /// 2026-11-11: the video's Netflix page had Latest and Top 10 rows).
   List<(ArchiveSource, ArchiveCatalog)> folderExtras(HubFolder folder) {
     final own = folderCatalogs(folder);
     final want = _nameKey(folder.title);
@@ -2407,26 +2092,18 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
-  /// Everything a tile's page lists: its own catalogs, then [folderExtras];
-  /// a [browseFolder] lists its one catalog.
   List<(ArchiveSource, ArchiveCatalog)> folderPageCatalogs(HubFolder folder) =>
       switch (_browsed[folder.id]) {
         final sc? => [sc],
         null => [...folderCatalogs(folder), ...folderExtras(folder)],
       };
 
-  /// The catalogs of [type] the add-ons keep off the home screen
-  /// ([ArchiveCatalog.homeHidden]: AIOMetadata's Home switch off = a
-  /// required genre). Never rows: the tab's More catalogs button opens them
-  /// one at a time (woodbooger, 2026-11-19: "I'd still like to be able to
-  /// browse these catalogues", as Stremio's Discover does). Under Other only
-  /// while Other is picked, like the rows.
   List<(ArchiveSource, ArchiveCatalog)> browseOnlyCatalogs(ArchiveType type) {
     final other = genre(type) == otherGenre;
     bool hidden(ArchiveCatalog c) =>
         c.type == type && c.homeHidden && !c.searchOnly;
     return [
-      // Asked on every bar build: the cheap checks first.
+
       for (final s in enabledSources)
         if (s.tracker == null &&
             s.underOther == other &&
@@ -2437,11 +2114,8 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
-  /// Catalogs opened from More catalogs, by [browseFolder] id.
   final Map<String, (ArchiveSource, ArchiveCatalog)> _browsed = {};
 
-  /// [catalog] of [source] as a page of its own (the collection tiles'
-  /// grid, [loadFolder] / [folderRows]), without a tile's extra catalogs.
   HubFolder browseFolder(ArchiveSource source, ArchiveCatalog catalog) {
     final id = 'browse:${_rowKey(source, catalog)}';
     _browsed[id] = (source, catalog);
@@ -2451,9 +2125,6 @@ class ArchiveService extends ChangeNotifier {
   (Object?, Object?, int, ArchiveType)? _tileRowsFor;
   List<ArchiveRow> _tileRows = const [];
 
-  /// The Media Hub tab's tile rows: each enabled collection with the
-  /// folders whose catalogs are installed (none = no row). Not in [rows]:
-  /// they hold no titles. Hidden while searching or filtering.
   List<ArchiveRow> collectionRows(ArchiveType type) {
     if (searchQuery(type) != null || genre(type) != null || newest(type)) {
       return const [];
@@ -2492,8 +2163,6 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
-  /// Row keys of the catalogs the enabled collections show (plain and
-  /// genre-narrowed): the tab leaves them out with [collectionsHideRows].
   Set<String> collectionRowKeys() {
     final state = (_collectionsRaw, _catalogsById, _storage.viewerGeneration);
     if (_rowKeysFor == state) return _rowKeysCache;
@@ -2519,7 +2188,6 @@ class ArchiveService extends ChangeNotifier {
   (Object?, Object?, int)? _rowKeysFor;
   Set<String> _rowKeysCache = const {};
 
-  /// The folder page's rows: its installed catalogs that have titles.
   List<ArchiveRow> folderRows(HubFolder folder) {
     final titles = rowPreferences['titles'] as Map? ?? const {};
     return [
@@ -2537,12 +2205,8 @@ class ArchiveService extends ChangeNotifier {
 
   final Set<String> _loadingFolders = {};
 
-  /// [folder]'s page is still reading its catalogs.
   bool folderLoading(HubFolder folder) => _loadingFolders.contains(folder.id);
 
-  /// Reads [folder]'s catalogs: saved ones at once, then the network for
-  /// any missing or older than [_staleAfter] (the tab's refresh usually has
-  /// them already; genre-narrowed ones only load here).
   Future<void> loadFolder(HubFolder folder) async {
     if (!_loadingFolders.add(folder.id)) return;
     final viewer = _storage.viewerGeneration;
@@ -2597,15 +2261,6 @@ class ArchiveService extends ChangeNotifier {
   final Set<String> _loadingMore = {};
   final Set<String> _exhausted = {};
 
-  /// Every remaining page of [rows], up to [maxPerRow] titles each, the
-  /// rows side by side: the expanded grid's sort and filters need the whole
-  /// catalog (sorting while pages keep arriving moved cards under the
-  /// remote). Stops on a page that brings nothing new, an error, or a row
-  /// already loading.
-  ///
-  /// Quietly: the app redrew (and the grid re-sorted) after every page, and
-  /// a 2,100-title tile froze the UI for minutes (owner, 2026-11-14). The
-  /// grid shows what it has, sorted, at once; the rest comes in one go.
   Future<void> loadRest(List<ArchiveRow> rows, {int maxPerRow = 500}) async {
     await Future.wait([
       for (final row in rows)
@@ -2625,9 +2280,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// Appends [row]'s next page (called as focus nears its end), so a row
-  /// keeps scrolling past the pages [refresh] fetched. Not cached: a
-  /// refresh starts the row over.
   Future<void> loadMore(ArchiveRow row, {bool notify = true}) async {
     final key = row.key;
     if (row.isSearch ||
@@ -2660,8 +2312,6 @@ class ArchiveService extends ChangeNotifier {
       _favoritesRow(type) != null ||
       _historyRow(type) != null;
 
-  /// Call when the Archive tab opens: draws the cached rows at once, then
-  /// refreshes stale catalogs behind them.
   Future<void> open() async {
     unawaited(refreshHistoryDetails());
     if (!_loadedFromCache) {
@@ -2681,10 +2331,6 @@ class ArchiveService extends ChangeNotifier {
     unawaited(refresh());
   }
 
-  /// A play just stopped or paused (WatchTracker told the trackers): the
-  /// trackers' Continue watching rows are read again now, so Home and the
-  /// Media Hub show what Trakt / Simkl say a moment later. A row that fails
-  /// keeps what it had.
   Future<void> refreshTrackerContinue() async {
     final viewer = _storage.viewerGeneration;
     for (final type in ArchiveType.values) {
@@ -2704,9 +2350,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// Refetches catalogs older than [_staleAfter] (all of them with
-  /// [force]; the trackers' Continue watching rows after 5 minutes). A failing source keeps its cached rows. [manifests] (the
-  /// Refresh button) re-reads every add-on's manifest first.
   final List<String> _visibleRows = [];
   void prioritizeRow(ArchiveRow row) {
     _visibleRows.remove(row.key);
@@ -2733,8 +2376,7 @@ class ArchiveService extends ChangeNotifier {
     try {
       if (force) await _recheckCustomSources(all: manifests);
       final config = _storage.getArchiveSourcesJson();
-      // Catalogs that live inside collection tiles (and out of the rows)
-      // load when their tile opens: a full Nuvio pack is ~170 catalogs.
+
       final inTiles =
           collectionsHideRows ? collectionRowKeys() : const <String>{};
       final pending = [
@@ -2799,14 +2441,10 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  // ---- details + playback -------------------------------------------------
-
   static String _rawId(ArchiveSource source, String videoId,
           {required bool episode}) =>
       'arc_${episode ? 'ep' : 'vod'}_${source.key}_$videoId';
 
-  /// The [Channel.id] [channelFor] gives a title — known before resolving, so
-  /// detail pages can show saved progress (StorageService positions).
   static String channelId(ArchiveSource source, String videoId,
           {required bool episode}) =>
       '$playlistId::${_rawId(source, videoId, episode: episode)}';
@@ -2816,8 +2454,7 @@ class ArchiveService extends ChangeNotifier {
     final viewer = _storage.viewerGeneration;
     ArchiveMeta? full;
     try {
-      // A metadata add-on (AIOMetadata…) answers in the language it is set
-      // to; Cinemeta only in English (user report, 2026-11-09).
+
       if (source.listOnly && source.supportsImdb('meta', preview.type.wire)) {
         full = await _listedMeta(source, preview);
       }
@@ -2855,10 +2492,6 @@ class ArchiveService extends ChangeNotifier {
     return full;
   }
 
-  /// A list-only [source]'s own `/meta/` answer, kept only when the title
-  /// and its episodes are keyed on IMDb ids like Cinemeta's: stream-only
-  /// add-ons are asked with those ids and saved progress uses them. Null =
-  /// use Cinemeta, as before.
   Future<ArchiveMeta?> _listedMeta(
       ArchiveSource source, ArchiveMeta preview) async {
     bool imdbKeyed(String id) => RegExp(r'^tt\d+(:|$)').hasMatch(id);
@@ -2876,8 +2509,6 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  /// Check the selected recommendation against server libraries, including
-  /// titles beyond the already-loaded catalog pages. No background library scan.
   Future<({ArchiveSource source, ArchiveMeta meta})?> findServerTitle(
       ArchiveMeta target) async {
     final viewer = _storage.viewerGeneration;
@@ -2898,7 +2529,7 @@ class ArchiveService extends ChangeNotifier {
           if (viewer != _storage.viewerGeneration || _disposed) return;
           final found = _matchingServerTitle(target, items);
           if (found != null) matches.add((source: source, meta: found));
-        } catch (_) {/* A disconnected server leaves other sources usable. */}
+        } catch (_) {}
       }
     }
 
@@ -2915,7 +2546,7 @@ class ArchiveService extends ChangeNotifier {
     if (exact != null) return exact;
     final named = candidates
         .where((m) =>
-            // Never substitute another known film with the same title/year.
+
             (target.imdb == null || m.imdb == null) &&
             TitleSearch.key(m.name) == TitleSearch.key(target.name) &&
             target.year != null &&
@@ -2924,9 +2555,6 @@ class ArchiveService extends ChangeNotifier {
     return named.length == 1 ? named.single : null;
   }
 
-  /// Tracker/public catalog ids are not server item ids. Resolve only the
-  /// selected title, independently of how far the viewer has browsed a row.
-  /// These requests stay inside the stream session's three-worker budget.
   Future<List<ArchiveStream>> _serverTitleStreams(
       ArchiveSource source,
       ArchiveMeta target,
@@ -2944,7 +2572,7 @@ class ArchiveService extends ChangeNotifier {
             await _page(source, catalog, skip: skip, search: target.name);
         if (!current()) return const [];
         final fresh = items.where((m) => seen.add(m.id)).toList();
-        if (fresh.isEmpty) break; // Also stops servers ignoring pagination.
+        if (fresh.isEmpty) break;
         for (final item in fresh) {
           if (item.type == target.type) candidates[item.id] = item;
         }
@@ -2955,8 +2583,7 @@ class ArchiveService extends ChangeNotifier {
         if (items.length < MediaServerApi.catalogPageSize) break;
         skip += items.length;
       }
-      // A known identity can finish as soon as its library responds. Legacy
-      // title/year fallback waits for all libraries to rule out ambiguity.
+
       if (target.imdb != null &&
           candidates.values.any((m) => m.imdb == target.imdb)) {
         break;
@@ -2980,13 +2607,8 @@ class ArchiveService extends ChangeNotifier {
     return _servers.streams(source, id);
   }
 
-  /// The sources asked for a title's streams: [source] itself, then — for
-  /// a title from the public provider — every other enabled stream-only
-  /// source on the same provider, since they share the same IMDB ids.
   List<ArchiveSource> _streamSources(ArchiveSource source) => [
-        // A tracker list or list-only add-on has no streams: every
-        // stream-only add-on is asked, like for the provider's own rows
-        // (same IMDb ids).
+
         if (source.tracker != null || source.listOnly)
           for (final s in enabledSources)
             if (s.streamOnly) s,
@@ -2999,13 +2621,6 @@ class ArchiveService extends ChangeNotifier {
               s,
       ];
 
-  /// Every direct http(s) stream for [meta] (a movie) or one of its
-  /// [episode]s, in source then server order — the detail page plays a
-  /// single one at once and lets the user pick when there are several
-  /// (quality, language…). Each source is asked at its own `/stream/` with
-  /// the title's id (`tt…`, or `tt…:{season}:{episode}` for a provider
-  /// episode); a failing source is skipped, and its error rethrown only
-  /// when no source answered with anything.
   final Map<String, ArchiveStreamSession> _streamSessions = {};
   bool _disposed = false;
 
@@ -3028,7 +2643,6 @@ class ArchiveService extends ChangeNotifier {
         if (iptvStreams != null && iptvSources) 'iptv',
       ]);
 
-  /// Bounded parallel metadata requests, scoped to the viewer and configuration.
   ArchiveStreamSession searchStreams(ArchiveSource source, ArchiveMeta meta,
       {ArchiveVideo? episode, bool force = false}) {
     final viewer = _storage.viewerGeneration;
@@ -3143,13 +2757,11 @@ class ArchiveService extends ChangeNotifier {
     }
 
     final pending = targets.keys.toList();
-    // Reserve an initial worker for a connected server, so three slow addons
-    // cannot hide a fast local Plex result behind their network timeouts.
+
     final serverIndex =
         pending.indexWhere((key) => targets[key]!.$1.server != null);
     if (serverIndex > 0) pending.insert(0, pending.removeAt(serverIndex));
-    // The IPTV copies are a local search (plus one episode list per show):
-    // asked first, so slow add-ons never hold them back.
+
     final iptvIndex = pending.indexOf(iptvSource.key);
     if (iptvIndex > 0) pending.insert(0, pending.removeAt(iptvIndex));
     var running = 0;
@@ -3211,9 +2823,6 @@ class ArchiveService extends ChangeNotifier {
     return '$imdb:${episode.season}:${episode.episode}';
   }
 
-  /// The [Channel] that plays [stream] for [meta] or its [episode]. Its id
-  /// comes from [source] (the row the title was opened from), not from the
-  /// stream picked, so progress is kept whichever stream plays.
   Channel channelFor(
     ArchiveSource source,
     ArchiveMeta meta,
@@ -3246,8 +2855,6 @@ class ArchiveService extends ChangeNotifier {
     );
   }
 
-  /// notifyListeners, deferred out of a build phase (see NOTES.md:
-  /// never notify mid-build).
   @override
   void dispose() {
     _disposed = true;

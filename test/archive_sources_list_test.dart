@@ -18,9 +18,6 @@ import 'package:nox_iptv/utils/tv_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Settings > Media Hub sources as one add-on list (owner, 2026-11-11,
-/// like Stremio / Nuvio): rail of filters, one row per add-on, OK = on/off,
-/// Right = its options.
 class _Cache extends ArchiveCache {
   @override
   Future<void> deleteSource(String key) async {}
@@ -95,7 +92,7 @@ void main() {
       (tester) async {
     final (service, _) = await _open(tester);
     expect(_focused, 'sources-all');
-    // All: the two sources, Cinemeta and OpenSubtitles.
+
     expect(find.text('Torrentio'), findsOneWidget);
     expect(find.text('v0.0.15'), findsOneWidget);
     expect(find.text('Streaming Catalogs'), findsOneWidget);
@@ -111,7 +108,6 @@ void main() {
     await _key(tester, LogicalKeyboardKey.select);
     expect(service.sources.first.enabled, isTrue);
 
-    // Right = its ⋯ button, OK = the options panel.
     await _key(tester, LogicalKeyboardKey.arrowRight);
     expect(_focused, 'source-more');
     await _key(tester, LogicalKeyboardKey.select);
@@ -126,7 +122,6 @@ void main() {
     expect(find.text('Under Other'), findsWidgets,
         reason: 'the row shows its new tag');
 
-    // Left from the ⋯ goes back to the row, Left again to the rail.
     await _key(tester, LogicalKeyboardKey.arrowLeft);
     expect(_focused, 'source-row');
     await _key(tester, LogicalKeyboardKey.arrowLeft);
@@ -136,19 +131,19 @@ void main() {
   testWidgets('filters, Cinemeta and a subtitle add-on switch in place',
       (tester) async {
     final (service, storage) = await _open(tester);
-    // Down to Streams: only Torrentio.
+
     await _key(tester, LogicalKeyboardKey.arrowDown);
     expect(_focused, 'sources-streams');
     expect(find.text('Torrentio'), findsOneWidget);
     expect(find.text('Streaming Catalogs'), findsNothing);
-    // Catalogs & lists: the list-only add-on and Cinemeta (built in, no ⋯).
+
     await _key(tester, LogicalKeyboardKey.arrowDown);
     expect(find.text('Streaming Catalogs'), findsOneWidget);
     expect(find.text('Built in'), findsOneWidget);
     await tester.tap(find.text('Cinemeta'));
     await tester.pumpAndSettle();
     expect(service.showCinemetaCatalog, isFalse);
-    // Subtitles: OpenSubtitles turns on for the device.
+
     await _key(tester, LogicalKeyboardKey.arrowDown);
     expect(find.text('OpenSubtitles v3'), findsOneWidget);
     await tester.tap(find.text('OpenSubtitles v3'));
@@ -177,12 +172,11 @@ void main() {
     expect(find.text('Source link (ends with manifest.json)'), findsOneWidget);
     expect(find.text('Import from Stremio'), findsOneWidget);
     expect(find.byKey(const ValueKey('source-tool-manage')), findsOneWidget);
-    // Manage from phone: nothing starts until OK on Show the code.
+
     var badges = false;
     for (var i = 0; i < 8; i++) {
       await _key(tester, LogicalKeyboardKey.arrowDown);
-      // Stream badges, just above: a pack pasted in Add a source is
-      // turned on / off there.
+
       if (_focused == 'sources-badges') {
         badges = find.text('Add a badge pack').evaluate().isNotEmpty;
       }
@@ -195,7 +189,7 @@ void main() {
     await _key(tester, LogicalKeyboardKey.arrowRight);
     expect(_focused, 'sources-phone-start');
     await _key(tester, LogicalKeyboardKey.enter);
-    // No Vesper link in a test: it says so instead of a code.
+
     expect(find.text('Not available right now. Try again in a moment.'),
         findsOneWidget);
   });

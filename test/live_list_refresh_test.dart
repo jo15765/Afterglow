@@ -11,8 +11,6 @@ import 'package:nox_iptv/services/xtream_api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Event channels are renamed by the provider every day; the saved live list
-/// showed yesterday's games until a full update (2026-11-07).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -23,7 +21,7 @@ void main() {
   var game = 'Nuggets vs. Pacers @ 7 Nov 04:58 PM ET';
 
   setUp(() async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     databaseFactory = databaseFactoryFfi;
     temp = await Directory.systemTemp.createTemp('vesper-live-refresh-');
     SharedPreferences.setMockInitialValues({});
@@ -94,7 +92,6 @@ void main() {
     expect(await first.refreshLiveList(), isFalse,
         reason: 'nothing loaded yet: the lazy load owns the first list');
 
-    // Yesterday's list, as the saved copy would have it.
     final api = first.xtreamApi!;
     first.liveChannels = Channel.withUniqueIds(
         await api.getLiveStreams(categoryNames: {'175': 'USA | NBA'}));

@@ -7,8 +7,6 @@ import '../models/sports.dart';
 import '../services/sports_service.dart';
 import '../utils/route_observer.dart';
 
-/// Small, non-focusable context for the selected matchup. Uses the same cached
-/// summary as the game-details dialog; resting on a card fetches only that game.
 class SportsMatchupStats extends StatefulWidget {
   const SportsMatchupStats({
     super.key,
@@ -24,7 +22,6 @@ class SportsMatchupStats extends StatefulWidget {
   final bool hideScores;
   final bool compact;
 
-  /// Settings > Sports Trak > Betting odds.
   final bool showOdds;
 
   @override
@@ -88,7 +85,7 @@ class _SportsMatchupStatsState extends State<SportsMatchupStats>
     try {
       summary = await widget.service.gameSummary(widget.game);
     } catch (_) {
-      // A missing/failed feed is ordinary: show only known scoreboard details.
+
     }
     if (!mounted || generation != _generation) return;
     setState(() {
@@ -169,10 +166,9 @@ class _SportsMatchupStatsState extends State<SportsMatchupStats>
           if (summary?.injuries[team.id]?.firstOrNull case final injury?)
             '${injury.name} · ${trSports(injury.status)}',
       ];
-      // Betting odds on (Settings > Sports Trak): the line fills the middle
-      // slot when there's no injury to show.
+
       final odds = widget.showOdds ? game.odds : null;
-      // Keep a slot beneath each team even when one feed detail is missing.
+
       result.insert(
           1,
           injuries.isNotEmpty

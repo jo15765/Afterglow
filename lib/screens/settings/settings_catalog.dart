@@ -56,9 +56,7 @@ import '../../widgets/download_sheet.dart';
 import '../../widgets/live_resume_hint.dart';
 import '../../widgets/phone_pill_bar.dart';
 import '../../utils/time_format.dart';
-import '../../services/vesper_ai/vesper_ai.dart';
 import '../../services/youtube_streams.dart';
-import '../vesper_ai/phone_mic_sheet.dart';
 import 'addons_screen.dart';
 import 'archive_posters_screen.dart';
 import 'stream_badges_screen.dart';
@@ -88,12 +86,7 @@ import 'sync_screen.dart';
 import 'tmdb_settings_screen.dart';
 import 'trackers_screen.dart';
 import 'transfer_screen.dart';
-import 'vesper_ai_settings_screen.dart';
 
-/// One row of a Settings category. [title] stays short, [subtitle] is one
-/// line at most, and [help] (the full explanation) shows under the list
-/// while the row has focus (owner, 2026-11-10: Settings that a newcomer
-/// can read at a glance).
 sealed class SettingsItem {
   const SettingsItem(
       {required this.id,
@@ -102,7 +95,6 @@ sealed class SettingsItem {
       this.subtitle,
       this.help});
 
-  /// Stable, for tests and (later) search.
   final String id;
   final IconData icon;
   final String title;
@@ -110,7 +102,6 @@ sealed class SettingsItem {
   final String? help;
 }
 
-/// Opens its own page: a real tool (playlists, profiles, guide matching).
 class SettingsLink extends SettingsItem {
   const SettingsLink(
       {required super.id,
@@ -125,12 +116,9 @@ class SettingsLink extends SettingsItem {
   final WidgetBuilder page;
   final String? value;
 
-  /// A short page (a form, a QR code): a glass panel over Settings on a TV
-  /// box or computer instead of a page of its own ([openSettingsPage]).
   final bool floating;
 }
 
-/// An on/off setting: OK flips it in place.
 class SettingsToggle extends SettingsItem {
   const SettingsToggle(
       {required super.id,
@@ -154,8 +142,6 @@ class SettingsOption {
   final bool? dimmed;
 }
 
-/// One of a few values: OK rolls the choices down beside the row. With
-/// [onStep], Left/Right also move through them while the row has focus.
 class SettingsChoice extends SettingsItem {
   const SettingsChoice(
       {required super.id,
@@ -174,7 +160,6 @@ class SettingsChoice extends SettingsItem {
   final ValueChanged<String> onPick;
   final ValueChanged<int>? onStep;
 
-  /// Shown instead of the picked option's label (a value between options).
   final String? valueText;
 
   String get valueLabel =>
@@ -183,7 +168,6 @@ class SettingsChoice extends SettingsItem {
       '';
 }
 
-/// Does something (clear history, a test popup, a dialog of its own).
 class SettingsAction extends SettingsItem {
   const SettingsAction(
       {required super.id,
@@ -198,8 +182,6 @@ class SettingsAction extends SettingsItem {
   final String? value;
 }
 
-/// A widget of its own inside the list (the Goals alert overlay probe, the
-/// version footer).
 class SettingsCustom extends SettingsItem {
   const SettingsCustom({required super.id, required this.builder})
       : super(icon: Icons.circle, title: '');
@@ -213,7 +195,6 @@ class SettingsSection {
   final String? title;
   final List<SettingsItem> items;
 
-  /// Drawn as a gold-edged card (Start here).
   final bool highlight;
 }
 
@@ -232,17 +213,11 @@ class SettingsCategory {
   final String description;
   final List<SettingsSection> sections;
 
-  /// Shown last, after a divider: fixes and tools most people never need.
   final bool advanced;
 
   Iterable<SettingsItem> get items => sections.expand((s) => s.items);
 }
 
-/// Every Settings category and row, read fresh on each build (values come
-/// straight from [AppPreferences] / [StorageService]). Same keys and
-/// defaults as before the 2026-11-10 rework: only where things live and how
-/// they look changed. [refresh] rebuilds the screen after a row that saves
-/// to storage only (no [AppPreferences] notification).
 class SettingsCatalog {
   SettingsCatalog(this.context,
       {required this.refresh, this.nativeStatus, this.volumes = const []});
@@ -250,17 +225,13 @@ class SettingsCatalog {
   final BuildContext context;
   final VoidCallback refresh;
 
-  /// The native video surface's live state, for its help line (testers).
   final String? nativeStatus;
 
-  /// Where recordings / downloads can go (loaded by the screen: async).
   final List<RecordingVolume> volumes;
 
   AppPreferences get _prefs => context.read<AppPreferences>();
   StorageService get _storage => _prefs.storage;
 
-  /// Language settings in the picker, in order (native names, never
-  /// translated).
   static const languages = [
     ('auto', ''),
     ('en', 'English'),
@@ -278,11 +249,8 @@ class SettingsCatalog {
       ? tr('Automatic')
       : languages.firstWhere((l) => l.$1 == setting).$2;
 
-  /// The viewer these rows were read for ([_saveViewer]).
   int _viewer = -1;
 
-  /// Music only (V-Musik settings > App): what VesperTV's Settings keep.
-  /// Live TV, movies, guides, sources and the player have nothing to do.
   static const musicOnlyRows = {
     'language',
     'clock_24h',
@@ -305,8 +273,6 @@ class SettingsCatalog {
     'support',
   };
 
-  /// [categories] with only [musicOnlyRows] (custom rows, such as the
-  /// version footer, stay); Vesper stays whole (its music tool).
   @visibleForTesting
   static List<SettingsCategory> musicOnly(List<SettingsCategory> categories) =>
       [
@@ -357,14 +323,11 @@ class SettingsCatalog {
         _recordings()
       else if (RecordingService.networkBrowseOnly)
         _networkFolderOnly(),
-      _vesper(),
       _devices(),
       _help(),
       _advanced(prefs),
     ];
   }
-
-  // ---------------------------------------------------------------- sources
 
   SettingsCategory _sources() => SettingsCategory(
         id: 'sources',
@@ -372,7 +335,7 @@ class SettingsCatalog {
         title: tr('Playlists & sources'),
         description: tr('Where your channels, movies and shows come from.'),
         sections: [
-          // Until the first playlist: the three things a newcomer needs.
+
           if (_storage.getPlaylists().isEmpty)
             SettingsSection(title: tr('Start here'), highlight: true, [
               SettingsLink(
@@ -427,9 +390,7 @@ class SettingsCatalog {
                 title: tr('Trakt & Simkl'),
                 subtitle: tr('Track what you watch, lists in the Media Hub'),
                 page: (_) => const TrackersScreen()),
-            // Online subtitles: both players (Windows' own since its
-            // Subtitles button, desktop_subtitles.dart).
-            // App Store build: no subtitle add-ons.
+
             if (!appStoreBuild)
               SettingsLink(
                   id: 'addons',
@@ -446,7 +407,7 @@ class SettingsCatalog {
                 subtitle: tr(
                     'Rename, hide copies, fallbacks and stream test, from your phone or PC'),
                 page: (_) => const PlaylistEditorScreen()),
-            // Last: few users run a Dispatcharr (owner, 2026-11-18).
+
             SettingsLink(
                 id: 'dispatcharr',
                 floating: true,
@@ -463,8 +424,7 @@ class SettingsCatalog {
                 subtitle: tr(
                     "Switch a channel's providers from the player's Sources"),
                 page: (_) => const TuliproxScreen()),
-            // WireGuard per playlist (owner, 2026-12-04): Android only, the
-            // engine is an Android program.
+
             if (PlaylistWireGuard.supported)
               SettingsLink(
                   id: 'wireguard',
@@ -476,8 +436,6 @@ class SettingsCatalog {
           ]),
         ],
       );
-
-  // ------------------------------------------------------------- appearance
 
   SettingsCategory _appearance(AppPreferences prefs) {
     final timeline = prefs.guideViewMode == 'timeline';
@@ -498,7 +456,7 @@ class SettingsCatalog {
                   'Glossy surfaces, reflections and blur. Uses more graphics resources.'),
               value: prefs.refinedFinish,
               onChanged: prefs.setRefinedFinish),
-          // Owner, 2026-12-08: a "less flashy" look (FocusLook).
+
           SettingsChoice(
               id: 'focus_style',
               icon: Icons.center_focus_weak,
@@ -532,15 +490,13 @@ class SettingsCatalog {
               ],
               selected: prefs.uiSize,
               onPick: prefs.setUiSize),
-          // Owner, 2026-11-29: "an optional Main tab style where our left
-          // tab becomes a top pill style (similar to our bottom one on
-          // phone)".
+
           SettingsChoice(
               id: 'main_tabs',
               icon: Icons.view_week_outlined,
               title: tr('Main tabs'),
               help: tr(
-                  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile."),
+                  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile."),
               options: [
                 SettingsOption('column', tr('Left column')),
                 SettingsOption('pill', tr('Top pill')),
@@ -548,9 +504,7 @@ class SettingsCatalog {
               ],
               selected: prefs.mainTabs,
               onPick: prefs.setMainTabs),
-          // Owner, 2026-12-03 (a photo of a music app on an iPhone): "frosted
-          // but see through ... an option in appearance". Phones only
-          // (FrostedTabBar): a tablet's or a TV's layout has no tab pill.
+
           if (FrostedTabBar.device(television: prefs.isTelevision) &&
               MediaQuery.sizeOf(context).shortestSide < 600)
             SettingsToggle(
@@ -561,8 +515,7 @@ class SettingsCatalog {
                     'The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.'),
                 value: prefs.frostedTabBar,
                 onChanged: prefs.setFrostedTabBar),
-          // Owner, 2026-11-25: users want the lines between the columns in
-          // a colour (not background colours).
+
           SettingsChoice(
               id: 'column_lines',
               icon: Icons.vertical_split_outlined,
@@ -579,7 +532,7 @@ class SettingsCatalog {
               ],
               selected: prefs.columnLines,
               onPick: prefs.setColumnLines),
-          // Owner, 2026-11-27: styles users make themselves.
+
           SettingsLink(
               id: 'my_live_styles',
               icon: Icons.auto_awesome_outlined,
@@ -601,10 +554,7 @@ class SettingsCatalog {
               onPick: prefs.setLayoutMode),
         ]),
         SettingsSection(title: tr('Language and clock'), [
-          // Afterglow TV is US-English only, and every clock reads in US
-          // Eastern Time on a 12-hour dial (see utils/eastern_time.dart).
-          // Upstream's language picker and 24-hour toggle are gone: the
-          // fork does not offer choices it would then ignore.
+
           SettingsCustom(
               id: 'clock_format',
               builder: (_) => const ListTile(
@@ -648,8 +598,7 @@ class SettingsCatalog {
                     'OK on a live card plays it at the top right of Home, OK again opens it full screen (with Preview on highlight on, the card you stop on plays by itself). Play/Pause or hold OK turns it off.'),
                 value: prefs.homeMiniPlayer,
                 onChanged: prefs.setHomeMiniPlayer),
-          // Owner, 2026-12-08: one row by default (the look before
-          // 2026-12-06); Critical (Discord) wanted them apart.
+
           SettingsChoice(
               id: 'home_continue_rows',
               icon: Icons.history,
@@ -662,9 +611,7 @@ class SettingsCatalog {
               ],
               selected: prefs.homeContinueApart ? 'apart' : 'one',
               onPick: (v) => prefs.setHomeContinueApart(v == 'apart')),
-          // Media Hub's spotlight (HubSpotlight): needs a stream add-on, or on
-          // Apple TV the viewer's own media server (owner, 2026-12-01). On
-          // phones too since 2026-12-01 (the slideshow has a phone size).
+
           SettingsToggle(
               id: 'home_whats_new',
               icon: Icons.new_releases_outlined,
@@ -714,9 +661,7 @@ class SettingsCatalog {
               tr('Removes the TV Shows tab and show search results.'),
               !prefs.hideShows,
               (v) => prefs.setHideShows(!v)),
-          // Off by default (owner, 2026-12-05: "a toggle to put movies and
-          // tv shows favorites to the main tab"). With Movies and TV Shows
-          // both hidden it has nothing to show (AppPreferences.isTabHidden).
+
           if (!prefs.hideMoviesShows)
             _tab(
                 'tab_favourites',
@@ -758,8 +703,7 @@ class SettingsCatalog {
                     : tr('Removes the V-Musik tab (music from YouTube Music).'),
                 !prefs.hideMusic,
                 (v) => prefs.setHideMusic(!v)),
-          // V-Musik's own settings (owner, 2026-12-05: "I also don't see the
-          // settings for Musik"): the YouTube Music account, the sound.
+
           if ((MusicPlayer.supported || MusicPlayer.serverOnly) &&
               !prefs.hideMusic)
             SettingsLink(
@@ -770,9 +714,7 @@ class SettingsCatalog {
                     ? tr('Sound, look and storage')
                     : tr('YouTube Music account, bars, sound'),
                 page: (_) => const MusicSettingsScreen()),
-          // Apple TV: the Tuliprox / Dispatcharr server's recordings, once
-          // its DVR is on, and the network folder's videos once one is set
-          // up.
+
           if (RecordingService.downloadsSupported ||
               (RecordingService.serverRecordingsOnly &&
                   (Tuliprox.instance.serverDvr.value ||
@@ -796,7 +738,7 @@ class SettingsCatalog {
               tr('Removes the Multiview row and the player\'s Open in Multiview button.'),
               !prefs.hideMultiview,
               (v) => prefs.setHideMultiview(!v)),
-          // Apple TV: the Top Shelf (LauncherChannels.topShelf).
+
           if ((Platform.isAndroid || isAppleTv) && prefs.isTelevision)
             SettingsToggle(
                 id: 'launcher_rows',
@@ -827,7 +769,7 @@ class SettingsCatalog {
                   prefs.setLauncherLive(v);
                   unawaited(LauncherChannels.instance.publish(force: true));
                 }),
-          // Android TV's global search (LauncherSearchProvider.kt).
+
           if (Platform.isAndroid && prefs.isTelevision)
             SettingsToggle(
                 id: 'launcher_search',
@@ -854,8 +796,7 @@ class SettingsCatalog {
               ],
               selected: prefs.guideViewMode,
               onPick: prefs.setGuideViewMode),
-          // Remote and keyboard only: a touch screen has no highlight to
-          // follow (a tap already previews).
+
           if (prefs.isTelevision || isDesktopTarget)
             SettingsToggle(
                 id: 'preview_on_highlight',
@@ -874,8 +815,7 @@ class SettingsCatalog {
                     'Shorter Timeline rows so more channels fit in the same space.'),
                 value: prefs.guideCompact,
                 onChanged: prefs.setGuideCompact),
-          // Android only for now — Windows' preview runs on its own
-          // media_kit player and isn't wired for this yet.
+
           if (timeline && !isDesktopTarget) ...[
             SettingsToggle(
                 id: 'guide_full_video',
@@ -897,7 +837,7 @@ class SettingsCatalog {
                       SettingsOption('$p', tr('{percent}%', {'percent': '$p'})),
                   ],
                   selected: '${prefs.guideTransparency}',
-                  // Left/Right step by 5, between the menu's 10s.
+
                   valueText: tr(
                       '{percent}%', {'percent': '${prefs.guideTransparency}'}),
                   onPick: (v) => prefs.setGuideTransparency(int.parse(v)),
@@ -931,7 +871,7 @@ class SettingsCatalog {
               id: 'provider_channel_numbers',
               icon: Icons.dialpad,
               title: tr("Your provider's channel numbers"),
-              // The Siri Remote has no number keys: nothing to type there.
+
               help: isAppleTv
                   ? tr(
                       "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.")
@@ -953,8 +893,7 @@ class SettingsCatalog {
                   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name."),
               value: prefs.guideLogosOnly,
               onChanged: prefs.setGuideLogosOnly),
-          // .r.o.m.a.n. (Discord, 2026-12-07): only with the viewer's own
-          // TMDB key (Settings > Media Hub > TMDB); hidden without one.
+
           if ((_storage.getTmdbApiKey() ?? '').trim().isNotEmpty)
             SettingsToggle(
                 id: 'programme_art',
@@ -964,7 +903,7 @@ class SettingsCatalog {
                     "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title."),
                 value: prefs.programmeArt,
                 onChanged: prefs.setProgrammeArt),
-          // No names to wrap with Logos only.
+
           if (!prefs.guideLogosOnly)
             SettingsToggle(
                 id: 'guide_two_line_names',
@@ -974,8 +913,7 @@ class SettingsCatalog {
                     'Channel names that don\'t fit go on a second line in the guide.'),
                 value: prefs.guideTwoLineNames,
                 onChanged: prefs.setGuideTwoLineNames),
-          // Discord suggestion (owner's photo, 2026-12-04): long names like
-          // "EPL | Chelsea vs Liverpool | Dec 5 @ 12:30" cut on two lines.
+
           if (timeline && !prefs.guideLogosOnly)
             SettingsChoice(
                 id: 'guide_name_width',
@@ -998,7 +936,7 @@ class SettingsCatalog {
                   "The TV tab's groups stay open beside the channels after you pick one."),
               value: prefs.keepGroupsOpen,
               onChanged: prefs.setKeepGroupsOpen),
-          // Remote and keyboard only, like Preview on highlight.
+
           if (prefs.isTelevision || isDesktopTarget)
             SettingsToggle(
                 id: 'groups_follow_focus',
@@ -1064,8 +1002,7 @@ class SettingsCatalog {
                 id: 'hub_whats_new_row',
                 icon: Icons.fiber_new_outlined,
                 title: tr("What's New"),
-                // App Store builds have no add-ons or Cinemeta: the titles
-                // play from the viewer's own media server (_digitalOn).
+
                 help: appStoreBuild
                     ? tr(
                         "New digital releases of movies and shows in the Media Hub. They play from your own media server.")
@@ -1143,20 +1080,15 @@ class SettingsCatalog {
           value: shown,
           onChanged: onChanged);
 
-  /// A phone (no remote, no Home mini player).
   bool _isPhone(AppPreferences prefs) =>
       !prefs.isTelevision && !isDesktopTarget;
 
-  /// Back to home first: main.dart remounts home on a language change, but
-  /// routes already pushed above it would keep their old-language strings.
   Future<void> _setLanguage(String value) async {
     if (value == L10n.setting) return;
     final prefs = _prefs;
     Navigator.of(context).popUntil((route) => route.isFirst);
     await prefs.setLanguage(value);
   }
-
-  // --------------------------------------------------------------- playback
 
   SettingsCategory _playback(AppPreferences prefs) {
     final player = Platform.isAndroid || usesMediaKit;
@@ -1185,7 +1117,7 @@ class SettingsCatalog {
                   SettingsOption('$p', tr('{percent}%', {'percent': '$p'})),
               ],
               selected: '${prefs.playerBarTransparency}',
-              // Left/Right step by 5, between the menu's 10s.
+
               valueText: tr(
                   '{percent}%', {'percent': '${prefs.playerBarTransparency}'}),
               onPick: (v) => prefs.setPlayerBarTransparency(int.parse(v)),
@@ -1202,7 +1134,7 @@ class SettingsCatalog {
                   SettingsOption('$p', tr('{percent}%', {'percent': '$p'})),
               ],
               selected: '${prefs.playerOptionsTransparency}',
-              // Left/Right step by 5, between the menu's 10s.
+
               valueText: tr('{percent}%',
                   {'percent': '${prefs.playerOptionsTransparency}'}),
               onPick: (v) => prefs.setPlayerOptionsTransparency(int.parse(v)),
@@ -1225,10 +1157,10 @@ class SettingsCatalog {
                     await _storage.setSkipSeconds(sec);
                     SkipStep.seconds = sec;
                   })),
-          // Android only: other systems keep their own player.
+
           if (ExternalPlayer.onAndroid()) ..._externalPlayer(),
         ]),
-        // Windows: the same settings through mpv (DesktopAudio).
+
         if (player)
           SettingsSection(title: tr('Audio & subtitles'), [
             SettingsChoice(
@@ -1259,9 +1191,7 @@ class SettingsCatalog {
                 selected: subtitles,
                 onPick: (v) => _saveViewer(
                     () => _storage.setPreferredSubtitleLanguage(v))),
-            // A user via the owner, 2026-11-29: "customize subtitles? Such
-            // as font or removing the black box". Device-only (a TV and a
-            // phone differ), like the size.
+
             SettingsChoice(
                 id: 'subtitle_size',
                 icon: Icons.format_size,
@@ -1315,9 +1245,7 @@ class SettingsCatalog {
                 help: tr(
                     'For sound that is ahead of or behind the picture. Also in the player: Audio sync.'),
                 run: showAudioDelayAdjuster),
-            // Apple TV: mpv's tvOS audio output can't pass a bitstream
-            // through (dev-notes/apple-tv-parity-plan.md point 4); 5.1 goes
-            // out as multichannel PCM.
+
             if (!isAppleTv)
               SettingsToggle(
                   id: 'audio_passthrough',
@@ -1328,8 +1256,7 @@ class SettingsCatalog {
                   value: prefs.audioPassthrough,
                   onChanged: prefs.setAudioPassthrough),
           ]),
-        // iPhone / iPad / Apple TV on iOS / tvOS 18+ with AetherEngine in the
-        // build (PlayerEngine, dev-notes/aether-engine.md).
+
         if ((isAppleTv || isIosTarget) && PlayerEngine.aetherAvailable)
           SettingsSection(title: tr('Video player'), [
             SettingsChoice(
@@ -1347,8 +1274,7 @@ class SettingsCatalog {
                 onPick: (id) =>
                     prefs.setPlayerEngine(PlayerEngineChoice.parse(id))),
           ]),
-        // Android (DisplayMatch) and Apple TV (AppleTvDisplayMatch, frame
-        // rate only); a computer follows its monitor.
+
         if (Platform.isAndroid || isAppleTv)
           SettingsSection(
               title:
@@ -1374,7 +1300,7 @@ class SettingsCatalog {
                           'Films at 24 frames per second keep the current rate, so fewer switches.'),
                       value: prefs.match5060Only,
                       onChanged: prefs.setMatch5060Only),
-                // tvOS has no resolution matching: the Apple TV scales.
+
                 if (!isAppleTv)
                   SettingsToggle(
                       id: 'match_resolution',
@@ -1428,8 +1354,7 @@ class SettingsCatalog {
                       await _storage.setLiveBufferMs(ms);
                       await VodBuffering.setLiveBufferDefault(ms);
                     })),
-            // The Android player (vendored ExoPlayer's Timeshift) and the
-            // media_kit one (mpv's cache on disk, DesktopTimeshift).
+
             if (Platform.isAndroid || usesMediaKit)
               SettingsChoice(
                   id: 'live_rewind',
@@ -1477,9 +1402,7 @@ class SettingsCatalog {
                 value: _storage.getCatchupKeepPlaying(),
                 onChanged: (v) =>
                     _save(() => _storage.setCatchupKeepPlaying(v))),
-            // Critical (#suggestions "Track connections", 2026-12-02);
-            // owner: "behind a toggle in playback - call it: connection
-            // check". Off: nothing is asked (ConnectionCheck.pick).
+
             SettingsToggle(
                 id: 'connection_check',
                 icon: Icons.lan_outlined,
@@ -1508,7 +1431,7 @@ class SettingsCatalog {
                     'When you start a Media Hub movie or episode, its Sources list also offers the same title from your IPTV playlists (matched by name and year, or TMDB id). Off by default.'),
                 value: archive.iptvSources,
                 onChanged: archive.setIptvSources),
-          // The Android player only (vendored ExoPlayer's ReadAhead).
+
           if (Platform.isAndroid)
             SettingsToggle(
                 id: 'read_ahead',
@@ -1554,9 +1477,6 @@ class SettingsCatalog {
     );
   }
 
-  /// Player app + Open in the external player automatically
-  /// (ExternalPlayer, device-only). Open in external player in the hold
-  /// menus and the player's tile work whatever the automatic choice is.
   List<SettingsItem> _externalPlayer() {
     final mode = ExternalPlayerMode.fromName(_storage.getExternalPlayerMode());
     final chosen = _storage.externalPlayerAppChosen();
@@ -1571,19 +1491,16 @@ class SettingsCatalog {
           title: tr('Player app'),
           help: [
             tr('The app that opens streams with Open in external player (hold OK on a channel, movie or episode): one on this device that opens video links (install VLC, MX Player... to see it here), or Ask each time for Android\'s list. Once one is chosen, the player\'s options row has an External player button.'),
-            // VLC hands back nothing: VesperTV reads its place from VLC's
-            // playback service, which needs VLC's storage access.
+
             if (chosen && saved == ExternalPlayer.vlcPackage)
               tr('VLC: to keep your place, VLC needs storage access (Android Settings > Apps > VLC > Permissions). No sound? Turn on Digital audio output (passthrough) in VLC\'s Settings > Audio.'),
           ].join(' '),
-          // Never set: nothing ticked, "Not set" beside the row; it works
-          // as Ask each time.
+
           valueText: chosen ? null : tr('Not set'),
           options: [
             SettingsOption('', tr('Ask each time')),
             for (final app in apps) SettingsOption(app.package, app.label),
-            // Picked before: not installed any more (dimmed), or the list
-            // is still loading.
+
             if (saved != null && !apps.any((a) => a.package == saved))
               SettingsOption(saved, savedLabel, dimmed: listed != null),
           ],
@@ -1609,17 +1526,14 @@ class SettingsCatalog {
     ];
   }
 
-  /// Player app's value while never set (no option has it).
   static const _notChosen = '-';
-
-  // ----------------------------------------------------------------- sports
 
   SettingsCategory _sports(AppPreferences prefs) {
     final playlists = _storage.getPlaylists()
       ..sort((a, b) => a.sortOrderFor('tv').compareTo(b.sortOrderFor('tv')));
     final countries = _storage.getSportsPreferredCountries();
     final preferred = _storage.getSportsPreferredPlaylist();
-    // On for this profile (a playlist another profile keeps is off here).
+
     final off = _storage.getPlaylistsOff();
     bool on(PlaylistProfile p) => p.enabled && !off.contains(p.id);
     final preferredGone =
@@ -1698,7 +1612,7 @@ class SettingsCatalog {
                 value: _storage.getSportsHideEmptyLeagues(),
                 onChanged: (v) =>
                     _saveViewer(() => _storage.setSportsHideEmptyLeagues(v))),
-            // App Store rules: no gambling content.
+
             if (!appStoreBuild)
               SettingsToggle(
                   id: 'sports_odds',
@@ -1736,8 +1650,7 @@ class SettingsCatalog {
                         'Among comparable game matches, prefer this playlist, then your preferred countries, then video quality. Your game and team channel choices still come first. Other playlists remain available.'),
                 options: [
                   SettingsOption('', tr('No playlist preference')),
-                  // A disabled playlist can't be picked; the saved one still
-                  // shows (dimmed) so the viewer sees why it is not used.
+
                   for (final p in playlists)
                     if (on(p) || p.id == preferred)
                       SettingsOption(p.id, p.name,
@@ -1780,9 +1693,7 @@ class SettingsCatalog {
                 onChanged: (v) =>
                     _saveViewer(() => _storage.setSportsHideRedZone(!v))),
           ]),
-          // ESPN refuses most VPN servers (Reddit vpnify, Discord NordVPN,
-          // 2026-12-03): the Sports helper add-on fetches the scores outside
-          // the VPN for Sports Trak alone (SportsHelper).
+
           if (SportsHelper.supported)
             SettingsSection(title: tr('Scores with a VPN'), [
               SettingsAction(
@@ -1887,8 +1798,6 @@ class SettingsCatalog {
     );
   }
 
-  /// Sports Mode changes the home: stop what plays and go back to the root
-  /// (was SportsModeToggle).
   Future<void> _setSportsMode(bool value) async {
     final prefs = _prefs;
     final navigator = Navigator.of(context);
@@ -1903,8 +1812,6 @@ class SettingsCatalog {
           content: Text(tr('Could not change Sports Mode. Try again.'))));
     }
   }
-
-  // --------------------------------------------------------------- profiles
 
   SettingsCategory _profiles(AppPreferences prefs) {
     final full = _storage.getResumeLastChannelAtStartup();
@@ -1936,7 +1843,7 @@ class SettingsCatalog {
               id: 'profile_relock',
               icon: Icons.lock_clock_outlined,
               title: tr('Lock profiles again'),
-              // Groups opened with the PIN follow the same clock.
+
               help:
                   '${tr('For profiles with Lock with PIN on: how long Afterglow TV can be left before it shows "Who is watching?" again.')} ${tr('Groups opened with the PIN lock again at the same time.')}',
               options: [
@@ -1968,8 +1875,7 @@ class SettingsCatalog {
               options: [
                 for (final (id, label) in prefs.availableStartSections)
                   id == 'music'
-                      // A name, not translated; this device only (never
-                      // synced), like every Open on choice.
+
                       ? SettingsOption(id, label,
                           subtitle: tr(
                               'No channel plays at start: music and live TV never play together.'))
@@ -1977,7 +1883,7 @@ class SettingsCatalog {
               ],
               selected: prefs.startSection,
               onPick: prefs.setStartSection),
-          // One choice instead of two switches that turned each other off.
+
           SettingsChoice(
               id: 'resume_last_channel',
               icon: Icons.restore,
@@ -2004,7 +1910,7 @@ class SettingsCatalog {
                     await _storage.setResumeLastChannelAtStartup(v == 'full');
                     await _storage.setResumeLastChannelInGuide(v == 'guide');
                   })),
-          // Discord, 2026-11-27: open on Live TV after a restart / sleep.
+
           if (AutoStart.supported && prefs.isTelevision)
             SettingsChoice(
                 id: 'auto_start',
@@ -2032,9 +1938,7 @@ class SettingsCatalog {
                   'Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.'),
               value: prefs.fastStartup,
               onChanged: prefs.setFastStartup),
-          // Android and Apple TV: a computer always asks, an iPhone never
-          // exits. Apple TV: the first Menu shows a hint, a second one leaves
-          // (owner, 2026-11-28; off by default: App Review expects one Menu).
+
           if (Platform.isAndroid || isAppleTv)
             SettingsToggle(
                 id: 'ask_before_exit',
@@ -2069,8 +1973,6 @@ class SettingsCatalog {
     );
   }
 
-  /// Open by itself: saves the choice, then says what this box still needs
-  /// for it (the add-on, or Android's Display over other apps), if anything.
   Future<void> _pickAutoStart(String choice) async {
     await _prefs.setAutoStart(choice);
     if (choice == AutoStart.off) return;
@@ -2172,10 +2074,6 @@ class SettingsCatalog {
     }
   }
 
-  // ------------------------------------------------------------- recordings
-
-  /// Apple TV / iPhone: no recording or downloads, only the network folder
-  /// to watch what another device (an Android box) saved there.
   SettingsCategory _networkFolderOnly() {
     final s = RecordingService.instance.settings;
     return SettingsCategory(
@@ -2369,69 +2267,8 @@ class SettingsCatalog {
   static String _gb(int bytes) =>
       '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
 
-  // ------------------------------------------------------------------ vesper
-
-  SettingsCategory _vesper() => SettingsCategory(
-        id: 'vesper',
-        icon: Icons.auto_awesome,
-        title: 'Vesper AI',
-        description: tr(
-            'Talk to Afterglow TV with your remote\'s microphone, your phone or by typing. Bring your own AI for more, or link the AI app you already use.'),
-        sections: [
-          SettingsSection([
-            SettingsAction(
-                id: 'vesper_talk',
-                icon: Icons.auto_awesome,
-                title: tr('Talk to Vesper now'),
-                subtitle: tr('Opens the Vesper panel'),
-                run: (_) async => VesperAi.instance.openPanel()),
-            SettingsAction(
-                id: 'vesper_phone',
-                icon: Icons.smartphone,
-                title: tr('Talk from my phone'),
-                subtitle: tr('A QR code for your phone: type or speak there'),
-                run: (c) async => showPhoneMicSheet(c)),
-            SettingsToggle(
-                id: 'vesper_shortcut',
-                icon: Icons.mic_none,
-                title: tr('Vesper shortcut'),
-                help: tr(
-                    'A ✨ Vesper 🎙️ row in the TV menu, under Search (a mic in the phone header).'),
-                value: _prefs.vesperShortcut,
-                onChanged: (v) => _save(() => _prefs.setVesperShortcut(v))),
-            if (Platform.isAndroid)
-              SettingsToggle(
-                  id: 'vesper_voice_button',
-                  icon: Icons.settings_voice_outlined,
-                  title: tr('Remote voice button opens Vesper'),
-                  help: tr(
-                      "The microphone / search button of your remote, while Afterglow TV is open. Off: it opens the device's own assistant."),
-                  value: _storage.getAiVoiceButton(),
-                  onChanged: (v) => _save(() => _storage.setAiVoiceButton(v))),
-            SettingsToggle(
-                id: 'vesper_speak',
-                icon: Icons.volume_up_outlined,
-                title: tr('Read replies aloud'),
-                value: _storage.getAiSpeakReplies(),
-                onChanged: (v) => _save(() => _storage.setAiSpeakReplies(v))),
-            // The rest (your own AI's key, AI apps, teaching the remote's
-            // button) is a page: text fields, a connector address, tests.
-            SettingsLink(
-                id: 'vesper_ai',
-                icon: Icons.tune,
-                title: 'Vesper AI',
-                subtitle: tr('Voice, your own AI, AI apps'),
-                page: (_) => const VesperAiSettingsScreen()),
-          ]),
-        ],
-      );
-
-  /// The Recordings tab (Android; Apple TV: the Tuliprox server's), else
-  /// Windows' Downloads.
   static bool get _recordingsTab =>
       RecordingService.supported || RecordingService.serverRecordingsOnly;
-
-  // ----------------------------------------------------------------- devices
 
   SettingsCategory _devices() => SettingsCategory(
         id: 'devices',
@@ -2464,7 +2301,7 @@ class SettingsCatalog {
                   title: tr('Backup & restore'),
                   subtitle: tr('Save everything to a file on this device'),
                   page: (_) => const BackupScreen()),
-            // App Store rules: Apple installs the updates.
+
             if (!appStoreBuild)
               SettingsLink(
                   id: 'updates',
@@ -2473,8 +2310,7 @@ class SettingsCatalog {
                   title: tr('Check for Updates'),
                   subtitle: tr('Download and install the latest release'),
                   page: (_) => const CheckUpdatesScreen()),
-            // Discord suggestion, 2026-12-04: "a change log page within
-            // settings". Same rule: App Store builds don't read GitHub.
+
             if (!appStoreBuild)
               SettingsLink(
                   id: 'release_notes',
@@ -2488,8 +2324,6 @@ class SettingsCatalog {
         ],
       );
 
-  /// Play on TV (2026-12-07): phones send what to play to this TV / computer
-  /// while VesperTV is open here (services/play_on_tv/).
   SettingsSection _playOnTv() {
     final play = PlayOnTv.instance;
     final allowed = play.allowed;
@@ -2520,14 +2354,11 @@ class SettingsCatalog {
     ]);
   }
 
-  /// A TV box's remote (owner, 2026-11-11: a remote is a device): its spare
-  /// buttons and the full-screen player's arrows ([RemoteButtons]).
   SettingsSection _remote() {
     final buttons = RemoteButtons.instance;
     final count = buttons.bindings.length;
     return SettingsSection(title: tr('Remote'), [
-      // Apple TV: how eagerly a swipe on the Siri Remote moves the selection
-      // (AppleTvRemote; this device only).
+
       if (isAppleTv)
         SettingsChoice(
             id: 'apple_tv_touch',
@@ -2547,8 +2378,7 @@ class SettingsCatalog {
               await _storage.setAppleTvTouch(v);
               refresh();
             }),
-      // Apple TV: the Siri Remote has no spare buttons to learn (Menu, TV
-      // and Siri belong to the system); its player arrows below work.
+
       if (!isAppleTv)
         SettingsLink(
             id: 'remote_buttons',
@@ -2586,7 +2416,7 @@ class SettingsCatalog {
             ],
             selected: buttons.arrowAction(arrow),
             onPick: (v) => _saveViewer(() => buttons.setArrow(arrow, v))),
-        // Owner, 2026-11-21: Left = guide, hold Left = side drawer.
+
         SettingsChoice(
             id: 'player_arrow_${arrow.holdKey}',
             icon: Icons.touch_app_outlined,
@@ -2640,8 +2470,6 @@ class SettingsCatalog {
     ]);
   }
 
-  // -------------------------------------------------------------------- help
-
   SettingsCategory _help() => SettingsCategory(
         id: 'help',
         icon: Icons.help_outline,
@@ -2649,7 +2477,7 @@ class SettingsCatalog {
         description: tr('Tips, support and how to reach us.'),
         sections: [
           SettingsSection([
-            // App Store rules: a TV-box remote guide naming other platforms.
+
             if (!appStoreBuild)
               SettingsLink(
                   id: 'remote_tips',
@@ -2673,7 +2501,7 @@ class SettingsCatalog {
                 title: tr('Send log'),
                 subtitle: tr('Send the app\'s log to the developer'),
                 page: (_) => const SendLogScreen()),
-            // Owner, 2026-11-30: how much internet the app is getting.
+
             SettingsLink(
                 id: 'speed_test',
                 floating: true,
@@ -2683,8 +2511,7 @@ class SettingsCatalog {
                 help: tr(
                     'Tests this device\'s internet, then your provider on one of your live channels. Whatever is playing stops during the test.'),
                 page: (_) => const SpeedTestScreen()),
-            // App Store rules: donations only through Apple's in-app
-            // purchase, never a link out.
+
             if (!appStoreBuild)
               SettingsLink(
                   id: 'support',
@@ -2698,8 +2525,6 @@ class SettingsCatalog {
           ]),
         ],
       );
-
-  // ---------------------------------------------------------------- advanced
 
   SettingsCategory _advanced(AppPreferences prefs) => SettingsCategory(
         id: 'advanced',
@@ -2731,8 +2556,7 @@ class SettingsCatalog {
                   title: tr('Native video surface (beta)'),
                   help: [
                     tr('Plays the picture the way native TV apps do, for HDR that looks washed out or green flashes under the guide (Fire TV Cube, NVIDIA Shield). Restart the app after changing it. If the picture is missing, in the wrong place or menus look wrong, turn it off and send us a log.'),
-                    // Live state, so testers can see it's really on
-                    // (English: diagnostic text).
+
                     if (nativeStatus != null) 'Status: $nativeStatus',
                   ].join(' '),
                   value: prefs.nativeVideoSurface,
@@ -2742,10 +2566,7 @@ class SettingsCatalog {
                         content: Text(tr(
                             'Close the app completely and open it again to apply this change.'))));
                   }),
-            // The half-drawn frames on the Homatics (black lower part, a
-            // jagged edge) while a channel plays in the guide or on Home:
-            // the menus' own layer was blended by the graphics chip
-            // (dumpsys: CLIENT composition) on top of drawing them.
+
             if (Platform.isAndroid && prefs.nativeVideoSurface)
               SettingsToggle(
                   id: 'ui_texture',
@@ -2775,8 +2596,7 @@ class SettingsCatalog {
                       })),
           ]),
           SettingsSection(title: tr('Info and tips'), [
-            // Windows: a player bar button / the I key opens it
-            // (DesktopDataPoolCard, mpv's numbers).
+
             SettingsToggle(
                 id: 'data_pool',
                 icon: Icons.analytics_outlined,
@@ -2791,7 +2611,7 @@ class SettingsCatalog {
                         'Press OK while a channel, movie or episode plays to open a card with the stream\'s details: resolution, frame rate, codecs, bitrate, quality variants, audio tracks, buffer and HDR. Off: OK shows only the channel info.'),
                 value: prefs.dataPool,
                 onChanged: prefs.setDataPool),
-            // Every Multiview shows the tip (DesktopMultiviewScreen too).
+
             SettingsToggle(
                 id: 'multiview_tip',
                 icon: Icons.grid_view,
@@ -2831,8 +2651,7 @@ class SettingsCatalog {
                       await _storage.setShowResumePill(v);
                     })),
           ]),
-          // Numbers kept on screen while a stream plays, like a game's
-          // performance overlay (widgets/data_pool_overlay.dart).
+
           SettingsSection(title: tr('Data pool overlay'), [
             SettingsToggle(
                 id: 'data_overlay',
@@ -2845,8 +2664,7 @@ class SettingsCatalog {
                 ].join(' '),
                 value: prefs.dataOverlay,
                 onChanged: prefs.setDataOverlay),
-            // The same lines on every Multiview screen (AMD, Discord
-            // suggestion, 2026-12-06); also Multiview's Stream info button.
+
             SettingsToggle(
                 id: 'data_overlay_multiview',
                 icon: Icons.grid_view,
@@ -2932,7 +2750,7 @@ class SettingsCatalog {
                   tr('Buffered'),
                   tr('Seconds of video ready ahead'),
                 ),
-                // GitHub #32: both players count them.
+
                 (
                   DataOverlayOptions.rebuffers,
                   Icons.hourglass_empty,
@@ -2957,7 +2775,7 @@ class SettingsCatalog {
                   tr('Dropped frames'),
                   tr('Frames the device could not show in time'),
                 ),
-                // Android's player counts them; mpv doesn't say.
+
                 if (!usesMediaKit)
                   (
                     DataOverlayOptions.reconnects,
@@ -2984,7 +2802,7 @@ class SettingsCatalog {
                 title: tr('TMDB (Release Dates)'),
                 subtitle: tr('Optional key for sorting by real release date'),
                 page: (_) => const TmdbSettingsScreen()),
-            // App Store rules: no debrid keys (add-ons keep their own).
+
             if (!appStoreBuild)
               SettingsLink(
                   id: 'debrid',
@@ -3019,22 +2837,17 @@ class SettingsCatalog {
         ],
       );
 
-  // ----------------------------------------------------------------- helpers
-
   Future<void> _save(Future<void> Function() write) async {
     await write();
     refresh();
   }
 
-  /// A per-viewer setting: dropped if the viewer changed under the open
-  /// Settings (the old pages kept the same guard).
   Future<void> _saveViewer(Future<void> Function() write) async {
     if (_storage.viewerGeneration != _viewer) return;
     await write();
     refresh();
   }
 
-  /// Cancel is focused by default so a stray Select can't wipe anything.
   static Future<bool> _confirm(
       BuildContext context, String title, String message) async {
     final ok = await showDialog<bool>(

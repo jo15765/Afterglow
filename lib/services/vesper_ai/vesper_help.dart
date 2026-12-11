@@ -1,10 +1,5 @@
 part of 'vesper_tools.dart';
 
-// `vesper_help`: the manual an AI reads before using a tool in depth. It is
-// served by the app, so it always matches what this TV's version can do.
-// Keep each topic in step with its tool. English only (it's for the model).
-
-// App Store builds have no V-Musik tool, and never name its service.
 const _overviewMusic = kAppStoreBinary
     ? ''
     : '''
@@ -16,7 +11,6 @@ const _overviewMusic = kAppStoreBinary
   playlists and saving.
 ''';
 
-/// Topic -> manual text (public for the docs-in-step test).
 const vesperHelpTopics = <String, String>{
   'overview': '''
 Afterglow TV tools act on the viewer's TV right now.

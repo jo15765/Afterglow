@@ -1,5 +1,3 @@
-// Run manually: flutter test test/benchmarks/sports_scan_benchmark.dart
-// Synthetic desktop timings, never a substitute for the Shield/Formuler log.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nox_iptv/services/epg_database.dart';
@@ -42,7 +40,7 @@ void main() {
     final warm = await epg.programmesStartingWithTitle(
         from, from + 36 * 3600000, terms.take(14).toList());
     final warmMs = watch.elapsedMilliseconds;
-    // The equivalent time window produces exactly the old matching candidates.
+
     final actual = rows.map((r) => (r.channelId, r.startMs)).toSet();
     final expected = old.map((r) => (r['channel_id'], r['start'])).toSet();
     expect(actual.length, expected.length);

@@ -10,25 +10,18 @@ import '../music/music_player.dart';
 import '../music/music_search_filter.dart' show MusicKids;
 import 'play_on_tv_protocol.dart';
 
-// Play on TV for V-Musik (owner, 2026-12-07: "Adding this to vMusik would
-// be nice too, lots easier for people to search on their phone"): what the
-// phone sends, and what the TV does with it through its own V-Musik.
-
-/// What the phone sends for the things V-Musik shows.
 class PlayOnTvMusicItems {
   PlayOnTvMusicItems._();
 
   static PlayOnTvItem _item(String name, PlayOnTvMusic music) =>
       PlayOnTvItem(kind: PlayOnTvKind.music, name: name, music: music);
 
-  /// A song: the TV plays it, then its radio.
   static PlayOnTvItem song(MusicTrack song) => _item(
       song.title,
       PlayOnTvMusic(
           type: PlayOnTvMusicType.song,
           tracks: PlayOnTvMusic.fit([song], 0).tracks));
 
-  /// Now playing: the queue from [index] on (send the position with it).
   static PlayOnTvItem queue(List<MusicTrack> queue, int index, String? from) {
     final fitted = PlayOnTvMusic.fit(queue, index);
     return _item(
@@ -40,8 +33,6 @@ class PlayOnTvMusicItems {
             index: fitted.index));
   }
 
-  /// Liked songs, History or one of the viewer's playlists: the songs
-  /// themselves (the TV may not have the list).
   static PlayOnTvItem list(String title, List<MusicTrack> songs) => _item(
       title,
       PlayOnTvMusic(
@@ -49,8 +40,6 @@ class PlayOnTvMusicItems {
           title: title,
           tracks: PlayOnTvMusic.fit(songs, 0).tracks));
 
-  /// An album or a YouTube Music playlist: its id, with the songs on screen
-  /// for one only the phone's account can open.
   static PlayOnTvItem page(
           {required bool album,
           required String id,
@@ -67,25 +56,17 @@ class PlayOnTvMusicItems {
               params: params,
               tracks: PlayOnTvMusic.fit(songs, 0, budget: 8000).tracks));
 
-  /// An artist's Mix.
   static PlayOnTvItem mix(String id, String name) => _item(
       name, PlayOnTvMusic(type: PlayOnTvMusicType.mix, title: name, id: id));
 }
 
-/// What the TV does with it: [play] starts it, or null and [result] says
-/// why not.
 typedef PlayOnTvMusicPlan = ({
   PlayOnTvResult result,
   Future<void> Function(MusicPlayer player)? play,
 });
 
-/// The most songs of a queue a kids profile's TV checks one by one.
 const kPlayOnTvKidsChecked = 20;
 
-/// Finds what [music] names through this TV's own V-Musik ([catalog]),
-/// before anything on screen moves. [kids] = the TV's profile is a kids
-/// profile: only what its own V-Musik would show it plays (no music videos,
-/// YouTube's Restricted Mode, [MusicKids]).
 Future<PlayOnTvMusicPlan> resolvePlayOnTvMusic(PlayOnTvMusic music,
     {required MusicCatalog catalog,
     required bool kids,
@@ -117,7 +98,7 @@ Future<PlayOnTvMusicPlan> resolvePlayOnTvMusic(PlayOnTvMusic music,
           final window = songs.sublist(
               start, math.min(songs.length, start + kPlayOnTvKidsChecked));
           songs = [];
-          // Four lookups at a time: the phone waits for the answer.
+
           for (var i = 0; i < window.length; i += 4) {
             final found = await Future.wait(
                 [for (final t in window.skip(i).take(4)) _forKids(catalog, t)]);
@@ -162,9 +143,6 @@ Future<PlayOnTvMusicPlan> resolvePlayOnTvMusic(PlayOnTvMusic music,
   }
 }
 
-/// [song] as this TV's own search shows it to a kids profile (its Songs
-/// results, asked in Restricted Mode), or null: a video, or a song it
-/// wouldn't show.
 Future<MusicTrack?> _forKids(MusicCatalog catalog, MusicTrack song) async {
   if (song.isVideo || song.musicVideoId == song.videoId) return null;
   final found =

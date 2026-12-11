@@ -21,7 +21,6 @@ String envelope(Map<String, dynamic> details) => jsonEncode({
       }
     });
 
-// Actual CFL gametracker schema and values from Calgary–BC, Oct 17, 2026.
 String teamFeed() => envelope({
       'stats': [
         {
@@ -60,7 +59,7 @@ String teamFeed() => envelope({
 
 Map<String, dynamic> player(String name, Map<String, Object> stats) => {
       'abbreviationName': name,
-      'type': 'ActiveNotPlayed', // The real feed can mislabel active players.
+      'type': 'ActiveNotPlayed',
       'stats': [
         for (final entry in stats.entries)
           {'name': entry.key, 'statValue': entry.value}

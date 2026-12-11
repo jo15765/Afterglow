@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/utils/tv_theme.dart';
 
-/// On a TV a filled button is see-through with a thin outline until it has
-/// focus; the stock solid pastel fill looked focused when it wasn't (owner
-/// photos, 2026-11-21).
 void main() {
   final scheme = ColorScheme.fromSeed(
       seedColor: const Color(0xFFD4AF37), brightness: Brightness.dark);

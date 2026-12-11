@@ -13,9 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'native_live_zap_test.dart' show ZapStorage, ZapPlaylist;
 
-/// Settings > Playback > Live TV (a Windows keyboard viewer, 2026-11-14):
-/// the side panel stays open after a pick, and can switch channels as the
-/// highlight moves. Off = it closes on OK, as before.
 void main() {
   Channel ch(String id) => Channel(
       id: 'p::$id',
@@ -44,7 +41,7 @@ void main() {
     prefs.panelZapOnMove = zapOnMove;
     final playlist = ZapPlaylist(storage);
     final playback = PlaybackService(storage, playlist);
-    // Most recent last: C, then B, then A were watched before Z (playing).
+
     for (final id in ['c', 'b', 'a']) {
       await playback.recordWatched(ch(id));
     }
@@ -104,24 +101,24 @@ void main() {
   testWidgets('Keep open: OK plays, the panel stays, rows keep their place',
       (tester) async {
     await open(tester, keepOpen: true, check: (played, closed, current) async {
-      // Rows: Z (playing), A, B, C; the highlight starts on A.
+
       expect(find.text('WATCHING'), findsOneWidget);
       await press(tester, LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(played, ['a']);
       expect(closed.value, 0);
-      // Down = B (not reshuffled by A now playing), OK plays it.
+
       await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(played, ['a', 'b']);
-      // Up twice = Z, the channel that was playing: one step from home.
+
       await press(tester, LogicalKeyboardKey.arrowUp);
       await press(tester, LogicalKeyboardKey.arrowUp);
       await press(tester, LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(played, ['a', 'b', 'z']);
-      // OK on what's playing: done, the panel closes.
+
       await press(tester, LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(closed.value, 1);
@@ -131,8 +128,8 @@ void main() {
   testWidgets('Switch while moving: the row the highlight rests on plays',
       (tester) async {
     await open(tester, zapOnMove: true, check: (played, closed, _) async {
-      await press(tester, LogicalKeyboardKey.arrowDown); // B
-      await press(tester, LogicalKeyboardKey.arrowDown); // C
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await tester.pump(const Duration(milliseconds: 300));
       expect(played, isEmpty, reason: 'one stream per stop, not per step');
       await tester.pump(const Duration(milliseconds: 800));

@@ -8,14 +8,6 @@ import '../../services/storage_service.dart';
 import '../../services/vesper_ai/mcp_bridge.dart';
 import '../../services/vesper_ai/phone_mic_server.dart';
 
-/// "Talk from my phone": a QR code for the phone page. Same Wi-Fi = the TV's
-/// own server (nothing leaves the home); the second code works from any
-/// network through the relay and gets the phone's own microphone button.
-///
-/// Most IPTV users run a VPN on the TV box (owner, 2026-11-07), which also
-/// catches the replies to a phone on the home Wi-Fi: on a VPN the dialog
-/// opens on the relay code. That code no longer needs AI apps turned on
-/// (`McpBridge.startPhoneLink`: phone page only, ends after an idle hour).
 Future<void> showPhoneMicSheet(BuildContext context) => showDialog<void>(
       context: context,
       builder: (_) => const _PhoneMicDialog(),
@@ -50,7 +42,7 @@ class _PhoneMicDialogState extends State<_PhoneMicDialog> {
         _vpn = vpn;
         _lan = url;
         _relay = relay;
-        // A VPN on the TV (or no home network address): the relay code.
+
         _anywhere = (vpn || url == null) && relay != null;
         _loading = false;
       });

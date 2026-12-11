@@ -6,34 +6,22 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// What one line of a release's notes is ([ReleaseNotesText.parse]).
 enum NoteKind { heading, bullet, numbered, text, gap }
 
-/// One line of a release's notes. [text] keeps its `**bold**` marks for
-/// [ReleaseNotesText.spans]; links and backticks are already gone.
 class NoteBlock {
   const NoteBlock(this.kind, this.text, {this.marker = '', this.indent = 0});
 
   final NoteKind kind;
   final String text;
 
-  /// "1." for a numbered item.
   final String marker;
 
-  /// Nesting: 0, or 1-2 for indented bullets and a numbered item's lines.
   final int indent;
 
   @override
   String toString() => '$kind($indent,$marker,$text)';
 }
 
-/// A GitHub release's notes (Markdown: `##` headings, `**bold**`, bullets,
-/// numbered "What to test" items) drawn as formatted text: headings in the
-/// accent colour, bullets and numbers hanging, bold kept.
-///
-/// Was a popup of five bullets cut to two lines each, and the last one ran
-/// under the buttons on a TV (Discord suggestion "Scrollable change log on
-/// update available view", owner's photo of test build 1170, 2026-12-04).
 class ReleaseNotesText extends StatelessWidget {
   const ReleaseNotesText(this.notes, {super.key, this.style});
 
@@ -47,8 +35,6 @@ class ReleaseNotesText extends StatelessWidget {
   static final _rule = RegExp(r'^\s*([-*_])(\s*\1){2,}\s*$');
   static final _link = RegExp(r'\[([^\]]+)\]\([^)]*\)');
 
-  /// The notes, line by line. Blank lines and rules become one [NoteKind.gap]
-  /// between blocks (never first or last).
   static List<NoteBlock> parse(String notes) {
     String inline(String s) => s
         .replaceAllMapped(_link, (m) => m[1]!)
@@ -85,7 +71,7 @@ class ReleaseNotesText extends StatelessWidget {
         out.add(NoteBlock(NoteKind.numbered, inline(m![3]!),
             marker: m[2]!, indent: math.min(2, lead ~/ 2)));
       } else {
-        // A numbered item's "Try: / Check: / Tell us:" lines are indented.
+
         out.add(NoteBlock(NoteKind.text, inline(t), indent: lead > 0 ? 1 : 0));
       }
     }
@@ -95,7 +81,6 @@ class ReleaseNotesText extends StatelessWidget {
     return out;
   }
 
-  /// [text] with its `**bold**` parts bold.
   static List<TextSpan> spans(String text, TextStyle? bold) {
     final parts = text.split('**');
     return [
@@ -153,14 +138,6 @@ class ReleaseNotesText extends StatelessWidget {
   }
 }
 
-/// A box of text the remote can scroll: focused, Up / Down move it a good
-/// part of its height (a jump, never an animation); past the end Down calls
-/// [onDownAtEnd] (or lets the focus move on), past the top Up lets the focus
-/// move on. Touch and the mouse wheel scroll it as usual; the scrollbar shows
-/// whenever there is more than fits.
-///
-/// Only a focus stop while its text is longer than the box, unless
-/// [alwaysFocusable] (a page that is only these notes).
 class ScrollingNotes extends StatefulWidget {
   const ScrollingNotes({
     super.key,
@@ -178,7 +155,6 @@ class ScrollingNotes extends StatefulWidget {
   final bool alwaysFocusable;
   final VoidCallback? onDownAtEnd;
 
-  /// Whether the text is longer than the box (it changes after layout).
   final ValueChanged<bool>? onOverflowChanged;
 
   @override
@@ -194,7 +170,6 @@ class ScrollingNotesState extends State<ScrollingNotes> {
   bool _overflows = false;
   bool _focused = false;
 
-  /// More than fits (after the first layout).
   bool get overflows => _overflows;
   ScrollController get controller => _controller;
 
@@ -232,7 +207,7 @@ class ScrollingNotesState extends State<ScrollingNotes> {
     final step = math.max(40.0, pos.viewportDimension * 0.6);
     if (down) {
       if (pos.pixels >= pos.maxScrollExtent - 0.5) {
-        // A held Down stops at the end instead of running off it.
+
         if (event is KeyRepeatEvent) return KeyEventResult.handled;
         final next = widget.onDownAtEnd;
         if (next == null) return KeyEventResult.ignored;

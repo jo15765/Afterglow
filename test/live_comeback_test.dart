@@ -7,9 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catchup_back_to_now_test.dart' show CuPlaylist, CuStorage, FakePlayer;
 
-/// LOG-8WJJ7Q (onn 4K Pro, Projectivy): the box slept for hours with a live
-/// channel open; back in VesperTV the paused stream stayed frozen. Away 2 min
-/// or more, the live channel now reopens at live.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -108,7 +105,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
 
-    // comeBack waits 400 ms for the activity's surfaces: pump the test clock.
     Future<void> back(WidgetTester tester) async {
       final done = playback.comeBack();
       await tester.pump(const Duration(milliseconds: 500));
@@ -129,7 +125,7 @@ void main() {
       final before = players.length;
       expect(players.last.value.isPlaying, isTrue);
       playback.noteHidden();
-      // video_player pauses it when the app leaves the screen.
+
       await players.last.pause();
       now = now.add(const Duration(hours: 3, minutes: 24));
       await back(tester);

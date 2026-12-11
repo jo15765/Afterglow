@@ -15,7 +15,7 @@ void main() {
     final back = PlaylistProfile.fromJson(p.toJson());
     expect(back.extraEpgUrls, ['https://epg.example/uk.xml.gz']);
     expect(back.copyWith(name: 'Renamed').extraEpgUrls, back.extraEpgUrls);
-    // Older saved profiles have none.
+
     final old = p.toJson()..remove('extraEpgUrls');
     expect(PlaylistProfile.fromJson(old).extraEpgUrls, isEmpty);
   });

@@ -18,15 +18,6 @@ import 'ytm_parser.dart';
 
 export 'music_catalog.dart' show MusicUnavailable;
 
-/// V-Musik's catalogue: YouTube Music's own web client (InnerTube,
-/// WEB_REMIX): search, pages, radios, charts, moods, lyrics. The songs
-/// themselves come from [YouTubeStreams.resolveAudio].
-///
-/// Signed out (no account, no key), like YouTube Music's own site before
-/// signing in, unless this profile linked its YouTube Music account in
-/// V-Musik settings ([YtmAccounts]): then every request goes as that account
-/// (its Home, library, likes and history), as music.youtube.com's own do.
-/// Answers in the app's language ([L10n.code]) for the device's country.
 class YtmClient implements MusicCatalog {
   YtmClient({
     http.Client? client,
@@ -50,10 +41,6 @@ class YtmClient implements MusicCatalog {
 
   static final instance = YtmClient();
 
-  /// Whether the profile in use is a kids profile: set by the app root.
-  /// Every request then asks for YouTube's Restricted Mode
-  /// (`enableSafetyMode`, as YouTube's own clients send it), and no music
-  /// video is listed anywhere ([MusicKids]; owner, 2026-12-05).
   static bool Function() kidsProfile = () => false;
 
   final http.Client _client;
@@ -69,28 +56,19 @@ class YtmClient implements MusicCatalog {
   static const _agent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
       'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36';
 
-  /// The Songs filter of a search (YouTube Music's own chip).
   static const songsFilter = 'EgWKAQIIAWoQEAMQBBAJEAoQBRAREBAQFQ==';
 
-  /// YouTube Music's anonymous visitor id from its first answer: later
-  /// signed-out calls send it back, as its site does, so pages stay
-  /// consistent. A signed-in call's cookies carry the account's own.
   String? _visitor;
 
-  /// Whether requests go as a signed-in YouTube Music account now.
   @override
   bool get signedIn => _signIn() != null;
 
-  /// One request. [as]: a sign-in to try before it is kept (V-Musik settings
-  /// checking it); [needsAccount]: only a signed-in answer makes sense (the
-  /// library, likes, history); [signedOut]: as nobody.
   Future<Object?> _call(String endpoint, Map<String, Object?> body,
       {Map<String, String>? query,
       YtmSignIn? as,
       bool needsAccount = false,
       bool signedOut = false}) async {
-    // App Store builds: V-Musik is left out, and so is YouTube Music's API
-    // (tools/appstore/check_binary.py).
+
     if (kAppStoreBinary) throw const MusicUnavailable('App Store build');
     final account = signedOut ? null : (as ?? _signIn());
     if (needsAccount && account == null) {
@@ -140,9 +118,7 @@ class YtmClient implements MusicCatalog {
       _renewed(account, YtmSignIn.setCookies(response.headers['set-cookie']));
     }
     if (response.statusCode == 401 && account != null) {
-      // The sign-in itself was refused: V-Musik is signed out from now on
-      // (V-Musik settings ask to sign in again); a page still shows,
-      // signed out.
+
       debugPrint('Music: $endpoint refused the sign-in');
       if (as != null) throw const MusicUnavailable('signed out');
       _expired(account);
@@ -160,8 +136,7 @@ class YtmClient implements MusicCatalog {
       throw const MusicUnavailable('not JSON');
     }
     if (account != null && as == null && loggedInOf(data) == false) {
-      // Google ended the sign-in (signed out elsewhere, a password change):
-      // the answer is a signed-out one.
+
       _expired(account);
       if (needsAccount) throw const MusicUnavailable('signed out');
     }
@@ -172,8 +147,6 @@ class YtmClient implements MusicCatalog {
     return data;
   }
 
-  /// The signed-in headers music.youtube.com sends: the cookies and the
-  /// SAPISIDHASH made from them ([YtmSignIn.authorization]).
   Map<String, String> _accountHeaders(YtmSignIn account) => {
         'cookie': account.cookieHeader,
         if (account.authorization(_now()) case final auth?)
@@ -182,11 +155,6 @@ class YtmClient implements MusicCatalog {
         'x-origin': YtmSignIn.musicOrigin,
       };
 
-  /// [_call], then [parse]. The parsers leave out an item they can't read,
-  /// but a field that changed type still throws (a cast's TypeError): that
-  /// is "YouTube Music didn't answer" too, so every caller's
-  /// `on MusicUnavailable` shows Retry instead of a spinner for good (alpha
-  /// 1195 review).
   Future<T> _read<T>(String endpoint, Map<String, Object?> body,
       T Function(Object? json) parse,
       {YtmSignIn? as, bool needsAccount = false}) async {
@@ -202,25 +170,21 @@ class YtmClient implements MusicCatalog {
     }
   }
 
-  /// Everything YouTube Music finds: top result, songs, albums, artists...
   @override
   Future<MusicSearchResults> search(String query) =>
       _read('search', {'query': query}, parseSearch).then(_forKids);
 
-  /// One of a search's filter chips ([MusicSearchResults.filters]).
   @override
   Future<MusicSearchResults> searchFiltered(String query, String params) =>
       _read('search', {'query': query, 'params': params}, parseSearch)
           .then(_forKids);
 
-  /// Songs only (the Songs chip): more of them than [search] gives.
   @override
   Future<List<MusicTrack>> searchSongs(String query) => _read(
       'search',
       {'query': query, 'params': songsFilter},
       (json) => parseSearch(json).songs);
 
-  /// Words completing [input] and a few quick results.
   @override
   Future<({List<String> words, List<Object> items})> suggestions(
           String input) =>
@@ -228,8 +192,6 @@ class YtmClient implements MusicCatalog {
           .then((s) =>
               _kids() ? (words: s.words, items: MusicKids.items(s.items)) : s);
 
-  /// YouTube Music's own start page: new and popular music signed out, the
-  /// account's Quick picks, Listen again and mixes signed in.
   @override
   Future<List<MusicShelf>> home() =>
       _read('browse', {'browseId': 'FEmusic_home'}, parseShelves)
@@ -249,7 +211,6 @@ class YtmClient implements MusicCatalog {
   Future<List<MusicCollection>> moods() =>
       _read('browse', {'browseId': 'FEmusic_moods_and_genres'}, parseMoods);
 
-  /// An album, playlist, artist or mood page.
   @override
   Future<MusicPage> page(String id, {String? params}) => _read(
           'browse',
@@ -266,7 +227,6 @@ class YtmClient implements MusicCatalog {
   List<MusicShelf> _shelvesForKids(List<MusicShelf> s) =>
       _kids() ? MusicKids.shelves(s) : s;
 
-  /// The next songs of a long playlist ([MusicPage.continuation]).
   @override
   Future<({List<MusicTrack> tracks, String? continuation})> more(
           String continuation,
@@ -274,8 +234,6 @@ class YtmClient implements MusicCatalog {
       _read('browse', {'continuation': continuation},
           (json) => parseMore(json, page: page));
 
-  /// Songs that go with [videoId] (YouTube Music's radio / "Up next"), or a
-  /// playlist's radio ([playlistId], an artist's Mix).
   @override
   Future<MusicRadio> radio(String videoId,
           {String? playlistId, String? params}) =>
@@ -291,7 +249,6 @@ class YtmClient implements MusicCatalog {
           },
           parseRadio);
 
-  /// The radio's next songs ([MusicRadio.continuation]).
   @override
   Future<MusicRadio> radioMore(String continuation, {String? playlistId}) =>
       _read(
@@ -304,7 +261,6 @@ class YtmClient implements MusicCatalog {
           },
           parseRadio);
 
-  /// YouTube Music's own lyrics of a song (plain text), when it has them.
   @override
   Future<({String text, String? source})?> lyrics(String videoId) async {
     final id = await _read(
@@ -318,17 +274,9 @@ class YtmClient implements MusicCatalog {
     return _read('browse', {'browseId': id}, parseLyricsPage);
   }
 
-  // --- Signed in ---------------------------------------------------------------
-
-  /// The account [signIn] belongs to (its name and picture); null when
-  /// YouTube Music answers it as signed out (a sign-in that didn't finish).
   Future<YtmAccountInfo?> accountInfo(YtmSignIn signIn) =>
       _read('account/account_menu', const {}, parseAccountMenu, as: signIn);
 
-  /// One of the signed-in account's library lists
-  /// (`FEmusic_liked_playlists`, `FEmusic_liked_albums`,
-  /// `FEmusic_library_corpus_artists`): the first page and up to [pages]
-  /// more.
   @override
   Future<List<Object>> library(String browseId, {int pages = 3}) async {
     var page = await _read('browse', {'browseId': browseId}, parseLibrary,
@@ -354,8 +302,6 @@ class YtmClient implements MusicCatalog {
         _ => '$item',
       };
 
-  /// Likes (or un-likes) [videoId] on the signed-in account, as YouTube
-  /// Music's own heart does.
   @override
   Future<void> rate(String videoId, {required bool like}) => _call(
       like ? 'like/like' : 'like/removelike',
@@ -364,9 +310,6 @@ class YtmClient implements MusicCatalog {
       },
       needsAccount: true);
 
-  /// A new private playlist on the signed-in account holding [videoIds] (the
-  /// Spotify library import, when the viewer asks): its id. YouTube Music
-  /// takes the songs 100 at a time.
   @override
   Future<String?> createPlaylist(String title, List<String> videoIds,
       {String description = ''}) async {
@@ -389,7 +332,6 @@ class YtmClient implements MusicCatalog {
     return id;
   }
 
-  /// Adds songs at the end of the account's playlist [playlistId], each once.
   @override
   Future<void> addToPlaylist(String playlistId, List<String> videoIds) => _call(
       'browse/edit_playlist',
@@ -406,9 +348,6 @@ class YtmClient implements MusicCatalog {
       },
       needsAccount: true);
 
-  /// Puts [videoId] into the signed-in account's YouTube history (when the
-  /// viewer leaves that on): the song's playback ping, as YouTube Music's own
-  /// player sends it, so the account's own Quick picks learn from V-Musik.
   @override
   Future<void> addToHistory(String videoId) async {
     final account = _signIn();
@@ -450,7 +389,6 @@ class YtmClient implements MusicCatalog {
     return url is String && url.startsWith('https://') ? url : null;
   }
 
-  /// A client playback nonce: 16 of YouTube's 64 id characters.
   static String _cpn() {
     const chars =
         'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';

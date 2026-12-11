@@ -7,22 +7,6 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
 
-/// Where VesperTV keeps its data on Apple TV (dev-notes/apple-tv.md).
-///
-/// A physical Apple TV lets an app write only to its Caches and tmp folders:
-/// Documents is read-only there (the simulator allows the write, so only a
-/// real box shows it), and NSUserDefaults is meant for ~500 KB. tvOS may
-/// empty Caches when the box runs low on space while the app isn't running:
-/// the guide and catalogs then reload like on a first launch.
-///
-/// [install] runs once at startup, on Apple TV only, before anything opens a
-/// file or SharedPreferences:
-/// - path_provider's Documents and Application Support become folders inside
-///   Caches, so every database and file the app (and its plugins) writes
-///   lands somewhere writable without touching each caller;
-/// - SharedPreferences live in a JSON file in Caches (no size limit), with a
-///   copy in NSUserDefaults while it stays under [AppleTvPrefsStore.copyLimit],
-///   so settings and logins survive Caches being emptied.
 class AppleTvStorage {
   static bool _installed = false;
 
@@ -47,8 +31,6 @@ class AppleTvStorage {
   }
 }
 
-/// path_provider with Documents and Application Support moved under Caches
-/// ([AppleTvStorage]). Everything else is asked of the tvOS plugin.
 class AppleTvPaths extends PathProviderPlatform {
   AppleTvPaths(this._inner, this._caches);
 
@@ -91,17 +73,12 @@ class AppleTvPaths extends PathProviderPlatform {
       _inner.getExternalStoragePaths(type: type);
 }
 
-/// SharedPreferences kept in a JSON file ([AppleTvStorage]), with a copy in
-/// NSUserDefaults ([_defaults], the tvOS plugin's store) while the file is
-/// under [copyLimit]. The file wins; the copy is read only when the file is
-/// missing (Caches emptied).
 class AppleTvPrefsStore extends SharedPreferencesStorePlatform {
   AppleTvPrefsStore(this._defaults, this._file);
 
   final SharedPreferencesStorePlatform _defaults;
   final File _file;
 
-  /// NSUserDefaults' guaranteed space is ~500 KB; the copy stays under it.
   static const copyLimit = 400 * 1024;
   static const _copyKey = 'flutter.vesper_appletv_prefs_copy';
   static const _defaultPrefix = 'flutter.';
@@ -111,7 +88,6 @@ class AppleTvPrefsStore extends SharedPreferencesStorePlatform {
   bool _dirty = false;
   Future<void>? _writing;
 
-  /// True when this run's settings came from the NSUserDefaults copy.
   bool restoredFromCopy = false;
 
   Future<Map<String, Object>> _load() {
@@ -139,8 +115,6 @@ class AppleTvPrefsStore extends SharedPreferencesStorePlatform {
     }();
   }
 
-  /// `{"key": {"t": "String", "v": "..."}}`: the value type keeps ints, doubles
-  /// and string lists apart through JSON.
   static String encode(Map<String, Object> data) => jsonEncode({
         for (final e in data.entries)
           e.key: {'t': _typeOf(e.value), 'v': e.value},
@@ -210,7 +184,6 @@ class AppleTvPrefsStore extends SharedPreferencesStorePlatform {
     }
   }
 
-  /// Waits for pending writes (tests).
   @visibleForTesting
   Future<void> flush() async {
     while (_writing != null) {

@@ -2,8 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tvos/flutter_tvos.dart';
 import 'package:nox_iptv/services/apple_tv_remote.dart';
 
-/// Siri Remote touch surface (Discord, itSoTek 2026-11-21: the slightest
-/// touch moved the selection on an Apple TV 4K).
 void main() {
   test('Normal is the default and calmer than the engine; High is stock', () {
     expect(AppleTvRemote.levelOf(null), AppleTvRemote.normal);

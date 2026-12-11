@@ -1,4 +1,3 @@
-/// Channel branding from one XMLTV source, independent of programme filtering.
 class EpgChannelInfo {
   const EpgChannelInfo(this.id, this.name, this.logoUrl);
   final String id;
@@ -6,8 +5,6 @@ class EpgChannelInfo {
   final String? logoUrl;
 }
 
-/// The editor's persisted logo layer supports at most 1000 characters per URL.
-/// Reject an unusable URL rather than silently truncating a selected logo.
 String? epgLogoUrl(String? value, {String? sourceUrl}) {
   final raw = value?.trim();
   if (raw == null || raw.isEmpty || raw.contains(RegExp(r'[\x00-\x20]'))) {

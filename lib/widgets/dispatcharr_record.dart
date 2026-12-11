@@ -9,9 +9,6 @@ import '../utils/time_format.dart';
 import 'glass_menu.dart';
 import 'tv_dialog_option.dart';
 
-/// "Record on the server" for a channel of the viewer's Dispatcharr: the
-/// server records [show] (its DVR, even with this device off). Returns what
-/// to tell the viewer.
 Future<String> recordOnDispatcharr(Channel channel, EpgProgram show) async {
   try {
     await DispatcharrDvr.instance.recordOnce(channel,
@@ -25,9 +22,6 @@ Future<String> recordOnDispatcharr(Channel channel, EpgProgram show) async {
   }
 }
 
-/// "Record every episode on the server": every airing of [show]'s title on
-/// [channel], or only the ones the server's guide marks new (asked first).
-/// Returns what to tell the viewer, null when they backed out.
 Future<String?> recordSeriesOnDispatcharr(
     BuildContext context, Channel channel, EpgProgram show) async {
   final newOnly = await showDispatcharrSeriesChoice(context,
@@ -36,7 +30,6 @@ Future<String?> recordSeriesOnDispatcharr(
   return recordSeriesOnDispatcharrAs(channel, show, newOnly: newOnly);
 }
 
-/// [recordSeriesOnDispatcharr] once the viewer chose ([newOnly]).
 Future<String> recordSeriesOnDispatcharrAs(Channel channel, EpgProgram show,
     {required bool newOnly}) async {
   try {
@@ -52,9 +45,6 @@ Future<String> recordSeriesOnDispatcharrAs(Channel channel, EpgProgram show,
   }
 }
 
-/// "Record weekly on the server": [show]'s time every week until a day the
-/// viewer picks (1, 3 or 6 months; Dispatcharr's weekly rules need an
-/// end). Returns what to tell the viewer, null when they backed out.
 Future<String?> recordWeeklyOnDispatcharr(
     BuildContext context, Channel channel, EpgProgram show) async {
   final months = await showDispatcharrWeeklyChoice(context, channel, show);
@@ -62,7 +52,6 @@ Future<String?> recordWeeklyOnDispatcharr(
   return recordWeeklyOnDispatcharrAs(channel, show, months: months);
 }
 
-/// [recordWeeklyOnDispatcharr] once the viewer chose how long.
 Future<String> recordWeeklyOnDispatcharrAs(Channel channel, EpgProgram show,
     {required int months}) async {
   try {
@@ -81,14 +70,9 @@ Future<String> recordWeeklyOnDispatcharrAs(Channel channel, EpgProgram show,
   }
 }
 
-/// A weekly rule's last day, in the viewer's language (`Intl
-/// .defaultLocale`, set with the app's language).
 String dispatcharrEndDate(DateTime day) =>
     DateFormat.yMMMd().format(DateTime(day.year, day.month, day.day));
 
-/// How long to record [show] every week: 1, 3 (first) or 6 months, each
-/// with its last day (earlier when the server's clock changes for summer
-/// time on another date than this device's). Null = backed out.
 Future<int?> showDispatcharrWeeklyChoice(
     BuildContext context, Channel channel, EpgProgram show) {
   final local = show.start.toLocal();
@@ -157,9 +141,6 @@ Future<int?> showDispatcharrWeeklyChoice(
   );
 }
 
-/// The line Record on the server's place shows to an account that may
-/// only watch Dispatcharr's recordings (not an action: the remote passes
-/// it by).
 class DispatcharrNeedsManage extends StatelessWidget {
   const DispatcharrNeedsManage({super.key});
 
@@ -181,9 +162,6 @@ class DispatcharrNeedsManage extends StatelessWidget {
       );
 }
 
-/// Every airing (false) or new episodes only (true); null = backed out.
-/// Dispatcharr's own guide asks the same ("Every episode" / "New episodes
-/// only").
 Future<bool?> showDispatcharrSeriesChoice(BuildContext context,
     {required String title, required String channelName}) {
   Widget twoLines(String title, String detail) => Column(

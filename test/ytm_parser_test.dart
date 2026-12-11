@@ -8,8 +8,6 @@ import 'package:nox_iptv/services/music/music_models.dart';
 import 'package:nox_iptv/services/music/ytm_client.dart';
 import 'package:nox_iptv/services/music/ytm_parser.dart';
 
-/// V-Musik reads YouTube Music's own answers (real ones, 2026-12-04,
-/// scrubbed: test/fixtures/music).
 void main() {
   Object? fixture(String name) =>
       jsonDecode(File('test/fixtures/music/$name').readAsStringSync());
@@ -126,8 +124,7 @@ void pages() {
     expect(page.tracks.first.artists.map((a) => a.name), isNotEmpty);
     expect(page.tracks.first.thumbnail, startsWith('https://'));
     expect(page.tracks.first.duration, const Duration(minutes: 4, seconds: 1));
-    // 100 songs and no more: the section list's own token loads "Related
-    // playlists", never taken for songs.
+
     expect(page.continuation, isNull);
   });
 
@@ -172,13 +169,13 @@ void pages() {
         ['The Game of Love', 'Da Funk', 'Voyager']);
     expect(found.topTracks.first.duration,
         const Duration(minutes: 5, seconds: 23));
-    // "Song" is the row's kind, never the artist.
+
     expect(found.topTracks.first.artists, isEmpty);
     expect(found.albums.map((a) => a.title), contains('Discovery'));
     expect(found.albums.first.subtitle, startsWith('Daft Punk'));
     expect(found.playlists.single.title, 'Presenting Daft Punk');
     expect(found.artists.single.title, 'The Weeknd');
-    // YouTube Music's own chips, in its language, with their params.
+
     expect(found.filters.map((f) => f.label),
         containsAll(['Songs', 'Videos', 'Albums', 'Artists']));
     expect(found.filters.every((f) => f.params.isNotEmpty), isTrue);
@@ -211,8 +208,6 @@ void pages() {
     expect(lyricsBrowseIdOf(fixture('next_radio.json')), startsWith('MPLY'));
   });
 
-  // Alpha 1195 review (V8): a field that changed type made a parser cast
-  // throw a TypeError, which no caller caught (a spinner for good).
   test("an answer the parsers can't read is MusicUnavailable", () async {
     const changed = {
       'sectionListRenderer': {'contents': 'not a list any more'}

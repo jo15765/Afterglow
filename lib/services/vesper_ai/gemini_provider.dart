@@ -7,9 +7,6 @@ import 'package:http/http.dart' as http;
 import 'ai_provider.dart';
 import 'vesper_tools.dart';
 
-/// Google Gemini with the viewer's own key (aistudio.google.com):
-/// `generateContent` with function declarations. Each model turn goes back
-/// unchanged (its thought signatures included).
 class GeminiProvider extends AiProvider {
   GeminiProvider(
       {required this.apiKey, required this.model, http.Client? client})
@@ -81,11 +78,6 @@ class GeminiProvider extends AiProvider {
     }
   }
 
-  /// Gemini reads an OpenAPI subset: upper-case types, no empty objects.
-  /// A list (ARRAY) must say what it holds (`items`): without it Gemini
-  /// refuses the whole request (HTTP 400 "...properties[refs].items: missing
-  /// field", Discord 2026-12-03: every Vesper question failed on Gemini since
-  /// the favourites order / own groups tools added `refs` lists, 2026-11-09).
   @visibleForTesting
   static Map<String, Object?> schema(Map<String, Object?> s) {
     final out = <String, Object?>{};

@@ -100,7 +100,7 @@ void main() {
         }),
         (_) {});
     await tester.pump();
-    // EventChannel delivery schedules a rebuild after the first frame.
+
     await tester.pump();
   }
 
@@ -120,7 +120,6 @@ void main() {
     expect(AppPreferences.subtitleSizeName(0.95), 'Normal');
   });
 
-  // A user via the owner, 2026-11-29: "font or removing the black box".
   testWidgets('Subtitle style: no box, outline, colour and font',
       (tester) async {
     await pump(tester);
@@ -134,7 +133,7 @@ void main() {
                 .first)
             .decoration as BoxDecoration)
         .color;
-    // As before: white on the black box, no edge.
+
     expect(text().style!.color, Colors.white);
     expect(box(), Colors.black.withValues(alpha: 0.55));
     expect(text().style!.shadows, isEmpty);
@@ -148,7 +147,7 @@ void main() {
     expect(box(), isNull);
     expect(text().style!.shadows, hasLength(8));
     expect(text().style!.color, const Color(0xFFFFE14D));
-    // The test host is Android: the generic name.
+
     expect(text().style!.fontFamily, 'serif');
 
     prefs.setSubtitleBackground('faded');
@@ -324,7 +323,7 @@ void main() {
     await cue(tester, '');
     final old = controller;
     controller = CaptionController(2);
-    // Keep the provider and overlay element; exercise didUpdateWidget.
+
     final overlay = tester.element(find.byType(SubtitleOverlay));
     final playback = overlay.read<PlaybackService>();
     final prefs = overlay.read<AppPreferences>();

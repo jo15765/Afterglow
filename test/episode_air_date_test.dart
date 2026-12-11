@@ -265,8 +265,6 @@ void main() {
     });
   }
 
-  // Afterglow TV fork: US English only (FORK.md), so the air-date text
-  // is English whatever language is requested.
   testWidgets('missing date hides text; air date uses US English',
       (tester) async {
     final service = EpisodeAirDateService(now: () => now);

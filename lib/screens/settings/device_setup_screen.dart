@@ -12,8 +12,6 @@ import '../../services/playlist_manager.dart';
 import '../../widgets/settings_scaffold.dart';
 import 'transfer_screen.dart';
 
-/// Shows a one-time code for this device's setup, or applies a code from
-/// a device that is already configured.
 class DeviceSetupScreen extends StatefulWidget {
   const DeviceSetupScreen({super.key});
 

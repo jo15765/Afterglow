@@ -35,7 +35,7 @@ void main() {
     });
 
     test('a 4:3 picture: the same boxes as the Flutter path draws', () {
-      // Fitted = 720x540 in the 960x540 screen.
+
       expect(scales(VideoFit.fit, 4 / 3), {'x': 1.0, 'y': 1.0});
       expect(scales(VideoFit.stretch, 4 / 3), {'x': 1.3333, 'y': 1.0});
       expect(scales(VideoFit.crop, 4 / 3), {'x': 1.3333, 'y': 1.3333});
@@ -63,7 +63,7 @@ void main() {
     expect(appleTvPlaneDrawing['gpu-api'], 'vulkan');
     expect(appleTvPlaneDrawing['gpu-context'], 'moltenvk');
     expect(appleTvPlaneDrawing['scale'], isNot('bilinear'));
-    // Picture modes start from mpv's own fitted picture.
+
     expect(appleTvPlaneDrawing['keepaspect'], 'yes');
     expect(appleTvPlaneDrawing['video-scale-x'], '1');
   });
@@ -91,7 +91,7 @@ void main() {
     expect(keys, contains('scale'));
     expect(keys, isNot(contains('deband')), reason: 'empty = unknown');
     expect(keys.where((k) => k == 'vo'), hasLength(1));
-    // Nothing known: the texture's output all the same.
+
     expect(planeDetachSteps({}), [('vo', 'libmpv')]);
   });
 
@@ -172,7 +172,7 @@ void main() {
     test(
         'time-pos alone never gives up: a 4K MKV buffering 6.6 s keeps the plane',
         () {
-      // 19:20:22 switched, 27 tracks, 31 gave up (old rule), 33.8 first frame.
+
       expect(planeVerdict(since: s * 11), PlaneVerdict.wait);
       expect(planeVerdict(since: s * 11, movingFor: s * 6), PlaneVerdict.wait);
       expect(planeVerdict(since: s * 12, decodedFor: s * 0), PlaneVerdict.wait);

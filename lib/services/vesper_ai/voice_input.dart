@@ -7,24 +7,16 @@ import 'package:flutter/services.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/desktop_platform.dart';
 
-/// One thing the recognizer reported ([VoiceInput.listen]).
 class VoiceEvent {
   const VoiceEvent(this.type, {this.text = '', this.level = 0, this.code});
 
-  /// 'ready', 'partial', 'final', 'level', 'error' or 'end'.
   final String type;
   final String text;
   final double level;
 
-  /// For 'error': nomatch, network, permission, audio, busy, unavailable.
   final String? code;
 }
 
-/// Android's speech recognizer and text-to-speech (VoiceBridge.kt), and the
-/// iPhone's (VesperVoice in ios/Runner/AppDelegate.swift, same channel). On
-/// Fire TV and computers there is none: the viewer types or talks from the
-/// phone. Apple TV only speaks (VesperSpeech in tvos/Runner/AppDelegate.swift,
-/// same channel): tvOS has no speech recognizer, so listening stays off there.
 class VoiceInput {
   VoiceInput._();
   static final instance = VoiceInput._();
@@ -35,18 +27,13 @@ class VoiceInput {
   Stream<VoiceEvent>? _stream;
   bool? _available;
 
-  /// Settings > Vesper AI > Read replies aloud (set by the app).
   bool Function() speakReplies = () => false;
 
-  /// The assistant launch ([VoiceBridge.onIntent]): called while running.
   VoidCallback? onAssist;
 
-  /// A platform with the voice bridge (listening and speaking).
   static bool get _native =>
       Platform.isAndroid || (Platform.isIOS && !isAppleTv);
 
-  /// A platform that reads replies aloud: the voice bridge, or Apple TV's
-  /// speech-only one.
   static bool get _speaks => _native || isAppleTv;
 
   bool _handlerSet = false;
@@ -55,13 +42,12 @@ class VoiceInput {
     _handlerSet = true;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'assist' && await takeAssist()) onAssist?.call();
-      // Apple TV's synthesizer: started / finished / cancelled (Send log).
+
       if (call.method == 'speech') debugPrint('Speech: ${call.arguments}');
       return null;
     });
   }
 
-  /// True once when VesperTV was started / brought up as the assistant.
   Future<bool> takeAssist() async {
     if (!Platform.isAndroid) return false;
     _ensureHandler();
@@ -97,7 +83,6 @@ class VoiceInput {
     }
   }
 
-  /// The recognizer's language: the app's ("fr"), as a recognizer reads it.
   static String get language => switch (L10n.code) {
         'fr' => 'fr-CA',
         'es' => 'es-ES',
@@ -109,7 +94,6 @@ class VoiceInput {
         _ => 'en-US',
       };
 
-  /// Listens once (until a pause, or [stop]); events end with 'end'.
   Stream<VoiceEvent> listen() {
     final controller = StreamController<VoiceEvent>();
     StreamSubscription<dynamic>? sub;
@@ -158,8 +142,6 @@ class VoiceInput {
     } catch (_) {}
   }
 
-  /// Send log `Speech:` lines: the reply's length and language, never its
-  /// words. Apple TV answers with the voice it picked (or why none).
   Future<void> speak(String text) async {
     if (!_speaks) {
       debugPrint('Speech: not read aloud (no text-to-speech on this device)');

@@ -19,21 +19,10 @@ import '../utils/app_store.dart';
 import 'subtitle_delay_adjuster.dart';
 import 'tv_menu_tile.dart';
 
-/// Subtitles on Windows (`DesktopPlayerScreen`'s media_kit `Player`) — the
-/// same choices as the Android player's Subtitles button
-/// (player_controls.dart `_SubtitleButton`): Off, the file's own text
-/// tracks, languages picked online before, and "Search online subtitles"
-/// from the user's add-ons (Settings > Add-ons). media_kit's `Video` draws
-/// the text itself, so there is no overlay here; a downloaded file is
-/// handed to mpv as data. The per-series memory is the Android one
-/// ([SubtitleTracks.rememberForSeries]); [applyForSeries] reapplies it.
 class DesktopSubtitles {
-  /// Title given to a downloaded subtitle loaded as data, so its copy in
-  /// mpv's track list can be told apart from the file's own tracks.
+
   static const _onlinePrefix = 'vesper-online:';
 
-  /// Image subtitles (Blu-ray/DVD/DVB) — `Video`'s text view can't draw
-  /// them, so they're left out like on Android.
   static const _imageCodecs = {
     'hdmv_pgs_subtitle',
     'pgssub',
@@ -46,7 +35,6 @@ class DesktopSubtitles {
   static String langLabel(String lang) =>
       languageName(lang).isEmpty ? lang : languageName(lang);
 
-  /// The file's own text tracks (no auto/off entries, no downloaded copy).
   static List<mk.SubtitleTrack> embedded(mk.Player player) => [
         for (final t in player.state.tracks.subtitle)
           if (t.id != 'auto' &&
@@ -58,7 +46,6 @@ class DesktopSubtitles {
             t,
       ];
 
-  /// The language of the downloaded subtitle showing now, or null.
   static String? onlineLang(mk.Player player) {
     final t = player.state.track.subtitle;
     final title = t.title ?? '';
@@ -71,10 +58,6 @@ class DesktopSubtitles {
       player.setSubtitleTrack(mk.SubtitleTrack.data(text,
           title: '$_onlinePrefix$lang', language: lang));
 
-  /// Same as `SubtitleTracks.applyForSeries`, for this player: a new
-  /// episode gets the series' remembered subtitles (same language + label
-  /// for a track of the file, first add-on match for online). Quiet when
-  /// nothing matches.
   static Future<bool> applyForSeries(
       StorageService storage, Channel channel, mk.Player player,
       {bool Function()? isCurrent}) async {
@@ -104,7 +87,7 @@ class DesktopSubtitles {
       await useOnline(player, text, lang);
       return true;
     }
-    // A track of the file: the list exists once the file's header is read.
+
     for (var i = 0; i < 6; i++) {
       if (!current()) return false;
       final tracks = embedded(player);
@@ -122,7 +105,7 @@ class DesktopSubtitles {
       }
       await Future<void>.delayed(const Duration(seconds: 2));
     }
-    // The preferred language isn't in the file: an add-on's, if any.
+
     if (choice['preferred'] != true || !current()) return false;
     final match = await SubtitleTracks.preferredOnline(storage, channel, lang);
     if (match == null || !current()) return false;
@@ -133,8 +116,6 @@ class DesktopSubtitles {
   }
 }
 
-/// The Windows player bar's Subtitles button. Hidden while the file has no
-/// text track and no online search is possible (live channels, no add-on).
 class DesktopSubtitleButton extends StatefulWidget {
   const DesktopSubtitleButton(
       {super.key, required this.player, required this.channel, this.tile});
@@ -142,7 +123,6 @@ class DesktopSubtitleButton extends StatefulWidget {
   final mk.Player player;
   final Channel channel;
 
-  /// The TV options row's tile, given the picker to open.
   final Widget Function(VoidCallback open)? tile;
 
   @override
@@ -163,7 +143,7 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
   @override
   void initState() {
     super.initState();
-    // The track list fills once the file's header is read.
+
     _tracksSub = _player.stream.tracks.listen((_) {
       if (mounted) setState(() {});
     });
@@ -217,8 +197,7 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
         child: ConstrainedBox(
           constraints: BoxConstraints(
               maxHeight: MediaQuery.of(sheetContext).size.height * 0.8),
-          // Not a lazy ListView: autofocus on the selected language (often
-          // far down a 30-track list) needs its tile built.
+
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -253,7 +232,7 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
     final remembered = online
         ? context.read<StorageService>().getOnlineSubtitleLangs()
         : const <String>[];
-    // 'off', 'keep', 'online', (lang:), or an mk.SubtitleTrack.
+
     final chosen = await _sheet<Object>(
       tr('Subtitles'),
       (sheet) => [
@@ -294,7 +273,7 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
                   : tr(
                       'From your add-ons (Settings > Playlists & sources > Online subtitles)'),
               result: 'online'),
-        // mpv's sub-delay; AetherEngine has none yet.
+
         if (!isAetherPlayer(_player))
           _option(sheet,
               selected: false,
@@ -328,8 +307,7 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
     if (chosen == 'online') return _searchOnline();
     if (chosen is ({String lang})) return _applyOnlineLang(chosen.lang);
     final track = chosen is mk.SubtitleTrack ? chosen : null;
-    // An episode: the choice carries on to the rest of the series; Off
-    // is remembered.
+
     unawaited(SubtitleTracks.rememberForSeries(
         context.read<StorageService>(), widget.channel,
         kind: track == null ? null : 'embedded',
@@ -344,9 +322,6 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
     return code == 'off' ? tr('Off') : languageName(code);
   }
 
-  /// The viewer's preferred subtitle language (also Settings > Playback >
-  /// Audio), set from the player: saved, and applied to this title now
-  /// (its own remembered choice dropped). Not in the file = an add-on's.
   Future<void> _pickPreferred() async {
     final storage = context.read<StorageService>();
     final current = storage.getPreferredSubtitleLanguage();
@@ -384,7 +359,6 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
     }
   }
 
-  /// Background, colour and font ([SubtitleStyle]); one pick per opening.
   Future<void> _pickStyle() async {
     final prefs = context.read<AppPreferences>();
     final style = prefs.subtitleStyle;
@@ -428,7 +402,6 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
     }
   }
 
-  /// Extra small / Small / Normal / Large / Extra large ([AppPreferences.subtitleScale]).
   Future<void> _pickSize() async {
     final prefs = context.read<AppPreferences>();
     final current = AppPreferences.subtitleSizeName(prefs.subtitleScale);
@@ -504,8 +477,6 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
     if (mounted) setState(() {});
   }
 
-  /// A remembered language: the first match for this title, else the full
-  /// online list to pick from.
   Future<void> _applyOnlineLang(String lang) async {
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(SnackBar(
@@ -541,11 +512,6 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
   }
 }
 
-/// Apple TV's options row and the iPhone pill: Subtitle sync
-/// ([showSubtitleDelayAdjuster], kept per title by [SubtitleDelay]) while a
-/// subtitle the viewer picked shows on [player], or while the title has a
-/// delay - Android's tile. Subtitles > Subtitle sync is there either way.
-/// Not on AetherEngine (no subtitle delay there yet).
 class DesktopSubtitleSyncButton extends StatefulWidget {
   const DesktopSubtitleSyncButton(
       {super.key,
@@ -556,7 +522,6 @@ class DesktopSubtitleSyncButton extends StatefulWidget {
   final mk.Player player;
   final Channel channel;
 
-  /// The tile, given what opens the dialog and the delay to show under it.
   final Widget Function(VoidCallback open, String? detail) tile;
 
   @override

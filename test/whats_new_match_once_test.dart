@@ -17,9 +17,6 @@ import 'package:nox_iptv/utils/title_search.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Owner's Homatics, LOG-R9AZZH: after a profile switch What's New searched
-/// the 131k-movie catalog once per trending title, ~50 times, 48 s in all,
-/// while Movies and Search waited for the database.
 TmdbTrendingItem _item(String id, String title, {int year = 2026}) => (
       tmdbId: id,
       title: title,
@@ -78,7 +75,7 @@ void main() {
       _movie('3', 'Hexed (1993)'),
       _movie('4', '4K-EN - The Odyssey (2026)'),
       _movie('5', 'FR - Élite'),
-      // A common word: far more than the 40 rows a search used to return.
+
       for (var i = 0; i < 60; i++) _movie('x$i', 'Steps of Fear $i'),
       _movie('6', 'Steps (2026)'),
     ]);
@@ -111,7 +108,7 @@ void main() {
     ]);
     final ids = {for (final r in rows) r.id};
     expect(ids, containsAll(['p::1', 'p::4']));
-    // Long names holding the letters stay in the database.
+
     expect(ids, isNot(contains('p::2')));
     expect(ids, isNot(contains('p::3')));
   });
@@ -125,7 +122,7 @@ void main() {
         await match([_item('1', 'Sinners', year: 2025)],
             hidden: (r) => r.group == 'Adults'),
         ['1=p::2']);
-    // Two TMDB films of one name: the second gets the other copy.
+
     expect(
         await match([
           _item('1', 'Sinners', year: 2025),
@@ -198,7 +195,6 @@ void main() {
     final afterMain = pages;
     expect(afterMain, greaterThan(0));
 
-    // Main's list is all hidden for her: hers is made, once.
     await switchTo('wife');
     expect(storage.getWhatsNewVodIds(), ['p::2'], reason: "Main's, until then");
     await manager.whatsNewVod();
@@ -218,7 +214,7 @@ void main() {
     }
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(pages, afterBoth);
-    // Neither list goes to another device.
+
     expect(storage.exportForSync().keys.where((k) => k.contains('whats_new_')),
         isEmpty);
     expect(

@@ -1,13 +1,5 @@
 part of 'vesper_tools.dart';
 
-// The player tool's audio track and subtitle actions (owner, 2026-11-09:
-// "let the AI change audio track and subtitles"; it had swapped a Media Hub
-// stream to get English when the file had an English track). Same steps as
-// the player's Audio / Subtitles buttons, including remembering the choice
-// for the rest of the show (AudioTrackPreferences, rememberForSeries).
-
-/// The language code [asked] means: a code ("en", "fre") or a name in
-/// English or the language itself ("French", "Español"); null when unknown.
 String? trackLanguageCode(String asked) {
   final text = asked.trim().toLowerCase();
   if (text.isEmpty) return null;
@@ -22,16 +14,11 @@ String? trackLanguageCode(String asked) {
   return codes.isEmpty ? null : codes.first;
 }
 
-/// A track that is a commentary or audio description: never picked for a
-/// language when a plain one exists.
 bool _isExtraAudio(String? label) =>
     RegExp(r'commentary|comment|descri|audio ?desc|\bad\b|visually',
             caseSensitive: false)
         .hasMatch(label ?? '');
 
-/// The audio track to play for [language] (a code): the selected one when
-/// it already is that language, else the first plain (not commentary) one,
-/// else any; null when the file has none.
 VideoAudioTrack? pickAudioTrack(List<VideoAudioTrack> tracks, String language) {
   final same =
       tracks.where((t) => sameTrackLanguage(t.language, language)).toList();
@@ -40,8 +27,6 @@ VideoAudioTrack? pickAudioTrack(List<VideoAudioTrack> tracks, String language) {
       same.firstOrNull;
 }
 
-/// The subtitle track for [language]: full (not forced) first, never the
-/// live closed-captions track unless asked for "cc".
 SubtitleTrack? pickSubtitleTrack(List<SubtitleTrack> tracks, String language,
     {bool forced = false}) {
   if (language == 'cc') {
@@ -130,8 +115,7 @@ Future<Map<String, Object?>> _setAudioTrack(VesperToolbox box,
   }
   final viewer = box.storage.getActiveViewerId();
   if (!picked.isSelected) await c.selectAudioTrack(picked.id);
-  // Remembered like a pick in the player: the rest of the show, and this
-  // movie when it resumes.
+
   if (channel != null &&
       box.storage.getActiveViewerId() == viewer &&
       playback.controller == c &&
@@ -188,8 +172,7 @@ Future<Map<String, Object?>> _setSubtitles(VesperToolbox box,
   } catch (_) {}
 
   Future<Map<String, Object?>> embedded(SubtitleTrack? track) async {
-    // An episode: the choice carries on to the rest of the series; Off
-    // forgets it (the player's Subtitles button does the same).
+
     await SubtitleTracks.rememberForSeries(storage, channel,
         kind: track == null ? null : 'embedded',
         lang: track?.language,
@@ -225,8 +208,6 @@ Future<Map<String, Object?>> _setSubtitles(VesperToolbox box,
   if (track != null) return embedded(track);
   if (cc) throw VesperToolError('This channel has no closed captions.');
 
-  // Not in the file: the first match from the viewer's subtitle add-ons
-  // (or the stream's own subtitle files), like a language picked online.
   if (channel == null || !_onlineSubtitles(box, channel)) {
     throw VesperToolError('No ${languageName(code)} subtitles in this file'
         '${channel != null && AddonService.supports(channel) ? ', and no '

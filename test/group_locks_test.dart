@@ -19,10 +19,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Groups locked with the parental PIN (owner, 2026-12-04, from Nuvio One's
-/// list: "PIN on any group or category"). A locked group stays in its
-/// groups column with a lock; its channels are out of every list, search,
-/// row and player until the PIN opens it for this run.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -48,7 +44,7 @@ class _DirStorage extends StorageService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  // PlaybackService.dispose releases the screen wake lock.
+
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMessageHandler(
           'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
@@ -158,14 +154,14 @@ void main() {
     await manager.setGroupHidden('home', 'SPORTS', true);
     expect(storage.getHiddenGroups('home'), {'SPORTS'},
         reason: 'the lock never went into the hidden groups');
-    // "Show" on the locked group (Group Management, Vesper) keeps the lock.
+
     await manager.setGroupHidden('home', 'ADULTS', false);
     expect(manager.isGroupLockedNow('home', 'ADULTS'), isTrue);
-    // Group Management shows the viewer's own hide state.
+
     final listed = savedHideState(manager, manager.tvGroups);
     expect(listed.firstWhere((g) => g.title == 'ADULTS').isHidden, isFalse);
     expect(listed.firstWhere((g) => g.title == 'SPORTS').isHidden, isTrue);
-    // A group the viewer hid AND locked stays out of the groups column.
+
     await manager.setGroupHidden('home', 'ADULTS', true);
     final adults = manager.tvGroups.firstWhere((g) => g.title == 'ADULTS');
     expect(manager.listsLockedGroup(adults), isFalse);
@@ -255,7 +251,7 @@ void main() {
       XtreamSeries(
           seriesId: 42, playlistId: 'p', name: 'Show A', categoryId: '7'),
     ];
-    // An Xtream episode: its group is the show's name, not the category.
+
     Channel episode(int show, String name) => Channel(
         id: 'p::xt_ep_$show',
         rawId: 'xt_ep_$show',

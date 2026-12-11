@@ -1,7 +1,5 @@
 import '../utils/constants.dart';
 
-/// The complete allowlist for copying Main. Credentials and device preferences
-/// cannot match this table; new keys must be deliberately assigned to an option.
 enum ProfileCopy { favourites, history, sports, visibility, home }
 
 const profileCopyKeys = <ProfileCopy, Set<String>>{

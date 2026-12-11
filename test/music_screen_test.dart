@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -16,9 +15,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// V-Musik's screen at a TV's and a phone's size, every tab, offline (tests
-/// get no network: YouTube Music "doesn't answer"): no layout error, the
-/// Retry message, the Library's own rows.
 void main() {
   Future<AppPreferences> setUpApp({required bool tv}) async {
     SharedPreferences.setMockInitialValues({});
@@ -38,9 +34,6 @@ void main() {
     MusicPlayer.instance.debugReset();
   });
 
-  // Alpha 1195 review (V11): one counter for suggestions, search and
-  // filter: typing while a search loaded dropped its answer and left the
-  // spinner on until the next search.
   testWidgets('typing while a search loads keeps its answer', (tester) async {
     final prefs = await setUpApp(tv: false);
     final ytm = _SlowSearchYtm();
@@ -53,7 +46,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    // More typed while it loads: words completing it are asked.
+
     await tester.enterText(find.byType(TextField), 'daft p');
     await tester.pump(const Duration(milliseconds: 400));
     expect(ytm.suggestionsAsked, 1);
@@ -167,7 +160,6 @@ void main() {
   }
 }
 
-/// Search answers that wait for the test; suggestions answer at once.
 class _SlowSearchYtm extends YtmClient {
   _SlowSearchYtm() : super(country: () => 'US');
 

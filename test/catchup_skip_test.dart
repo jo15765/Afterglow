@@ -10,10 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catchup_back_to_now_test.dart' show CuPlaylist, CuStorage, FakePlayer;
 
-/// GitHub #31 (LOG-5C67GR, Shield): a 4 min skip in a `.ts` catch-up took
-/// 18.3 s while media3 searched the 6.93 GB file one request at a time.
-/// Past what the player holds, the skip now asks for a new replay from
-/// there; inside it, the player seeks as before.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -135,13 +131,10 @@ void main() {
     expect(first.seekedTo, isNull, reason: 'no search in the long file');
     expect(playback.catchup!.requestStart, DateTime.utc(2026, 11, 30, 16, 4));
     expect(players.last.url, contains('2026-11-30:16-04'));
-    // The request starts on the minute; the player goes the rest of the way.
+
     expect(players.last.seekedTo, const Duration(milliseconds: 11904));
   });
 
-  // LOG-QXWZUW (Shield, 1140): the new request starts on the minute and the
-  // seek the rest of the way went to media3's search of the long file again:
-  // 17-26 s of still picture. It now waits until that far is downloaded.
   cuTest('.ts: the new request seeks to its start point once it is downloaded',
       (tester) async {
     await startTs(tester);

@@ -2,10 +2,6 @@ import 'dart:convert';
 
 import 'playlist_edits.dart';
 
-/// What one change did to a playlist's [PlaylistEdits] (stream test
-/// results excluded): kept so the change can be undone later without
-/// touching anything changed since, by the viewer in the editor page or by
-/// another change. See `dev-notes/vesper-ai.md` (Playlist editor tool).
 class EditsDiff {
   EditsDiff._({
     required this.maps,
@@ -16,21 +12,15 @@ class EditsDiff {
     required this.flags,
   });
 
-  /// field ('names' / 'logos' / 'groupNames') -> key -> (before, after);
-  /// null = absent.
   final Map<String, Map<String, (String?, String?)>> maps;
 
-  /// field ('hidden' / 'shown') -> (added, removed).
   final Map<String, (Set<String>, Set<String>)> sets;
 
-  /// rawId -> (before, after); null = no fallbacks.
   final Map<String, (List<String>?, List<String>?)> fallbacks;
 
-  /// Rules as JSON (a rule is its fields, see [EditRule.toJson]).
   final List<Map<String, dynamic>> rulesAdded;
   final List<Map<String, dynamic>> rulesRemoved;
 
-  /// 'hideLowerCopies' / 'hideSeparators' -> (before, after).
   final Map<String, (bool, bool)> flags;
 
   static const _mapFields = ['names', 'logos', 'groupNames'];
@@ -66,7 +56,6 @@ class EditsDiff {
           : a.length == b.length &&
               Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
 
-  /// From [before] to [after].
   factory EditsDiff.between(PlaylistEdits before, PlaylistEdits after) {
     final maps = <String, Map<String, (String?, String?)>>{};
     for (final f in _mapFields) {
@@ -88,8 +77,7 @@ class EditsDiff {
         if (!_sameList(before.fallbacks[k], after.fallbacks[k]))
           k: (before.fallbacks[k], after.fallbacks[k]),
     };
-    // Rules compared as multisets of their JSON: order changes alone are
-    // not a change.
+
     final beforeRules = [for (final r in before.rules) r.toJson()];
     final afterRules = [for (final r in after.rules) r.toJson()];
     List<Map<String, dynamic>> minus(
@@ -125,9 +113,6 @@ class EditsDiff {
       rulesRemoved.isEmpty &&
       flags.isEmpty;
 
-  /// [current] with this change taken back, plus how many parts were left
-  /// alone because they were changed again since (those stay as they are
-  /// now: an undo never overwrites a newer edit). [current] is not changed.
   (PlaylistEdits, int) revert(PlaylistEdits current) {
     final out = PlaylistEdits.fromJson(current.toJson());
     var skipped = 0;
@@ -149,8 +134,7 @@ class EditsDiff {
     for (final e in sets.entries) {
       final set = _set(out, e.key);
       final (added, removed) = e.value;
-      // Taking back an add that's gone already (or a removal re-added) is
-      // simply already done: not a conflict.
+
       set.removeAll(added);
       set.addAll(removed);
     }
@@ -215,7 +199,6 @@ class EditsDiff {
           },
       };
 
-  /// Null for a broken blob.
   static EditsDiff? fromJson(Object? json) {
     if (json is! Map) return null;
     try {
@@ -280,7 +263,6 @@ class EditsDiff {
   }
 }
 
-/// One change an AI made, over one or more playlists.
 class AiEditChange {
   AiEditChange({
     required this.id,
@@ -289,14 +271,11 @@ class AiEditChange {
     required this.diffs,
   });
 
-  /// Short, never reused on this device ("c12").
   final String id;
   final DateTime at;
 
-  /// English, for the AI: "hide 412 channels without guide data".
   final String summary;
 
-  /// playlistId -> what changed there.
   final Map<String, EditsDiff> diffs;
 
   Map<String, dynamic> toJson() => {
@@ -326,8 +305,6 @@ class AiEditChange {
   }
 }
 
-/// The AI's playlist editor changes, newest last, capped at [max]. The
-/// caller stores [encode] (device-only, per viewer).
 class AiEditLog {
   AiEditLog([List<AiEditChange>? changes, this.nextId = 1])
       : changes = changes ?? [];
@@ -351,7 +328,6 @@ class AiEditLog {
     return change;
   }
 
-  /// [id], or the newest change when null.
   AiEditChange? find(String? id) {
     if (changes.isEmpty) return null;
     if (id == null || id.isEmpty) return changes.last;

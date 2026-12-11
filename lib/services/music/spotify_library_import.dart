@@ -14,7 +14,6 @@ import 'spotify_import.dart';
 import 'ytm_account.dart';
 import 'music_catalog.dart';
 
-/// What the viewer picked to bring over from Spotify's data download.
 @immutable
 class SpotifyImportChoices {
   const SpotifyImportChoices({
@@ -31,12 +30,8 @@ class SpotifyImportChoices {
   final bool albums;
   final bool artists;
 
-  /// Start V-Musik's Quick picks from the songs played most lately.
   final bool quickPicks;
 
-  /// Also like the Liked Songs and make the playlists on the signed-in
-  /// YouTube Music account (V-Musik settings), so the YouTube Music app has
-  /// them too.
   final bool toAccount;
 }
 
@@ -57,7 +52,6 @@ class SpotifyImportResult {
     this.stopped = false,
   });
 
-  /// Songs looked up (each once) and how many YouTube Music has.
   final int songs;
   final int found;
   final List<SpotifySong> missing;
@@ -68,21 +62,9 @@ class SpotifyImportResult {
   final int accountLiked;
   final int accountPlaylists;
 
-  /// YouTube Music stopped answering part way: what was found is in, the
-  /// rest can be tried again later (a second import adds only what's new).
   final bool stopped;
 }
 
-/// Spotify's data download into V-Musik (owner, 2026-12-05: "Build option
-/// 1"): every song found on YouTube Music (each once, however many lists
-/// hold it), then the library filled in one save: Liked Songs, the
-/// playlists, saved albums and followed artists, the Quick picks' plays;
-/// and on the signed-in account too when asked. Runs while the app does,
-/// whichever screen is open (Library shows its progress).
-///
-/// Paced (2 lookups at a time, a pause between): thousands of searches in a
-/// minute could make YouTube ask this connection to prove it isn't a bot,
-/// which stops the music too.
 class SpotifyLibraryImport extends ChangeNotifier {
   SpotifyLibraryImport({
     MusicCatalog? ytm,
@@ -109,16 +91,12 @@ class SpotifyLibraryImport extends ChangeNotifier {
   SpotifyImportResult? result;
   bool _cancelled = false;
 
-  /// After this many lookups in a row without an answer, YouTube Music is
-  /// taken as not answering (no connection, or it pushes back).
   static const _failuresToStop = 8;
 
-  /// Stops: nothing is added (the library is written only at the end).
   void cancel() {
     if (running) _cancelled = true;
   }
 
-  /// Null when one already runs, or when stopped with [cancel].
   Future<SpotifyImportResult?> run(
       SpotifyExport export, SpotifyImportChoices choices) async {
     if (running) return null;
@@ -129,7 +107,7 @@ class SpotifyLibraryImport extends ChangeNotifier {
     result = null;
     notifyListeners();
     try {
-      // Each song once, whatever lists hold it.
+
       final wanted = <String, SpotifySong>{};
       void want(SpotifySong s) =>
           wanted.putIfAbsent(SpotifyExport.keyOf(s), () => s);
@@ -171,7 +149,6 @@ class SpotifyLibraryImport extends ChangeNotifier {
       await Future.wait([worker(), worker()]);
       if (_cancelled) return null;
 
-      // Saved albums and followed artists: one search each.
       final saved = <MusicCollection>[];
       if (!stopped && (choices.albums || choices.artists)) {
         final albums = choices.albums
@@ -241,7 +218,6 @@ class SpotifyLibraryImport extends ChangeNotifier {
         plays = list.length;
       }
 
-      // The YouTube Music account too, when asked and signed in.
       var accountLiked = 0, accountPlaylists = 0;
       if (choices.toAccount && _account() != null && !stopped) {
         final made = [
@@ -318,8 +294,6 @@ class SpotifyLibraryImport extends ChangeNotifier {
   }
 }
 
-/// The album [a] among a search's albums: same title (folded, or one holding
-/// the other) by one of its artists; else an exactly named one.
 @visibleForTesting
 MusicCollection? pickAlbum(
     ({String title, String artist}) a, MusicSearchResults results) {
@@ -344,7 +318,6 @@ MusicCollection? pickAlbum(
   return exact;
 }
 
-/// The artist named [name] among a search's answers.
 @visibleForTesting
 MusicCollection? pickArtist(String name, MusicSearchResults results) {
   final want = _fold(name);

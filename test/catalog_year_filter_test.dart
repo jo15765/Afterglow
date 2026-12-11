@@ -4,10 +4,6 @@ import 'package:nox_iptv/services/search_title_groups.dart';
 import 'package:nox_iptv/utils/catalog_sort.dart';
 import 'package:nox_iptv/utils/catalog_year_filter.dart';
 
-/// Expand catalog's Year menu (Discord suggestion, 2026-12-05: "choose
-/// which year ie 1980 etc and then choose the drop down with rating and a-z
-/// order"): a title's year comes from its name first, TMDB second; the menu
-/// lists decades and years present; the Sort orders what the choice keeps.
 Channel _movie(String name, {String? rating, DateTime? released}) => Channel(
       id: 'p::$name',
       rawId: name,
@@ -24,11 +20,11 @@ final _movies = [
   _movie('Scarface (1983)', rating: '8.3'),
   _movie('Heat (1995)', rating: '8.3'),
   _movie('EN | The Untouchables - 1987', rating: '7.9'),
-  // No year in the name: TMDB's date.
+
   _movie('Casino', rating: '8.2', released: DateTime(1995, 11, 22)),
-  // Neither: left out while a year is chosen.
+
   _movie('Thief', rating: '7.4'),
-  // The 2049 is the title, not a year: TMDB's 2017.
+
   _movie('Blade Runner 2049', rating: '8.0', released: DateTime(2017, 10, 6)),
   _movie('Goodfellas [1990]', rating: '8.7'),
   _movie('Body Double (1984)', rating: '8.5'),
@@ -56,7 +52,7 @@ void main() {
     };
     for (final e in cases.entries) {
       expect(searchTitleYear(e.key), e.value, reason: e.key);
-      // Search's full parse gives the same year; this one is only cheaper.
+
       expect(searchTitleYear(e.key), searchTitleParts(e.key).year,
           reason: e.key);
     }
@@ -143,12 +139,12 @@ void main() {
       'EN | The Untouchables - 1987',
       'Scarface (1983)',
     ]);
-    // 1995: Heat by its name, Casino by TMDB.
+
     expect(shown(const CatalogYearFilter.year(1995), CatalogSort.rating),
         ['Heat (1995)', 'Casino']);
     expect(shown(const CatalogYearFilter.decade(2010), CatalogSort.none),
         ['Blade Runner 2049']);
-    // No choice: everything, Thief included, in the Sort's order.
+
     expect(shown(null, CatalogSort.none), _names(_movies));
     expect(identical(keepCatalogYear(_movies, years, null), _movies), isTrue);
   });

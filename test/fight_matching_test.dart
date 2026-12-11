@@ -6,9 +6,6 @@ import 'package:nox_iptv/services/sports_channel_matcher.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Boxing channels say "Canelo", the feeds "Saul Alvarez"; an event-only
-/// card's whole title never appears word for word (user report, 1.0.51:
-/// no stream matched though several named Canelo).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   Channel ch(String id, String name) => Channel(

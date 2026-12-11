@@ -26,8 +26,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'wide_guide_back_test.dart' show GuideEpg, GuidePlaylist;
 
-/// Favourite movies and shows as PlaylistManager lists them; a star
-/// toggled off leaves its row.
 class _FavouritesPlaylist extends GuidePlaylist {
   _FavouritesPlaylist(super.storage, {bool empty = false})
       : movies = empty
@@ -84,8 +82,6 @@ class _FavouritesPlaylist extends GuidePlaylist {
   }
 }
 
-/// Records the title pages opened and takes them away again (they'd load
-/// their details).
 class _TitleRoutes extends NavigatorObserver {
   final opened = <String>[];
   @override
@@ -103,10 +99,6 @@ class _TitleRoutes extends NavigatorObserver {
   }
 }
 
-/// Settings > Appearance > Tabs > Favourites (owner, 2026-12-05: "add a
-/// toggle to put movies and tv shows favorites to the main tab along that
-/// feature"): off by default; on, a tab after TV Shows with a row of
-/// favourite movies and a row of favourite shows.
 void main() {
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -154,7 +146,7 @@ void main() {
             navigatorObservers: [appRouteObserver, routes],
             home: const TvHomeScreen())));
     await tester.pumpAndSettle();
-    // The launch update check's delay, in test time (no request is made).
+
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 16));
@@ -171,25 +163,20 @@ void main() {
     return (prefs, playlist, routes);
   }
 
-  /// The tabs column's row for [tab] (its own focus node).
   Finder tabRow(String tab) => find.byWidgetPredicate((w) =>
       w.runtimeType.toString() == '_SelectableRow' &&
       ((w as dynamic).focusNode as FocusNode?)?.debugLabel == 'tv-tab-$tab');
 
   Finder favouritesRow() => tabRow(AppPreferences.favouritesTab);
 
-  /// The groups rail's entry [label] (not the tabs column's row).
   Finder railRow(String label) => find.byWidgetPredicate((w) =>
       w.runtimeType.toString() == '_SelectableRow' &&
       (w as dynamic).label == label &&
       !(((w as dynamic).focusNode as FocusNode?)?.debugLabel ?? '')
           .startsWith('tv-tab-'));
 
-  /// A poster row's title.
   Finder rowTitle(String title) => find.widgetWithText(SectionLabel, title);
 
-  /// A poster (not the hero over the rows, which names the last one
-  /// focused).
   Finder poster(String title) =>
       find.descendant(of: find.byType(PosterCard), matching: find.text(title));
 
@@ -200,8 +187,6 @@ void main() {
 
   String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
 
-  /// OK on On Demand in the tabs column: its choices unfold (folded until
-  /// then, owner 1243), the remote on the current one.
   Future<void> unfold(WidgetTester tester) async {
     final onDemand = find.byWidgetPredicate((w) =>
         w.runtimeType.toString() == '_SelectableRow' &&
@@ -212,7 +197,6 @@ void main() {
     await key(tester, LogicalKeyboardKey.enter);
   }
 
-  /// The Favourites tab from its row in the tabs column, by remote.
   Future<void> openTab(WidgetTester tester) async {
     await unfold(tester);
     ((tester.widget(favouritesRow()) as dynamic).focusNode as FocusNode)
@@ -230,8 +214,7 @@ void main() {
     expect(favouritesRow(), findsNothing);
     prefs.setMainTabs('pill');
     await tester.pumpAndSettle();
-    // On Demand's choices (the sub-pill, shown on one of them): no
-    // Favourites.
+
     await tester.tap(find.byKey(const ValueKey('top-pill-ondemand')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('top-sub-pill-ondemand:TV Shows')),
@@ -254,7 +237,7 @@ void main() {
     final favourites = tester.getTopLeft(favouritesRow()).dy;
     final hub = tester.getTopLeft(find.text('Media Hub')).dy;
     expect(shows < favourites && favourites < hub, isTrue);
-    // Nothing to show with Movies and TV Shows both hidden.
+
     prefs.setHideMovies(true);
     prefs.setHideShows(true);
     await tester.pumpAndSettle();
@@ -275,7 +258,7 @@ void main() {
                 find.byKey(const ValueKey('top-sub-pill-ondemand:TV Shows')))
             .dx,
         lessThan(tester.getTopLeft(slot).dx));
-    // Under the main pill (On Demand's sub-pill), not one of its slots.
+
     expect(
         tester.getTopLeft(slot).dy,
         greaterThan(
@@ -291,7 +274,7 @@ void main() {
       'OK opens them', (tester) async {
     final (_, _, routes) = await pumpHome(tester);
     await openTab(tester);
-    // The rail: Movies, TV Shows. The rows: Movies, TV Shows.
+
     expect(poster('Film A'), findsOneWidget);
     expect(poster('Film B'), findsOneWidget);
     expect(poster('Show C'), findsOneWidget);
@@ -312,13 +295,13 @@ void main() {
     expect(focused(), 'row-__favourite_shows__-first');
     await key(tester, LogicalKeyboardKey.enter);
     expect(routes.opened, ['Film A', 'Show C']);
-    // Back walks out: content -> rail -> tabs.
+
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(focused(), 'first-group-row');
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    // On Demand's row: its choices fold when the remote leaves them.
+
     expect(focused(), 'tv-tab-#ondemand');
   });
 
@@ -366,7 +349,7 @@ void main() {
     expect(playlist.movies.first.isFavorite, isFalse);
     expect(poster('Film A'), findsNothing, reason: 'gone at once');
     expect(poster('Film B'), findsOneWidget);
-    // The last show off: its row goes too.
+
     playlist.shows.single.isFavorite = false;
     playlist.notifyListeners();
     await tester.pumpAndSettle();
@@ -447,7 +430,7 @@ void main() {
     expect(prefs.showFavouritesTab, isTrue);
     expect(storage.getShowFavouritesTab(), isTrue);
     expect(prefs.isTabHidden(AppPreferences.favouritesTab), isFalse);
-    // Movies and TV Shows both hidden: no switch, no tab.
+
     prefs.setHideMovies(true);
     prefs.setHideShows(true);
     expect(await toggle(), isNull);

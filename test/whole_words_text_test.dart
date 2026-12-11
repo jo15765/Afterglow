@@ -2,12 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/whole_words_text.dart';
 
-// Owner photo, 2026-11-17: the focused (bold) "Recordings" tab still broke
-// into "Recording / s". The word was measured without the inherited text
-// style (Material's letter spacing), so it fit on paper and not on screen.
 void main() {
-  // The test font draws every letter as wide as the font size: "Recordings"
-  // at 20 = 200 px, + 10 x 2 px of letter spacing = 220 px.
+
   Future<double> drawnSize(WidgetTester tester, double rowWidth) async {
     await tester.pumpWidget(MaterialApp(
       home: Center(
@@ -30,7 +26,7 @@ void main() {
       (tester) async {
     final size = await drawnSize(tester, 210);
     expect(size, lessThan(20));
-    // One line: the word didn't break.
+
     expect(tester.getSize(find.text('Recordings')).height, lessThan(30));
   });
 

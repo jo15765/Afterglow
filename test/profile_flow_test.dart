@@ -131,7 +131,7 @@ void main() {
         createdAt: DateTime(2026));
     await f.storage.setViewerProfiles([ViewerProfile.main(), kid]);
     await f.storage.setActiveViewerId('kid');
-    // Construct the service only after its initial state is persisted.
+
     expect(f.viewers.active.isRestricted, true);
     await tester.pumpWidget(f.wrap(Builder(
         builder: (ctx) => Scaffold(

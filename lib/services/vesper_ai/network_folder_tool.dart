@@ -1,12 +1,5 @@
 part of 'vesper_tools.dart';
 
-// Settings > Recordings > Network folder from an AI app (owner,
-// 2026-11-18: his share got disconnected and the connector couldn't set it
-// again). Same steps as the page: the folder is tested first (connect,
-// write and remove a small file), then saved. The password is never sent
-// back; it stays on this device like the page's (never Transfer / Backup /
-// cloud sync).
-
 final _networkFolderTool = VesperTool(
   name: 'network_folder',
   description: "The TV's network folder (a Windows / NAS shared folder over "

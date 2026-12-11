@@ -7,10 +7,6 @@ import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
 import '../../widgets/settings_scaffold.dart';
 
-/// Settings > General > Support VesperTV: a QR code to the site's support
-/// page (`docs/support.html`), which holds the donation links so they can
-/// change without an app update. Optional and quiet: no popups, nothing
-/// locked (owner, 2026-10-30).
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
 
@@ -22,7 +18,7 @@ class SupportScreen extends StatelessWidget {
     return SettingsScaffold(
       title: tr('Support Afterglow TV'),
       body: ListView(
-          // Sized to its rows: a floating panel hugs them.
+
           shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [

@@ -9,8 +9,6 @@ import 'package:nox_iptv/services/device_memory_service.dart';
 import 'package:nox_iptv/services/live_group_styles.dart';
 import 'package:nox_iptv/widgets/live_style_view.dart';
 
-/// Live group styles (owner, 2026-11-26): the bank on the site, read as
-/// data (fade + particle layers), drawn by LiveStylePainter.
 void main() {
   final bankFile = File('docs/styles/group-styles.json');
   const languages = ['en', 'fr', 'es', 'it', 'el', 'de', 'pl', 'uk', 'pt'];
@@ -40,7 +38,7 @@ void main() {
           reason:
               '${style.id}: the fade ends clear (the count stays readable)');
     }
-    // What the owner asked for.
+
     for (final id in [
       'christmas',
       'shooting-stars',
@@ -133,14 +131,12 @@ void main() {
     await LiveGroupStyles.instance.load();
     expect(asked, 1, reason: 'once a run');
 
-    // A new run with the site out of reach: the saved bank.
     LiveGroupStyles.instance.debugReset();
     LiveGroupStyles.debugClient =
         MockClient((_) async => http.Response('down', 503));
     final again = await LiveGroupStyles.instance.load();
     expect(again.length, styles.length);
 
-    // Nothing saved and no site: the picker says so (throws).
     LiveGroupStyles.instance.debugReset();
     File('${folder.path}/live_group_styles.json').deleteSync();
     await expectLater(LiveGroupStyles.instance.load(), throwsA(anything));
@@ -150,7 +146,7 @@ void main() {
     final folder = Directory.systemTemp.createTempSync('live_styles');
     addTearDown(() => folder.deleteSync(recursive: true));
     LiveGroupStyles.debugFolder = folder.path;
-    // Saved today, but without "christmas" (synced from a newer bank).
+
     File('${folder.path}/live_group_styles.json').writeAsStringSync(jsonEncode({
       'styles': [
         {
@@ -181,7 +177,7 @@ void main() {
 
   testWidgets('every bank style paints at any time, still until focused',
       (tester) async {
-    // A TV box (touch screens: the next test).
+
     DeviceTypeService.television = true;
     addTearDown(() => DeviceTypeService.television = false);
     final styles = LiveGroupStyles.parse(bankFile.readAsStringSync());
@@ -234,7 +230,6 @@ void main() {
     expect(clock(), stopped, reason: 'stops when the remote leaves');
     expect(tester.binding.hasScheduledFrame, isFalse);
 
-    // A long rest: it moves 30 s, then settles until the next visit.
     await tester.pumpWidget(page(true));
     for (var i = 0; i < 70; i++) {
       await tester.pump(const Duration(milliseconds: 500));
@@ -254,8 +249,6 @@ void main() {
     await tester.pump();
   });
 
-  // Owner on his phone, 2026-11-27: a tap opens the group, so a row never
-  // has focus and never moved.
   testWidgets('a touch screen: rows move when they show, then rest',
       (tester) async {
     expect(FocusManager.instance.highlightMode, FocusHighlightMode.touch);
@@ -290,7 +283,6 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(clock(), rested, reason: 'rests after a while');
 
-    // The page covered, then shown again: it moves again.
     covered = true;
     await tester.pumpWidget(page());
     await tester.pump();

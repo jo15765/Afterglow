@@ -55,7 +55,7 @@ void main() {
       expect(p.screens[1], isNull);
       expect(p.screens[2]!.id, tsn.id);
       expect(p.audio, 0);
-      // The sound on an empty place moves to the first channel.
+
       expect(
           MultiviewPresets.fromScreens(
                   channels: [null, espn, null, null], main: true, audio: 0)!
@@ -77,7 +77,7 @@ void main() {
       expect(back.pip, isTrue);
       expect(back.screens[2]!.id, tsn.id);
       expect(back.copyWith(name: 'Mine').pip, isTrue);
-      // Saved by an app before picture in picture: no 'pip' = as saved.
+
       final old =
           MultiviewPresets.fromScreens(channels: [espn], main: true, audio: 0)!;
       expect(old.toJson().containsKey('pip'), isFalse);
@@ -100,7 +100,7 @@ void main() {
       expect(p.nine, isTrue);
       expect(p.main, isFalse);
       expect(p.pip, isFalse);
-      // Equal screens' rule: the gap closes up, at most 9 places read.
+
       expect(p.screens, hasLength(8));
       expect(p.screens.first!.id, nine[0].id);
       expect(p.screens.last!.id, nine[7].id);
@@ -109,13 +109,13 @@ void main() {
       expect(back.nine, isTrue);
       expect(back.screens, hasLength(8));
       expect(back.copyWith(name: 'Mine').nine, isTrue);
-      // An app before 9 screens: no 'nine' = the first 4 as equal screens.
+
       final json = p.toJson()..remove('nine');
       final old = MultiviewPreset.fromJson(json)!;
       expect(old.nine, isFalse);
       expect(old.screens, hasLength(MultiviewPresets.screens));
       expect(old.audio, 0, reason: 'its sound place was past the 4');
-      // Other layouts never write it.
+
       expect(
           MultiviewPresets.fromScreens(channels: [espn], main: false, audio: 0)!
               .toJson()
@@ -153,7 +153,7 @@ void main() {
     test('resolve finds by id, else by name, and counts the missing', () {
       final p = MultiviewPreset(id: 'x', name: 'Games', main: true, screens: [
         MultiviewPresetScreen(id: espn.id, name: espn.name),
-        // The playlist was added again: new id, same name.
+
         const MultiviewPresetScreen(id: 'old::live_3', name: 'sky  sports F1'),
         null,
         const MultiviewPresetScreen(id: 'gone::1', name: 'Gone'),
@@ -221,8 +221,6 @@ void main() {
   group('Presets menu', () {
     late StorageService storage;
 
-    /// Pumps a page, then opens the menu: the outer future is the page,
-    /// the record's future is the menu's answer.
     Future<({Future<MultiviewPreset?> answer})> openMenu(WidgetTester tester,
         {MultiviewScreensNow? now}) async {
       late BuildContext ctx;
@@ -251,7 +249,7 @@ void main() {
       final saving = (await openMenu(tester, now: now)).answer;
       await tester.pumpAndSettle();
       expect(find.text('Multiview presets'), findsOneWidget);
-      // No presets yet: Save is focused first.
+
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(await saving, isNull);
@@ -263,7 +261,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('ESPN 4K · TSN 1'), findsOneWidget);
       expect(find.text('2 screens'), findsOneWidget);
-      // Nothing playing: no Save row.
+
       expect(find.text('Save these screens as a preset'), findsNothing);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
@@ -297,12 +295,12 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.text('Rename…'), findsOneWidget);
-      // Nothing playing: no Replace.
+
       expect(find.text('Replace with these screens'), findsNothing);
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(MultiviewPresets.read(storage), isEmpty);
-      // Back on the presets menu, now empty.
+
       expect(find.textContaining('No presets yet'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();

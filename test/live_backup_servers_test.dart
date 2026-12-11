@@ -4,9 +4,6 @@ import 'package:nox_iptv/models/playlist_profile.dart';
 import 'package:nox_iptv/services/desktop_live_recovery.dart';
 import 'package:nox_iptv/services/live_backup_servers.dart';
 
-/// A live channel on the playlist's backup servers: Android's address swap
-/// (shared since 2026-11-28) and the order DesktopLiveRecovery tries them
-/// in on computers / iPhone / Apple TV.
 void main() {
   PlaylistProfile xtream({
     String server = 'http://a.example:8080',
@@ -115,7 +112,7 @@ void main() {
       expect(walk.hasNext(profile, failed), isTrue);
       expect(walk.tried, 0, reason: 'hasNext does not use one up');
       expect(walk.next(profile, failed), 'http://b.example:8080');
-      // The list doesn't change mid-pass (rememberServer edits the profile).
+
       profile.lastWorkingServer = 'https://c.example';
       expect(walk.next(profile, 'http://b.example:8080/live/user/pass/1.ts'),
           'https://c.example');
@@ -134,7 +131,6 @@ void main() {
     final espnFhd =
         live('124', 'ESPN FHD', 'http://a.example:8080/live/user/pass/124.ts');
 
-    /// What tries 1..[tries] open, the way DesktopLiveRecovery calls it.
     List<String> ladder(PlaylistProfile? profile, List<Channel> copies,
         {int tries = 7}) {
       final walk = BackupServerWalk();

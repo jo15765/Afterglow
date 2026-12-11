@@ -12,7 +12,6 @@ void main() {
       'Source error [ERROR_CODE_PARSING_MANIFEST_MALFORMED] cause: oa0: '
       'Input does not start with the #EXTM3U header)';
 
-  // /dead/ answers with an error page, everything else with a playlist.
   final client = MockClient((req) async => req.url.path.contains('/dead/')
       ? http.Response('<html><title>Stream offline</title>', 200,
           headers: {'content-type': 'text/html'})
@@ -26,7 +25,7 @@ void main() {
     expect(await learnHlsHost(live, error, client: client), isFalse,
         reason: 'retry only once');
     expect(streamController(live).formatHint, VideoFormat.hls);
-    // VOD on the same host keeps the normal detection.
+
     expect(
         streamController('https://hls-host.example/movie/u/p/1.mkv').formatHint,
         isNull);

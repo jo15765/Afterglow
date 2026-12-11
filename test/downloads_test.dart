@@ -87,10 +87,10 @@ void main() {
     expect(item['durationSec'], 7200);
     expect(item['headers'], {'User-Agent': 'Test'});
     expect(item['startAt'], at.millisecondsSinceEpoch);
-    // No end: it runs until the file is complete.
+
     expect(item['endAt'], 0);
     expect(item['statusPath'], '${entry.path}.status');
-    // Same title again: the existing download, not a second one.
+
     expect((await service.download([movie])).single, same(entry));
     expect(service.downloadFor(movie.sourceId), same(entry));
   });
@@ -112,8 +112,6 @@ void main() {
     expect(entries[1].startAt.isBefore(entries[2].startAt), isTrue);
     expect(entries.first.path, endsWith('.mp4'));
 
-    // Running downloads are never the "recording" of a channel (no
-    // recorder tap, no Stop-recording popup).
     for (final e in entries) {
       e.state = RecState.recording;
     }
@@ -147,8 +145,6 @@ void main() {
     expect(entry.totalBytes, 1200);
     expect(entry.progress, 0.25);
 
-    // Resume: the old status file no longer counts until the recorder
-    // writes a new one.
     time = time.add(const Duration(minutes: 1));
     await service.resumeDownload(entry);
     await service.refreshStatus();
@@ -178,7 +174,7 @@ void main() {
     active = [];
     await service.refreshStatus();
     expect(entry.complete, isTrue);
-    // Finished: no longer handed to the scheduler.
+
     await service.updateSettings(service.settings);
     expect(lastSchedule(), isEmpty);
   });
@@ -205,7 +201,7 @@ void main() {
     entry
       ..bytes = 30 << 30
       ..state = RecState.done;
-    // The device's space cap doesn't count the NAS.
+
     expect(service.usedBytes, 0);
     final item = lastSchedule().single;
     expect(item.containsKey('maxBytes'), isFalse);
@@ -217,7 +213,7 @@ void main() {
   });
 
   test('a network recording carries a device fallback', () async {
-    // recordChannel times itself with the real clock.
+
     time = DateTime.now();
     const config = NetworkFolderConfig(host: 'nas', share: 'TV');
     await service.updateSettings(
@@ -315,7 +311,7 @@ void main() {
     expect(copy.maxConnections, 1);
     expect(copy.note, 'queue');
     expect(copy.channelId, movie.sourceId);
-    // An older recording without these fields still reads.
+
     final old = RecordingEntry.fromJson({'id': 'r1', 'path': '/x.ts'});
     expect(old.isDownload, isFalse);
     expect(old.headers, isEmpty);

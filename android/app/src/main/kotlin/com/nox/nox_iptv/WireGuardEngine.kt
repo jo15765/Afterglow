@@ -14,18 +14,6 @@ import java.io.InputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/**
- * WireGuard per playlist (Dart `PlaylistWireGuard`, channel `vespertv/wireguard`; owner, 2026-12-04:
- * "Wired guard. Per playlist."). Each tunnel the viewer imported runs in its own engine process:
- * `lib/<abi>/libvesper_wg.so`, VesperTV's Go program in android/wireguard (wireguard-go and its gVisor
- * network stack in user space: no VPN permission, no other app's traffic). Started here, never loaded.
- *
- * Protocol 1 (android/wireguard/main.go): the tunnel as one JSON line on stdin; `READY <control port>
- * <token> <protocol>` or `ERROR <reason>` on stdout; stdin held open = the tunnel stays (EOF, even this
- * app being killed, ends it). Dart asks the control port for relay ports (its own connections) and so
- * does the player (StreamTunnel.java, port + token from the stream's reserved header). The engine's
- * stderr lines (no host names, no keys) go to logcat and to Dart's Send log.
- */
 object WireGuardEngine {
     const val TAG = "VesperWireGuard"
     private const val BINARY = "libvesper_wg.so"
@@ -42,10 +30,8 @@ object WireGuardEngine {
     }
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
-    // Only touched on [worker].
     private val running = HashMap<String, Running>()
 
-    /** The app's channel, for the engine's log lines (null while no engine is attached). */
     @Volatile
     var channel: MethodChannel? = null
 
@@ -88,7 +74,6 @@ object WireGuardEngine {
         }
     }
 
-    /** Every tunnel ends: the app's engine went away (a full exit). */
     fun stopAll() {
         worker.execute { for (id in running.keys.toList()) stop(id) }
     }
@@ -99,7 +84,7 @@ object WireGuardEngine {
         if (current != null) stop(id)
         val binary = binary(context)
         if (!binary.canExecute()) throw Failure("not_in_build")
-        // Go returns freed memory with MADV_FREE on Android, so it stayed in the RSS (UsenetEngine's note).
+
         val child = ProcessBuilder(binary.absolutePath)
             .apply { environment()["GODEBUG"] = "madvdontneed=1" }
             .start()
@@ -153,7 +138,6 @@ object WireGuardEngine {
     private fun isRunning(child: Process): Boolean =
         try { child.exitValue(); false } catch (_: IllegalThreadStateException) { true }
 
-    /** The engine's stderr: logcat + Dart's Send log; its end = the engine ended. */
     private fun relayLog(id: String, child: Process, input: InputStream) {
         try {
             input.bufferedReader().useLines { lines ->

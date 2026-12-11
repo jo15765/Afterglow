@@ -22,9 +22,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// The Catch-up group's day button (owner, 2026-12-02): pick a day, then a
-/// time; the guide goes there with only the channels whose catch-up reaches
-/// it; back to now shows them all again.
 Channel _ch(String id, String name, int days) => Channel(
       id: 'p::$id',
       rawId: id,
@@ -61,7 +58,6 @@ class _Playlist extends PlaylistManager {
       _all.where((c) => c.hasCatchup).toList();
 }
 
-/// Half-hour programmes from 30 h ago to 6 h ahead.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
@@ -163,7 +159,7 @@ void main() {
   String? focusedLabel() => FocusManager.instance.primaryFocus?.debugLabel;
 
   Future<void> openCatchupGroup(WidgetTester tester) async {
-    await key(tester, LogicalKeyboardKey.arrowRight); // groups column opens
+    await key(tester, LogicalKeyboardKey.arrowRight);
     await tester.tap(find.text('Catch-up'));
     await tester.pumpAndSettle();
   }
@@ -194,15 +190,14 @@ void main() {
     final now = DateTime.now();
     final dayLabel = CatchupDays.dayLabel(-3, now);
     expect(find.text('Yesterday'), findsOneWidget);
-    // Only the week-long catch-up reaches three days back.
+
     await tester.tap(find.text(dayLabel));
     await tester.pumpAndSettle();
     expect(find.text('$dayLabel: pick a time'), findsOneWidget);
     final day = CatchupDays.dayStart(-3, now);
     final noon =
         TimeFormat.hm.format(DateTime(day.year, day.month, day.day, 12));
-    // The menu opens on this time of day: in the evening 12:00 is scrolled
-    // off its top (the tap then landed outside and closed it).
+
     await tester.ensureVisible(find.text(noon).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text(noon).last);
@@ -217,7 +212,6 @@ void main() {
     expect(focusedScope(), 'timeline-grid',
         reason: 'the remote lands on the first row at that time');
 
-    // Back: to now, every catch-up channel again.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Now'), findsNothing);
@@ -242,7 +236,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Go to a day'), findsNothing);
-    // Nothing moved.
+
     expect(find.text('Now'), findsNothing);
     expect(find.text('One-day channel'), findsWidgets);
     expect(tester.takeException(), isNull);

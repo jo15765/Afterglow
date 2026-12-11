@@ -1,14 +1,14 @@
-# Posts a gold "VesperTV x.y.z is out!" embed to the project Discord.
-#
-# Our release workflow usually *edits the latest release in place*
-# (dev-notes/release.md), and an edit does not fire `published` - so after
-# each release, run this by hand once:
-#   gh workflow run discord-release.yml -f tag=1.0.4
-# A brand-new release announces itself automatically.
-# The webhook URL lives only in the repo secret DISCORD_RELEASE_WEBHOOK.
-# A pre-release = a test build (dev-notes/release.md, two channels): it goes
-# to DISCORD_TEST_WEBHOOK (a testers channel) instead, and is skipped while
-# that secret isn't set.
+
+
+
+
+
+
+
+
+
+
+
 name: Announce release on Discord
 
 on:

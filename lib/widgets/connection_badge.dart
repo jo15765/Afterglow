@@ -6,23 +6,14 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../services/connection_check.dart';
 
-/// A playlist's connections in use, as a small coloured count (owner,
-/// 2026-12-02: "a green number when there is free connections and a red
-/// number when it's maxed out", in the groups column's playlist selector):
-/// "2/5" green with room, "5/5" red when full, "3/∞" green with no limit.
-/// The provider's own count (every device on the account), asked when the
-/// badge shows ([ConnectionCheck.inUse], answers kept 15 s); nothing until it
-/// answers, and nothing for an M3U playlist or a provider that doesn't.
 class ConnectionBadge extends StatefulWidget {
   const ConnectionBadge(
       {super.key, required this.playlistId, this.small = false});
 
   final String playlistId;
 
-  /// Smaller, for a list row (Multiview's channel picker).
   final bool small;
 
-  /// The colours, for tests.
   static const free = Color(0xFF4CD964);
   static const full = Color(0xFFFF5A5F);
 
@@ -39,7 +30,6 @@ class _ConnectionBadgeState extends State<ConnectionBadge> {
     _ask();
   }
 
-  /// A list row that now shows another playlist's channel asks again.
   @override
   void didUpdateWidget(ConnectionBadge old) {
     super.didUpdateWidget(old);
@@ -97,10 +87,6 @@ class _ConnectionBadgeState extends State<ConnectionBadge> {
   }
 }
 
-/// A channel row's playlist (its name when [name] is given: 2+ playlists)
-/// with its small [ConnectionBadge] beside it (owner, 2026-12-02: "a cue in
-/// multiview ... when adding a channel ... beside the playlist name ... the
-/// same kind of 1/4 cue in small").
 class ConnectionSourceTag extends StatelessWidget {
   const ConnectionSourceTag({super.key, required this.playlistId, this.name});
 

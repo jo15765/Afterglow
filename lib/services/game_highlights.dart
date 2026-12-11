@@ -14,24 +14,15 @@ import '../utils/app_store.dart';
 import '../utils/title_search.dart';
 import 'sports_service.dart';
 
-/// Highlights of a finished game (owner, 2026-12-04, from Nuvio One's list:
-/// "sports highlights"): ESPN's videos from the game's summary and, for NHL
-/// and MLB games, the league's own condensed game, recap and every goal /
-/// play. Keyless: ESPN's and MLB's links are plain, NHL's (Brightcove) are
-/// asked for when a video plays, with the key NHL's own web player reads.
-/// Not in App Store builds (owner).
 class GameHighlights {
   GameHighlights._();
   static final instance = GameHighlights._();
 
-  /// Tests replace these.
   @visibleForTesting
   http.Client client = http.Client();
   @visibleForTesting
   Future<SportsGameSummary?> Function(SportsGame game)? summaryOf;
 
-  /// NHL's Brightcove account and web player (public, in nhl.com's pages);
-  /// the player's script carries the key its playback API wants.
   static const nhlAccount = '6415718365001';
   static const _nhlPlayer = 'D3UCGynRWU_default';
 
@@ -41,13 +32,9 @@ class GameHighlights {
   final Map<String, Future<List<GameHighlight>>> _inFlight = {};
   String? _nhlKey;
 
-  /// Whether [game] can have highlights: finished, from ESPN's scoreboard
-  /// (TheSportsDB / CFL games have no videos), not in an App Store build.
   static bool offered(SportsGame game) =>
       game.state == GameState.post && leagueOffered(game.league);
 
-  /// Whether [league]'s finished games can have highlights (Sports Trak >
-  /// Highlights lists these leagues). Never in an App Store build.
   static bool leagueOffered(SportsLeague league) =>
       !kAppStoreBinary &&
       league.sportsDbId == null &&
@@ -55,9 +42,6 @@ class GameHighlights {
       league.kind != SportsKind.tennis &&
       league.sport != 'cricket';
 
-  /// [game]'s videos in the order the list shows them: condensed game,
-  /// recaps, then goals / plays. Kept 10 minutes (the leagues add theirs
-  /// over the hours after a game).
   Future<List<GameHighlight>> forGame(SportsGame game) {
     if (!offered(game)) return Future.value(const []);
     final key = '${game.league.id}|${game.id}';
@@ -68,18 +52,15 @@ class GameHighlights {
     }
     return _inFlight[key] ??= _load(game).then((loaded) {
       final (list, complete) = loaded;
-      // A source that failed (no network, a refused request) isn't kept:
-      // the next open asks again instead of showing nothing for 10 minutes.
+
       if (complete) _cache[key] = (list, DateTime.now());
       return list;
     }).whenComplete(() {
-      // A block: `=> remove(key)` returns this very future and
-      // whenComplete would wait for it (see SportsService.gameSummary).
+
       _inFlight.remove(key);
     });
   }
 
-  /// [game]'s videos, and whether every source answered.
   Future<(List<GameHighlight>, bool)> _load(SportsGame game) async {
     var complete = true;
     Future<List<GameHighlight>> official() async {
@@ -117,8 +98,6 @@ class GameHighlights {
     return (list, complete);
   }
 
-  // --- NHL ------------------------------------------------------------
-
   Future<List<GameHighlight>> _nhl(SportsGame game) async {
     for (final date in highlightDates(game.start)) {
       final res = await client
@@ -130,8 +109,6 @@ class GameHighlights {
     }
     return const [];
   }
-
-  // --- MLB ------------------------------------------------------------
 
   Future<List<GameHighlight>> _mlb(SportsGame game) async {
     for (final date in highlightDates(game.start)) {
@@ -151,10 +128,6 @@ class GameHighlights {
     return const [];
   }
 
-  // --- Playing --------------------------------------------------------
-
-  /// A link the players open for [h]: its own, else (NHL) the one
-  /// Brightcove gives now (signed, so never kept). Null when none came.
   Future<String?> resolve(GameHighlight h) async {
     if (h.url != null) return h.url;
     final id = h.brightcoveId;
@@ -167,7 +140,7 @@ class GameHighlights {
               '$nhlAccount/videos/$id'),
           headers: {'Accept': 'application/json;pk=$key'}).timeout(_timeout);
       if ((res.statusCode == 401 || res.statusCode == 403) && !fresh) {
-        // The key changed: read NHL's player again, once.
+
         continue;
       }
       if (res.statusCode != 200) {
@@ -181,8 +154,7 @@ class GameHighlights {
 
   Future<String?> _nhlPolicyKey({bool fresh = false}) async {
     if (!fresh && _nhlKey != null) return _nhlKey;
-    // One read of NHL's player script at a time: the list resolves every
-    // video at once, and each asked for the script on the first open.
+
     return _nhlKeyLoading ??= () async {
       final res = await client
           .get(Uri.parse('https://players.brightcove.net/$nhlAccount/'
@@ -208,9 +180,6 @@ class GameHighlights {
   }
 }
 
-/// The days to look for [start]'s game on, as the leagues date them (US
-/// Eastern): five hours behind UTC puts every North American start, and
-/// the Europe / Asia series, on the league's day; UTC's day after it.
 @visibleForTesting
 List<String> highlightDates(DateTime start) {
   String day(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
@@ -221,8 +190,6 @@ List<String> highlightDates(DateTime start) {
   return [east, if (utcDay != east) utcDay];
 }
 
-/// Official condensed games and recaps first, then ESPN's recaps, the
-/// league's goals / plays, ESPN's clips. The same link once.
 @visibleForTesting
 List<GameHighlight> mergeHighlights(
     List<GameHighlight> official, List<GameHighlight> espn) {
@@ -238,11 +205,9 @@ List<GameHighlight> mergeHighlights(
   ];
 }
 
-/// Lower case, accents and punctuation out: "Canadiens", "St. Louis Blues".
 String _fold(String s) =>
     TitleSearch.fold(s).replaceAll(RegExp(r'[^a-z0-9]'), '');
 
-/// ESPN's abbreviations where the NHL's differ.
 const _nhlAbbrevs = {
   'LA': 'LAK',
   'NJ': 'NJD',
@@ -262,16 +227,12 @@ bool _sameNhlTeam(SportsTeam t, Object? nhl) {
   return n.isNotEmpty && (_fold(t.shortName) == n || _fold(t.name).endsWith(n));
 }
 
-/// The Brightcove id at the end of an NHL video path
-/// ("/video/fla-at-tor-recap-6409246460112").
 String? _brightcoveIdOf(Object? path) {
   if (path is num) return path.toInt().toString();
   final m = RegExp(r'(\d{9,})$').firstMatch(path?.toString() ?? '');
   return m?.group(1);
 }
 
-/// [game]'s videos in an NHL `score/{date}` answer, or null when the day
-/// doesn't have the game. French: the league's French versions when there.
 @visibleForTesting
 List<GameHighlight>? nhlHighlights(String body, SportsGame game,
     {bool french = false}) {
@@ -323,7 +284,6 @@ List<GameHighlight>? nhlHighlights(String body, SportsGame game,
   return null;
 }
 
-/// "B. Marchand (FLA) · P1 01:37 · 1-0".
 String _nhlGoalTitle(Map goal) {
   final name = goal['name'];
   final scorer =
@@ -348,8 +308,6 @@ String _nhlGoalTitle(Map goal) {
   ].where((s) => s.isNotEmpty).join(' · ');
 }
 
-/// [game]'s `gamePk` in an MLB schedule answer (teams by name, the start
-/// within 6 h: doubleheaders pick the right game).
 @visibleForTesting
 int? mlbGamePk(String body, SportsGame game) {
   final json = jsonDecode(body);
@@ -358,7 +316,7 @@ int? mlbGamePk(String body, SportsGame game) {
     final team = side is Map ? side['team'] : null;
     final n = _fold(team is Map ? team['name']?.toString() ?? '' : '');
     final short = _fold(t.shortName);
-    // An empty short name ends every name: it would match any team.
+
     return n.isNotEmpty &&
         (_fold(t.name) == n || (short.isNotEmpty && n.endsWith(short)));
   }
@@ -389,8 +347,6 @@ int? mlbGamePk(String body, SportsGame game) {
   return best;
 }
 
-/// An MLB game `content` answer's videos: Extended Highlights (the
-/// condensed game), Daily Recap, then every clip.
 @visibleForTesting
 List<GameHighlight> mlbHighlights(String body) {
   final json = jsonDecode(body);
@@ -446,7 +402,6 @@ List<GameHighlight> mlbHighlights(String body) {
 String? _mlbId(Map item) =>
     (item['mediaPlaybackId'] ?? item['id'] ?? item['guid'])?.toString();
 
-/// HLS first (adaptive), then the MP4s.
 String? _mlbPlayback(Map item) {
   final playbacks = [
     for (final p in (item['playbacks'] as List?) ?? const [])
@@ -460,7 +415,6 @@ String? _mlbPlayback(Map item) {
   return playbacks.isEmpty ? null : playbacks.first['url'].toString();
 }
 
-/// The cut closest to 640 wide.
 String? _mlbImage(Object? image) {
   final cuts = image is Map ? image['cuts'] : null;
   final list = cuts is List
@@ -478,7 +432,6 @@ String? _mlbImage(Object? image) {
   return best?['src']?.toString();
 }
 
-/// "00:26:26" / "07:29" -> Duration.
 Duration? _clock(String? text) {
   if (text == null || text.isEmpty) return null;
   final parts = text.split(':').map(int.tryParse).toList();
@@ -490,13 +443,10 @@ Duration? _clock(String? text) {
   return seconds > 0 ? Duration(seconds: seconds) : null;
 }
 
-/// The policy key in a Brightcove player script.
 @visibleForTesting
 String? brightcovePolicyKey(String script) =>
     RegExp(r'policyKey\s*:\s*"([^"]+)"').firstMatch(script)?.group(1);
 
-/// A Brightcove playback answer's best link: HLS over https (adaptive),
-/// else the tallest MP4 up to 1080 lines.
 @visibleForTesting
 String? brightcoveSource(String body) {
   final json = jsonDecode(body);

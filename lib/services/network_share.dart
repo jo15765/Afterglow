@@ -11,7 +11,6 @@ import 'package:flutter/foundation.dart';
 
 import 'smb/smb2_client.dart';
 
-/// A place in a share: `smb://host[:port]/share/a/b.mkv`.
 class SmbPlace {
   const SmbPlace(this.host, this.port, this.share, this.path);
 
@@ -19,7 +18,6 @@ class SmbPlace {
   final int port;
   final String share;
 
-  /// Inside the share, with backslashes; '' = its root.
   final String path;
 
   static SmbPlace? parse(String url) {
@@ -43,15 +41,6 @@ class SmbPlace {
   String get key => '${host.toLowerCase()}:$port/${share.toLowerCase()}';
 }
 
-/// Apple TV and iPhone's side of RecordingService's network folder calls
-/// (Android: NetworkFolder.kt, Windows: DesktopRecorder), browse and play
-/// only: these devices neither record nor download. Same method names and
-/// replies: `networkFolder` (the saved login), `testNetworkFolder`,
-/// `networkList`, `playUrl`, `deleteFile`; anything else answers null.
-///
-/// The share is read with [Smb2Client]. A file plays through a local web
-/// server (`http://127.0.0.1:<port>/smb/<token>.<ext>`) that answers byte
-/// ranges from the share, so mpv plays and seeks it like any web file.
 class NetworkShare {
   NetworkShare({
     Future<Smb2Client> Function(SmbPlace place, Map<String, dynamic>? login)?
@@ -64,13 +53,11 @@ class NetworkShare {
   static const detailsDir = '.vespertv';
   static const _video = {'mkv', 'mp4', 'm4v', 'avi', 'ts', 'webm', 'mov'};
 
-  /// A connection nobody used for this long is closed.
   static const idleClose = Duration(seconds: 90);
 
   final Future<Smb2Client> Function(SmbPlace, Map<String, dynamic>?)
       _connectWith;
 
-  /// The saved network folder (NetworkFolderConfig's JSON).
   Map<String, dynamic>? _config;
 
   final _clients = <String, _Pooled>{};
@@ -113,23 +100,18 @@ class NetworkShare {
     }
   }
 
-  /// `smb://host/share/folder` of [c].
   static String baseOf(Map<String, dynamic> c) {
     final folder = '${c['folder'] ?? ''}';
     return '$scheme${c['host']}/${c['share']}'
         '${folder.isEmpty ? '' : '/$folder'}';
   }
 
-  /// The saved login when [p] is in the saved folder's share, else none
-  /// (guest).
   Map<String, dynamic>? _loginFor(SmbPlace p) {
     final c = _config;
     if (c == null) return null;
     final saved = SmbPlace.parse(baseOf(c));
     return saved != null && saved.key == p.key ? c : null;
   }
-
-  // ------------------------------------------------------------- clients
 
   Future<Smb2Client> _client(SmbPlace p) async {
     final pooled = _clients[p.key];
@@ -187,8 +169,6 @@ class NetworkShare {
     }
   }
 
-  /// Runs [job] on a connection to [p]'s share; a connection that went
-  /// away (the Apple TV slept, the computer restarted) is made again once.
   Future<T> _with<T>(SmbPlace p, Future<T> Function(Smb2Client c) job) async {
     for (var attempt = 0;; attempt++) {
       final c = await _client(p);
@@ -213,10 +193,6 @@ class NetworkShare {
       e is SocketException ||
       (e is SmbException && e.status == 0 && !e.timedOut);
 
-  // ---------------------------------------------------------------- calls
-
-  /// Settings' Test button: signs in, finds the folder, reads the space.
-  /// Nothing is written (these devices only read the folder).
   Future<Map<String, Object?>> test(Map<String, dynamic> c) async {
     final p = SmbPlace.parse(baseOf(c));
     if (p == null) return {'ok': false, 'error': 'failed'};
@@ -241,8 +217,6 @@ class NetworkShare {
     }
   }
 
-  /// Every video in the folder (3 folders deep) with the details another
-  /// device wrote beside it: `{files: json}` or `{error: reason}`.
   Future<Map<String, Object?>> list() async {
     final c = _config;
     if (c == null) return {'error': 'No network folder'};
@@ -323,7 +297,6 @@ class NetworkShare {
     }
   }
 
-  /// Deletes [url] from the share; true when it's gone.
   Future<bool> delete(String url) async {
     final p = SmbPlace.parse(url);
     if (p == null) return false;
@@ -337,9 +310,6 @@ class NetworkShare {
     }
   }
 
-  // ------------------------------------------------------------- playback
-
-  /// A local address mpv opens for [url]; seeks are byte ranges.
   Future<String> playUrl(String url) async {
     final s = await _ensureServer();
     final token =
@@ -353,8 +323,6 @@ class NetworkShare {
 
   static final _rng = Random.secure();
 
-  /// Two opens at once (AetherEngine, then mpv on Automatic) share one
-  /// check / start.
   Future<HttpServer>? _starting;
 
   Future<HttpServer> _ensureServer() =>
@@ -363,12 +331,7 @@ class NetworkShare {
   Future<HttpServer> _serverThatAnswers() async {
     final s = _server;
     if (s != null) {
-      // tvOS / iOS can take the listening socket back while the app is in
-      // the background without the server's stream ever ending: the next
-      // play got a dead address ("Could not connect to the server" in
-      // 12 ms; owner's Apple TV 1167, LOG-44HN2X, after a visit to the
-      // Apple TV's Settings). Ask it first; a server that doesn't answer is
-      // replaced. A closed one throws on `port`.
+
       int? port;
       try {
         port = s.port;
@@ -382,8 +345,7 @@ class NetworkShare {
       } catch (_) {}
     }
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    // iOS / tvOS may take a listening socket back while the app is in the
-    // background: the next play then starts a new server.
+
     void gone() {
       if (identical(_server, server)) _server = null;
     }
@@ -395,12 +357,9 @@ class NetworkShare {
     return server;
   }
 
-  /// Tests: the player server as tvOS leaves it after the background (an
-  /// object whose port no longer answers, its stream never ended).
   @visibleForTesting
   set debugServer(HttpServer? server) => _server = server;
 
-  /// Whether something still accepts connections on 127.0.0.1:[port].
   @visibleForTesting
   static Future<bool> answers(int port,
       {Duration timeout = const Duration(milliseconds: 400)}) async {
@@ -425,8 +384,6 @@ class NetworkShare {
         _ => 'application/octet-stream',
       };
 
-  /// `bytes=a-b`, `bytes=a-`, `bytes=-n` against [size]: the first byte
-  /// and the end (exclusive); null = not satisfiable.
   static (int, int)? parseRange(String? header, int size) {
     if (header == null || !header.startsWith('bytes=')) return (0, size);
     final spec = header.substring(6).split(',').first.trim();
@@ -462,7 +419,7 @@ class NetworkShare {
     Smb2Client? client;
     SmbHandle? handle;
     try {
-      // Open the file (a lost connection is made again once).
+
       for (var attempt = 0;; attempt++) {
         client = await _client(p);
         try {
@@ -522,8 +479,6 @@ class NetworkShare {
     }
   }
 
-  /// [start]..[end] of the open file, one read ahead of the one written
-  /// out. A lost connection is made again once and the file reopened.
   Stream<List<int>> _bytes(SmbPlace p, Smb2Client client, SmbHandle handle,
       int start, int end) async* {
     var c = client;
@@ -571,14 +526,10 @@ class NetworkShare {
     }
   }
 
-  // --------------------------------------------------------------- errors
-
   static const folderMissing = 'No folder with that name in the shared folder';
   static const needsSmb3 =
       "This computer only accepts SMB 3, which Afterglow TV can't use on this device yet";
 
-  /// A short reason for the user (translated where it's shown), never the
-  /// password. Same wording as NetworkFolder.kt / DesktopRecorder.
   static String describe(Object e) {
     if (e is TimeoutException) return "The computer didn't answer";
     if (e is SmbException) {
@@ -611,7 +562,6 @@ class NetworkShare {
     return '${e.runtimeType}';
   }
 
-  /// For Send log: the kind and code, no names, paths or logins.
   static String logReason(Object e) => e is SmbException
       ? e.toString()
       : e is SocketException

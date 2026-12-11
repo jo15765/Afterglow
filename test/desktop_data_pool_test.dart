@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/desktop_data_pool_card.dart';
 
-/// Windows Data pool: mpv's property values turned into the card's words.
 void main() {
   DesktopStreamStats stats(Map<String, String> values) =>
       DesktopStreamStats(values);

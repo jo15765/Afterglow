@@ -22,8 +22,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'native_live_zap_test.dart' show ZapStorage;
 import 'wide_guide_back_test.dart' show GuidePlaylist, GuideEpg;
 
-/// Where the remote lands on the TV home when a page over it closes, with
-/// TV its own tab and On Demand (Movies / Series) beside it.
 void main() {
   late AppPreferences prefs;
   late NavigatorState navigator;
@@ -87,7 +85,6 @@ void main() {
 
   String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
 
-  /// A tab of the home: its pill slot, or its row in the column.
   Finder tab(String tabs, String id, String label) => tabs == 'pill'
       ? find.byKey(ValueKey('top-pill-$id'))
       : find.text(label).first;
@@ -95,7 +92,7 @@ void main() {
   Future<void> back(WidgetTester tester) async {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    // Past the return's Back guard.
+
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
   }
@@ -107,7 +104,7 @@ void main() {
     for (final tabs in ['pill', 'column']) {
       testWidgets('$tabs: Back from $label lands on TV', (tester) async {
         await pumpHome(tester, tabs: tabs);
-        // The column draws Sports Trak's name as a widget of its own.
+
         await tester.tap(tabs == 'column' && id == 'sports'
             ? find.byIcon(Icons.sports_hockey).first
             : tab(tabs, id, label));
@@ -154,7 +151,7 @@ void main() {
       GuideKey.guideLayoutBehindPlayer();
       await tester.pumpAndSettle();
       await back(tester);
-      // The held guide layout gives up after 6 s with nothing playing.
+
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
       final node = FocusManager.instance.primaryFocus!;
@@ -182,11 +179,6 @@ void main() {
     });
   }
 
-  // Afterglow TV fork: US English only (FORK.md) — upstream ran this for
-  // uk/el, whose long labels sized every slot to fit without scrolling.
-  // English labels are shorter and the 12-hour Eastern clock is wider,
-  // so the pill may scroll: what must still hold is even slot widths and
-  // the pill itself staying on screen.
   for (final code in ['en']) {
     testWidgets('960 x 540, Large, $code: even slots, the clock inside',
         (tester) async {
@@ -214,7 +206,7 @@ void main() {
       expect(pill.left, greaterThanOrEqualTo(0));
       expect(pill.right, lessThanOrEqualTo(960));
       expect(tester.takeException(), isNull);
-      // The clock's timer ends with the screen.
+
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 31));
     });

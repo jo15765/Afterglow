@@ -9,24 +9,11 @@ import 'package:flutter/services.dart';
 import 'music_models.dart';
 import 'music_player.dart';
 
-/// iPhone, iPad and Apple TV: V-Musik's song on the lock screen, Control
-/// Center, AirPods, a car's buttons and Apple TV's Now Playing, with play /
-/// pause, next, previous and the position bar sent back to [MusicPlayer]
-/// (owner, 2026-12-06: V-Musik from the box "in their car or at the gym").
-/// Swift side: `VesperNowPlaying` in ios/ and tvos/ Runner/AppDelegate.swift
-/// (`vespertv/now_playing`, MPNowPlayingInfoCenter + MPRemoteCommandCenter).
-/// Android has its own (MusicService.kt's media session).
-///
-/// Sent when the song, playing / paused or the length change, and when the
-/// position moved away from where the lock screen counts it (a seek, a
-/// slow start); in between iOS counts the time itself. One handler for the
-/// app's life (NOTES.md §10: never `setMethodCallHandler(null)`).
 class AppleNowPlaying {
   AppleNowPlaying._(this._player, this._channel, this._now);
 
   static AppleNowPlaying? _instance;
 
-  /// Starts following [player] (once; later calls do nothing).
   static void attach(MusicPlayer player,
       {MethodChannel? channel, DateTime Function()? now}) {
     if (_instance != null) return;
@@ -37,7 +24,6 @@ class AppleNowPlaying {
       .._start();
   }
 
-  /// Tests: forget the one attached.
   @visibleForTesting
   static void debugReset() => _instance = null;
 
@@ -97,7 +83,7 @@ class AppleNowPlaying {
     final duration = _player.duration ?? song.duration;
     final position = _player.position;
     final at = _sentAt;
-    // Where the lock screen thinks the song is now.
+
     final counted = at == null
         ? _sentPosition
         : _sentPosition +
@@ -130,7 +116,7 @@ class AppleNowPlaying {
 
   void _invoke(String method, [Object? arguments]) {
     unawaited(_channel.invokeMethod<void>(method, arguments).catchError((_) {
-      // No Swift side (tests, an old build): nothing shows.
+
     }));
   }
 }

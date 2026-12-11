@@ -1,5 +1,3 @@
-/// Only validated YouTube identities cross the trailer boundary. Local/server
-/// playback URLs and arbitrary external links are deliberately not candidates.
 class TrailerLinks {
   static List _rows(Object? raw) => raw is List ? raw : const [];
   static String? videoId(Object? raw) {

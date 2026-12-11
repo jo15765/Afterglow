@@ -113,8 +113,7 @@ void main() {
                 .rawQuery("SELECT name FROM vod_channels WHERE id = 'p::1200'"))
             .single['name'],
         'Spider-Man: Homecoming');
-    // 11: tmdb_checked (TMDB lookups remembered, 2026-11-26).
-    // 12: provider_year (the provider list's own year, 2026-12-08).
+
     expect(await db.getVersion(), 12);
     final columns = await db.rawQuery('PRAGMA table_info(series_items)');
     expect(columns.map((c) => c['name']), contains('provider_year'));
@@ -179,7 +178,7 @@ void main() {
           CatalogDatabase.searchCandidatesSql(table, words: 2, playlists: 2),
           ['spider', 'man', 'p', 'q', 'spiderman', 200]);
       expect(search, contains('USING COVERING INDEX $index'));
-      // Browse rows keep their order: no other query may take the index.
+
       for (final other in [
         'SELECT * FROM $table WHERE playlist_id = ?',
         'SELECT * FROM $table WHERE playlist_id = ? AND category_name = ?',
@@ -191,9 +190,6 @@ void main() {
     }
   });
 
-  // cillfog (Discord, 2026-12-08): "War" in TV Shows gave 200 hits in
-  // catalog order; "WAR" wasn't in the first 150. "Swat" found "...takes
-  // watch" first. Ranked before the cut now.
   test('the title itself first, then what starts with it, words before parts',
       () async {
     await catalog.upsertVodCategory('p', 'Docs', [
@@ -216,7 +212,7 @@ void main() {
         ];
     final war = await names('war', limit: 150);
     expect(war.take(3), ['WAR', '4K: War (1983)', 'War Games']);
-    // A whole word before one inside another word.
+
     expect(war.indexOf('4K: Impossible Escapes: Civil War 0'),
         lessThan(war.indexOf('Award Night').let((i) => i < 0 ? 999 : i)));
     final swat = await names('swat');
@@ -224,8 +220,6 @@ void main() {
     expect(swat.last, 'The Night Shift takes watch');
   });
 
-  // The index is in name order: a plain cut at 5000 kept "Award..." and
-  // lost "WAR" and "War Games" behind it.
   test('a word in thousands of names still finds the title itself', () async {
     await catalog.upsertVodCategory('p', 'Films', [
       for (var i = 0; i < 5200; i++)
@@ -258,7 +252,7 @@ void main() {
     expect(tier('War Games', 'war'), 1);
     expect(tier('Civil War', 'war'), 2);
     expect(tier('Award', 'war'), 2);
-    // A title that only looks like a tag stays itself.
+
     expect(tier('Entourage', 'tourage'), 2);
   });
 
@@ -273,8 +267,6 @@ void main() {
 
   const both = {'idx_vod_search', 'idx_series_search'};
 
-  // LOG-XDMFCK (2026-12-08): a first search 40 s after a launch built them
-  // on top of the launch's work. Only main.dart's idle timer builds them.
   test('opening and searching make no search index; the timer does', () async {
     await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
     expect(await searchIndexes(), isEmpty, reason: 'not at open');

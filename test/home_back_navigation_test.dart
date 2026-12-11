@@ -53,8 +53,7 @@ void main() {
                     'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
                     (_) async =>
                         const StandardMessageCodec().encodeMessage([null]));
-            // main.dart keys the TV root by viewer: a profile switch made
-            // while Home is open remounts it under Home.
+
             final viewerKey = ValueNotifier<int>(0);
             Widget root(bool startupCovered) => ValueListenableBuilder<int>(
                 valueListenable: viewerKey,
@@ -99,9 +98,7 @@ void main() {
             if (back == 'system') {
               await tester.binding.handlePopRoute();
             } else if (back == 'held') {
-              // A long press: Home closes on the key-down; its repeats and
-              // release must be handled here, or Android turns them into a
-              // second Back after the return guard (owner, 2026-11-10).
+
               const back = LogicalKeyboardKey.goBack;
               const physical = PhysicalKeyboardKey.escape;
               await tester.sendKeyDownEvent(back, physicalKey: physical);
@@ -131,7 +128,7 @@ void main() {
             expect(find.byType(AlertDialog), findsNothing);
             expect(exits, isEmpty, reason: 'Back from Home must not leave');
             expect(find.text('TV').hitTestable(), findsOneWidget);
-            // A deliberate later Back on TV leaves at once (warm exit).
+
             await tester.pump(const Duration(milliseconds: 750));
             await tester.binding.handlePopRoute();
             await tester.pumpAndSettle();

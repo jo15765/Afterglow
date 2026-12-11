@@ -9,13 +9,6 @@ import '../models/channel.dart';
 import '../services/storage_service.dart';
 import '../services/subtitle_delay.dart';
 
-/// The Subtitle sync adjuster (the player's Subtitle sync button and
-/// Subtitles > Subtitle sync), built like Audio sync's: one focus target,
-/// Left / Right move the subtitles by [SubtitleDelay.stepMs] (holding
-/// repeats and speeds up), OK or Back closes. Every change applies at once to
-/// the playing [channel], so the viewer lines it up by eye, and is kept for
-/// its title ([SubtitleDelay]). Touch: the - / + / Reset buttons, which never
-/// take D-pad focus.
 Future<void> showSubtitleDelayAdjuster(BuildContext context, Channel channel) {
   return showDialog<void>(
     context: context,
@@ -34,7 +27,7 @@ class _SubtitleDelayDialog extends StatefulWidget {
 }
 
 class _SubtitleDelayDialogState extends State<_SubtitleDelayDialog> {
-  /// Key repeats of the arrow being held (0 on a fresh press).
+
   int _repeats = 0;
 
   late final StorageService _storage = context.read<StorageService>();
@@ -48,7 +41,7 @@ class _SubtitleDelayDialogState extends State<_SubtitleDelayDialog> {
 
   @override
   void dispose() {
-    // Saved now rather than a moment later: the dialog is done.
+
     unawaited(SubtitleDelay.instance.flush());
     super.dispose();
   }
@@ -71,7 +64,7 @@ class _SubtitleDelayDialogState extends State<_SubtitleDelayDialog> {
       Navigator.of(context).pop();
       return KeyEventResult.handled;
     }
-    // Up/Down stay here: nothing else in the dialog takes focus.
+
     if (key == LogicalKeyboardKey.arrowUp ||
         key == LogicalKeyboardKey.arrowDown) {
       return KeyEventResult.handled;

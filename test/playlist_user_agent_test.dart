@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -30,11 +29,6 @@ import 'package:video_player_android/video_player_android.dart';
 
 import 'catchup_back_to_now_test.dart' show CuPlaylist, CuStorage, FakePlayer;
 
-/// Discord suggestion "Custom useragent support" (MattTheTekie, 2026-12-07):
-/// some providers only play, or only play without ads, in apps they know.
-/// Settings > Playlist Manager > a playlist > User agent: Default / an app /
-/// Custom, saved on the playlist, used for everything that talks to its
-/// provider. Order: a channel's own (M3U) > the playlist's > the app's.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -104,11 +98,10 @@ void main() {
       final json = profile().toJson();
       expect(json.containsKey('userAgentPreset'), isFalse);
       expect(json.containsKey('userAgentCustom'), isFalse);
-      // An older build's list (no such keys) reads as Default.
+
       final old = Map<String, dynamic>.from(json)..remove('userAgentPreset');
       expect(PlaylistUserAgent.of(PlaylistProfile.fromJson(old)), isNull);
-      // The new keys are plain strings beside the old ones: a reader that
-      // knows only the old keys (an older build's fromJson) skips them.
+
       final withAgent = profile(preset: 'vlc').toJson();
       expect(withAgent['userAgentPreset'], 'vlc');
       expect(withAgent.keys.toSet().difference(json.keys.toSet()),
@@ -144,7 +137,7 @@ void main() {
       expect(PlaylistUserAgent.clean('   '), isNull);
       expect(PlaylistUserAgent.clean('x' * 400)!.length,
           PlaylistUserAgent.maxLength);
-      // Custom with nothing typed = Default.
+
       expect(PlaylistUserAgent.of(profile(preset: 'custom')), isNull);
     });
   });
@@ -166,7 +159,7 @@ void main() {
         final v = (exported[AppConstants.keyPlaylists] as Map)['v'] as String;
         expect(jsonDecode(v)[0]['userAgentPreset'], 'smarters');
       }
-      // Another device importing it.
+
       final values = storage.exportForTransfer();
       SharedPreferences.setMockInitialValues({});
       final other = StorageService();
@@ -237,7 +230,7 @@ void main() {
       expect(ua.forPlaylist('q'), isNull);
       expect(ua.forPlaylist('archive'), isNull);
       expect(ua.headersFor('p'), {'User-Agent': tivimate});
-      // The provider's own guide (its server) vs a free guide elsewhere.
+
       expect(
           ua.forUrl(
               'http://panel.example:8080/xmltv.php?username=u&password=pw'),
@@ -262,7 +255,7 @@ void main() {
           dns.streamHeaders(
               channel(headers: {'User-Agent': 'Own/1'}))['User-Agent'],
           'Own/1');
-      // No choice: no header, the player's default (PlayerUserAgent).
+
       expect(dns.streamHeaders(channel(playlistId: 'q')), isEmpty);
     });
 
@@ -310,7 +303,7 @@ void main() {
           (_) async => const StandardMessageCodec().encodeMessage([null]));
       messenger.setMockMethodCallHandler(
           const MethodChannel('vespertv/stats'), (call) async => null);
-      // StorageService.init read the (empty) list: register ours again.
+
       PlaylistUserAgent.instance
           .notePlaylists([profile(preset: 'tivimate'), profile(id: 'q')]);
       await playback.play(channel());
@@ -439,7 +432,7 @@ void main() {
       expect(manager.saved.single.userAgentPreset, 'custom');
       expect(manager.saved.single.userAgentCustom, 'MyBox/2.0 (Android 12)');
       expect(find.text('Sends: MyBox/2.0 (Android 12)'), findsOneWidget);
-      // Edit… opens the same dialog with the text in it.
+
       await tester.tap(find.text('Edit…'));
       await tester.pumpAndSettle();
       expect(find.text('MyBox/2.0 (Android 12)'), findsWidgets);

@@ -6,10 +6,6 @@ import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/m3u_import.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Windows / Linux: an M3U import writes from its own connection in a
-/// background isolate (M3uImport). The app's own connection must be able
-/// to write meanwhile (a favourite, another playlist's update) instead of
-/// failing at once with "database is locked".
 void main() {
   sqfliteFfiInit();
   late Directory temp;

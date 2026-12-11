@@ -19,21 +19,6 @@ import 'hd_network_image.dart';
 import 'ink_layer.dart';
 import 'top_notice_overlay.dart';
 
-/// The What's New spotlight: one big framed slide per title (backdrop, logo
-/// or title, "Movie · Drama · 2026", the plot, Play and More info), moving on
-/// by itself like Netflix's (owner's photo, 2026-11-29: "That's how Netflix
-/// does it. And it's a slide show. Build it for tv show also and add an
-/// option to show it on home"). Media Hub > Movies / TV Shows and Home.
-///
-/// Left on Play = the previous slide, Right on More info = the next one; Up
-/// / Down go to [onUp] / [onDown] (else the usual traversal). The slides
-/// stop moving while the page is covered (TickerMode) and wait a full
-/// [advanceEvery] after the remote changed one.
-///
-/// The remote's Play/Pause with [findTrailer] (owner, 2026-11-30): the
-/// slide's trailer plays in it, with sound, over the backdrop and under the
-/// text; the slides wait. Play/Pause again, another slide, the remote
-/// leaving the slideshow or a page over it = back to the picture.
 class HubSpotlight extends StatefulWidget {
   const HubSpotlight({
     super.key,
@@ -51,39 +36,25 @@ class HubSpotlight extends StatefulWidget {
     this.touch,
   });
 
-  /// The titles, most watched first; the first [maxSlides] are shown.
   final List<ArchiveMeta> items;
   final void Function(ArchiveMeta meta) onOpen;
   final void Function(ArchiveMeta meta) onPlay;
 
-  /// Play's focus: the page puts the remote here (Down from its top bar).
   final FocusNode? playFocusNode;
   final VoidCallback? onUp;
   final VoidCallback? onDown;
   final double height;
 
-  /// Phones: smaller type, two lines of plot.
   final bool compact;
 
-  /// Change slides at once, no crossfade: Home while its mini player's
-  /// video plays on the native surface (two big pictures fading over the
-  /// video gave half-drawn frames on the Homatics, NOTES.md §10 (16)).
   final bool cut;
 
-  /// The trailer file for a slide ([CardTrailer.findIn]), null = none. Unset
-  /// = Play/Pause is the page's (Home presses the focused button).
   final Future<Uri?> Function(ArchiveMeta meta)? findTrailer;
 
-  /// Whether a slide can have a trailer ([findTrailer]); null = every slide.
-  /// Apple TV's previews are films only: a show's Play / Pause stays the
-  /// page's (its Play button).
   final bool Function(ArchiveMeta meta)? trailerFor;
 
-  /// A Trailer button on the slide (phones / tablets by touch: no remote
-  /// Play / Pause there; owner, 2026-12-01). Null = [touchScreen].
   final bool? touch;
 
-  /// iPhone / iPad, or an Android device that isn't a TV.
   static bool touchScreen(BuildContext context) =>
       isIosTarget ||
       (defaultTargetPlatform == TargetPlatform.android &&
@@ -92,7 +63,6 @@ class HubSpotlight extends StatefulWidget {
   static const maxSlides = 10;
   static const advanceEvery = Duration(seconds: 8);
 
-  /// "Movie · Drama · 2026" / "TV Show · New season 3 · Prime Video".
   static String metaLine(ArchiveMeta meta) {
     final note = HubDigitalReleases.noteOf(meta.id);
     final genre = meta.genres.isEmpty ? null : meta.genres.first;
@@ -109,8 +79,7 @@ class HubSpotlight extends StatefulWidget {
         if (note?.network case final network?) network,
       ].join(' · ');
     }
-    // The day it came out on digital (owner, 2026-11-30: "new" must be
-    // obvious when it was in theatres months ago), else the year.
+
     final digital = DateTime.tryParse(note?.date ?? '');
     return [
       tr('Movie'),
@@ -136,14 +105,9 @@ class _HubSpotlightState extends State<HubSpotlight> {
   final _trailerButton =
       FocusNode(debugLabel: 'spotlight-trailer', skipTraversal: true);
 
-  /// The slide whose trailer was asked for (looking it up, or playing).
   String? _trailerFor;
   Uri? _trailer;
 
-  /// Bumped to cut to the next slide: a crossfade would keep the trailer (and
-  /// its sound) in the slide fading out. A new switcher has no outgoing
-  /// slide (a shorter duration wouldn't do: the outgoing slide keeps the
-  /// one it came in with).
   int _cuts = 0;
 
   FocusNode get _play => widget.playFocusNode ?? _ownPlay;
@@ -159,8 +123,6 @@ class _HubSpotlightState extends State<HubSpotlight> {
     _more.addListener(_focusMoved);
   }
 
-  /// The remote left the slideshow: its trailer stops (its sound would
-  /// play on under the rows).
   void _focusMoved() {
     if (_trailerFor != null && !_play.hasFocus && !_more.hasFocus) {
       _stopTrailer();
@@ -170,12 +132,11 @@ class _HubSpotlightState extends State<HubSpotlight> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // A page pushed over this one: no slide changes behind it.
+
     final ticking = TickerMode.valuesOf(context).enabled;
     if (ticking != _ticking) {
       _ticking = ticking;
-      // A page over the slideshow (More info, the player): no trailer
-      // behind it. The build that follows draws the picture again.
+
       if (!ticking) {
         _trailerFor = null;
         _trailer = null;
@@ -237,7 +198,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
       _trailerFor = meta.id;
       _trailer = null;
     });
-    _arm(); // The slides wait while it's looked up and plays.
+    _arm();
     Uri? uri;
     try {
       uri = await find(meta);
@@ -311,7 +272,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
     final meta = slides[_index.clamp(0, slides.length - 1)];
     final trailer = _trailerFor == meta.id ? _trailer : null;
     final finding = _trailerFor == meta.id && _trailer == null;
-    // Sized to the slide: a TV box is 540 points tall (1080p at 2x).
+
     final scale =
         (widget.height / 380).clamp(0.6, 1.15) * (widget.compact ? 0.85 : 1);
     return RepaintBoundary(
@@ -355,8 +316,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
                     ),
                     if ((widget.touch ?? HubSpotlight.touchScreen(context)) &&
                         _canHave(meta))
-                      // Round, icon only: three labelled pills don't fit a
-                      // phone's text column.
+
                       _SpotButton(
                         focusNode: _trailerButton,
                         icon: _trailerFor == meta.id
@@ -389,7 +349,6 @@ class _HubSpotlightState extends State<HubSpotlight> {
   }
 }
 
-/// The white outline while the remote is on the slide (Netflix's).
 class _Frame extends StatelessWidget {
   const _Frame(
       {required this.focused, required this.listen, required this.child});
@@ -415,7 +374,6 @@ class _Frame extends StatelessWidget {
       );
 }
 
-/// The slide's dark side and foot (see [_Slide]).
 const List<Decoration> _scrim = [
   BoxDecoration(
     gradient: LinearGradient(
@@ -457,21 +415,17 @@ class _Slide extends StatelessWidget {
   final Widget buttons;
   final Widget? dots;
 
-  /// The trailer playing in the slide (Play/Pause), over the backdrop.
   final Widget? video;
 
-  /// Its trailer is being looked up: a small spinner by the badge.
   final bool finding;
 
   @override
   Widget build(BuildContext context) {
     final backdrop = meta.backgroundUrl ?? meta.posterUrl;
-    // Sharp (no blur): a blurred shadow under every glyph was drawn again
-    // on each frame of a slide's fade; the dark side of the slide is under
-    // the text anyway.
+
     const shadow = _textShadow;
     return LayoutBuilder(builder: (context, c) {
-      // A narrow slide (a phone, a small window): the text runs wider.
+
       final textWidth = c.maxWidth * (c.maxWidth < 600 ? 0.9 : 0.55);
       return Stack(
         fit: StackFit.expand,
@@ -487,10 +441,7 @@ class _Slide extends StatelessWidget {
               errorWidget: (_) => const SizedBox.shrink(),
             ),
           if (video case final video?) video,
-          // Dark behind the text: the two gradients baked into one small
-          // image (BakedBackdrop, NOTES.md §10 rule 19). Drawn live they
-          // cost most of each frame on the Homatics while a slide fades
-          // (Home ~50 ms a frame, 2026-12-08).
+
           const BakedBackdrop(layers: _scrim),
           Positioned(
             left: 28 * scale,
@@ -550,7 +501,6 @@ class _Slide extends StatelessWidget {
   }
 }
 
-/// The title's logo (metahub, by IMDb id), else its name in big letters.
 class _Title extends StatelessWidget {
   const _Title(
       {required this.meta, required this.scale, required this.maxWidth});
@@ -634,8 +584,6 @@ class _Dots extends StatelessWidget {
       );
 }
 
-/// Play / More info: white with dark text when the remote is on it (or a
-/// mouse over it), see-through grey otherwise.
 class _SpotButton extends StatefulWidget {
   const _SpotButton({
     required this.focusNode,
@@ -656,7 +604,6 @@ class _SpotButton extends StatefulWidget {
   final double scale;
   final bool primary;
 
-  /// A round button, the label as its tooltip / spoken name.
   final bool iconOnly;
 
   @override

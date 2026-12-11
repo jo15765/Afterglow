@@ -4,9 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/widgets/episode_drawer.dart';
 
-/// Kal-el23 (Discord, 2026-11-25): pick another episode from inside the
-/// player. The list opens on the episode playing; Up / Down browse, Right /
-/// Left jump a season, OK plays, Back closes.
 void main() {
   Channel ep(int s, int e) => Channel(
       id: 'p::xt_ep_$s$e',
@@ -47,7 +44,6 @@ void main() {
     expect(find.text('Playing'), findsOneWidget);
     expect(find.text('Season 1 · Watched'), findsWidgets);
 
-    // OK on the episode playing just closes.
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(picked, isNull);
@@ -57,7 +53,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
-    expect(picked, 5); // S02E03
+    expect(picked, 5);
   });
 
   testWidgets('Right / Left jump a season, Back closes', (tester) async {
@@ -88,7 +84,6 @@ void main() {
       return picked;
     }
 
-    // From S02E02: Right = S03E01; Left = S02E01, Left again = S01E01.
     expect(await pick([LogicalKeyboardKey.arrowRight]), 6);
     expect(await pick([LogicalKeyboardKey.arrowLeft]), 3);
     expect(

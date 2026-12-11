@@ -9,8 +9,6 @@ import 'package:nox_iptv/services/play_on_tv/play_on_tv_protocol.dart';
 import 'package:nox_iptv/services/play_on_tv/play_on_tv_receiver.dart';
 import 'package:nox_iptv/services/play_on_tv/play_on_tv_sender.dart';
 
-/// Play on TV over real loopback sockets (discovery + the TV's HTTP server)
-/// and the relay path against a fake relay: who may make the TV play.
 void main() {
   final syncSecret = List<int>.generate(16, (i) => i * 3);
   final otherSecret = List<int>.generate(16, (i) => 255 - i);
@@ -98,7 +96,7 @@ void main() {
     final t = found.single;
     expect((t.id, t.name, t.port, t.onWifi),
         ('tv-id-1', 'Living room', tv.port, true));
-    // The TV's tag says "on a sync" without saying which.
+
     expect(t.syncTag, tvAccess!.keys.tagFor('tv-id-1'));
   });
 
@@ -107,7 +105,7 @@ void main() {
     final target =
         (await sender.discover(wait: const Duration(seconds: 1))).single;
     var hinted = false;
-    // Refused on the TV: nothing plays, and it isn't asked again for a while.
+
     var answer = await sender.send(target, item, asking: () => hinted = true);
     expect(answer.result, PlayOnTvResult.refused);
     expect(asked, ['Pixel 8']);
@@ -118,7 +116,6 @@ void main() {
     expect(asked, hasLength(1), reason: 'blocked 10 min after a no');
     expect(hinted, isFalse, reason: 'the TV answered quickly');
 
-    // Another phone (new key): allowed this time, then remembered.
     final second = phone(seed: List.filled(32, 11));
     allowAnswer = true;
     answer = await second.send(target, item, positionMs: 5000);
@@ -143,7 +140,6 @@ void main() {
     expect(asked, isEmpty);
     expect(played.single.item.rawId, 'xt_live_100');
 
-    // A phone of another sync can't use the sync path: it pairs (asked).
     final stranger = phone(
         sync: await access(otherSecret, 'phone-device-02'),
         seed: List.filled(32, 13));
@@ -169,7 +165,7 @@ void main() {
     expect(jsonDecode(first.body)['r'], 'playing');
     final again = await http.post(Uri.parse('${base}send'), body: body);
     expect(jsonDecode(again.body)['r'], 'refused');
-    // Made up challenge, or sealed for another TV: refused.
+
     final hello2 = jsonDecode((await http.get(Uri.parse('${base}hello'))).body);
     final c2 = hello2['c'] as String;
     final wrongTv = await http.post(Uri.parse('${base}send'),
@@ -192,7 +188,7 @@ void main() {
     final tvSlot = tvAccess!.slot;
     final phoneAccess =
         await access(syncSecret, 'phone-device-01', relayRoot: root);
-    // The phone's message, as the relay would hand it to the TV's poll.
+
     final message = PlayOnTvMessage(item: item, fromName: 'Pixel 8');
     final sealed = await sealPlayOnTv(phoneAccess.keys.key,
         utf8.encode(jsonEncode(message.toJson())), PlayOnTvAad.relay(tvSlot));
@@ -246,8 +242,6 @@ void main() {
         tvAccess!.keys.key, reply['b'], PlayOnTvAad.answer(message.id));
     expect(answer!['r'], 'playing');
 
-    // The phone side of the relay: the sealed answer read back, "offline"
-    // when VesperTV isn't open there.
     final phoneRelay = MockClient((req) async {
       final m = PlayOnTvMessage.fromJson(await openPlayOnTvJson(
           phoneAccess.keys.key,
@@ -272,7 +266,7 @@ void main() {
         slot: 'offline00000000000000000000000000',
         synced: true);
     expect((await sender.send(closed, item)).result, PlayOnTvResult.offline);
-    // Neither a Wi-Fi address nor a sync place: nothing to try.
+
     expect((await phone().send(PlayOnTvTv(name: 'Gone'), item)).result,
         PlayOnTvResult.unreachable);
   });

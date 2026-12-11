@@ -39,7 +39,7 @@ void main() {
             scorer: 'S. Durzi', assists: ['P. Dorofeyev', 'T. Kartye'], h: 1),
         _play('shot', false),
         _play('goal', true, scorer: 'O. Bjorkstrand', h: 4),
-        // A basketball basket is a scoring play too, but not a goal.
+
         _play('jumpshot', true, scorer: 'X. Hoop', h: 6),
       ],
     });
@@ -51,7 +51,7 @@ void main() {
     expect(first.assists, ['P. Dorofeyev', 'T. Kartye']);
     expect(first.score, '0-1');
     expect(first.teamId, '13');
-    expect(s.goals.last.assists, isEmpty); // unassisted
+    expect(s.goals.last.assists, isEmpty);
   });
 
   test('football: touchdowns and field goals for the goals alert', () {

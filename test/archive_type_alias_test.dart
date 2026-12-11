@@ -11,9 +11,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// "movies" / "shows" catalog types (AIOMetadata's display type, owner
-/// 2026-11-11: an add-on's movie catalogs landed under Other / shows) are
-/// movies and series; requests still say the add-on's own word.
 class _Cache extends ArchiveCache {
   @override
   Future<List<ArchiveMeta>> read(

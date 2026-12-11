@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Settings > Startup > Open by itself: VesperTV's own part (AutoStart.kt). */
 class AutoStartPolicyTest {
     @Test
     fun unknownChoicesAreOff() {
@@ -19,7 +18,7 @@ class AutoStartPolicyTest {
     @Test
     fun opensAfterARestartWhenAskedAndAndroidLetsIt() {
         assertTrue(AutoStartPolicy.openOnBoot("boot", overlayAllowed = true))
-        // "Starts or wakes up" includes a restart.
+
         assertTrue(AutoStartPolicy.openOnBoot("wake", overlayAllowed = true))
     }
 
@@ -27,7 +26,7 @@ class AutoStartPolicyTest {
     fun staysClosedWhenNotAskedOrNotAllowed() {
         assertFalse(AutoStartPolicy.openOnBoot("off", overlayAllowed = true))
         assertFalse(AutoStartPolicy.openOnBoot(null, overlayAllowed = true))
-        // Without "Display over other apps" Android refuses a start from the background.
+
         assertFalse(AutoStartPolicy.openOnBoot("boot", overlayAllowed = false))
     }
 }

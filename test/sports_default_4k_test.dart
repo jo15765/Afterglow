@@ -46,7 +46,7 @@ void main() {
     final picks = SportsChannelPicks.load(storage);
     final key = SportsChannelPicks.eventKey(g);
     expect((await matcher.matchDay([g], picks))[key]!.first.channel.id, uhd.id);
-    // Saved picks override the automatic 4K default on every rematch.
+
     await picks.pickForGame(g, hd.id);
     expect((await matcher.matchDay([g], picks))[key]!.first.channel.id, hd.id);
     await picks.clearFor(g);

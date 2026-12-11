@@ -5,14 +5,6 @@ import 'hold_to_activate.dart';
 import 'glass_menu.dart';
 import 'ink_layer.dart';
 
-/// A [SimpleDialogOption] with a visible D-pad selector. The plain one
-/// draws no focus highlight on the TV theme, so a hold-OK menu showed no
-/// sign of which row OK would pick (owner, 2026-10-21, using the TV's own
-/// remote). Same API: [onPressed] + [child].
-///
-/// Each row sits in a [SwallowHeldActivate]: these menus open on a held OK,
-/// and with a row focused at once the hold's key repeats pressed it
-/// ("Remove from Favourites" the moment the channel menu opened).
 class TvDialogOption extends StatefulWidget {
   const TvDialogOption({
     super.key,
@@ -37,13 +29,11 @@ class _TvDialogOptionState extends State<TvDialogOption> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // Focus style Quiet: tint + outline, white text (FocusLook).
+
     final quiet = FocusLook.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      // Own layer + Material: the InkWell's focus fade painted on the menu
-      // panel's Material, so each D-pad step repainted the whole panel
-      // (NOTES.md §10 rule 10).
+
       child: SwallowHeldActivate(
           child: InkLayer(
               child: InkWell(

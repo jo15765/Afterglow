@@ -7,7 +7,6 @@ import '../services/storage_service.dart';
 
 import 'glass_menu.dart';
 
-/// Stable ids; missing rows keep their place for titles that do have them.
 class ArchiveDetailLayout {
   static const defaults = ['collection', 'related', 'cast'];
   static List<String> load(StorageService storage) {
@@ -91,7 +90,7 @@ class _DetailLayoutDialogState extends State<_DetailLayoutDialog> {
                 const SizedBox(height: 12),
                 for (var i = 0; i < _order.length; i++)
                   GlassFocusFrame(key: ValueKey(_order[i]), child: ListTile(
-                      
+
                       title: Text(ArchiveDetailLayout.label(_order[i])),
                       contentPadding: EdgeInsets.zero,
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [

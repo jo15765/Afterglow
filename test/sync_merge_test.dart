@@ -19,7 +19,7 @@ void main() {
     final base = SyncSnapshot({'a': i(1), 'b': i(1), 'c': i(1)}, const {});
     final remote =
         SyncSnapshot({'a': i(2), 'b': i(1), 'c': i(1)}, const {'a': 50});
-    final local = {'a': i(1), 'b': i(3)}; // b edited, c removed here
+    final local = {'a': i(1), 'b': i(3)};
     final merged = mergeSync(
         base: base,
         local: local,
@@ -52,7 +52,7 @@ void main() {
     final base = SyncSnapshot({
       'fav': l(['a', 'b'])
     }, const {});
-    // Other device added c and removed a; this one added d and removed b.
+
     final remote = SyncSnapshot({
       'fav': l(['b', 'c'])
     }, const {
@@ -77,7 +77,7 @@ void main() {
       'lists': ids([p1, p2])
     }, const {});
     final remote = SyncSnapshot({
-      'lists': ids([p1]) // p2 removed on the other device
+      'lists': ids([p1])
     }, const {
       'lists': 10
     });
@@ -126,7 +126,7 @@ void main() {
     final base = SyncSnapshot({
       'h': ids([e('a'), e('b')])
     }, const {});
-    // The other device watched y (earlier); this one watched x (later).
+
     final remote = SyncSnapshot({
       'h': ids([e('y'), e('a'), e('b')])
     }, const {
@@ -168,7 +168,7 @@ void main() {
     expect(pending, {'a': 100});
     pending = stampLocalChanges(base, {'a': i(3), 'b': i(2)}, pending, 200);
     expect(pending, {'a': 100, 'b': 200});
-    // Changed back: nothing to sync.
+
     pending = stampLocalChanges(base, {'a': i(1), 'b': i(2)}, pending, 300);
     expect(pending, {'b': 200});
   });
@@ -177,7 +177,7 @@ void main() {
     expect(syncKeyLabel('nox_favorites'), 'nox_favorites');
     final label = syncKeyLabel('nox_favorites__vp_1792590634437724');
     expect(label, 'nox_favorites(profile ..7724)');
-    // The log's redaction hides any word of 32+ characters.
+
     expect(RegExp(r'\b[A-Za-z0-9_\-]{32,}\b').hasMatch(label), isFalse);
     expect(syncListChange(l(['1::a', '1::b', '2::c']), l(['1::a', '3::d'])),
         '3 -> 2 (+1 -2) 1:2->1 2:1->0 3:0->1');
@@ -223,7 +223,7 @@ void main() {
       final local = obj({
         'groups': ['A'],
         'moves': {'a': 'A'},
-      }); // B deleted, last copy removed (UserGroups drops the map)
+      });
       final merged = obj({
         'groups': ['A', 'B', 'C'],
         'moves': {'a': 'A', 'b': 'B', 'c3': 'C'},

@@ -9,8 +9,6 @@ import '../models/archive_models.dart';
 import 'archive_api_service.dart';
 import 'media_server_errors.dart';
 
-/// A TV code to approve on the Silo server's `/activate` page (or with the
-/// QR code), from `POST /auth/device/start`.
 class SiloDeviceCode {
   const SiloDeviceCode({
     required this.deviceCode,
@@ -21,21 +19,16 @@ class SiloDeviceCode {
     required this.interval,
   });
 
-  /// Secret: only this device polls with it.
   final String deviceCode;
 
-  /// Eight digits, shown as two groups of four (`4821-7730`).
   final String userCode;
   final String verificationUrl;
 
-  /// The same page with the code filled in (the QR code).
   final String verificationUrlComplete;
   final DateTime expiresAt;
   final Duration interval;
 }
 
-/// A finished sign-in, before a profile is chosen (a code approved on the
-/// server's page may already carry the profile picked there).
 class SiloSignIn {
   const SiloSignIn({
     required this.base,
@@ -52,7 +45,6 @@ class SiloSignIn {
   final String? profileId, profileToken;
 }
 
-/// A household profile of the signed-in account.
 class SiloProfile {
   const SiloProfile(
     this.id,
@@ -64,8 +56,6 @@ class SiloProfile {
   final bool hasPin, isPrimary;
 }
 
-/// The code sign-in ended without the device getting in: refused on the
-/// server's page, expired (15 minutes) or withdrawn.
 class SiloSignInEndedException implements Exception {
   SiloSignInEndedException(this.status);
   final String status;
@@ -73,7 +63,6 @@ class SiloSignInEndedException implements Exception {
   String toString() => 'SiloSignInEndedException($status)';
 }
 
-/// Too many tries (sign-in or profile PIN): the server waits [retryAfter].
 class SiloRateLimitedException implements Exception {
   SiloRateLimitedException(this.retryAfter);
   final Duration? retryAfter;
@@ -81,7 +70,6 @@ class SiloRateLimitedException implements Exception {
   String toString() => 'SiloRateLimitedException';
 }
 
-/// The server answered Play without a playable plan (`terminal.message`).
 class SiloPlaybackRefusedException implements Exception {
   SiloPlaybackRefusedException(this.reason, this.message);
   final String reason, message;
@@ -89,8 +77,6 @@ class SiloPlaybackRefusedException implements Exception {
   String toString() => 'SiloPlaybackRefusedException($reason)';
 }
 
-/// One started play on a Silo server: the stream URL the player opens and
-/// what progress reports and the stop need.
 class SiloPlay {
   SiloPlay(
     this.source,
@@ -106,34 +92,18 @@ class SiloPlay {
   Duration lastPosition = Duration.zero;
 }
 
-/// Silo (siloserver.org, open source, AGPL), spoken through its own API
-/// (`/api/v2`), not its Jellyfin-compatible port: the viewer types the
-/// server's usual address, signs in with a TV code approved on the
-/// server's `/activate` page (or a password) and picks a household
-/// profile. Libraries are catalogs like a Jellyfin server's; Play asks the
-/// server for the original file (`POST /playback/start`, delivery
-/// `original_http`), and the players open its link with the account's
-/// headers, as Silo's own apps do ([mediaHeaders]). Details:
-/// dev-notes/silo.md.
-///
-/// The sign-in is a login session: an 8-hour access token renewed with its
-/// refresh token on a 401 ([onLoginChanged] saves the new pair).
 class SiloApi {
   SiloApi(this._client);
 
   final http.Client _client;
   static const _timeout = Duration(seconds: 20);
 
-  /// Called after the sign-in was renewed, so the caller keeps the new
-  /// tokens (`ArchiveService`).
   void Function(ArchiveSource source, MediaServerLogin login)? onLoginChanged;
 
   final Map<String, MediaServerLogin> _fresh = {};
   final Map<String, Future<MediaServerLogin>> _refreshing = {};
   final Map<String, Future<String>> _installations = {};
 
-  /// Told to the server with each Play (required): `tv`, `mobile` or
-  /// `desktop`. main.dart sets it once it knows the device is a TV box.
   static String formFactor = switch (defaultTargetPlatform) {
     TargetPlatform.windows ||
     TargetPlatform.linux ||
@@ -151,9 +121,6 @@ class SiloApi {
         _ => 'other',
       };
 
-  /// What the viewer typed, as a base URL: `http://` by default (a server
-  /// on the home network rarely has a certificate), no trailing slash, no
-  /// page of the web app pasted from the browser.
   static String normalizeUrl(String input) {
     var u = input.trim();
     for (final cut in ['#', '?']) {
@@ -184,13 +151,6 @@ class SiloApi {
         if (l.profileToken != null) 'X-Profile-Token': l.profileToken!,
       };
 
-  /// What the players send with a play's link: the account and profile,
-  /// as on every API call. Silo's signed `st=` reference in the link only
-  /// stands in for them on servers from 2026-11-14 on and for a play a
-  /// login session started; without them every other server answers 401
-  /// (issue #21). Only for a link on the server's own address: a link on
-  /// another host (a node or media origin the admin set) carries its own
-  /// grant, and the sign-in stays home.
   static Map<String, String> mediaHeaders(
     MediaServerLogin l,
     String baseUrl,
@@ -207,12 +167,8 @@ class SiloApi {
     return Map.of(_headers(l))..remove('Accept');
   }
 
-  /// How long a sign-in should still last when a play starts: the players
-  /// keep the token they were handed for the whole play (a seek is a new
-  /// request), and Silo's tokens last 8 hours by default.
   static const playTokenLife = Duration(hours: 3);
 
-  /// Time left on a JWT access token (`exp`); null when it isn't one.
   static Duration? tokenLife(String token, {DateTime? now}) {
     final parts = token.split('.');
     if (parts.length != 3) return null;
@@ -239,12 +195,9 @@ class SiloApi {
     return s == null ? null : Duration(seconds: s);
   }
 
-  /// Errors never carry the URL or the server's reply (tokens can be in
-  /// either); the screens say what went wrong in the viewer's language.
   static Never _fail(http.Response r) {
     if (r.statusCode == 400 || r.statusCode == 422) {
-      // Which fields the server refused (names and codes only), for the
-      // Send log when a server version changes its contract.
+
       try {
         final errors = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['errors'];
         debugPrint('Silo: HTTP ${r.statusCode} '
@@ -275,8 +228,6 @@ class SiloApi {
     );
   }
 
-  /// Finds the server at [input]: the address as typed, then its origin
-  /// (a page path pasted from the browser). Returns the API's base URL.
   Future<String> discover(String input) async {
     final typed = normalizeUrl(input);
     final uri = Uri.parse(typed);
@@ -295,8 +246,6 @@ class SiloApi {
     }
     throw ArchiveApiException('No Silo server there');
   }
-
-  // ---- Sign-in -----------------------------------------------------------
 
   Future<SiloDeviceCode> startDeviceLogin(String base, String deviceId) async {
     final r = await _plain(
@@ -321,8 +270,6 @@ class SiloApi {
     );
   }
 
-  /// Null while the code waits for approval; the sign-in once approved.
-  /// Throws [SiloSignInEndedException] when it was refused or ran out.
   Future<SiloSignIn?> pollDeviceLogin(
     String base,
     String deviceId,
@@ -360,8 +307,6 @@ class SiloApi {
     );
   }
 
-  /// Withdraws a code nobody approved yet (the screen was left), so it
-  /// can't be approved later. Best effort.
   Future<void> cancelDeviceLogin(
     String base,
     String deviceId,
@@ -377,8 +322,6 @@ class SiloApi {
     } catch (_) {}
   }
 
-  /// Password sign-in. Throws [MediaServerLoginException] for a wrong
-  /// name or password and [SiloRateLimitedException] after too many tries.
   Future<SiloSignIn> login(
     String base,
     String deviceId,
@@ -429,9 +372,6 @@ class SiloApi {
     ];
   }
 
-  /// The token that unlocks a PIN profile for this sign-in; null for a
-  /// wrong PIN. Never retried by itself: every try counts toward the
-  /// server's lock (five wrong PINs = five minutes).
   Future<String?> verifyPin(SiloSignIn s, String profileId, String pin) async {
     final r = await _plain(
       'POST',
@@ -449,8 +389,6 @@ class SiloApi {
     return j['valid'] == true ? j['profile_token']?.toString() : null;
   }
 
-  /// The source for [sign] acting as [profile]: one catalog per movie /
-  /// TV library the profile can see.
   Future<ArchiveSource> connect(
     SiloSignIn sign,
     SiloProfile profile, {
@@ -490,10 +428,6 @@ class SiloApi {
     );
   }
 
-  // ---- Authenticated requests ---------------------------------------------
-
-  /// The newest sign-in of [s] (renewed ones live here until the saved
-  /// source catches up).
   MediaServerLogin loginOf(ArchiveSource s) =>
       _fresh[s.manifestUrl] ?? s.server!;
 
@@ -543,13 +477,12 @@ class SiloApi {
         onLoginChanged?.call(s, fresh);
         return fresh;
       } finally {
-        // Runs after the first await: the map entry is set by then.
+
         _refreshing.remove(key);
       }
     }();
   }
 
-  /// A server path (`/api/v2/stream/…`) or a full URL, as a full URL.
   static String? absolute(String base, Object? value) {
     final v = value?.toString().trim();
     if (v == null || v.isEmpty) return null;
@@ -558,12 +491,8 @@ class SiloApi {
     return null;
   }
 
-  /// Image query used on every browse call: big enough for the TV's
-  /// posters and backdrops (the default poster is 300 px wide).
   static const _imageQuery =
       'poster_width=500&backdrop_width=1280&still_width=480&logo_width=600';
-
-  // ---- Browse ---------------------------------------------------------------
 
   Future<List<ArchiveCatalog>> libraries(ArchiveSource s) async {
     final j = await _getJson(s, '/user/libraries');
@@ -585,7 +514,6 @@ class SiloApi {
     ];
   }
 
-  /// One page of a library, newest first (a search: best match first).
   Future<List<ArchiveMeta>> fetchCatalog(
     ArchiveSource s,
     ArchiveCatalog catalog, {
@@ -613,7 +541,6 @@ class SiloApi {
     ];
   }
 
-  /// The full item; a series also gets its episodes as `videos`.
   Future<ArchiveMeta?> fetchMeta(ArchiveSource s, ArchiveMeta preview) async {
     final id = Uri.encodeComponent(preview.id);
     final item = await _getJson(s, '/catalog/items/$id?$_imageQuery');
@@ -631,7 +558,7 @@ class SiloApi {
       );
       for (final e in (eps['items'] as List? ?? const [])) {
         if (e is! Map || e['content_id'] == null) continue;
-        // An episode the server only knows from metadata has no file.
+
         if (e['files'] is List && (e['files'] as List).isEmpty) continue;
         videos.add(
           ArchiveVideo(
@@ -667,9 +594,6 @@ class SiloApi {
     );
   }
 
-  /// The files of a movie or episode, one stream per version. Each link is
-  /// a placeholder ([playLink]) that Play turns into a session of its own
-  /// ([startPlayback]): Silo's media links belong to one play.
   Future<List<ArchiveStream>> streams(ArchiveSource s, String itemId) async {
     final item = await _getJson(
       s,
@@ -697,12 +621,8 @@ class SiloApi {
     ];
   }
 
-  // ---- Play ------------------------------------------------------------------
-
   static const _fileMark = '#silo-file=';
 
-  /// A version's stable link: the item's address plus the file id. Never
-  /// opened as is; it keeps the resume pick and the history matching.
   static String playLink(ArchiveSource s, String itemId, String fileId) =>
       '${s.baseUrl}/api/v2/catalog/items/${Uri.encodeComponent(itemId)}'
       '$_fileMark${Uri.encodeComponent(fileId)}';
@@ -742,14 +662,14 @@ class SiloApi {
   }
 
   static const _videoCodecs = [
-    'h264', 'hevc', 'av1', 'vp9', 'vp8', 'mpeg2video', 'mpeg4', 'vc1', //
+    'h264', 'hevc', 'av1', 'vp9', 'vp8', 'mpeg2video', 'mpeg4', 'vc1',
   ];
   static const _audioCodecs = [
-    'aac', 'ac3', 'eac3', 'dts', 'truehd', 'flac', 'opus', 'mp3', 'mp2', //
+    'aac', 'ac3', 'eac3', 'dts', 'truehd', 'flac', 'opus', 'mp3', 'mp2',
     'vorbis', 'pcm', 'alac',
   ];
   static const _containers = [
-    'mkv', 'matroska', 'mp4', 'mov', 'm4v', 'ts', 'mpegts', 'm2ts', 'avi', //
+    'mkv', 'matroska', 'mp4', 'mov', 'm4v', 'ts', 'mpegts', 'm2ts', 'avi',
     'webm', 'wmv', 'asf', 'flv', 'ogg',
   ];
   static const _hdr = {
@@ -759,12 +679,6 @@ class SiloApi {
     'dolby_vision_profiles': [5, 7, 8],
   };
 
-  /// What the players can open. Both decode nearly everything in software
-  /// when the box can't (ExoPlayer + FFmpeg, mpv), and VesperTV plays
-  /// server files as stored, like its Jellyfin / Emby / Plex connectors:
-  /// so the claim is broad, at the `declared` evidence tier (no per-codec
-  /// probe, as Silo's web player), and HLS is only the server's fallback
-  /// when a rule of its own (a bitrate limit) rules the original out.
   static Map<String, dynamic> _playbackBody(
     String fileId,
     String profileId,
@@ -840,9 +754,6 @@ class SiloApi {
         },
       };
 
-  /// Starts a play of [link]'s file and returns the URL the player opens.
-  /// Throws [SiloPlaybackRefusedException] when the server has no plan for
-  /// this device (`terminal.message` says why).
   Future<SiloPlay> startPlayback(
     ArchiveSource s,
     String link, {
@@ -854,10 +765,10 @@ class SiloApi {
     var login = loginOf(s);
     final life = tokenLife(login.token);
     if (life != null && life < playTokenLife && login.refreshToken != null) {
-      // Renewed now, while it still works: the player gets this token.
+
       try {
         login = await _refresh(s, login);
-      } catch (_) {/* The start below renews or fails on its own. */}
+      } catch (_) {}
     }
     final r = await _send(
       s,
@@ -879,7 +790,7 @@ class SiloApi {
         '${t['message'] ?? ''}',
       );
     }
-    // The start may have renewed the sign-in (a 401 on the way).
+
     final account = mediaHeaders(loginOf(s), s.baseUrl, url);
     debugPrint(
       'Silo: play ${(plan as Map)['delivery']} '
@@ -898,8 +809,6 @@ class SiloApi {
     return play;
   }
 
-  /// The heartbeat (Silo ends a play after 5 minutes without one, or 30
-  /// paused) and the viewer's place for the server's Continue watching.
   Future<bool> _progress(SiloPlay play, Duration position, bool paused) async {
     final r = await _send(
       play.source,
@@ -912,8 +821,7 @@ class SiloApi {
         'is_paused': paused,
       },
     );
-    // 404 / 410: the play ended on the server (expired, stopped, ended by
-    // an admin). Nothing to keep alive.
+
     return r.statusCode == 200;
   }
 
@@ -936,7 +844,7 @@ class SiloApi {
     final id = _str(j['content_id']);
     final name = _str(j['title']);
     if (id == null || name == null) return null;
-    // Cards carry `duration_seconds`, title pages `runtime` in minutes.
+
     final minutes = j['duration_seconds'] is num
         ? (j['duration_seconds'] as num) / 60
         : (j['runtime'] as num?);
@@ -950,7 +858,7 @@ class SiloApi {
       name: name,
       posterUrl: absolute(s.baseUrl, j['poster_url']),
       backgroundUrl: absolute(s.baseUrl, j['backdrop_url']),
-      // Silo hands out TMDB's SVG logos, which the app can't draw.
+
       logoUrl:
           logo != null && !logo.toLowerCase().endsWith('.svg') ? logo : null,
       year: _str(j['year']),
@@ -971,12 +879,6 @@ class SiloApi {
   }
 }
 
-/// The Silo plays the players have open, by stream URL: both players say
-/// when a Silo stream starts ([playing], with a way to read its position)
-/// and stops ([stopped]); in between this sends the heartbeat every 60 s.
-/// Not a Silo URL = nothing happens, so the players call it for every
-/// channel. A player that went away (its position reader answers null)
-/// ends the play with the last position it gave.
 class SiloSessions {
   SiloSessions._();
   static final instance = SiloSessions._();
@@ -987,8 +889,7 @@ class SiloSessions {
 
   void _add(SiloApi api, SiloPlay play) {
     _live[play.url] = _SiloLive(api, play);
-    // Plays resolved but never opened (the viewer backed out): ended after
-    // 5 minutes by the server; forget them here too.
+
     if (_live.length > 6) {
       final oldest = _live.keys.first;
       _live.remove(oldest)?.end(null);

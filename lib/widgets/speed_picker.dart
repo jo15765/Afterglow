@@ -4,15 +4,12 @@ import '../l10n/l10n.dart';
 import '../services/playback_speed.dart';
 import 'tv_menu_tile.dart';
 
-/// The player's Speed menu (options row tile `speed`, a phone's pill >
-/// More). Returns the speed picked, or null. Every player shares it: the
-/// caller applies the pick to its own engine.
 Future<double?> showSpeedPicker(BuildContext context, double current) =>
     showModalBottomSheet<double>(
       context: context,
       backgroundColor: const Color(0xFF1A1A1A),
       isScrollControlled: true,
-      // Not lazy: autofocus needs the current speed's tile built.
+
       builder: (sheetContext) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(

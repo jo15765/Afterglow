@@ -10,10 +10,6 @@ import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A text field the remote moves to shows whole, label and border too, and
-/// Down from the last field brings Save into view: Settings > Debrid accounts
-/// on a TV cut the token field at the floating panel's lower edge and
-/// focused the TorBox field and Save out of sight (owner, 2026-12-05).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -34,7 +30,6 @@ void main() {
     );
   }
 
-  /// The whole text field (decoration included) whose line has focus.
   Rect focusedField(WidgetTester tester) => tester.getRect(find.ancestor(
         of: find.byWidgetPredicate(
             (w) => w is EditableText && w.focusNode.hasPrimaryFocus),
@@ -98,7 +93,7 @@ void main() {
       'whole', (tester) async {
     DeviceTypeService.television = true;
     addTearDown(() => DeviceTypeService.television = false);
-    // A 1080p TV box: 960 x 540 logical pixels.
+
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -132,15 +127,15 @@ void main() {
       return field.decoration!.labelText!;
     }
 
-    await down(); // Open Media Hub sources -> the Real-Debrid field
+    await down();
     expect(focusedLabel(), 'Real-Debrid API token');
     expectInside(focusedField(tester), list, 'Real-Debrid API token');
 
-    await down(); // the page's own Down -> TorBox
+    await down();
     expect(focusedLabel(), 'TorBox API key');
     expectInside(focusedField(tester), list, 'TorBox API key');
 
-    await down(); // -> Save
+    await down();
     final save = find.byType(OutlinedButton);
     expect(
         tester.widget<OutlinedButton>(save).focusNode!.hasPrimaryFocus, isTrue);

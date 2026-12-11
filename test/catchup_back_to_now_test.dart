@@ -19,7 +19,6 @@ import 'package:video_player_hdr/video_player_hdr.dart';
 
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// Catch-up playback and Back to now (dev-notes/catchup-plan.md §1).
 class CuStorage extends StorageService {
   @override
   Future<void> writeCacheFile(String name, String content) async {}
@@ -31,7 +30,6 @@ class CuPlaylist extends GuidePlaylist {
   bool isPlaylistEnabled(String playlistId) => true;
 }
 
-/// A player that opens instantly; the test drives its end / errors.
 class FakePlayer extends VideoPlayerHdrController {
   FakePlayer(this.url, this.log) : super.networkUrl(Uri.parse(url));
   final String url;
@@ -82,8 +80,6 @@ class FakePlayer extends VideoPlayerHdrController {
       value = value.copyWith(errorDescription: description, isPlaying: false);
 }
 
-/// A `.m3u8` link that doesn't answer (a panel building its HLS archive on
-/// demand, LOG-76X9CH): initialize waits forever; `.ts` opens at once.
 class SlowHlsPlayer extends FakePlayer {
   SlowHlsPlayer(super.url, super.log);
 
@@ -158,8 +154,6 @@ void main() {
     playlist.dispose();
   });
 
-  /// testWidgets that stops playback and lets the live 4K-tag timers run
-  /// out at the end.
   void cuTest(String name, Future<void> Function(WidgetTester) body) =>
       testWidgets(name, (tester) async {
         await body(tester);
@@ -183,7 +177,7 @@ void main() {
     expect(playback.currentChannel!.rawId, startsWith('cu_cbc.ca_'));
     expect(playback.currentChannel!.isLive, isFalse);
     expect(playback.liveChannel!.id, live.id);
-    // Up to now: 18:30 -> 20:00:30 = 91 minutes, as HLS.
+
     expect(players.single.url,
         'http://host/timeshift/u/pw/91/2026-10-27:18-30/11.m3u8');
     expect(log, contains('setFiniteMode {playerId: 7, on: true}'));
@@ -231,7 +225,7 @@ void main() {
   cuTest('end of a request carries on from the playhead', (tester) async {
     await playback.playCatchup(live, DateTime.utc(2026, 10, 27, 18, 30));
     await settle(tester);
-    // Watched 40 min 20 s of it; the clock moved on too.
+
     clockNow = now.add(const Duration(minutes: 41));
     players.single.finishAt(const Duration(minutes: 40, seconds: 20));
     await settle(tester);
@@ -245,13 +239,12 @@ void main() {
   cuTest('end of a request at the live edge goes back to now', (tester) async {
     await playback.playCatchup(live, DateTime.utc(2026, 10, 27, 19, 50));
     await settle(tester);
-    // Played 10 min 10 s; now is 20:10:40 -> playhead 20:00:10 is 10 min
-    // behind, so it carries on...
+
     clockNow = now.add(const Duration(minutes: 10, seconds: 10));
     players.last.finishAt(const Duration(minutes: 10, seconds: 10));
     await settle(tester);
     expect(playback.catchup, isNotNull);
-    // ...and a request that ends within 90 s of now is caught up.
+
     clockNow = clockNow.add(const Duration(minutes: 10));
     final s = playback.catchup!;
     final caughtUp = clockNow.subtract(const Duration(seconds: 30));
@@ -276,15 +269,14 @@ void main() {
       (tester) async {
     await playback.playCatchup(live, DateTime.utc(2026, 10, 27, 18, 30));
     await settle(tester);
-    playback.debugLearnCatchupTsOnly(live.playlistId); // past the .ts retry
+    playback.debugLearnCatchupTsOnly(live.playlistId);
     players.last.failWith('Source error [HTTP 404 Not Found]');
     await settle(tester);
     expect(playback.error, 'This programme is not available in catch-up.');
 
     await playback.playCatchup(live, DateTime.utc(2026, 10, 27, 18, 30));
     await settle(tester);
-    // Fails 5 min in; each retry asks again from 18:35 (a new request
-    // starts at its own position 0).
+
     players.last.seekTo(const Duration(minutes: 5));
     for (var i = 0; i < 3; i++) {
       players.last
@@ -313,7 +305,7 @@ void main() {
     await settle(tester);
     expect(players.single.url, endsWith('/11.m3u8'));
     expect(players.single.value.isInitialized, isFalse);
-    // Still within the 4 s: nothing else asked yet.
+
     await tester.pump(const Duration(seconds: 2));
     expect(players, hasLength(1));
     await tester.pump(const Duration(seconds: 3));
@@ -323,7 +315,7 @@ void main() {
     expect(players.last.value.isInitialized, isTrue);
     expect(players.first.disposed, isTrue);
     expect(playback.catchup!.requestStart, DateTime.utc(2026, 10, 27, 18, 30));
-    // Kept for this playlist, across app runs.
+
     expect(storageRef.getCatchupTsPlaylists(), {'p'});
     expect(CatchupFormat(storageRef).extFor(live), 'ts');
     await playback.playCatchup(live, DateTime.utc(2026, 10, 27, 19, 0));
@@ -353,12 +345,10 @@ void main() {
     expect(playback.catchup!.requestStart, DateTime.utc(2026, 10, 27, 18, 30));
     expect(players.where((p) => !p.disposed), [players.last]);
 
-    // Learned: the next request goes straight to .ts.
     await playback.playCatchup(live, DateTime.utc(2026, 10, 27, 19));
     await settle(tester);
     expect(players.last.url, endsWith('/2026-10-27:19-00/11.ts'));
 
-    // A .ts link that is really gone still shows the message (no loop).
     final opened = players.length;
     players.last.failWith('Source error [HTTP 404 Not Found]');
     await settle(tester);
@@ -397,7 +387,7 @@ void main() {
       await playback.playCatchup(live, show.start);
       await settle(tester);
       expect(playback.catchup!.until, show.stop);
-      // Guide end + less than the grace: still playing.
+
       playingAt(const Duration(minutes: 51));
       await settle(tester);
       expect(players.last.value.isPlaying, isTrue);
@@ -405,7 +395,7 @@ void main() {
       await settle(tester);
       expect(players.last.value.isPlaying, isFalse);
       expect(playback.catchup!.endReached, isTrue);
-      // Play: carries on into the next programme, no second stop.
+
       await playback.togglePlayPause();
       playingAt(const Duration(minutes: 53));
       await settle(tester);
@@ -463,7 +453,7 @@ void main() {
     expect(playback.catchup, isNull);
     expect(playback.currentChannel!.id, live.id);
     expect(players.last.url, live.url);
-    // Never two players (two provider connections) at once.
+
     expect(players.where((p) => !p.disposed), [players.last]);
   });
 
@@ -487,14 +477,14 @@ void main() {
     await playback.togglePlayPause();
     expect(livePlayer.value.isPlaying, isFalse);
     expect(playback.livePausedAt, now);
-    // A short pause: the live player's own buffer carries on.
+
     clockNow = now.add(const Duration(seconds: 40));
     await playback.togglePlayPause();
     await settle(tester);
     expect(players.last, same(livePlayer));
     expect(livePlayer.value.isPlaying, isTrue);
     expect(playback.catchup, isNull);
-    // A long one: catch-up from the moment it was paused.
+
     await playback.togglePlayPause();
     final pausedAt = clockNow;
     clockNow = clockNow.add(const Duration(minutes: 7));
@@ -504,7 +494,7 @@ void main() {
     expect(s.live.id, live.id);
     expect(s.playhead(s.startOffset), pausedAt);
     expect(livePlayer.disposed, isTrue);
-    // ...and Back to now from there.
+
     await playback.backToLive();
     await settle(tester);
     expect(playback.currentChannel!.id, live.id);

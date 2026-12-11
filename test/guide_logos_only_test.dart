@@ -20,11 +20,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Settings > Appearance > Live TV > Logos only (owner, 2026-12-04: "hide
-/// channel names keeping the logos only", "narrower and logo is the way"):
-/// the guide shows each channel's logo without its name, the Timeline's
-/// channel column narrowed to the logos; a channel without a logo keeps its
-/// name.
 const _logo = 'https://logos.test/vsport.png';
 final _a = Channel(
     id: 'p::a.ca',
@@ -156,8 +151,6 @@ void main() {
     return prefs;
   }
 
-  /// The guide's channel column (its search button spans it, less 4 px
-  /// each side).
   double column(WidgetTester tester) =>
       tester.getRect(find.bySemanticsLabel('Search channels').first).width + 8;
 
@@ -169,9 +162,9 @@ void main() {
     expect(find.text('V Sport UHD'), findsNothing);
     expect(find.text('BBC One London'), findsOneWidget,
         reason: 'no logo: the name stays');
-    // Padding 8 + number 26.4 + 10 + logo 84 + 8.
+
     expect(column(tester), closeTo(136.4, 0.1));
-    // A logo that doesn't load shows the name in its place.
+
     final image = tester.widget<CachedNetworkImage>(_logoImage);
     final fallback =
         image.errorWidget!(tester.element(_logoImage), _logo, Exception('404'));
@@ -180,8 +173,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // Discord suggestion "Center Channel Logo in Guide" (2026-12-07): a square
-  // logo sat at the left of its box, and the box at the left of the column.
   testWidgets('Timeline: the logo sits in the middle of its column',
       (tester) async {
     await pumpHome(tester, logosOnly: true, numbers: false);
@@ -212,14 +203,11 @@ void main() {
     expect(logo, const Size(80, 40));
     expect(tester.widget<CachedNetworkImage>(_logoImage).alignment,
         Alignment.center);
-    // Its programme line (no guide here) in the name's place, the other
-    // channel's under its name.
+
     expect(find.text('No program data'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
-  // Discord suggestion (owner's photo, 2026-12-04): "EPL | Chelsea vs
-  // Liverpool | Dec 5 @ 1..." cut even on two lines.
   testWidgets('Channel name width: Wide and Wider widen the column',
       (tester) async {
     await pumpHome(tester, logosOnly: false, nameWidth: 'wide');
@@ -243,7 +231,7 @@ void main() {
     expect(guideColumnWidth(264, 'wide', 1280), 343);
     expect(guideColumnWidth(264, 'wider', 1280), 422);
     expect(guideColumnWidth(332, 'wider', 1280), 531);
-    // A phone's 160 px column on a 390 px screen: 45 % = 175.5.
+
     expect(guideColumnWidth(160, 'wider', 390), 176);
     expect(guideColumnWidth(160, 'wide', 300), 160);
     expect(guideColumnWidth(264, 'unknown', 1280), 264);

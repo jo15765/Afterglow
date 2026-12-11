@@ -20,11 +20,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Settings > Appearance > Look > Main tabs = Top pill (owner, 2026-11-29:
-/// "our left tab becomes a top pill style (similar to our bottom one on
-/// phone) with all our left tab options sitting at the top"): no tabs
-/// column, the pill on top; Down / Up / Back between the pill and the
-/// groups; Vesper AI and Exit in its More.
 final _full = Channel(
     id: 'p::full.ca',
     rawId: 'full.ca',
@@ -58,8 +53,6 @@ class _Playlist extends PlaylistManager {
   List<Channel> catchupLiveChannels() => const [];
 }
 
-/// Half-hour programmes around the clock on the full channel; the event
-/// channel has one game, 3 to 4 h from now.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
@@ -183,9 +176,7 @@ void main() {
       (tester) async {
     await pumpHome(tester);
     expect(find.byType(TvTopPill), findsOneWidget);
-    // The tabs column's rows are the pill's slots now; Settings is in More.
-    // TV is a main slot; Movies / Series are On Demand's choices (its
-    // sub-pill, only while one of them is on screen).
+
     expect(find.byKey(const ValueKey('top-pill-TV')), findsOneWidget);
     expect(find.byKey(const ValueKey('top-pill-ondemand')), findsOneWidget);
     expect(find.byKey(const ValueKey('top-sub-pill-ondemand:Movies')),
@@ -194,19 +185,17 @@ void main() {
     expect(find.byKey(const ValueKey('top-pill-settings')), findsNothing);
     expect(inPill(), isTrue);
 
-    // Down from the TV slot: into the groups.
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedScope(), 'tv-col1');
-    // Left: no column there any more.
+
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedScope(), 'tv-col1');
-    // Up from the top of the groups: the pill.
+
     for (var i = 0; i < 4 && !inPill(); i++) {
       await key(tester, LogicalKeyboardKey.arrowUp);
     }
     expect(inPill(), isTrue);
 
-    // Back from the groups: the pill too (as it was the tabs column).
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedScope(), 'tv-col1');
     await tester.binding.handlePopRoute();
@@ -215,14 +204,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('top pill: Settings, Update Content, Vesper AI and Exit in More',
+  testWidgets('top pill: Settings, Update Content and Exit in More',
       (tester) async {
     await pumpHome(tester);
     expect(find.text('Exit Afterglow TV'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('top-pill-more')));
     await tester.pumpAndSettle();
     expect(find.text('Exit Afterglow TV'), findsOneWidget);
-    expect(find.text('Vesper AI'), findsOneWidget);
+    expect(find.text('Vesper AI'), findsNothing);
     expect(find.text('Sort groups'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Update Content'), findsOneWidget);
@@ -254,8 +243,7 @@ void main() {
   testWidgets('left column (default): no pill', (tester) async {
     await pumpHome(tester, tabs: 'column');
     expect(find.byType(TvTopPill), findsNothing);
-    // The tabs column is back (its rows, not pill slots); Update Content is
-    // in its More row.
+
     expect(find.text('On Demand'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
     expect(find.text('Update Content'), findsNothing);

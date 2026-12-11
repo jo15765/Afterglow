@@ -6,9 +6,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// WireGuard tunnels hold private keys: on Android they live in
-/// `no_backup/wireguard.json`, never in the prefs Android's own backup takes
-/// (owner, 2026-12-05: "Keep keys out of backups").
 void main() {
   late Directory dir;
   const tunnel = {'id': 't1', 'name': 'Home', 'text': '[Interface]\n...'};
@@ -54,8 +51,7 @@ void main() {
 
   test('new tunnels go to the file only and come back next start', () async {
     final storage = await open({});
-    // Both saves at once (PlaylistWireGuard._save awaits them in turn, other
-    // paths may not): one write at a time, the file ends with both.
+
     await Future.wait([
       storage.setWireGuardTunnels([tunnel]),
       storage.setWireGuardPlaylists(assigned),

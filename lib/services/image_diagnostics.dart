@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
-/// Bounded, rate-limited diagnostics. Never log a URL, path, title or error text.
 class ImageDiagnostics {
   static final _seen = <int, DateTime>{};
   static final _counts = <String, int>{};

@@ -15,27 +15,6 @@ import 'storage_service.dart';
 
 part 'tuliprox_player_extras.dart';
 
-/// Tuliprox (github.com/euzu/tuliprox): an IPTV proxy whose **failover
-/// groups** (develop builds, 3.3.2xx) merge the same channel from several
-/// provider streams into ONE playlist channel and pick / switch the source on
-/// the server, under the open stream (owner, 2026-11-19, DM200 lab target).
-/// Like Dispatcharr ([Dispatcharr]) the other sources are only visible through
-/// its REST API, and only to a Web UI login with `system.read` (an admin).
-///
-/// API (base = `https://host[:port]/<web ui path>`, e.g. `…/admin`):
-/// `POST {base}/auth/token` `{"username","password"}` -> `{"token"}` (JWT,
-/// `web_ui.auth.token_ttl_mins`, 12 h on the owner's server),
-/// `POST {base}/auth/refresh` (Bearer, still valid) -> a fresh token,
-/// `GET {base}/api/v1/status` (`version`, `active_provider_connections`),
-/// `GET {base}/api/v1/streams` (the open streams: `uid`, `username`,
-/// `channel.virtual_id` / `group_virtual_id`, `member_info`),
-/// `GET {base}/api/v1/streams/{uid}/failover-members` (`current_member_vid`,
-/// `members[{member_vid, title, input_name, has_archive}]`) and
-/// `POST {base}/api/v1/streams/{uid}/failover-switch` `{"member_vid"}`: the
-/// server splices that member into the open stream (MPEG-TS live only; a
-/// shared stream switches for everyone on it). Only the token is kept, never
-/// the password; it is refreshed while valid, so a box used at least every
-/// 12 h stays signed in.
 class TuliproxLogin {
   const TuliproxLogin(
       {required this.base,
@@ -43,7 +22,6 @@ class TuliproxLogin {
       required this.token,
       required this.issuedAt});
 
-  /// `https://host[:port]/<web ui path>`, no trailing slash.
   final String base;
   final String username;
   final String token;
@@ -86,18 +64,14 @@ class TuliproxException implements Exception {
   String toString() => 'TuliproxException($message)';
 }
 
-/// Wrong user name / password, or a token the server no longer accepts.
 class TuliproxLoginException extends TuliproxException {
   TuliproxLoginException({super.status}) : super('login');
 }
 
-/// Signed in, but the login may not read the server's streams
-/// (`system.read`): only an admin gets the Sources rows.
 class TuliproxForbiddenException extends TuliproxException {
   TuliproxForbiddenException() : super('forbidden', status: 403);
 }
 
-/// What `/api/v1/status` says.
 class TuliproxStatus {
   const TuliproxStatus(
       {required this.version,
@@ -106,7 +80,6 @@ class TuliproxStatus {
   final String version;
   final int activeUsers;
 
-  /// Open provider connections per input (provider account).
   final Map<String, int> providerConnections;
 
   static TuliproxStatus fromJson(Map<String, dynamic> j) {
@@ -125,7 +98,6 @@ class TuliproxStatus {
   }
 }
 
-/// One open stream on the server ([TuliproxApi.streams]).
 class TuliproxStream {
   const TuliproxStream(
       {required this.uid,
@@ -167,13 +139,10 @@ class TuliproxStream {
     );
   }
 
-  /// Whether this is [user]'s stream of Xtream channel [id] (the group's id
-  /// or one of its members').
   bool isOf(String user, int id) =>
       username == user && (virtualId == id || groupVirtualId == id);
 }
 
-/// One source of a failover group.
 class TuliproxMember {
   const TuliproxMember(
       {required this.vid,
@@ -189,31 +158,20 @@ class TuliproxMember {
   final int vid;
   final String title;
 
-  /// The Tuliprox input (provider account) it comes from; empty on the
-  /// player routes (they never name the server's inputs).
   final String input;
   final bool hasArchive;
 
-  /// `1080p · H.264 · 5.5 Mbit/s` from the player routes' `health`, null when
-  /// the server hasn't probed it.
   final String? quality;
 
-  /// The server's breaker has this source paused after repeated failures.
   final bool failing;
 
-  /// Probing, failures counted or a failure streak (`health.state:
-  /// degraded`): it plays, but not reliably.
   final bool degraded;
 
-  /// Rolling quality-of-service scores, 0..100 (`qos_24h`, `qos_7d`).
   final int? qos24h;
   final int? qos7d;
 
-  /// Seconds until the server tries a failing source again.
   final int? retryAfterSecs;
 
-  /// This source with its input's name ([Tuliprox.groupFor] fills it in
-  /// from the admin routes for a player-route list).
   TuliproxMember withInput(String name) => TuliproxMember(
       vid: vid,
       title: title,
@@ -227,8 +185,6 @@ class TuliproxMember {
       retryAfterSecs: retryAfterSecs);
 }
 
-/// A source's Sources label: quality, how reliable it has been, or why it
-/// can't be picked now (Player API `health`, Tuliprox 3.3.206).
 String? tuliproxMemberLabel(TuliproxMember m) {
   if (m.failing) {
     final retry = m.retryAfterSecs;
@@ -244,7 +200,6 @@ String? tuliproxMemberLabel(TuliproxMember m) {
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
-/// [health] (the player routes' redacted member health) as a short label.
 String? tuliproxHealthLabel(Object? health) {
   if (health is! Map) return null;
   final parts = <String>[];
@@ -274,7 +229,6 @@ String? tuliproxHealthLabel(Object? health) {
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
-/// The playing group, its sources and the one on air now.
 class TuliproxGroup {
   const TuliproxGroup(
       {required this.uid,
@@ -287,9 +241,6 @@ class TuliproxGroup {
   final List<TuliproxMember> members;
   final int? currentVid;
 
-  /// Listed through the player routes, as this playlist user: switching
-  /// goes through them too (only this viewer's stream). Null = the admin
-  /// routes.
   final TuliproxLogin? player;
 
   TuliproxGroup withMembers(List<TuliproxMember> list) => TuliproxGroup(
@@ -344,7 +295,6 @@ int? _int(Object? v) => switch (v) {
       _ => null,
     };
 
-/// A playlist channel on a Tuliprox server: its Xtream user and channel id.
 class TuliproxChannelRef {
   const TuliproxChannelRef(
       {required this.username,
@@ -354,19 +304,13 @@ class TuliproxChannelRef {
   final String username;
   final int id;
 
-  /// The Tuliprox address (with its Web UI path) the channel plays from.
   final String base;
 
-  /// The playlist's own password, from the stream URL (it travels there in
-  /// every stream request already): signs the player routes in as this
-  /// playlist user ([Tuliprox.playerLogin]). Never logged or stored.
   final String password;
   @override
   String toString() => 'channel $id';
 }
 
-/// What a playlist user may do (`GET /api/v1/me/capabilities`, Tuliprox's
-/// Player API since the `feature/player_user_api` branch, 2026-11-23).
 class TuliproxCapabilities {
   const TuliproxCapabilities(
       {this.sourceSwitch = false,
@@ -393,20 +337,15 @@ class TuliproxCapabilities {
   final int maxConnections;
   final int activeConnections;
 
-  /// `POST /me/streams/{uid}/split` (a shared stream on its own connection).
   final bool streamSplit;
   final bool watchProgress;
 
-  /// The personal event WebSocket (`/me/events`).
   final bool eventStream;
 
-  /// The DVR level: `none`, `read`, `private` or `shared`.
   final String recording;
 
-  /// The server's DVR is switched on (`video.recording.enabled`).
   final bool recordingEnabled;
 
-  /// `recording.read` / `.create` / `.manage` / `.delete` / `.share`.
   final Set<String> permissions;
   final int? maxRecordingRules;
   final bool freeSharedJoins;
@@ -415,24 +354,16 @@ class TuliproxCapabilities {
   final int sharedJoins;
   final bool shareLiveStreams;
 
-  /// The playlist's target on the server, when the server says it (it
-  /// doesn't: 3.3.207's one-off recording needs it, newer servers fill it
-  /// in; see [Tuliprox.recordOnServer]).
   final String? targetName;
 
-  /// The server keeps VesperTV's cloud sync for this playlist user (Tuliprox
-  /// 3.3.215+, `player_features.vesper_sync`), under [vesperSyncPath]
-  /// (`{web_ui_path}/api/v1/me/vesper-sync`).
   final bool vesperSync;
   final String? vesperSyncPath;
 
-  /// Server recordings can be listed / played here.
   bool get canReadRecordings =>
       recordingEnabled &&
       recording != 'none' &&
       (permissions.isEmpty || permissions.contains('recording.read'));
 
-  /// This user may ask the server to record.
   bool get canRecord =>
       recordingEnabled &&
       (recording == 'private' || recording == 'shared') &&
@@ -468,7 +399,6 @@ class TuliproxCapabilities {
   }
 }
 
-/// One of the playlist user's own open streams (`GET /api/v1/me/streams`).
 class TuliproxOwnStream {
   const TuliproxOwnStream(
       {required this.uid,
@@ -484,14 +414,11 @@ class TuliproxOwnStream {
   final int? groupVirtualId;
   final int? memberVid;
 
-  /// Unix seconds.
   final int startedAt;
   final String userAgent;
 
-  /// Shared with other viewers on the server (one provider connection).
   final bool shared;
 
-  /// `ts`, `hls` or `dash`.
   final String protocol;
 
   bool isOf(int id) => virtualId == id || groupVirtualId == id;
@@ -513,8 +440,6 @@ class TuliproxOwnStream {
   }
 }
 
-/// A channel the playlist user can join without a new provider connection
-/// (`GET /api/v1/me/streams/joinable`): already playing on the server.
 class TuliproxJoinable {
   const TuliproxJoinable(
       {required this.virtualId,
@@ -523,26 +448,20 @@ class TuliproxJoinable {
   final int virtualId;
   final String title;
 
-  /// Joining costs one of the user's own connections and none is free.
   final bool freeSlotNeeded;
 }
 
-/// Why a player-route switch was refused, in words for the viewer.
 class TuliproxSwitchRefused extends TuliproxException {
   TuliproxSwitchRefused(super.message, {super.status});
 }
 
-/// [url] as an Xtream live channel of the Tuliprox at [base] (same host; the
-/// stream URLs carry no Web UI path): `…/live/{user}/{pass}/{id}[.ts|.m3u8]`
-/// or `…/{user}/{pass}/{id}`. Null for another server or another URL shape.
 TuliproxChannelRef? tuliproxChannelRef(String base, String url) {
   final b = Uri.tryParse(base);
   final u = Uri.tryParse(url);
   if (b == null || u == null || b.host.isEmpty) return null;
   if (u.host.toLowerCase() != b.host.toLowerCase()) return null;
   var segs = u.pathSegments.where((s) => s.isNotEmpty).toList();
-  // A reverse-proxy prefix the server's address starts with too
-  // (`https://host/tuliprox/live/...` for base `https://host/tuliprox/ui`).
+
   final basePath = b.pathSegments.where((s) => s.isNotEmpty).toList();
   var skip = 0;
   while (skip < basePath.length - 1 &&
@@ -551,8 +470,7 @@ TuliproxChannelRef? tuliproxChannelRef(String base, String url) {
     skip++;
   }
   segs = segs.sublist(skip);
-  // An M3U output's streams: `/m3u-stream/live/{user}/{pass}/{id}.ts` or
-  // the HLS form `/m3u-stream/{user}/{pass}/{id}/live.m3u8`.
+
   if (segs.isNotEmpty && segs[0] == 'm3u-stream') {
     segs = segs.sublist(1);
     if (segs.length == 4 && segs[3] == 'live.m3u8') {
@@ -578,9 +496,6 @@ class TuliproxApi {
   final http.Client _client;
   static const _timeout = Duration(seconds: 12);
 
-  /// What the user typed, as the Web UI's base: `https://` by default (a
-  /// Tuliprox is usually behind a reverse proxy), no trailing slash, no
-  /// page pasted from the browser (`…/admin/#/dashboard`).
   static String normalizeUrl(String input) {
     var u = input.trim();
     final hash = u.indexOf('#');
@@ -619,7 +534,6 @@ class TuliproxApi {
           .get(Uri.parse('${l.base}$path'), headers: _headers(bearer: l.token))
           .timeout(_timeout));
 
-  /// Signs in once; only the token is kept.
   Future<TuliproxLogin> signIn(
       String base, String username, String password) async {
     final http.Response r;
@@ -647,7 +561,6 @@ class TuliproxApi {
         base: base, username: username, token: token, issuedAt: DateTime.now());
   }
 
-  /// A fresh token for a still valid one.
   Future<TuliproxLogin> refresh(TuliproxLogin l) async {
     final j = _decode(await _client
         .post(Uri.parse('${l.base}/auth/refresh'),
@@ -673,8 +586,6 @@ class TuliproxApi {
     ].whereType<TuliproxStream>().toList();
   }
 
-  /// The sources of open group stream [uid]; null when it isn't a failover
-  /// group (HTTP 400) or has gone.
   Future<TuliproxGroup?> members(TuliproxLogin l, int uid) async {
     try {
       final j = await _get(l, '/api/v1/streams/$uid/failover-members');
@@ -685,17 +596,12 @@ class TuliproxApi {
     }
   }
 
-  /// Every playlist user of the server (needs user.read / config.read).
   Future<TuliproxUsers> users(TuliproxLogin l) async {
     final j = await _get(l, '/api/v1/config/apiproxy');
     if (j is! Map<String, dynamic>) throw TuliproxException('not Tuliprox');
     return TuliproxUsers.fromJson(j);
   }
 
-  /// Creates playlist user [username] on [target] (needs user.write):
-  /// [maxConnections] connections, active, no Web UI, using the
-  /// `api-proxy.yml` server entry [server]. Tuliprox saves it to
-  /// `api-proxy.yml` and serves it at once.
   Future<void> createUser(TuliproxLogin l, String target,
       {required String username,
       required String password,
@@ -733,10 +639,6 @@ class TuliproxApi {
         empty: true);
   }
 
-  // --- Player routes (`/api/v1/me/*`): a playlist user, its own streams ---
-
-  /// What [l] (a playlist user) may do; null when the server has no player
-  /// routes (404, older Tuliprox) or they are off for this user (403).
   Future<TuliproxCapabilities?> capabilities(TuliproxLogin l) async {
     try {
       final j = await _get(l, '/api/v1/me/capabilities');
@@ -759,8 +661,6 @@ class TuliproxApi {
     ].whereType<TuliproxOwnStream>().toList();
   }
 
-  /// The sources of [l]'s own group stream [uid]; null when it isn't a
-  /// failover group or has gone.
   Future<TuliproxGroup?> ownMembers(TuliproxLogin l, int uid) async {
     try {
       final j = await _get(l, '/api/v1/me/streams/$uid/failover-members');
@@ -773,8 +673,6 @@ class TuliproxApi {
     }
   }
 
-  /// Switches [l]'s own stream [uid]; a refusal comes back as
-  /// [TuliproxSwitchRefused] with the server's reason code.
   Future<void> switchOwn(TuliproxLogin l, int uid, int memberVid) async {
     final r = await _client
         .post(Uri.parse('${l.base}/api/v1/me/streams/$uid/failover-switch'),
@@ -787,9 +685,6 @@ class TuliproxApi {
         status: r.statusCode);
   }
 
-  /// Ends [l]'s own stream [uid] on the server at once: its provider slot
-  /// is free for the next channel (uzumaki, 2026-11-23). True when the
-  /// server ended it (204), false when it was gone already (404).
   Future<bool> stopOwn(TuliproxLogin l, int uid) async {
     final r = await _client
         .delete(Uri.parse('${l.base}/api/v1/me/streams/$uid'),
@@ -800,7 +695,6 @@ class TuliproxApi {
     return true;
   }
 
-  /// Channels [l] can join without a new provider connection.
   Future<List<TuliproxJoinable>> joinable(TuliproxLogin l) async {
     final j = await _get(l, '/api/v1/me/streams/joinable');
     return [
@@ -815,8 +709,6 @@ class TuliproxApi {
   }
 }
 
-/// A playlist user of the server (`api-proxy.yml`); Tuliprox never hands
-/// out the password (masked since 3.3.2xx).
 class TuliproxUser {
   const TuliproxUser(
       {required this.target,
@@ -825,35 +717,27 @@ class TuliproxUser {
       this.maxConnections = 0,
       this.server = ''});
 
-  /// The Tuliprox target (one playlist on the server).
   final String target;
   final String username;
   final String status;
   final int maxConnections;
 
-  /// The `api-proxy.yml` server entry it uses (name).
   final String server;
 }
 
-/// The users of the server and the addresses its playlists stream from.
 class TuliproxUsers {
   const TuliproxUsers({required this.users, required this.servers});
   final List<TuliproxUser> users;
 
-  /// `api-proxy.yml` server name -> `https://host[:port][/path]`.
   final Map<String, String> servers;
 
-  /// The playlists (targets) that have users, in the server's order.
   List<String> get targets => [
         for (final u in users) u.target,
       ].fold<List<String>>([], (l, t) => l.contains(t) ? l : (l..add(t)));
 
-  /// The address [user]'s playlist streams from (its server entry, else
-  /// the first one).
   String? addressOf(TuliproxUser user) =>
       servers[user.server] ?? servers.values.firstOrNull;
 
-  /// The server entry most of [target]'s users use, else the first one.
   String? serverNameFor(String target) {
     final counts = <String, int>{};
     for (final u in users) {
@@ -905,9 +789,6 @@ class TuliproxUsers {
   }
 }
 
-/// A user name and password for a playlist user VesperTV creates
-/// ("Create a user for this TV"): `vesper` + 4 characters, and 12
-/// letters and digits, from a secure random source.
 ({String username, String password}) newTuliproxCredentials([Random? random]) {
   final r = random ?? Random.secure();
   String pick(String chars, int n) =>
@@ -919,10 +800,6 @@ class TuliproxUsers {
   );
 }
 
-/// The signed-in Tuliprox (one server) and the player's lookups on it.
-/// A Tuliprox that keeps VesperTV's cloud sync for a playlist user
-/// ([Tuliprox.syncHomes]): the sync routes' [root], the Player API [base] and
-/// the playlist login the sync signs in with.
 class TuliproxSyncHome {
   const TuliproxSyncHome(
       {required this.root,
@@ -936,62 +813,37 @@ class Tuliprox {
   Tuliprox._();
   static final instance = Tuliprox._();
 
-  /// Tests replace it.
   TuliproxApi api = TuliproxApi();
 
   StorageService? _storage;
 
-  /// The connected server; null = not connected.
   final login = ValueNotifier<TuliproxLogin?>(null);
 
-  /// The sources the last Sources list offered, by row URL; [player] = the
-  /// playlist user's login when listed through the player routes.
   final Map<String, ({int uid, TuliproxMember member, TuliproxLogin? player})>
       _picks = {};
 
-  /// Player-route sign-ins per playlist user (`base|user`), in memory only
-  /// (the password comes from the stream URL each time).
   final Map<String, TuliproxLogin> _players = {};
   final Map<String, DateTime> _playerRefused = {};
   final Map<String, ({DateTime at, TuliproxCapabilities? caps})> _caps = {};
 
-  /// The playing channel's own stream on the server, by channel URL: found a
-  /// few seconds after the start ([noteStarted]), ended when the viewer
-  /// leaves ([release]).
   final Map<String, int> _ownUid = {};
   final Map<String, DateTime> _playStart = {};
 
-  /// Tests shorten it.
   @visibleForTesting
   Duration ownLookupDelay = const Duration(seconds: 3);
 
-  /// Why Tuliprox served its fallback for a channel URL
-  /// (`X-Tuliprox-Fallback`), and the channels already playing on the server
-  /// this viewer could join instead (for [_joinableFor]).
   final Map<String, String> _fallbackOf = {};
   List<TuliproxJoinable> _joinable = const [];
   String? _joinableFor;
 
-  /// Joinable lists being read, by channel URL ([joinableSettled]).
   final Map<String, Future<bool>> _joinableReads = {};
 
-  /// Marks a Sources row that joins a channel already playing on the server.
   static const joinMark = '#tuliprox-join';
 
-  /// The latest fallback ([noteFallback]): the player says it when the
-  /// stream is Tuliprox's busy video (a refusal shows the error screen).
   final fallbackNotice = ValueNotifier<({String url, String reason})?>(null);
 
-  /// Refreshes the Settings > Tuliprox sign-in every 6 hours while the app
-  /// runs ([onResumed]).
   Timer? _keepAlive;
 
-  /// The app came back to the screen (and every 6 hours): the saved
-  /// sign-in is refreshed when it is over an hour old. Tuliprox refreshes
-  /// only a token that is still valid (`web_ui.auth.token_ttl_mins`, 12 h
-  /// on some servers), and the token was only refreshed when Sources used
-  /// it, so a box left off overnight lost it: Sources fell back to
-  /// "Source 2" (no provider names).
   void onResumed() {
     final l = login.value;
     if (l != null) unawaited(_fresh(l));
@@ -1010,7 +862,7 @@ class Tuliprox {
         }
       }
     } catch (_) {
-      // Nothing found yet.
+
     }
     login.value = TuliproxLogin.parse(storage.getTuliprox());
     final l = login.value;
@@ -1021,10 +873,8 @@ class Tuliprox {
     }
   }
 
-  /// Which playlist [ref] plays from, for Send log: its name, never the
-  /// account's.
   String _playlistOf(TuliproxChannelRef ref) {
-    // An M3U playlist's account is in its link.
+
     final mine = [
       for (final p in _storage?.getPlaylists() ?? const <PlaylistProfile>[])
         if (ref.username ==
@@ -1032,8 +882,7 @@ class Tuliprox {
                 Uri.tryParse(p.m3uUrl ?? '')?.queryParameters['username']))
           p
     ];
-    // The same user on another server: the channel's own server decides,
-    // else (a backup server) the only playlist with that user.
+
     final p = mine
             .where((p) =>
                 hostOf(p.xtreamServer ?? p.m3uUrl ?? '') == hostOf(ref.base))
@@ -1044,7 +893,6 @@ class Tuliprox {
         : 'playlist "${p.name}"';
   }
 
-  /// `https://host:port` of [url] for Send log: never a path or a token.
   static String hostOf(String url) {
     final u = Uri.tryParse(url);
     if (u == null || u.host.isEmpty) return '?';
@@ -1055,7 +903,7 @@ class Tuliprox {
     final old = login.value;
     login.value = value;
     _picks.clear();
-    // A token refresh keeps the rest; another server or login drops it.
+
     if (old?.base != value?.base || old?.username != value?.username) {
       _players.clear();
       _playerRefused.clear();
@@ -1079,16 +927,11 @@ class Tuliprox {
         ?.setTuliprox(value == null ? '' : jsonEncode(value.toJson()));
   }
 
-  /// The signed-in login, its token refreshed when it is over an hour old;
-  /// null when not connected.
   Future<TuliproxLogin?> fresh() async {
     final l = login.value;
     return l == null ? null : _fresh(l);
   }
 
-  /// The login with a token at most an hour old: refreshed while it is still
-  /// valid, so a box used daily never has to sign in again. A refused
-  /// refresh (expired) keeps the old one; the next call then says so.
   Future<TuliproxLogin> _fresh(TuliproxLogin l) async {
     if (DateTime.now().difference(l.issuedAt) < const Duration(hours: 1)) {
       return l;
@@ -1104,7 +947,6 @@ class Tuliprox {
     }
   }
 
-  /// [channel] (a playlist channel) on the connected server, or null.
   TuliproxChannelRef? refOf(Channel channel) {
     if (channel.url.isEmpty) return null;
     final l = login.value;
@@ -1118,14 +960,8 @@ class Tuliprox {
     return base == null ? null : tuliproxChannelRef(base, channel.url);
   }
 
-  /// Player API addresses found through playlists ([noteServer]), by host.
   final Map<String, String> _found = {};
 
-  /// An Xtream playlist on [server] signed in: Tuliprox (since e5704880)
-  /// names its Player API path in `server_info.player_api_path` when that
-  /// login may use it, so Sources, the stream release and the busy reasons
-  /// work without Settings > Tuliprox (uzumaki, 2026-11-23). Without the
-  /// field the host is forgotten (feature turned off, or not Tuliprox).
   void noteServer(String server, Object? playerApiPath) {
     final u = Uri.tryParse(server);
     final host = u?.host.toLowerCase() ?? '';
@@ -1135,8 +971,7 @@ class Tuliprox {
       final path = playerApiPath == '/'
           ? ''
           : playerApiPath.replaceFirst(RegExp(r'/+$'), '');
-      // The server's own address keeps a reverse-proxy prefix
-      // (`https://host/tuliprox` + `/ui`), never its query.
+
       final prefix = u.path
           .replaceFirst(RegExp(r'/player_api\.php$'), '')
           .replaceFirst(RegExp(r'/+$'), '');
@@ -1153,11 +988,6 @@ class Tuliprox {
         _storage?.setTuliproxFound(_found.isEmpty ? '' : jsonEncode(_found)));
   }
 
-  /// An M3U playlist was downloaded from [listUrl]: Tuliprox (since
-  /// 2bfb3991) names its Player API [path] in the response header or the
-  /// `#EXTM3U` line (null = none). The server address is the list's
-  /// without `/get.php` / `/apiget` / `/m3u` and the query; a list read
-  /// from a file has none, so a channel's [streamUrl] gives it instead.
   void noteM3uServer(String listUrl, String? path, {String? streamUrl}) {
     final root = tuliproxServerRoot(listUrl) ??
         (streamUrl == null ? null : tuliproxServerRoot(streamUrl));
@@ -1165,9 +995,6 @@ class Tuliprox {
     noteServer(root, path);
   }
 
-  /// The player read [channel]'s stream uid from Tuliprox's answer
-  /// (`X-Tuliprox-Stream-Uid`, live MPEG-TS on Android): its own stream
-  /// for sure, so no lookup by start time ([noteStarted]).
   void noteOwnUid(Channel channel, int uid) {
     if (_playStart[channel.url] == null || _ownUid[channel.url] == uid) {
       return;
@@ -1176,14 +1003,6 @@ class Tuliprox {
     debugPrint('Tuliprox: own stream $uid for ${refOf(channel)} (header)');
   }
 
-  // --- Player routes: the playlist user itself, its own streams only ---
-
-  /// [ref]'s playlist user signed in to the player routes of the connected
-  /// server: the saved login when it is that user, else a sign-in with the
-  /// playlist's own name + password (from the stream URL; Tuliprox accepts
-  /// it when `player_features.api_enabled` is on for that user). Kept 20
-  /// minutes in memory; a refusal is not retried for 10. Null = not
-  /// available.
   Future<TuliproxLogin?> playerLogin(TuliproxChannelRef ref) async {
     final l0 = login.value;
     if (l0 != null && l0.base == ref.base && l0.username == ref.username) {
@@ -1215,14 +1034,11 @@ class Tuliprox {
     }
   }
 
-  /// Drops the remembered player sign-in (and what it was allowed) of
-  /// [user] on [base]: the next request signs in again.
   void _forgetPlayer(String base, String user) {
     _players.remove('$base|$user');
     _caps.remove('$base|$user');
   }
 
-  /// [l]'s capabilities, kept 5 minutes; null = no player routes.
   Future<TuliproxCapabilities?> _capsOf(TuliproxLogin l) async {
     final key = '${l.base}|${l.username}';
     final now = DateTime.now();
@@ -1235,9 +1051,7 @@ class Tuliprox {
     try {
       caps = await api.capabilities(l);
     } on TuliproxLoginException {
-      // A playlist sign-in the server no longer takes (a restart with a
-      // new signing secret, or past its lifetime): sign in again next time
-      // instead of keeping it 20 minutes.
+
       _forgetPlayer(l.base, l.username);
       debugPrint('Tuliprox: player sign-in refused, signing in again later');
       return null;
@@ -1258,13 +1072,6 @@ class Tuliprox {
     return caps;
   }
 
-  // --- VesperTV's cloud sync on the viewer's own Tuliprox (3.3.215+) ---
-
-  /// The Tuliprox servers among [logins] (each playlist's server, user and
-  /// password) that keep VesperTV's sync for that playlist user
-  /// (capabilities `vesper_sync`): one per server, its first such user.
-  /// Each user signs in to the Player API like the player routes do
-  /// ([playerLogin]); servers not known as Tuliprox are skipped.
   Future<List<TuliproxSyncHome>> syncHomes(
       Iterable<({String server, String user, String pass})> logins) async {
     final homes = <String, TuliproxSyncHome>{};
@@ -1288,9 +1095,6 @@ class Tuliprox {
     return homes.values.toList();
   }
 
-  /// The sync routes' address: [path] (`{web_ui_path}/api/v1/me/vesper-sync`)
-  /// put on [base] (which already holds the Web UI path, as the
-  /// capabilities request used it), else on [base]'s host.
   static String syncRootOf(String base, String? path) {
     const routes = '/api/v1/me/vesper-sync';
     if (path == null || path.isEmpty || path.endsWith(routes)) {
@@ -1301,9 +1105,6 @@ class Tuliprox {
     return '${u.scheme}://${u.authority}$p'.replaceFirst(RegExp(r'/+$'), '');
   }
 
-  /// The Player API header for the sync kept on [base] as [user]
-  /// (`SyncServer.authFor`); [fresh]: the server said 401, sign in again.
-  /// Empty when the sign-in fails (the server then refuses the sync).
   Future<Map<String, String>> syncAuth(String base, String user, String pass,
       {bool fresh = false}) async {
     final key = '$base|$user';
@@ -1316,10 +1117,6 @@ class Tuliprox {
     return l == null ? const {} : {'Authorization': 'Bearer ${l.token}'};
   }
 
-  /// [ref]'s own open stream: the one found after the start ([noteStarted]),
-  /// else the newest of that channel started since this device pressed
-  /// play (another TV on the same login may watch it too: never an older
-  /// one). Null when none.
   Future<TuliproxOwnStream?> _ownStream(
       TuliproxLogin l, TuliproxChannelRef ref, String url) async {
     final mine = (await api.ownStreams(l)).where((s) => s.isOf(ref.id)).toList()
@@ -1338,9 +1135,6 @@ class Tuliprox {
     return null;
   }
 
-  /// The player started [channel] (a live channel of the connected
-  /// Tuliprox): its stream is looked up [ownLookupDelay] later, so leaving
-  /// it can end it on the server ([release]).
   void noteStarted(Channel channel) {
     final ref = refOf(channel);
     if (ref == null) return;
@@ -1356,8 +1150,8 @@ class Tuliprox {
       _joinableFor = null;
     }
     unawaited(Future<void>.delayed(ownLookupDelay, () async {
-      if (_playStart[url] != at) return; // left or restarted since
-      if (_ownUid.containsKey(url)) return; // the stream said it
+      if (_playStart[url] != at) return;
+      if (_ownUid.containsKey(url)) return;
       try {
         final l = await playerLogin(ref);
         final caps = l == null ? null : await _capsOf(l);
@@ -1373,18 +1167,12 @@ class Tuliprox {
     }));
   }
 
-  /// The viewer left [channel] (another channel, stop, the player closed):
-  /// its stream ends on the server now instead of when Tuliprox notices the
-  /// closed connection, so a one-connection account is free for the next
-  /// channel (uzumaki, 2026-11-23). Nothing when its stream isn't known.
   Future<void> release(Channel channel) async {
     final url = channel.url;
     final startedAt = _playStart[url];
     final started = startedAt != null;
     var uid = _ownUid.remove(url);
-    // The same link started again while this one ends (Search, History or
-    // Sports Trak clear the preview, then open its channel full screen): its
-    // notes stay, and a stream found only by a lookup could be the new one.
+
     bool restarted() => _playStart[url] != startedAt;
     final ref = refOf(channel);
     if (ref == null || (uid == null && !started)) {
@@ -1395,8 +1183,7 @@ class Tuliprox {
     try {
       final l = await playerLogin(ref);
       if (l == null) return;
-      // Zapping on before the lookup ([noteStarted]): find it now (uzumaki:
-      // "on channel switch, drop the previous").
+
       if (uid == null) {
         if (await _capsOf(l) == null) return;
         uid = (await _ownStream(l, ref, url))?.uid;
@@ -1415,12 +1202,10 @@ class Tuliprox {
     }
   }
 
-  /// [url] no longer plays: the event stream closes a minute after the last
-  /// channel of the server left (a zap opens the next one at once).
   void _forget(String url) {
     _playing.remove(url);
     _splittable.remove(url);
-    // Only with an event stream open: nothing else waits on it.
+
     if (_playing.isNotEmpty || _events == null) return;
     _eventsIdle?.cancel();
     _eventsIdle = Timer(const Duration(minutes: 1), () {
@@ -1428,11 +1213,6 @@ class Tuliprox {
     });
   }
 
-  /// Tuliprox served [channel] its fallback for [reason] (a refusal or its
-  /// busy video): kept for Sources and the error screen. When the account or
-  /// the provider is full, the channels already playing on the server that
-  /// join for free are read (`/me/streams/joinable`). True when that list
-  /// is new.
   Future<bool> noteFallback(Channel channel, String reason) async {
     final url = channel.url;
     if (_fallbackOf[url] == reason) return false;
@@ -1453,8 +1233,6 @@ class Tuliprox {
     }
   }
 
-  /// Reads the channels already playing that [channel]'s viewer can join
-  /// for free (`/me/streams/joinable`); [joinableSettled] waits for it.
   Future<bool> _readJoinable(Channel channel) {
     final url = channel.url;
     final running = _joinableReads[url];
@@ -1488,9 +1266,6 @@ class Tuliprox {
     }
   }
 
-  /// Waits (at most [max]) for [channel]'s joinable list when it is being
-  /// read: Sources opened as the busy video was found (owner's phone,
-  /// 2026-11-23: built 0.1 s before the list landed, CNN missing).
   Future<void> joinableSettled(Channel channel,
       {Duration max = const Duration(seconds: 3)}) async {
     final read = _joinableReads[channel.url];
@@ -1498,35 +1273,26 @@ class Tuliprox {
     try {
       await read.timeout(max);
     } catch (_) {
-      // Slow server: Sources open without them.
+
     }
   }
 
-  /// [channel]'s fallback reason, when Tuliprox served one.
   String? fallbackOf(Channel channel) => _fallbackOf[channel.url];
 
-  /// Channels already playing on the server to offer instead of [channel]
-  /// ([noteFallback]); empty otherwise.
   List<TuliproxJoinable> joinableFor(Channel channel) =>
       _joinableFor == channel.url ? _joinable : const [];
 
-  /// The last fallback's joinable channel names, for the error screen.
   List<String> get joinableTitles => [
         for (final j in _joinable)
           if (j.title.isNotEmpty) j.title
       ];
 
-  /// [c] is a Sources row joining a channel already playing ([joinMark]).
   bool isJoin(Channel c) => c.url.endsWith(joinMark);
 
-  /// The channel a join row plays.
   Channel joinTarget(Channel c) => isJoin(c)
       ? c.copyWith(url: c.url.substring(0, c.url.length - joinMark.length))
       : c;
 
-  /// [channel]'s group through the player routes: `usable` false when this
-  /// playlist user has none (or no source switch), then the admin routes
-  /// are asked instead.
   Future<({bool usable, TuliproxGroup? group})> _playerGroup(
       TuliproxChannelRef ref, Channel channel) async {
     final l = await playerLogin(ref);
@@ -1537,8 +1303,7 @@ class Tuliprox {
     }
     final own = await _ownStream(l, ref, channel.url);
     _ensureEvents(l, caps);
-    // Shared with other viewers: it can get its own provider connection
-    // (Player API split; MPEG-TS only), then switch just for this viewer.
+
     if (own != null &&
         caps.streamSplit &&
         own.shared &&
@@ -1550,9 +1315,7 @@ class Tuliprox {
     }
     if (own == null) {
       debugPrint('Tuliprox: no own open stream of $ref');
-      // Playing without a stream of its own on the server = Tuliprox's
-      // busy video: channels already playing can be joined instead (also
-      // where the player can't read X-Tuliprox-Fallback, the computers).
+
       if (caps.joinable && _joinableFor != channel.url) {
         await _readJoinable(channel);
       }
@@ -1567,10 +1330,6 @@ class Tuliprox {
     return (usable: true, group: g);
   }
 
-  /// The failover group [channel] plays from on the server now, with its
-  /// sources; null when it isn't a Tuliprox group channel, this login may
-  /// not see streams, or no answer within [timeout]. The player routes
-  /// (this viewer's own stream) come first, the admin routes after.
   Future<TuliproxGroup?> groupFor(Channel channel,
       {Duration timeout = const Duration(seconds: 4)}) async {
     final l0 = login.value;
@@ -1591,7 +1350,7 @@ class Tuliprox {
           if (g == null || l0 == null || l0.base != ref.base) return g;
           return _withInputNames(g, l0);
         }
-        // The admin routes: only with Settings > Tuliprox on this server.
+
         if (l0 == null || l0.base != ref.base) return null;
         final l = await _fresh(l0);
         final mine = (await api.streams(l))
@@ -1623,16 +1382,8 @@ class Tuliprox {
     return null;
   }
 
-  /// Logins (base + user) that may not read the admin routes: the input
-  /// names aren't asked again while the app runs.
   final _namesRefused = <String>{};
 
-  /// The player routes never name the server's inputs (Tuliprox redacts
-  /// them), so their rows said "Source 2". With an admin sign-in in
-  /// Settings > Tuliprox, the admin route for the same stream does: each
-  /// source says its input = its provider (uzumaki, 2026-11-29: "add the
-  /// input name for the sources so we can know which provider it is").
-  /// Matched by member id; anything wrong = the player list as it was.
   Future<TuliproxGroup> _withInputNames(
       TuliproxGroup g, TuliproxLogin l0) async {
     final key = '${l0.base} ${l0.username}';
@@ -1640,7 +1391,7 @@ class Tuliprox {
       return g;
     }
     try {
-      // Short: the Sources list never waits long for its names.
+
       final admin = await api
           .members(await _fresh(l0), g.uid)
           .timeout(const Duration(milliseconds: 1500));
@@ -1665,9 +1416,6 @@ class Tuliprox {
     return g;
   }
 
-  /// The Sources row URL for [member] of the group playing [own]: the
-  /// channel's own URL with a fragment (never sent to the server), so rows
-  /// stay distinct; [switchTo] knows it.
   String notePick(Channel own, int uid, TuliproxMember member,
       {TuliproxLogin? player}) {
     final url = '${own.url}#tuliprox-${member.vid}';
@@ -1675,21 +1423,14 @@ class Tuliprox {
     return url;
   }
 
-  /// Whether [source] is a Tuliprox source row ([notePick]).
   bool isPick(Channel source) => _picks.containsKey(source.url);
 
-  /// Switches the open stream to the source row [source]: the server
-  /// splices it in, the player keeps its connection. Returns the source's
-  /// name, null when [source] is not a Tuliprox row; throws when the
-  /// server refused, or when neither the playlist's player login nor the
-  /// Settings admin login is there to ask it (never a silent null: the
-  /// caller would say "Changing source" for a switch that never happened).
   Future<String?> switchTo(Channel source) async {
     final pick = _picks[source.url];
     if (pick == null) return null;
     final player = pick.player;
     if (player != null) {
-      // Only this viewer's stream; Tuliprox refuses a stream others share.
+
       _ownSwitchAt = DateTime.now();
       await api
           .switchOwn(player, pick.uid, pick.member.vid)
@@ -1709,27 +1450,16 @@ class Tuliprox {
     return pick.member.title;
   }
 
-  // --- Split: a shared stream on its own connection (Player API 4.13) ---
-
-  /// Live channels playing now, by URL ([noteStarted] .. [release]).
   final Map<String, Channel> _playing = {};
 
-  /// Channel URLs whose own stream is shared and can be split off
-  /// ([_playerGroup]).
   final Map<String, bool> _splittable = {};
 
-  /// Marks the Sources row "Your own connection" ([split]).
   static const splitMark = '#tuliprox-split';
 
-  /// [playing]'s stream is shared with other viewers and can get its own
-  /// provider connection (then a source switch is just for this viewer).
   bool canSplit(Channel playing) => _splittable[playing.url] == true;
 
-  /// [c] is the "Your own connection" Sources row.
   bool isSplit(Channel c) => c.url.endsWith(splitMark);
 
-  /// The same server stream: a channel and its own-connection copy
-  /// (`?dedicated=1`).
   static bool sameStream(String a, String b) =>
       a == b || _undedicated(a) == _undedicated(b);
 
@@ -1737,10 +1467,6 @@ class Tuliprox {
       .replaceFirst(RegExp(r'[?&]dedicated=1(?=&|#|$)'), '')
       .replaceFirst(RegExp(r'[?&]$'), '');
 
-  /// Splits [playing]'s shared stream off onto its own provider connection
-  /// and returns the address to open instead (the old one must close
-  /// first: the player releases it). Contains the playlist password, like
-  /// every stream address: never logged. Throws [TuliproxSwitchRefused].
   Future<String> split(Channel playing) async {
     final ref = refOf(playing);
     if (ref == null) throw TuliproxSwitchRefused('not_tuliprox');
@@ -1755,35 +1481,22 @@ class Tuliprox {
     _splittable.remove(playing.url);
     debugPrint('Tuliprox: stream $uid of $ref split off to its own '
         'connection');
-    // Server-relative: the playlist's own address (any reverse-proxy
-    // prefix kept) + the route.
+
     final root = tuliproxServerRoot(playing.url) ?? hostOf(playing.url);
     return '$root${path.startsWith('/') ? '' : '/'}$path';
   }
-
-  // --- Event stream (Player API 4.12) ---
 
   TuliproxEventSocket? _events;
   String? _eventsKey;
   Timer? _eventsIdle;
   DateTime? _ownSwitchAt;
 
-  /// A server event for the channel playing: the player shows [text]
-  /// ([url] = the channel's address).
   final eventNotice = ValueNotifier<({String url, String text})?>(null);
 
-  /// Bumped when the server's recordings changed (a recording finished,
-  /// one was added / removed here, or the event stream says resync).
   final recordingsChanged = ValueNotifier<int>(0);
 
-  /// A playlist's Tuliprox server lists its recordings for this account
-  /// (DVR on: [TuliproxCapabilities.canReadRecordings]), as of the last
-  /// capabilities read. A device that can't record itself (Apple TV) shows
-  /// Recordings for the server's only then.
   final serverDvr = ValueNotifier<bool>(false);
 
-  /// One channel per playlist among [channels], for the Tuliprox ones: its
-  /// first channel decides (never a parse of every channel).
   List<Channel> onePerPlaylist(Iterable<Channel> channels) {
     final checked = <String>{};
     return [
@@ -1794,8 +1507,6 @@ class Tuliprox {
 
   bool _serverDvrChecked = false;
 
-  /// Reads the capabilities of each Tuliprox playlist among [channels] once
-  /// a run, so [serverDvr] is known before anything played.
   Future<void> checkServerDvrOnce(Iterable<Channel> channels) async {
     if (_serverDvrChecked) return;
     _serverDvrChecked = true;
@@ -1813,7 +1524,7 @@ class Tuliprox {
   void _ensureEvents(TuliproxLogin l, TuliproxCapabilities caps) {
     if (!caps.eventStream) return;
     final key = '${l.base}|${l.username}';
-    // Same user: kept (also when it gave up: it says so once per run).
+
     if (_eventsKey == key && _events != null) return;
     unawaited(_closeEvents());
     _eventsKey = key;
@@ -1829,7 +1540,6 @@ class Tuliprox {
     await old?.close();
   }
 
-  /// The playing channels of [l]'s playlist user.
   Iterable<Channel> _playingOf(TuliproxLogin l) sync* {
     for (final c in _playing.values) {
       final ref = refOf(c);
@@ -1844,8 +1554,7 @@ class Tuliprox {
       _onEvent(l, e);
 
   void _onEvent(TuliproxLogin l, Map<String, dynamic> e) {
-    // Send log: what the server said (ids and reasons only; owner,
-    // 2026-11-24: "moved this channel" with nothing to trace it by).
+
     debugPrint('Tuliprox: event ${e['type']} ${{
       for (final k in const [
         'uid',
@@ -1861,9 +1570,7 @@ class Tuliprox {
     }}');
     switch (e['type']) {
       case 'connection_denied':
-        // The computers' player can't read X-Tuliprox-Fallback: the event
-        // says the account is full (Android reads the header too; the
-        // same reason twice is said once).
+
         for (final c in _playingOf(l).toList()) {
           unawaited(noteFallback(c, 'user_connections_exhausted'));
         }
@@ -1890,7 +1597,7 @@ class Tuliprox {
         final mine = _ownSwitchAt;
         if (mine != null &&
             DateTime.now().difference(mine) < const Duration(seconds: 20)) {
-          return; // our own switch
+          return;
         }
         for (final c in _playingOf(l)) {
           if (refOf(c)?.id != group) continue;
@@ -1914,14 +1621,8 @@ class Tuliprox {
     }
   }
 
-  // --- DVR: recordings on the server (Player API 4.6 - 4.10) ---
-
-  /// Target names learned from the server (capabilities or own rules), by
-  /// `base|user`: a one-off recording request needs it.
   final Map<String, String> _targets = {};
 
-  /// [channel]'s playlist user on a Tuliprox whose DVR it may use, with
-  /// what it may do; null otherwise (not Tuliprox, no Player API, DVR off).
   Future<
       ({
         TuliproxLogin login,
@@ -1942,8 +1643,6 @@ class Tuliprox {
     }
   }
 
-  /// [dvrFor] only when it is already known (capabilities read in the last
-  /// 5 minutes): menus that open at once use it; [dvrFor] warms it.
   bool canRecordNow(Channel channel) {
     final ref = refOf(channel);
     if (ref == null) return false;
@@ -1960,17 +1659,11 @@ class Tuliprox {
         if (r.own && r.targetId.isNotEmpty) return _targets[key] = r.targetId;
       }
     } catch (_) {
-      // No rules (or none readable): left empty, the server fills it in.
+
     }
     return null;
   }
 
-  /// Asks the server to record [title] on [channel] from [start] to [end]
-  /// (a minute before, five after). The request names the target when it
-  /// is known, else leaves it empty: Tuliprox after 3.3.207 (PR #1004)
-  /// fills in the caller's own one. 3.3.207 refuses an empty one
-  /// (`recording_invalid_source`): then its MCP tool `me_record_program`
-  /// (fills it in), else [TuliproxRecordingError] `recording_needs_target`.
   Future<void> recordOnServer(Channel channel,
       {required String title,
       required DateTime start,
@@ -2005,13 +1698,13 @@ class Tuliprox {
       try {
         await rest();
       } on TuliproxRecordingError catch (e) {
-        // The server allows less padding: the show itself, then.
+
         if (e.code != 'recording_padding_limit_exceeded') rethrow;
         pre = post = Duration.zero;
         await rest();
       }
     } on TuliproxRecordingError catch (e) {
-      // An empty target on 3.3.207: not filled in there yet.
+
       if (target != null || e.code != 'recording_invalid_source') rethrow;
       debugPrint('Tuliprox: this server needs the target named, asking its '
           'MCP tool');
@@ -2029,8 +1722,6 @@ class Tuliprox {
     recordingsChanged.value++;
   }
 
-  /// Records [channel] every week at [start]'s weekday and time for
-  /// [duration], in this device's time zone (IANA; UTC when unknown).
   Future<TuliproxRecordingRule?> recordWeeklyOnServer(Channel channel,
       {required DateTime start, required Duration duration}) async {
     final dvr = await dvrFor(channel);
@@ -2065,10 +1756,6 @@ class Tuliprox {
     return rule;
   }
 
-  /// The device's IANA time zone (Android; Apple TV through `VesperMenu`'s
-  /// channel in tvos/Runner/AppDelegate.swift); null elsewhere: Dart only
-  /// knows the zone's abbreviation and offset, and a fixed offset would be
-  /// an hour off after a daylight-saving change just like UTC.
   static Future<String?> deviceTimeZone() async {
     if (kIsWeb || !(Platform.isAndroid || isAppleTv)) return null;
     try {
@@ -2087,9 +1774,6 @@ class Tuliprox {
     }
   }
 
-  /// The server recordings of every Tuliprox playlist among [channels]
-  /// (one channel per playlist is enough): per playlist user, its
-  /// recordings snapshot and weekly rules.
   Future<List<TuliproxServerRecordings>> serverRecordings(
       Iterable<Channel> channels) async {
     final seen = <String>{};
@@ -2120,8 +1804,6 @@ class Tuliprox {
     return out;
   }
 
-  /// A finished server recording as something to play (Range + the
-  /// account's token; never logged).
   Channel recordingChannel(TuliproxServerRecordings at, TuliproxRecording r) =>
       Channel(
         id: '${at.channel.playlistId}::tpxrec_${r.id}',
@@ -2134,14 +1816,10 @@ class Tuliprox {
         onDemand: true,
       );
 
-  // --- Watch progress (Player API 4.11) ---
-
   final Map<String, DateTime> _progressSentAt = {};
   final Map<String, ({DateTime at, Map<String, TuliproxProgress> items})>
       _progressRead = {};
 
-  /// [channel] as a Tuliprox movie or episode: the playlist user and the
-  /// kind + Xtream id the progress routes take.
   ({TuliproxChannelRef ref, String kind})? vodRefOf(Channel channel) {
     final u = Uri.tryParse(channel.url);
     if (u == null || u.host.isEmpty) return null;
@@ -2166,9 +1844,6 @@ class Tuliprox {
     );
   }
 
-  /// The player is at [position] of [duration] in [channel]: stored on the
-  /// server too (every 30 s, and [done] when it stops), so another app or
-  /// device on the account resumes there.
   Future<void> noteVodProgress(
       Channel channel, Duration position, Duration duration,
       {bool done = false}) async {
@@ -2197,9 +1872,6 @@ class Tuliprox {
     }
   }
 
-  /// Positions the server keeps for [items] (movies / episodes of a
-  /// Tuliprox) that never played here: written to [storage] so their
-  /// Resume shows. Watched ones are marked watched. True when any changed.
   Future<bool> pullVodProgress(
       Iterable<Channel> items, StorageService storage) async {
     var changed = false;
@@ -2238,7 +1910,6 @@ class Tuliprox {
   }
 }
 
-/// One playlist user's recordings on a Tuliprox ([Tuliprox.serverRecordings]).
 class TuliproxServerRecordings {
   const TuliproxServerRecordings(
       {required this.login,
@@ -2250,19 +1921,13 @@ class TuliproxServerRecordings {
   final TuliproxLogin login;
   final TuliproxCapabilities caps;
 
-  /// `https://host` for the section title.
   final String server;
   final TuliproxRecordingSnapshot snapshot;
   final List<TuliproxRecordingRule> rules;
 
-  /// A channel of that playlist (its id names recordings to play).
   final Channel channel;
 }
 
-/// Tuliprox's own address in [url] (a playlist download or a stream):
-/// scheme, host, port and any reverse-proxy prefix, without the route
-/// (`get.php`, `apiget`, `m3u`, `player_api.php`, `live`, `m3u-stream`)
-/// and the query. Null for a link that isn't http(s).
 String? tuliproxServerRoot(String url) {
   final u = Uri.tryParse(url);
   if (u == null || !u.isScheme('http') && !u.isScheme('https')) return null;
@@ -2282,12 +1947,9 @@ String? tuliproxServerRoot(String url) {
   return '${Tuliprox.hostOf(url)}${prefix.isEmpty ? '' : '/$prefix'}';
 }
 
-/// The `X-Tuliprox-Fallback` reason in a player error (`[Tuliprox reason]`,
-/// added by ExoPlayerEventListener.describeCause), or null.
 String? tuliproxReasonOf(String raw) =>
     RegExp(r'\[Tuliprox ([a-z_]+)\]').firstMatch(raw)?.group(1);
 
-/// Why Tuliprox didn't split a stream off ([Tuliprox.split]), in words.
 String tuliproxSplitRefusalText(Object error) {
   if (error is! TuliproxSwitchRefused) {
     return tr("Tuliprox couldn't give this channel its own connection.");
@@ -2307,8 +1969,6 @@ String tuliproxSplitRefusalText(Object error) {
   return tr("Tuliprox couldn't give this channel its own connection.");
 }
 
-/// What a Tuliprox fallback [reason] means for the viewer (Player API docs,
-/// "X-Tuliprox-Fallback values"); null for one it doesn't know.
 String? tuliproxFallbackText(String reason) {
   switch (reason) {
     case 'channel_unavailable':
@@ -2336,8 +1996,6 @@ String? tuliproxFallbackText(String reason) {
   return null;
 }
 
-/// [reason]'s words ([tuliproxFallbackText]) plus the channels already
-/// playing that can be joined; null for an unknown reason.
 String? tuliproxFallbackMessage(String reason) {
   final said = tuliproxFallbackText(reason);
   if (said == null) return null;
@@ -2350,17 +2008,10 @@ String? tuliproxFallbackMessage(String reason) {
   ].join('\n');
 }
 
-/// Tuliprox tried [error]'s switch and went back to the source before
-/// (502 "Failed to open target member; returned to current member"): that
-/// source was opened again, so the stream jumps when it reaches the screen
-/// and ExoPlayer can freeze there (owner, 2026-11-24, Homatics: picture
-/// stuck 21 s after the refusal, the sound on).
 bool tuliproxSwitchReopened(Object error) =>
     error is TuliproxSwitchRefused &&
     (error.status == 502 || error.message.contains('returned to current'));
 
-/// What to tell the viewer when Tuliprox refused a player-route switch
-/// (`TuliproxSwitchRefused.message` = the server's reason code).
 String tuliproxRefusalText(Object error, {bool canSplit = false}) {
   if (error is! TuliproxSwitchRefused) {
     return tr("Tuliprox didn't switch the source.");

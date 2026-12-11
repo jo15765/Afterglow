@@ -3,8 +3,6 @@ import 'package:nox_iptv/models/catchup.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/catchup_days.dart';
 
-/// The Catch-up group's day button: which days and times it offers and which
-/// channels reach a time (services/catchup_days.dart).
 Channel _ch(String name, int days) => Channel(
       id: 'p::$name',
       rawId: name,
@@ -18,7 +16,7 @@ Channel _ch(String name, int days) => Channel(
     );
 
 void main() {
-  // Wednesday 2 December 2026, 21:40.
+
   final now = DateTime(2026, 12, 2, 21, 40);
   final week = _ch('week', 7);
   final two = _ch('two', 2);
@@ -44,10 +42,10 @@ void main() {
     final today = CatchupDays.times(0, all, now);
     expect(today.last, DateTime(2026, 12, 2, 21), reason: 'begun by 21:40');
     expect(today.length, 22);
-    // The oldest day: only the hours after the week's start (22:00).
+
     expect(CatchupDays.times(-7, all, now),
         [DateTime(2026, 11, 25, 22), DateTime(2026, 11, 25, 23)]);
-    // A start between hours comes first.
+
     final late = DateTime(2026, 12, 2, 21, 10);
     expect(CatchupDays.times(-1, [one], late), [
       DateTime(2026, 12, 1, 21, 30),
@@ -63,11 +61,11 @@ void main() {
     final today = CatchupDays.times(0, all, now);
     expect(
         CatchupDays.suggested(today, 0, now, null), DateTime(2026, 12, 2, 20));
-    // The time on screen wins when it's on that day.
+
     expect(
         CatchupDays.suggested(yesterday, -1, now, DateTime(2026, 12, 1, 8, 30)),
         DateTime(2026, 12, 1, 8));
-    // Before the first offered time: the first.
+
     expect(
         CatchupDays.suggested(CatchupDays.times(-7, all, now), -7, now, null),
         DateTime(2026, 11, 25, 22));

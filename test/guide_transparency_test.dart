@@ -10,8 +10,6 @@ import 'package:nox_iptv/widgets/setting_row.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Settings > Appearance > Live TV > Guide transparency (a stepper row since
-/// the 2026-11-10 Settings: Left/Right change it by 5, OK lists the values).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late StorageService storage;
@@ -76,7 +74,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     expect(storage.getGuideTransparency(), 45);
-    // Up / Down leave it (the remote was once stuck on a slider here).
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     expect(storage.getGuideTransparency(), 45);
@@ -93,7 +91,7 @@ void main() {
     await tester.tap(find.text('100%').last);
     await tester.pumpAndSettle();
     expect(storage.getGuideTransparency(), 100);
-    // At the ends the arrows stop.
+
     Focus.of(tester.element(find.text('Guide transparency'))).requestFocus();
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);

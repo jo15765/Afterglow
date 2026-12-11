@@ -12,9 +12,6 @@ import 'package:nox_iptv/services/user_groups.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The playlist editor's Move / Copy to group (2026-11-11): a channel is
-/// moved (leaves its group) or copied (stays and is also shown) into one of
-/// the viewer's own groups or into a provider group of any playlist.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -196,7 +193,7 @@ void main() {
       expect(names('p', 'SPORTS'), ['TSN 1', 'RDS']);
       expect(manager.liveGroupCount('q', 'UK'), 2);
       expect(manager.liveGroupCount('p', 'SPORTS'), 2);
-      // Copying again changes nothing.
+
       final again = await manager.placeChannels(
           [channel('TSN 1')], const GroupRef.provider('q', 'UK'),
           copy: true);
@@ -277,19 +274,17 @@ void main() {
           [const GroupRef.provider('q', 'UK')]);
     });
 
-    // Limits revisited (2026-11-11): Move Up / Down where placed channels
-    // are listed, flat lists following hidden groups, kids profiles.
     test('Move Up / Down in a group that received a channel', () async {
       await manager.placeChannels(
           [channel('CNN')], const GroupRef.provider('q', 'SPORTS'),
           copy: false);
       expect(names('q', 'SPORTS'), ['ESPN', 'CNN']);
-      // The TV picks groups by title; SPORTS is also a group of p.
+
       expect(
           await manager.moveChannel(channel('CNN'), -1, inGroup: 'SPORTS'), 0);
       expect(names('q', 'SPORTS'), ['CNN', 'ESPN']);
       expect(names('p', 'SPORTS'), ['TSN 1', 'RDS']);
-      // The group's own channels follow the same order.
+
       await manager.moveChannel(channel('ESPN'), -1, inGroup: 'SPORTS');
       expect(names('q', 'SPORTS'), ['ESPN', 'CNN']);
       final saved = UserGroups()..load(storage.getMyGroups());
@@ -323,7 +318,7 @@ void main() {
       await manager.moveChannel(channel('TSN 1'), 1, inGroup: 'SPORTS');
       expect(names('p', 'SPORTS'), ['RDS', 'TSN 1']);
       expect(names('q', 'UK'), ['TSN 1', 'BBC One']);
-      // Hold OK > Remove from a provider group's copy too.
+
       await manager.removeCopyFrom(channel('TSN 1'), 'UK');
       expect(names('q', 'UK'), ['BBC One']);
       expect(names('p', 'SPORTS'), ['RDS', 'TSN 1']);
@@ -412,7 +407,6 @@ void main() {
       expect(flat(), isNot(contains('CNN')));
       expect(flat(), isNot(contains('CP24')));
 
-      // The parent allows NEWS: the placements apply.
       await storage.setShownGroups('p', {'SPORTS', 'NEWS'});
       manager.applyActiveViewer();
       expect(names('q', 'SPORTS'), ['ESPN', 'CNN']);
@@ -422,8 +416,7 @@ void main() {
 
     test('groups merged or renamed in the editor count their channels',
         () async {
-      // Discord, 2026-11-19: ten provider groups merged into "SPORT - UK"
-      // listed all their channels, but the groups column said 0.
+
       final s = manager.editorSession('p')!;
       final next = PlaylistEdits.fromJson(s.edits.toJson());
       next.groupNames['SPORTS'] = 'Everything';
@@ -435,15 +428,13 @@ void main() {
       expect(manager.liveGroupCount('q', 'SPORTS'), 1,
           reason: "the other playlist's same-named group is not renamed");
 
-      // A rename only.
       next.groupNames
         ..clear()
         ..['NEWS'] = 'News';
       await s.saveEdits(PlaylistEdits.fromJson(next.toJson()));
       expect(manager.liveGroupCount('p', 'News'), 2);
       expect(manager.liveGroupCount('p', 'SPORTS'), 2);
-      // The TV picks groups by that title: Move Up / Down and the playing
-      // channel's group follow it.
+
       expect(manager.liveGroupOf(channel('CNN')), 'News');
       expect(manager.liveGroupOf(channel('RDS')), 'SPORTS');
     });

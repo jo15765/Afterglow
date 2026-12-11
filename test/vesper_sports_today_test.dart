@@ -15,11 +15,6 @@ import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// sports_today showed the first 25 games of the day, finished ones
-/// included, and matched channels for those 25 only: on a day with 48 live
-/// NCAA games an AI app saw about half of them (Kal-el23, Discord,
-/// 2026-12-05). Every game is listed now, live first, with state /
-/// no_channel filters, counts and pages.
 class _Host implements VesperHost {
   @override
   Future<bool> confirm(String question, Map<String, Object?> args) async =>
@@ -114,8 +109,6 @@ void main() {
     );
   });
 
-  /// 30 finished games (earliest of the day, first in the old order), 40
-  /// live and 10 upcoming; the live Celtics game has its channel picked.
   Future<List<SportsGame>> busyDay() async {
     final games = [
       for (var i = 0; i < 30; i++)

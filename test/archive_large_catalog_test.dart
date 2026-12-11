@@ -78,7 +78,7 @@ void main() {
   testWidgets('large custom catalogs build posters only near the viewport',
       (tester) async {
     final service = await _open(tester);
-    // 100,000 items across 100 catalogs must not build 100 rows of posters.
+
     expect(_mountedPosters, greaterThan(0));
     expect(_mountedPosters, lessThan(100));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -96,7 +96,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    // Returning to a row keeps the remembered horizontal position.
+
     final focused = tester.widget<PosterCard>(find.byWidgetPredicate(
         (w) => w is PosterCard && (w.focusNode?.hasFocus ?? false)));
     expect(focused.title, 'Title 20-1');
@@ -108,7 +108,7 @@ void main() {
   testWidgets('catalog button jumps to an unbuilt row before focusing',
       (tester) async {
     final service = await _open(tester);
-    // Out of the rail first: open, it lies over the bar's left end.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     final button = find.text('Catalog 80');

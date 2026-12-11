@@ -21,7 +21,6 @@ const _playlist = '#EXTM3U\n'
     '#EXTINF:-1 tvg-id="news" group-title="Live",News\n'
     'https://example.com/news.m3u8\n';
 
-/// Cache files in a temp folder instead of path_provider's.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -82,7 +81,7 @@ void main() {
     final (temp, storage, catalog) = await setUpStore();
     final playlist = File('${temp.path}/list.m3u');
     await playlist.writeAsString(_playlist);
-    // Copies of the whole list older builds kept: dropped by the load.
+
     final oldJson = File('${temp.path}/m3u_channels_p.json');
     await oldJson.writeAsString('[]');
     final oldText = File('${temp.path}/m3u_source_p.m3u');
@@ -99,7 +98,6 @@ void main() {
     expect(await oldJson.exists(), isFalse);
     expect(await oldText.exists(), isFalse);
 
-    // The playlist itself is gone: only what was stored can fill this one.
     await playlist.delete();
     final second = _session(storage, url, catalog);
     await second.restoreOrLoad();
@@ -155,7 +153,7 @@ void main() {
     for (final (name, show, season, episode) in [
       ('Breaking Bad S01 E02', 'Breaking Bad', 1, 2),
       ('Breaking.Bad.S02E10', 'Breaking Bad', 2, 10),
-      // A year as the season (owner's list: each was a show of its own).
+
       ('MythBusters - S2003E05 - No Episode Title', 'MythBusters', 2003, 5),
       (
         'American Pickers - S2014E25 - No Episode Title',
@@ -187,7 +185,7 @@ void main() {
       ),
       ('EN - The Office (US) - S3 EP4 - Title', 'EN - The Office (US)', 3, 4),
       ('Dark 1x05', 'Dark', 1, 5),
-      // Daily shows by air date: one show, season = year.
+
       ('Emmerdale - 2004-07-07', 'Emmerdale', 2004, 707),
       ('EastEnders - 1999-10-12', 'EastEnders', 1999, 1012),
       ('The Daily Show 2024.03.05', 'The Daily Show', 2024, 305),
@@ -252,7 +250,7 @@ void main() {
   });
 
   test('the attribute scanner finds what the old regex found', () {
-    // The regex it replaced (two thirds of a big list's parse time).
+
     final regex = RegExp(r'([a-zA-Z0-9_-]+)="([^"]*)"');
     Map<String, String> old(String line) => {
           for (final m in regex.allMatches(line))

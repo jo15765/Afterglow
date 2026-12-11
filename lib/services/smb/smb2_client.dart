@@ -10,18 +10,6 @@ import 'package:crypto/crypto.dart';
 
 import 'ntlm.dart';
 
-/// A small SMB2 client in Dart for the network folder on Apple TV and
-/// iPhone (Android uses smbj in NetworkFolder.kt, Windows its own share
-/// support): sign in (NTLMv2, guest, anonymous), open a share, list a
-/// folder, read any byte range of a file, delete a file, free space.
-///
-/// Dialects 2.0.2 and 2.1: every Windows since Vista, Samba and NAS take
-/// them. Messages are signed (HMAC-SHA256) when the server asks for it.
-/// SMB 3 (encryption) is not spoken: a server that only takes SMB 3 says
-/// so at Negotiate ([SmbException.notSupported]).
-///
-/// Requests run side by side on one connection (each answer finds its
-/// request by message id), within the credits the server grants.
 class Smb2Client {
   Smb2Client._(this._socket, this.host);
 
@@ -39,7 +27,6 @@ class Smb2Client {
   static const statusEndOfFile = 0xC0000011;
   static const statusBufferOverflow = 0x80000005;
 
-  /// How long one request may wait for its answer.
   static const requestTimeout = Duration(seconds: 30);
 
   int _messageId = 0;
@@ -59,16 +46,12 @@ class Smb2Client {
   int _need = -1;
   StreamSubscription<Uint8List>? _sub;
 
-  /// The share opened by [connect] ([treeConnect]).
   int _treeId = 0;
 
   bool get isClosed => _closed;
 
-  /// Biggest read this connection asks for in one request.
   int get readChunk => _largeMtu ? min(_maxRead, 1024 * 1024) : 65536;
 
-  /// Connects to [host] (port 445), signs in and opens [share].
-  /// [user] empty = guest, then anonymous.
   static Future<Smb2Client> connect({
     required String host,
     required String share,
@@ -86,8 +69,7 @@ class Smb2Client {
       await c._negotiateDialect();
       final parsed = _splitUser(user, domain);
       if (parsed.user.isEmpty) {
-        // A share open to everyone: guest first, then anonymous (some NAS
-        // take only one of them; NetworkFolder.kt does the same).
+
         try {
           await c._login('Guest', '', '');
         } on SmbException {
@@ -105,7 +87,6 @@ class Smb2Client {
     }
   }
 
-  /// `DOMAIN\user` or `user@domain` typed in the user field.
   static ({String user, String domain}) _splitUser(String user, String domain) {
     final u = user.trim();
     final slash = u.indexOf('\\');
@@ -124,9 +105,6 @@ class Smb2Client {
         onError: (Object e) => _fail(e), onDone: () => _fail(null));
   }
 
-  /// Socket data waits in [_chunks] until a whole message is in: a 1 MB
-  /// read arrives in many pieces, and joining them on every piece copied
-  /// the same bytes again and again.
   void _onData(Uint8List data) {
     if (data.isEmpty) return;
     _chunks.add(data);
@@ -182,7 +160,7 @@ class Smb2Client {
     final id = h.getUint64(24, Endian.little);
     _credits += credits;
     _wakeCreditWaiters();
-    // An interim "pending" answer (async): the real one follows.
+
     if (status == statusPending && flags & 0x2 != 0) return;
     final c = _pending.remove(id);
     if (c != null && !c.isCompleted) c.complete(_Reply(status, m));
@@ -209,8 +187,6 @@ class Smb2Client {
     }
   }
 
-  /// Sends [command] with [body]; resolves with the answer (any status:
-  /// the caller decides). [charge] = credits it costs (big reads).
   Future<_Reply> _send(int command, List<int> body,
       {int charge = 1, bool tree = true, bool sign = true}) async {
     final cost =
@@ -219,19 +195,19 @@ class Smb2Client {
       final w = Completer<void>();
       _creditWaiters.add(w);
       await w.future.timeout(requestTimeout, onTimeout: () {});
-      if (_credits < cost && _pending.isEmpty) break; // never coming
+      if (_credits < cost && _pending.isEmpty) break;
     }
     if (_closed) throw SmbException('connection closed', status: 0);
     _credits -= cost;
     final id = _messageId;
     _messageId += cost;
     final h = ByteData(64);
-    h.setUint32(0, 0x424d53fe, Endian.little); // \xFESMB
+    h.setUint32(0, 0x424d53fe, Endian.little);
     h.setUint16(4, 64, Endian.little);
     h.setUint16(6, dialect == 0x0202 || command == _negotiate ? 0 : cost,
         Endian.little);
     h.setUint16(12, command, Endian.little);
-    h.setUint16(14, max(cost, 64), Endian.little); // credits asked for
+    h.setUint16(14, max(cost, 64), Endian.little);
     final signIt = sign && _signRequired && _signingKey != null;
     h.setUint32(16, signIt ? 0x8 : 0, Endian.little);
     h.setUint64(24, id, Endian.little);
@@ -264,9 +240,9 @@ class Smb2Client {
   Future<void> _negotiateDialect() async {
     final b = ByteData(36 + 4);
     b.setUint16(0, 36, Endian.little);
-    b.setUint16(2, 2, Endian.little); // dialect count
-    b.setUint16(4, 1, Endian.little); // signing enabled
-    b.setUint32(8, 0x4, Endian.little); // large MTU (2.1)
+    b.setUint16(2, 2, Endian.little);
+    b.setUint16(4, 1, Endian.little);
+    b.setUint32(8, 0x4, Endian.little);
     b.buffer.asUint8List().setRange(12, 28, _guid);
     b.setUint16(36, 0x0202, Endian.little);
     b.setUint16(38, 0x0210, Endian.little);
@@ -289,7 +265,7 @@ class Smb2Client {
   }
 
   Future<void> _login(String user, String password, String domain) async {
-    // Leg 1: NEGOTIATE (in SPNEGO), the server answers with its CHALLENGE.
+
     var r = await _send(
         _sessionSetup, _sessionSetupBody(Ntlm.spnegoInit(Ntlm.negotiate())),
         tree: false, sign: false);
@@ -301,7 +277,7 @@ class Smb2Client {
     if (challenge == null) {
       throw SmbException('no NTLM challenge', status: r.status);
     }
-    // Leg 2: AUTHENTICATE.
+
     final auth = Ntlm.authenticate(challenge,
         user: user, password: password, domain: domain);
     r = await _send(
@@ -311,11 +287,11 @@ class Smb2Client {
       throw SmbException('sign-in', status: r.status);
     }
     final sessionFlags = r.body.getUint16(2, Endian.little);
-    final guest = sessionFlags & 0x3 != 0; // guest or null session
+    final guest = sessionFlags & 0x3 != 0;
     if (sessionFlags & 0x4 != 0) {
       throw SmbException('encryption required', status: 0xC0000022);
     }
-    // A guest / anonymous session has no key: nothing can be signed.
+
     _signingKey = guest ? null : auth.sessionKey;
     if (_signRequired && _signingKey == null) _signRequired = false;
   }
@@ -323,7 +299,7 @@ class Smb2Client {
   static List<int> _sessionSetupBody(Uint8List token) {
     final b = ByteData(24);
     b.setUint16(0, 25, Endian.little);
-    b.setUint8(3, 1); // signing enabled
+    b.setUint8(3, 1);
     b.setUint16(12, 64 + 24, Endian.little);
     b.setUint16(14, token.length, Endian.little);
     return [...b.buffer.asUint8List(), ...token];
@@ -357,16 +333,15 @@ class Smb2Client {
     _treeId = r.header.getUint32(36, Endian.little);
   }
 
-  /// Opens [path] (backslashes, inside the share; '' = its root).
   Future<SmbHandle> _open(String path,
       {required int access, required int options}) async {
     final name = Ntlm.utf16(path);
     final b = ByteData(56);
     b.setUint16(0, 57, Endian.little);
-    b.setUint32(4, 2, Endian.little); // impersonation
+    b.setUint32(4, 2, Endian.little);
     b.setUint32(24, access, Endian.little);
-    b.setUint32(32, 0x7, Endian.little); // share read / write / delete
-    b.setUint32(36, 1, Endian.little); // FILE_OPEN
+    b.setUint32(32, 0x7, Endian.little);
+    b.setUint32(36, 1, Endian.little);
     b.setUint32(40, options, Endian.little);
     b.setUint16(44, 64 + 56, Endian.little);
     b.setUint16(46, name.length, Endian.little);
@@ -395,16 +370,13 @@ class Smb2Client {
     } catch (_) {}
   }
 
-  /// Opens a file to [read] from.
   Future<SmbHandle> openFile(String path) =>
       _open(path, access: 0x00120089, options: 0x40);
 
   Future<void> closeFile(SmbHandle h) => _closeHandle(h);
 
-  /// Up to [length] bytes of [h] from [offset]; fewer (or none) at the
-  /// end of the file.
   Future<Uint8List> read(SmbHandle h, int offset, int length) async {
-    // No bigger than the credits in hand (64 KB each), or it would wait.
+
     final n = min(min(length, readChunk), max(1, _credits) * 65536);
     final b = ByteData(49);
     b.setUint16(0, 49, Endian.little);
@@ -424,8 +396,6 @@ class Smb2Client {
     return Uint8List.sublistView(r.raw, off, off + len);
   }
 
-  /// The entries of folder [path] ('' = the share's root), without `.`
-  /// and `..`.
   Future<List<SmbEntry>> list(String path) async {
     final dir = await _open(path, access: 0x00100081, options: 0x1);
     final out = <SmbEntry>[];
@@ -435,8 +405,8 @@ class Smb2Client {
       while (true) {
         final b = ByteData(32);
         b.setUint16(0, 33, Endian.little);
-        b.setUint8(2, 0x01); // FileDirectoryInformation
-        b.setUint8(3, first ? 0x1 : 0); // restart scans the first time
+        b.setUint8(2, 0x01);
+        b.setUint8(3, first ? 0x1 : 0);
         b.buffer.asUint8List().setRange(8, 24, dir._id);
         b.setUint16(24, 64 + 32, Endian.little);
         b.setUint16(26, pattern.length, Endian.little);
@@ -460,7 +430,6 @@ class Smb2Client {
     return out;
   }
 
-  /// FileDirectoryInformation entries (MS-FSCC 2.4.10).
   static List<SmbEntry> parseDirectoryInfo(Uint8List buf) {
     final d = ByteData.sublistView(buf);
     final out = <SmbEntry>[];
@@ -484,7 +453,6 @@ class Smb2Client {
     return out;
   }
 
-  /// [path] is a folder in the share.
   Future<bool> folderExists(String path) async {
     try {
       final h = await _open(path, access: 0x00100081, options: 0x1);
@@ -496,7 +464,6 @@ class Smb2Client {
     }
   }
 
-  /// Deletes file [path] (delete on close). False when it isn't there.
   Future<bool> delete(String path) async {
     try {
       final h = await _open(path, access: 0x00010080, options: 0x1040);
@@ -508,14 +475,13 @@ class Smb2Client {
     }
   }
 
-  /// Free and total bytes of the share's disk, for this user.
   Future<({int free, int total})?> space() async {
     final root = await _open('', access: 0x00100081, options: 0x1);
     try {
       final b = ByteData(41);
       b.setUint16(0, 41, Endian.little);
-      b.setUint8(2, 0x02); // filesystem
-      b.setUint8(3, 7); // FileFsFullSizeInformation
+      b.setUint8(2, 0x02);
+      b.setUint8(3, 7);
       b.setUint32(4, 64, Endian.little);
       b.buffer.asUint8List().setRange(24, 40, root._id);
       final r = await _send(_queryInfo, b.buffer.asUint8List());
@@ -568,7 +534,6 @@ class _Reply {
   final ByteData body;
 }
 
-/// An open file or folder.
 class SmbHandle {
   SmbHandle._(this._id,
       {required this.size, required this.modified, required this.directory});
@@ -579,7 +544,6 @@ class SmbHandle {
   final bool directory;
 }
 
-/// A file or folder in a listing.
 class SmbEntry {
   const SmbEntry({
     required this.name,
@@ -594,8 +558,6 @@ class SmbEntry {
   final bool directory;
 }
 
-/// An SMB request the server refused ([status] = its NT status), or a
-/// connection that went away.
 class SmbException implements Exception {
   SmbException(this.step, {required this.status, this.timedOut = false});
 
@@ -609,19 +571,18 @@ class SmbException implements Exception {
   static const notSupported = 0xC00000BB;
 
   bool get notFound =>
-      status == 0xC0000034 || // OBJECT_NAME_NOT_FOUND
-      status == 0xC000003A || // OBJECT_PATH_NOT_FOUND
-      status == 0xC000000F; // NO_SUCH_FILE
+      status == 0xC0000034 ||
+      status == 0xC000003A ||
+      status == 0xC000000F;
 
   bool get wrongLogin =>
       status == logonFailure ||
       status == accessDenied ||
-      status == 0xC000006E || // ACCOUNT_RESTRICTION
-      status == 0xC0000072 || // ACCOUNT_DISABLED
-      status == 0xC0000071 || // PASSWORD_EXPIRED
-      status == 0xC0000064 || // NO_SUCH_USER
-      // An unknown user on Windows falls to Guest, which may not sign in
-      // from the network (LOGON_TYPE_NOT_GRANTED).
+      status == 0xC000006E ||
+      status == 0xC0000072 ||
+      status == 0xC0000071 ||
+      status == 0xC0000064 ||
+
       status == 0xC000015B;
 
   @override

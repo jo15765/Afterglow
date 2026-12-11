@@ -16,8 +16,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Owner, 2026-11-26 (ARVIO's rows): resting on a Media Hub title widens
-/// its card and plays the trailer in it, with sound.
 const _source = ArchiveSource(
   manifestUrl: 'https://example.com/manifest.json',
   name: 'Card trailers',
@@ -140,7 +138,7 @@ void main() {
   final asked = <String>[];
   setUp(() {
     asked.clear();
-    // The wide card's backdrop goes through the image cache.
+
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('plugins.flutter.io/path_provider'),
@@ -172,7 +170,7 @@ void main() {
     await tester.pump();
     expect(_focused(tester).wideWidth, isNotNull);
     expect(_focused(tester).wideVideo, isNotNull);
-    // The player waits for 1 s on the card.
+
     expect(find.byType(CardTrailer), findsNothing);
     await tester.pump(const Duration(milliseconds: 460));
     await tester.pump();
@@ -186,10 +184,9 @@ void main() {
         size: const Size(640, 360)));
     await tester.pump();
     await tester.pump();
-    // With sound (owner: "not muted").
+
     expect(video.calls, containsAllInOrder(['volume:1.0', 'play']));
 
-    // Moving on stops it and shrinks the card.
     await _right(tester);
     await tester.pump();
     expect(find.byType(CardTrailer), findsNothing);

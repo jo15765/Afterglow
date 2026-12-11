@@ -5,10 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nox_iptv/services/app_update_service.dart';
 
-/// Weekly stable releases + test builds (owner, 2026-11-21, AMD's
-/// suggestion): test builds are GitHub pre-releases tagged
-/// `<next version>-dev.<build>`, offered only on Update channel: Test
-/// builds; the stable channel keeps reading `/releases/latest`.
 Map<String, dynamic> release(String tag,
         {bool pre = false, bool draft = false, bool apk = true}) =>
     {
@@ -55,13 +51,12 @@ void main() {
     test('stable install, stable channel: any different tag (as before)', () {
       expect(offer('1.0.73', '1.0.72', UpdateChannel.stable), isTrue);
       expect(offer('1.0.72', '1.0.72', UpdateChannel.stable), isFalse);
-      // The 1.0.0 restart after the 3.x NoXPlayer versions.
+
       expect(offer('1.0.0', '3.53.1', UpdateChannel.stable), isTrue);
     });
 
     test('a test build installed only takes a newer version', () {
-      // Back on Stable: 1.0.72 would be a lower build number (Android
-      // refuses it); the next weekly 1.0.73 is offered.
+
       expect(offer('1.0.72', '1.0.73-dev.951', UpdateChannel.stable), isFalse);
       expect(offer('1.0.73', '1.0.73-dev.951', UpdateChannel.stable), isTrue);
       expect(offer('1.0.73-dev.960', '1.0.73-dev.951', UpdateChannel.test),
@@ -115,8 +110,7 @@ void main() {
 
     setUp(() {
       asked = [];
-      // 1.0.72 is listed below newer test builds: renamed in place, its
-      // release object is older than they are.
+
       latest = release('1.0.72');
       list = [
         release('1.0.73-dev.955', pre: true),
@@ -180,7 +174,7 @@ void main() {
           },
         ],
       };
-      // Test builds are Android only: no DMG, so never picked on a Mac.
+
       final test = release('1.0.75-dev.970', pre: true);
       final mac = AppUpdateService(
           operatingSystem: 'macos',

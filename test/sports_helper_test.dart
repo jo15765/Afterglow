@@ -6,9 +6,6 @@ import 'package:nox_iptv/services/espn_backoff.dart';
 import 'package:nox_iptv/services/sports_helper.dart';
 import 'package:nox_iptv/services/sports_service.dart';
 
-/// The Sports helper add-on (2026-12-03): with a VPN that ESPN refuses, the
-/// viewer leaves the add-on out of the VPN and Sports Trak's score requests
-/// go through it; everything else stays VesperTV's own.
 void main() {
   late List<Uri> direct;
   late List<Uri> viaHelper;
@@ -57,7 +54,6 @@ void main() {
     await client.get(db);
     expect(viaHelper.last, db);
 
-    // Logos, other hosts, plain http: VesperTV's own connection.
     for (final other in [
       Uri.parse('https://a.espncdn.com/i/teamlogos/nhl/500/tor.png'),
       Uri.parse('https://example.com/x'),

@@ -3,10 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/extra_root_certs.dart';
 
-/// Discord (2026-11-26): a 2015 Sony Bravia on Android 7.0 showed no posters
-/// and only some channel logos; other apps showed them. Android 7.0 lacks
-/// Let's Encrypt's roots, so every image host with a Let's Encrypt
-/// certificate failed the TLS handshake in Flutter's HTTP client.
 void main() {
   test('the bundled roots are exactly Let\'s Encrypt\'s', () {
     for (final e in ExtraRootCerts.certificates.entries) {
@@ -17,10 +13,10 @@ void main() {
   });
 
   test('only devices before Android 7.1.1 get them', () {
-    expect(ExtraRootCerts.neededOn(24), isTrue); // Android 7.0
-    expect(ExtraRootCerts.neededOn(25), isFalse); // 7.1.1 has ISRG Root X1
+    expect(ExtraRootCerts.neededOn(24), isTrue);
+    expect(ExtraRootCerts.neededOn(25), isFalse);
     expect(ExtraRootCerts.neededOn(34), isFalse);
-    expect(ExtraRootCerts.neededOn(0), isFalse); // unknown: leave it alone
+    expect(ExtraRootCerts.neededOn(0), isFalse);
   });
 
   test('both roots load into a TLS context', () {

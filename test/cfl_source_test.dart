@@ -9,8 +9,6 @@ import 'package:nox_iptv/screens/sports_standings_screen.dart';
 import 'package:nox_iptv/services/cfl_source.dart';
 import 'package:nox_iptv/services/sports_service.dart';
 
-// Shapes/ids from the public CFL feeds, checked 2026-10-21. Quarter
-// statuses below come from CFL's client; no game was live on that date.
 const metadata = [
   {
     'ID': 19,
@@ -67,7 +65,7 @@ CflSeason parse(List<Map<String, Object?>> games, {String type = 'REG'}) =>
     parseCflSeason((rounds(games, type: type), jsonEncode(metadata)));
 
 Map<String, Object?> standing(String abbr, int rank) => {
-      // Stats ids differ from scoreboard ids: abbreviation joins them.
+
       'team_id': abbr == 'TOR' ? 19 : 11,
       'abbreviation': abbr, 'place': rank == 1 ? 2 : 1, 'place_override': rank,
       'season': 2026, 'games_played': 17,
@@ -247,8 +245,6 @@ void main() {
     expect(source.cachedGames.single.state, GameState.live);
   });
 
-  // Afterglow TV fork: US English only (FORK.md), so feed messages stay
-  // in English whatever language is requested.
   test('new feed messages stay in US English', () async {
     final previous = L10n.setting;
     addTearDown(() => L10n.apply(previous));
@@ -295,7 +291,7 @@ void main() {
               }),
               200);
         }
-        return http.Response('failed', 503); // Optional player feed failure.
+        return http.Response('failed', 503);
       }
       if (request.url == CflSource.roundsUrl) {
         roundCalls++;
@@ -326,7 +322,7 @@ void main() {
     expect(summary.tables.single.rows.map((r) => r.$1), ['MTL', 'TOR']);
     expect(summary.teamStats.single, ('Passing yards', '262', '324'));
     await service.gameSummary(dayGames.single);
-    expect(statsCalls, 2); // Two optional feeds, shared/cached per game.
+    expect(statsCalls, 2);
     expect(statsUrls.map((u) => u.queryParameters['fixtureId']),
         everyElement(dayGames.single.id));
     expect(
@@ -345,7 +341,7 @@ void main() {
         home: game.home,
         away: game.away);
     expect((await service.gameSummary(hidden))!.teamStats, isEmpty);
-    expect(statsCalls, 2); // Hidden stats cannot leak from the populated cache.
+    expect(statsCalls, 2);
     expect(roundCalls, 1);
     expect(service.lastError, isNull);
   });

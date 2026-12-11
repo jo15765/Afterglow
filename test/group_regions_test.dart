@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/utils/group_regions.dart';
 
-/// Group Management > Countries (owner, 2026-11-11): the country at the
-/// start of a group name, however the provider writes it.
 void main() {
   String? key(String title) => GroupRegions.keyOf(title)?.key;
 

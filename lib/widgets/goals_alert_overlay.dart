@@ -13,15 +13,11 @@ import '../services/sports_service.dart';
 import '../services/viewer_profile_service.dart';
 import 'game_reminder_overlay.dart';
 
-/// App-wide, non-interactive score card. Never requests focus or touches playback.
 class GoalsAlertOverlay extends StatefulWidget {
   const GoalsAlertOverlay({super.key});
 
-  /// Settings' "Show a test popup": each bump shows a sample goal card for
-  /// 8 s, so the look (e.g. Transparent popups) can be checked any time.
   static final ValueNotifier<int> previewRequests = ValueNotifier(0);
 
-  /// Tests: replaces [SportsService.gameSummary] for the scorer lookup.
   @visibleForTesting
   static Future<SportsGameSummary?> Function(SportsGame game)? debugSummary;
   @override
@@ -40,23 +36,15 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
   Timer? _hide;
   final _queue = <GoalAlertNotice>[];
 
-  /// Goals held back by the Goals alert delay setting, released into
-  /// [_queue] when due. Cancelled with everything else in [_clear].
   final _delayed = <Timer>{};
   GoalAlertNotice? _notice;
   bool _preview = false;
 
-  /// Who scored ("C. Caufield · 2nd 12:34"), from the game's summary, once
-  /// it lists this goal (owner, 1.0.51). Null = the card without it.
   String? _scorer;
 
-  /// ESPN's summary lists a goal ~20-30 s after the scoreboard counts it
-  /// (measured on NHL, 2026-11-03), so the scorer lookup retries and the
-  /// card stays up past its 8 s while it does, unless another goal waits.
   bool _waitingScorer = false;
   bool _timeIsUp = false;
 
-  /// Lookups 5 s apart: the first + 8 retries = ~40 s.
   static const _scorerRetries = 8;
 
   @override
@@ -114,8 +102,7 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
       final current = notices.where(_service!.isCurrent).toList();
       final delay = _service!.storage.getGoalAlertDelay();
       if (delay > 0 && current.isNotEmpty) {
-        // Settings > Goals alert delay: the viewer's stream (HLS) runs
-        // behind the score feed. Counted from when the feed showed the goal.
+
         final wait = current.first.observedAt
             .add(Duration(seconds: delay))
             .difference(_service!.now());
@@ -138,7 +125,7 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
 
   void _enqueue(List<GoalAlertNotice> notices) {
     _queue.addAll(notices.where(_service!.isCurrent));
-    // Show the most recent scores if several leagues update together.
+
     if (_queue.length > 8) _queue.removeRange(0, _queue.length - 8);
     if (_notice != null && !_service!.isCurrent(_notice!)) {
       _notice = null;
@@ -207,28 +194,19 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
     }
   }
 
-  /// The card's 8 s are up: it stays while the scorer lookup still runs and
-  /// no other goal waits (the lookup then ends it).
   void _timeUp() {
     _timeIsUp = true;
     if (_waitingScorer && _queue.isEmpty) return;
     _showNext();
   }
 
-  /// The scorer of [notice]'s goal: the summary's last goal by that team,
-  /// only when its goal count equals the new score (a summary behind the
-  /// scoreboard would name the previous scorer). Retried every 5 s for up to
-  /// ~40 s: the summary trails the scoreboard. A found name keeps
-  /// the card up 6 s more; giving up after the 8 s ends the card.
-  /// Football: "TD: Josh Jacobs · Q2 6:33" (or FG), see [_footballPlay].
   Future<void> _lookupScorer(GoalAlertNotice notice) async {
     final score = int.tryParse(notice.team.score ?? '');
     if (score == null || score <= 0) {
       _waitingScorer = false;
       return;
     }
-    // Only ESPN hockey/soccer/football summaries list scorers: anything else
-    // gets the one try, never the longer card.
+
     final league = notice.game.league;
     final football = league.sport == 'football';
     final retry = league.sportsDbId == null &&
@@ -242,7 +220,7 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
             await (GoalsAlertOverlay.debugSummary?.call(notice.game) ??
                 SportsService.instance.gameSummary(notice.game, fresh: true));
         if (!mounted || _notice != notice) return;
-        // No summary at all (feed down, nothing cached): don't wait on it.
+
         if (summary == null) break;
         if (football) {
           goal = _footballPlay(summary.scoringPlays, notice, score);
@@ -252,13 +230,13 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
           if (mine.isNotEmpty) {
             if (mine.length == score) goal = mine.last;
           } else if (goals.isNotEmpty && goals.every((g) => g.teamId == null)) {
-            // No team ids: only when the whole game's count is right.
+
             final total = (int.tryParse(notice.game.home.score ?? '') ?? -1) +
                 (int.tryParse(notice.game.away.score ?? '') ?? -1);
             if (goals.length == total) goal = goals.last;
           }
         }
-      } catch (_) {/* Retried below. */}
+      } catch (_) {}
       if (!mounted || _notice != notice) return;
       if (goal != null && goal.scorer.trim().isNotEmpty) {
         final when = [goal.period, goal.minute]
@@ -280,10 +258,6 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
     if (_timeIsUp) _showNext();
   }
 
-  /// The team's last touchdown / field goal when its score after the play is
-  /// the new score, or up to 2 more: a scoreboard can count the 6 before the
-  /// kick that ESPN's play already includes. An older play (summary behind)
-  /// never matches.
   static SportsGoal? _footballPlay(
       List<SportsGoal> plays, GoalAlertNotice notice, int score) {
     final home = notice.team.id == notice.game.home.id;

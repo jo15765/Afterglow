@@ -20,8 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Settings > Interface > Guide > Preview on highlight: the channel the
-/// remote stops on plays in the preview without OK, in both guide views.
 final _a = Channel(
     id: 'p::a.ca',
     rawId: 'a.ca',
@@ -190,21 +188,17 @@ void main() {
     await tester.pump();
   }
 
-  /// The preview wait (0.8 s) and then the play itself.
   Future<void> settle(WidgetTester tester) async {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
   }
 
-  /// Stops playback inside the test body: live playback's own timers
-  /// (resolution check, periodic save) must be gone before it ends.
   Future<void> finish(WidgetTester tester) async {
     await playback.stop();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 20));
   }
 
-  /// Tabs -> groups -> the first channel, then the wait.
   Future<void> intoChannels(WidgetTester tester) async {
     await key(tester, LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
@@ -226,7 +220,7 @@ void main() {
       await settle(tester);
       expect(playback.currentChannel?.id, _b.id);
       expect(opened.where((u) => u.endsWith('/12.ts')), hasLength(1));
-      // No full screen: the guide is still there.
+
       expect(find.text('Charlie channel'), findsWidgets);
       expect(tester.takeException(), isNull);
       await finish(tester);
@@ -279,7 +273,7 @@ void main() {
     await pumpHome(tester, viewMode: 'live');
     await intoChannels(tester);
     expect(playback.currentChannel?.id, _a.id);
-    // Real time past the last key (the gate reads the wall clock).
+
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 600)));
     Focus.of(tester.element(find.text('Bravo channel'))).requestFocus();

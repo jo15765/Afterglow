@@ -20,36 +20,16 @@ import android.provider.BaseColumns
 import android.util.Log
 import java.io.File
 
-/**
- * Settings > Interface > Search from the TV home screen: VesperTV's own live channels, movies, shows
- * and Media Hub titles in the TV launcher's search (Android TV's global search: res/xml/searchable.xml,
- * `includeInGlobalSearch`). The launcher asks while VesperTV is in the background or not running at
- * all, so everything comes from disk, never from the app's UI: Dart's index
- * (lib/services/launcher_search.dart, files in `files/launcher_search/`) and the catalog database
- * (movies / shows, read through its own connection, WAL like the app's). Only what the viewer in use
- * sees: Dart writes what may go out (hidden, PIN-locked and adult groups never do; a kids profile
- * only its own groups).
- *
- * A result opens MainActivity with vespertv://launcher/find?t=<live|vod|series|hub>&id= (k= for
- * Media Hub): LauncherChannels.onIntent hands it to Dart, which looks the title up again for the
- * viewer in use before opening it.
- *
- * Read by the system's search app only (it holds GLOBAL_SEARCH), adb's shell, and the app itself:
- * other apps on the box can't list the viewer's titles.
- */
 class LauncherSearchProvider : ContentProvider() {
     companion object {
         private const val TAG = "VesperSearch"
         const val DIR = "launcher_search"
 
-        /** Results in all, and of each kind. */
         private const val MAX_RESULTS = 30
         private const val PER_KIND = 12
 
-        /** Catalog rows matched before ranking and the viewer's filters. */
         private const val CATALOG_CANDIDATES = 300
 
-        /** The index is let go after this long without a search. */
         private const val IDLE_MS = 3 * 60 * 1000L
 
         private const val SHELL_UID = 2000
@@ -110,8 +90,7 @@ class LauncherSearchProvider : ContentProvider() {
         }
         val cursor = MatrixCursor(COLUMNS)
         if (uri.pathSegments.firstOrNull() != SearchManager.SUGGEST_URI_PATH_QUERY) return cursor
-        // " ?" in searchable.xml: the text comes as the selection's argument; older callers put it
-        // last in the path.
+
         val text = selectionArgs?.firstOrNull()
             ?: uri.pathSegments.getOrNull(1)
             ?: return cursor
@@ -127,8 +106,7 @@ class LauncherSearchProvider : ContentProvider() {
         val ctx = context ?: return cursor
         val scheme = AppLinks.scheme(ctx)
         val labels = synchronized(lock) { scope?.value }
-        // Android TV's guide calls the year and the length required: a title without a known year
-        // (live channels, most playlists' films) gets this year there, never in the text shown.
+
         val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
         hits.forEachIndexed { i, h ->
             val link = Uri.Builder().scheme(scheme).authority("launcher").path("find")
@@ -152,12 +130,11 @@ class LauncherSearchProvider : ContentProvider() {
                 )
             )
         }
-        // Counts and time only, never what was typed.
+
         Log.i(TAG, "${hits.size} result(s) in ${System.currentTimeMillis() - started} ms")
         return cursor
     }
 
-    /** The system's search app (GLOBAL_SEARCH), adb's shell, or the app itself. */
     private fun callerAllowed(): Boolean {
         val uid = Binder.getCallingUid()
         if (uid == Process.myUid() || uid == SHELL_UID || uid == 0) return true
@@ -197,7 +174,6 @@ class LauncherSearchProvider : ContentProvider() {
         return SearchResults.merge(SearchResults.distinct(hits), limit)
     }
 
-    /** [old] while the file is unchanged; null when it's gone. */
     private fun <T> load(file: File, old: Loaded<T>?, parse: (String) -> T): Loaded<T>? {
         if (!file.isFile) return null
         val stamp = file.lastModified()
@@ -225,7 +201,7 @@ class LauncherSearchProvider : ContentProvider() {
                 )
             }
         } catch (e: Exception) {
-            // The app changing its database (an import, a new version): nothing from it this time.
+
             Log.w(TAG, "catalog search failed: ${e.javaClass.simpleName}")
         }
         return out
@@ -240,9 +216,7 @@ class LauncherSearchProvider : ContentProvider() {
         db = null
         if (!File(path).isFile) return null
         return try {
-            // Read-write with WAL: the app's database is WAL (CatalogDatabase); a read-only or
-            // non-WAL connection would try to change its journal mode or fail without the -wal
-            // file. Only SELECTs run here. No collators: Android would add a table otherwise.
+
             SQLiteDatabase.openDatabase(
                 path, null,
                 SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS or

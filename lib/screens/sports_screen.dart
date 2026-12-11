@@ -85,24 +85,10 @@ import '../services/game_highlights.dart';
 import '../utils/app_store.dart';
 import '../widgets/game_highlights_sheet.dart';
 
-// Keep UI and playback routing on the same Flutter target. This also lets
-// Android widget tests on a Windows development PC exercise the TV path.
 bool get _desktopSports => usesMediaKitTarget;
 
-/// Hints worded for a mouse and keyboard (Click, Esc): computers only, not
-/// Apple TV's remote (it said "Click ... Esc: stop" there).
 bool get _mouseHints => _desktopSports && !isAppleTv;
 
-/// [games] grouped by league in [leagues]' order (start order kept inside
-/// each league), so a night of NHL + NBA + NFL reads as blocks with a league
-/// divider between them (user request: "each league on its own row" — kept
-/// as one row per Live / Later / Final instead, so what's live stays first).
-///
-/// [soonestFirst] (games to come: Later today, the next days): the league
-/// whose first game starts soonest leads, the league order only breaks ties.
-/// With the league order alone, tonight's NHL games came before the nine
-/// Champions League games of the early afternoon, which sat far to the right
-/// of the row (dajokahn, 2026-11-25, LOG-5MXR4H).
 @visibleForTesting
 List<SportsGame> sportsGamesByLeague(
     Iterable<SportsGame> games, List<SportsLeague> leagues,
@@ -132,18 +118,6 @@ List<SportsGame> sportsGamesByLeague(
   return [for (final e in list) e.$2];
 }
 
-/// Sports: today's games across the user's leagues with logos, records,
-/// live scores and the IPTV channel each game is on (see
-/// [SportsChannelMatcher] for how channels are found). Select a game for its
-/// channels; when none was found — or the wrong one — the user picks it once
-/// and can have it remembered for that team.
-///
-/// D-pad layout, top to bottom: league chips, one tools row (live count, day
-/// menu, Standings / My Teams / Networks), then one horizontal row per
-/// section (Live now / Later today / the next three days / Final; only the
-/// picked day's rows on another day). Up/Down move between those
-/// zones explicitly (NOTES.md §10: default traversal across differently
-/// shaped rows is unreliable); Left/Right is plain traversal inside a row.
 class SportsScreen extends StatefulWidget {
   const SportsScreen(
       {super.key,
@@ -155,7 +129,6 @@ class SportsScreen extends StatefulWidget {
   final DateTime? initialDay;
   final bool home;
 
-  /// A supplied service lets navigation tests run without live feeds.
   final SportsService? service;
 
   @override
@@ -175,29 +148,16 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   final Map<int, String> _lastModeControls = {};
   bool _modeRailFocused = false;
 
-  // Regular Sports Trak on TV/Windows: the leagues are a left rail of logos
-  // (owner, 2026-11-03); its first row's arrow shows the names. Right from
-  // the rail returns to the zone it was entered from.
   bool _railExpanded = false;
   int _railReturnZone = 1;
 
-  /// "Play in Multiview" (hold OK on a live game): the live games checked so
-  /// far, in order (game keys); null = not choosing.
   List<String>? _mvPicks;
 
-  // Sports Mode's own Live TV (owner, 2026-10-28): groups + see-through guide
-  // beside the sports page instead of leaving it for the TV home.
   final _livePanel = GlobalKey<SportsModeLivePanelState>();
   bool _liveOpen = false;
 
-  /// The rail's Live TV is the in-page panel (TV layout), not the TV home.
   bool _livePanelLayout = false;
 
-  // Sports Mode while a game plays (TV): the left column is a feed of the
-  // day's games beside the big video ("watching"); Down past its end shows
-  // the card rows under a small hero ("browsing"), Up from them comes back
-  // (owner, 2026-10-28). One focus node, rows drawn selected (no per-row
-  // nodes, like PlayerSidePanel).
   final _feedNode = FocusNode(debugLabel: 'sports-mode-feed');
   final _feedScroll = ScrollController();
   int _feedIndex = 0;
@@ -209,10 +169,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   final Stopwatch _feedHeld = Stopwatch();
   static const double _feedRowHeight = 58;
 
-  // Guide layout (Settings > Sports Trak > Games layout, opt-in; a user's
-  // mockup, owner 2026-11-07): the day's games as a TV guide-style list in
-  // place of the card rows. Like the feed: ONE focus node, the selected row
-  // drawn selected, its own arrows (no per-row nodes to lose).
   final _guideNode = FocusNode(debugLabel: 'sports-guide');
   final _guideScroll = ScrollController();
   final Map<String, GlobalKey> _guideRowKeys = {};
@@ -239,8 +195,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   Set<String> _emptyLeagues = {};
   Set<String>? _movingVisibleLeagues;
 
-  /// Display-only filtering. Saved membership/order and the league manager,
-  /// standings, My Teams and matching sources keep the complete league list.
   List<SportsLeague> get _navigationLeagues {
     final moving = _movingVisibleLeagues;
     if (moving != null) {
@@ -254,9 +208,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         .toList();
   }
 
-  /// A refresh can remove a focused chip or move it across the top-five
-  /// rail boundary. Keep its node when possible, otherwise land on a real
-  /// visible league/All control after the new widgets have mounted.
   void _updateLeagueNavigation(VoidCallback update) {
     final focused = _chipNodes.entries
         .where(
@@ -286,29 +237,20 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   int _dayOffset = 0;
   bool _notificationFocused = false;
 
-  /// Empty day with one league picked: that league's next game (from
-  /// [SportsService.nextGameStart]), offered as a jump. Null = none found.
   DateTime? _nextGame;
   bool _nextGameLooked = false;
   bool _hideScores = false;
 
   List<SportsGame> _games = const [];
 
-  /// Today: the next [_upcomingDays] days as rows of their own under Later
-  /// today (owner, 2026-11-13: scroll down instead of picking each day), in
-  /// Sports Mode too since +790 (cards, guide and the feed beside the video;
-  /// its day menu still picks one day). (day offset, games), a game shown
-  /// once.
   static const _upcomingDays = 3;
   List<(int, List<SportsGame>)> _upcoming = const [];
   String? _upcomingFor;
 
   bool get _showsUpcoming => _dayOffset == 0;
 
-  /// What [_upcoming] was loaded for: another day or league is another list.
   String get _upcomingKey => '${_leagueFilter ?? ''}|$_dayOffset';
 
-  /// Today's games and the coming days' (lookups by game key).
   List<SportsGame> get _allGames => _upcoming.isEmpty
       ? _games
       : [
@@ -316,17 +258,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           for (final (_, games) in _upcoming) ...games,
         ];
 
-  /// Bumped on a remote step between games (cards, guide rows, the feed):
-  /// the hero, the team glow and the selected row listen to it. A setState
-  /// per step rebuilt every row of the page, like Media Hub's 380 ms per
-  /// Up/Down on the Homatics (2026-11-13).
   final _heroTick = ValueNotifier<int>(0);
   late final _guideRepaint = Listenable.merge([_guideNode, _heroTick]);
   late final _feedRepaint = Listenable.merge([_feedNode, _heroTick]);
 
-  /// Last visit's channels, shown at once on the way back in while the
-  /// silent re-match confirms them (owner: reopening Sports said
-  /// "Looking…" again for channels it had just found).
   static Map<String, List<ChannelMatch>> _lastMatches = const {};
   Map<String, List<ChannelMatch>> _matches = _lastMatches;
   bool _loading = true;
@@ -338,20 +273,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   Timer? _pollTimer;
   bool _covered = false;
 
-  /// Android: the game whose channel plays in the hero (Play/Pause on its
-  /// card, or back from its fullscreen) — see [_setPreview]. Only counts
-  /// while [PlaybackService] still plays [_previewChannel] (see
-  /// [_livePreview]); a CH+/CH- zap in the player ends it.
   SportsGame? _previewGame;
   Channel? _previewChannel;
 
-  /// Focusing another card shows its details beside the still-playing video.
-  /// OK previews it; Back returns to the playing game's information.
-  /// Cleared by any [_setPreview].
   SportsGame? _heroPick;
 
-  /// The game previewing in the hero when Networks opened: back from
-  /// Networks it plays there again ([_closeNetworks]).
   SportsGame? _gameBeforeNetworks;
   Channel? _channelBeforeNetworks;
 
@@ -362,11 +288,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     setState(() => _channelsMode = true);
   }
 
-  /// Back from Networks (owner: the mini player stopped). The hero shows a
-  /// game, so: the same stream still playing goes back to its game (no
-  /// restart); another channel picked in Networks gives way to the game
-  /// that played before; a Networks-only preview stops (nothing left
-  /// playing unseen behind Games).
   void _closeNetworks() {
     final game = _gameBeforeNetworks;
     final channel = _channelBeforeNetworks;
@@ -390,19 +311,14 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     }
   }
 
-  /// Preview starts/stops run one at a time (see [_setPreview]).
   Future<void> _previewChain = Future.value();
   Completer<void>? _previewOpened;
   bool _fullScreenPending = false;
   int _previewSeq = 0;
   int? _previewFeedFocusSeq;
 
-  /// The "Hold > to resume" pill covered the cards and Standings' table;
-  /// hidden for as long as Sports (and anything pushed over it) is open.
   late final VoidCallback _showResumeHint;
 
-  // Focus bookkeeping — see the class doc for the zone model.
-  // Zones: 0 league chips, 1 day chips, 2 Standings button, 3+ game rows.
   static const _firstRowZone = 3;
   int _zone = _firstRowZone;
   final Map<String, FocusNode> _chipNodes = {};
@@ -410,7 +326,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   final Map<String, String> _lastCardInRow = {};
   final Map<String, GlobalKey> _rowKeys = {};
 
-  /// Per card row, for the Windows ‹ › mouse arrows (SportsRowArrows).
   final Map<String, ScrollController> _rowScrolls = {};
   bool _initialFocusDone = false;
 
@@ -420,15 +335,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _showResumeHint = LiveResumeHint.hideWhileMounted();
     FocusManager.instance.addListener(_rememberModeControlFocus);
     FocusManager.instance.addListener(_followGuideLeague);
-    // Sports Mode root: the remote's Guide button opens Live TV on its
-    // guide, through the rail's own page path ([GuideKey]).
+
     if (widget.home) GuideKey.registerOpener(this, _openGuide);
-    // Windows: the hero plays through DesktopMiniPlayer, not PlaybackService.
+
     if (_desktopSports) {
       DesktopMiniPlayer.instance.channel.addListener(_onMiniPlayerChanged);
     }
-    // After ESPN refused this connection (a VPN), opening Sports Trak tries
-    // once more: the viewer may have turned the VPN off since.
+
     _service.retryIfRefused();
     _storage = context.read<StorageService>();
     _matcher = SportsChannelMatcher.shared(context.read<EpgService>());
@@ -436,7 +349,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _follows = SportsFollows.load(_storage);
     _leagues = _savedLeagues();
     _hideEmptyLeagues = _storage.getSportsHideEmptyLeagues();
-    // Opens on the favourite league (League manager, hold OK), if any.
+
     _leagueFilter = favoriteSportsLeague(_storage)?.id;
     if (widget.initialGameKey case final target?) {
       final split = target.indexOf(':');
@@ -460,8 +373,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _railExpanded = _storage.getSportsRailExpanded();
     if (_modeActive) _ensureInitialFocus();
     unawaited(_load());
-    // Live scores tick while the screen is visible; SportsService's own
-    // freshness window decides whether a tick actually hits the network.
+
     _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!_covered && mounted) unawaited(_load(silent: true));
     });
@@ -470,7 +382,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Apple TV: its mini player shows the guide's channel (never a cover).
+
     AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
     if (context.watch<AppPreferences>().hideLiveTv && _liveOpen) {
       _liveOpen = false;
@@ -587,8 +499,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     }
     final error = games.isEmpty ? _service.lastError : null;
     final gamesSig = _gamesSig(games);
-    // The 30 s poll: nothing new (no score, no clock) = no rebuild of the
-    // whole page (it landed in the middle of remote steps).
+
     final unchanged = silent &&
         !_loading &&
         gamesSig == _shownGamesSig &&
@@ -637,7 +548,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         });
       }
     }
-    // Team ranks beside the names, from the cached standings tables.
+
     unawaited(SportsRanks.ensure(games.map((g) => g.league)).then((changed) {
       if (changed && mounted) setState(() {});
     }));
@@ -645,8 +556,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     await _loadUpcoming(token);
   }
 
-  /// What the cards show of [games]: a poll with the same text skips its
-  /// rebuild ([_load]).
   String? _shownGamesSig;
   String? _shownUpcomingSig;
   DateTime? _daysMatchedAt;
@@ -660,8 +569,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
               '${g.event?.leaders.map((e) => '${e.position}${e.name}${e.value}').join(',')}',
       ].join(';');
 
-  /// Today's rows are on screen: the next days' games, then their channels
-  /// ([_rematch] matches each day on its own guide window).
   Future<void> _loadUpcoming(int token) async {
     if (!_showsUpcoming) return;
     final viewer = _storage.viewerGeneration;
@@ -680,8 +587,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         key != _upcomingKey) {
       return;
     }
-    // A golf week or a game carried past midnight sits on the first of its
-    // days only (one card, one focus node per game).
+
     final seen = {for (final g in _games) _gameKey(g)};
     final upcoming = [
       for (final (i, games) in days.indexed)
@@ -703,16 +609,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       _heroGame = _allGames.where((g) => _gameKey(g) == heroKey).firstOrNull ??
           _heroGame ??
           _defaultHero(_allGames);
-      // Their cards say "Looking…" until [_rematch] has their channels.
+
       _matching = true;
       _daysMatchedAt = null;
     });
     await _rematch(token: token, quiet: true);
   }
 
-  /// Channels for today's games and the coming days' rows. [quiet]: the
-  /// poll, cards keep their channels while it runs (no "Looking…" flash),
-  /// and the same channels again change nothing on screen.
   Future<void> _rematch({int? token, bool quiet = false}) async {
     final myToken = token ?? _loadToken;
     if (!quiet) setState(() => _matching = true);
@@ -723,14 +626,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     await _matcher.prepare(live, hidden: playlist.sportsHiddenChannels());
     _picks = SportsChannelPicks.load(_storage);
     final games = _games;
-    // The coming days on the 30 s poll: every 5 minutes, their channels
-    // barely move ([_loadUpcoming] matches a changed list at once).
+
     final daysDue = !quiet ||
         _daysMatchedAt == null ||
         DateTime.now().difference(_daysMatchedAt!) > const Duration(minutes: 5);
     final upcoming = daysDue ? _upcoming : const <(int, List<SportsGame>)>[];
     final matches = await _matcher.matchDay(games, _picks);
-    // One day at a time: one match scans a 36 h guide window.
+
     for (final (_, day) in upcoming) {
       if (!mounted || myToken != _loadToken) return;
       if (day.isNotEmpty) matches.addAll(await _matcher.matchDay(day, _picks));
@@ -778,11 +680,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
 
   static String _gameKey(SportsGame g) => SportsChannelPicks.eventKey(g);
 
-  /// The playlist's NFL RedZone channels for the pill next to Standings /
-  /// My Teams: names with "redzone"/"red zone", best first — ones also
-  /// saying "NFL", then the shortest name (the plain channel, not an event
-  /// copy). The first is the automatic choice; hold the pill to pick
-  /// another (e.g. a 4K one) — see [_chooseRedZone].
   static List<Channel> _findRedZones(Iterable<Channel> channels) {
     final re = RegExp(r'red\s*zone', caseSensitive: false);
     int score(Channel c) =>
@@ -793,11 +690,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
 
   List<Channel> _redZoneChoices = const [];
 
-  /// The pill's channel: the held-pill pick if it's still in the playlist,
-  /// else the automatic one. Null hides the pill.
   Channel? _redZone;
 
-  /// Hold on the RedZone pill: pick which RedZone channel it plays.
   Future<void> _chooseRedZone() async {
     final choices = _redZoneChoices;
     if (choices.isEmpty) return;
@@ -805,7 +699,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     final auto = choices.first;
     final picked = await showGlassMenu<Object>(
       context: context,
-      // Opened by a hold: drop the held OK's repeats.
+
       builder: (context) => SwallowHeldActivate(
         child: GlassMenuDialog(
           title: Text(tr('NFL RedZone channel')),
@@ -855,7 +749,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       await _storage.setSportsHideRedZone(true);
       if (!mounted) return;
       setState(() {});
-      // The focused button is gone: the one before it.
+
       _chipNode('networks').requestFocus();
       return;
     }
@@ -864,9 +758,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     setState(() => _redZone = picked is Channel ? picked : auto);
   }
 
-  /// Only with all leagues or the NFL shown, and not hidden (Settings >
-  /// Sports Trak > NFL RedZone button, or Hide this button in its hold
-  /// menu: a viewer found it distracting, 2026-11-14).
   bool get _showRedZone =>
       _redZone != null &&
       (_leagueFilter == null || _leagueFilter == 'nfl') &&
@@ -879,7 +770,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         games.first;
   }
 
-  /// [sportsGamesByLeague] in the user's league order.
   List<SportsGame> _byLeague(Iterable<SportsGame> games,
           {bool soonestFirst = false}) =>
       sportsGamesByLeague(games, _leagues, soonestFirst: soonestFirst);
@@ -889,8 +779,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     final followed =
         mode ? _games.where(_follows.involves).toList() : <SportsGame>[];
     final remaining = _games.where((game) => !mode || !_follows.involves(game));
-    // My Teams' games first (stable: start order kept within each half),
-    // then the rest by league.
+
     List<SportsGame> followedFirst(Iterable<SportsGame> games,
             {bool soonestFirst = false}) =>
         [
@@ -913,7 +802,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       if (followed.isNotEmpty) _Section('teams', tr('My Teams'), followed),
       if (live.isNotEmpty) _Section('live', tr('Live now'), live),
       if (pre.isNotEmpty) _Section('pre', laterLabel, pre),
-      // Today: the next days right under Later today (owner, 2026-11-13).
+
       if (_showsUpcoming)
         for (final (offset, games) in _upcoming)
           if (games.isNotEmpty)
@@ -922,8 +811,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       if (post.isNotEmpty) _Section('post', tr('Final'), post),
     ];
   }
-
-  // ---------------------------------------------------------------- focus
 
   FocusNode _chipNode(String id) =>
       _chipNodes[id] ??= FocusNode(debugLabel: 'sports-chip-$id');
@@ -942,7 +829,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         _modeShell.currentState?.focusRail();
         return;
       }
-      // The league row, not the first game card (owner's request).
+
       _focusZone(0, _sections);
     });
   }
@@ -970,7 +857,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       zone = zone.clamp(_firstRowZone, _firstRowZone + sections.length - 1);
     }
     if (zone == 0) {
-      // requestFocus alone doesn't scroll the chip row to it.
+
       final node = _chipNode(_leagueChipId);
       node.requestFocus();
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -978,7 +865,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         if (ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.5);
       });
     } else if (zone == 1 || zone == 2) {
-      // One tools row led by the day menu (zone 1 folds into it).
+
       zone = 2;
       _chipNode('day:menu').requestFocus();
     } else if (sections.isEmpty) {
@@ -996,8 +883,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       if (_guideLayout) {
         _focusGuide(key);
       } else if (_modeActive || !_cardBuilt(_cardNode(key))) {
-        // Sports Mode reveals the card in its row; a card off its lazy row
-        // (either layout) is scrolled to first.
+
         _focusRowCard(s, key);
       } else {
         _cardNode(key).requestFocus();
@@ -1009,15 +895,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   static const _liveAllId = 'liveall';
   static const _mvOpenId = 'mvopen';
 
-  /// "See all" beside Live now: with 2+ live games (owner, 2026-10-17).
   bool get _showLiveAll =>
       _games.where((g) => g.state == GameState.live).length >= 2;
 
-  /// Later / Final rows this long get "See all" (a grid of the row).
   static const _seeAllMin = 5;
 
-  /// The chip in [s]'s header: Live now's "See all" (live card grid),
-  /// or "See all" (grid, [_openSectionGrid]); null = none.
   String? _headerChipId(_Section s) => s.id == 'live'
       ? (_mvPicks != null
           ? _mvOpenId
@@ -1026,10 +908,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
               : null)
       : (s.games.length >= _seeAllMin ? 'seeall-${s.id}' : null);
 
-  /// Up from any card in a row reaches its header chip (was only the first
-  /// two cards, the ones under it; owner 2026-11-06: a long row's chip was
-  /// out of reach). Down from the chip goes back to the card it came from
-  /// ([_lastCardInRow]), Up to the row (or header) above.
   bool _headerChipStep(int delta, List<_Section> sections) {
     for (final (i, s) in sections.indexed) {
       final id = _headerChipId(s);
@@ -1052,11 +930,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     return false;
   }
 
-  /// "See all" on a long row: its games as a grid; OK on one comes back to
-  /// it in the row (selected, like moving there with the remote). Hold OK
-  /// opens the game's menu right there, like in the row; watching from it
-  /// plays full screen, as from the live list (issue #16: hold did what OK
-  /// does, so the channel couldn't be picked from See all).
   Future<void> _openSectionGrid(_Section s) async {
     final picked = await Navigator.of(context).push<SportsGame>(
       MaterialPageRoute(
@@ -1085,7 +958,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     if (i < 0) return;
     final key = _gameKey(picked);
     _lastCardInRow[s.id] = key;
-    // The row is lazy: scroll near the card first, then focus it.
+
     final index = sections[i].games.indexWhere((g) => _gameKey(g) == key);
     final c = _rowScrolls[s.id];
     if (index >= 0 && c != null && c.hasClients) {
@@ -1103,8 +976,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     });
   }
 
-  /// Full screen from a page over Sports Trak (See all grid): Back lands on
-  /// that page, where the stream would keep playing unseen.
   Future<void> _watchFromPage(BuildContext page, Channel channel) async {
     await _play(channel, source: page);
     if (!mounted || usesMediaKit) return;
@@ -1148,15 +1019,14 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       _focusFeed();
       return;
     }
-    // Up from the first card row while browsing: straight back to the big
-    // player (before its See all chip, owner 2026-10-29).
+
     if (_backToFeed(delta, _zone)) return;
     if (_headerChipStep(delta, sections)) return;
     var target = _zone + delta;
-    // Zone 1 (the old day strip) is the tools row's day menu now.
+
     if (target == 1) target += delta;
     if (_railLayout && target == 0) return;
-    // Guide: one list for every section, back on the row it was on.
+
     if (_guideLayout && sections.isNotEmpty && target >= _firstRowZone) {
       if (delta > 0) _focusGuide();
       return;
@@ -1166,31 +1036,24 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _focusZone(target, sections);
   }
 
-  /// A phone (touch, no remote): the whole page scrolls (see [build]).
   bool get _touch =>
       defaultTargetPlatform == TargetPlatform.android &&
       !context.read<AppPreferences>().isTelevision;
 
-  /// Portrait phone: the hero stacks and the side padding shrinks.
   bool get _narrow => MediaQuery.sizeOf(context).width < 600;
 
   void _ensureRowVisible(String sectionId) {
-    // A tap focuses the card; scrolling the page then would yank it away.
+
     if (_touch) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = _rowKeys[sectionId]?.currentContext;
       if (ctx != null && ctx.mounted) {
-        // A jump, like the TV home's columns and Media Hub's rows: a 200 ms
-        // glide restarted on every held Down (NOTES.md §10).
+
         Scrollable.ensureVisible(ctx, alignment: 0.05);
       }
     });
   }
 
-  // ------------------------------------------------------------ league rail
-
-  /// Regular Sports Trak with a remote or mouse: leagues in the left rail.
-  /// Phones keep the chip row (no room beside the cards).
   bool get _railLayout => !_modeActive && !_touch && !_narrow;
 
   List<String> _railIds() => [
@@ -1207,7 +1070,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     unawaited(_storage.setSportsRailExpanded(_railExpanded));
   }
 
-  /// Left from the page's left edge: the selected league in the rail.
   void _focusRail() {
     if (_zone >= 1) _railReturnZone = _zone;
     _focusZone(0, _sections);
@@ -1243,8 +1105,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     return KeyEventResult.handled;
   }
 
-  /// Left on the first chip of the day / tools row, or on a row's header
-  /// chip: the rail (default traversal can't be trusted across it).
   KeyEventResult _onContentKey(FocusNode _, KeyEvent event) {
     if ((event is! KeyDownEvent && event is! KeyRepeatEvent) ||
         event.logicalKey != LogicalKeyboardKey.arrowLeft ||
@@ -1326,10 +1186,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     );
   }
 
-  // ------------------------------------------------------ Multiview picks
-
-  /// Hold OK on a live game > Play in Multiview: OK checks more live games,
-  /// Play/Pause, hold OK or "Open Multiview" opens them, Back cancels.
   void _startMultiviewPicks(SportsGame game) {
     if (_desktopSports) {
       debugPrint('DesktopMultiview: Sports Trak Play in Multiview started on '
@@ -1382,14 +1238,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       _toast(tr('Check at least one live game'));
       return;
     }
-    // The hero's stream must stop first or it keeps playing underneath
-    // (NOTES.md §10, "Open in Multiview").
+
     final playback = context.read<PlaybackService>();
     await _setPreview(null, null);
     if (_desktopSports) {
-      // media_kit (computers, iPhone, Apple TV): Multiview runs its own
-      // players, so the small player lets go of whatever it plays (a
-      // background channel too): one connection per screen.
+
       DesktopMiniPlayer.instance.clear();
     } else {
       await playback.stop();
@@ -1401,13 +1254,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
             : MultiviewScreen(initialChannels: channels)));
   }
 
-  // -------------------------------------------------------------- actions
-
-  /// Sports Mode's All dropdown (hold All in regular Sports Trak): every
-  /// enabled league, including sidebar/off-screen ones, with its game / live
-  /// counts for the day shown — pick one to
-  /// filter to it (owner, 2026-10-22). With a league filter on, only its
-  /// games are loaded, so the day is fetched for every league (cached).
   Future<void> _openLeagueMenu() async {
     final anchor = rollDownAnchorOf(_chipNode('league:all').context);
     List<SportsGame> games;
@@ -1424,8 +1270,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       final (n, live) = counts[g.league.id] ?? (0, 0);
       counts[g.league.id] = (n + 1, live + (g.state == GameState.live ? 1 : 0));
     }
-    // Every league in the bar (owner: ECHL / AHL were missing on a day
-    // without their games), in bar order; a quiet one says No games.
+
     final shown = _navigationLeagues;
     String gamesLabel(int n) =>
         n == 1 ? tr('1 game') : tr('{n} games', {'n': n});
@@ -1474,7 +1319,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     final n = DateTime.now();
     final today = DateTime(n.year, n.month, n.day);
     final day = DateTime(next.year, next.month, next.day);
-    // Calendar-day difference, safe across a DST change.
+
     final offset = (day.difference(today).inHours / 24).round();
     _setDay(offset);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1499,8 +1344,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     await context.read<AppPreferences>().setSportsHideScores(_hideScores);
   }
 
-  /// Shown leagues from storage: base leagues plus bank leagues the user
-  /// added (a bank id that was sent back is dropped).
   List<SportsLeague> _savedLeagues() => savedSportsLeagues(_storage);
 
   Future<void> _editLeagues() async {
@@ -1517,11 +1360,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     unawaited(_load());
   }
 
-  // ------------------------------------------------------- league reorder
-
-  /// League chip in "move" mode (hold OK on it), or null. Same model as the
-  /// TV groups column's `_movingGroupKey`: focus stays on the chip,
-  /// Left/Right move it, OK or Back is "done". Saved on every step.
   String? _movingLeague;
 
   void _tapLeague(String id) {
@@ -1560,8 +1398,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       _leagues.insert(to, l);
     });
     unawaited(_storage.setSportsLeagues([for (final l in _leagues) l.id]));
-    // The chip keeps its node (keyed by league id) and focus; just keep it on
-    // screen. Zero duration = jump (NOTES.md §10).
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final node = _chipNode('league:$id');
       if (_modeActive) node.requestFocus();
@@ -1570,14 +1407,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     });
   }
 
-  /// A phone has no Left / Right keys: while a league is in move mode
-  /// (hold its chip) this bar moves it and Done ends it (owner, 2026-11-11:
-  /// moving a league on the phone did nothing).
   Widget _buildTouchMoveBar() {
     final id = _movingLeague!;
     final visible = _navigationLeagues;
     final i = visible.indexWhere((l) => l.id == id);
-    // Sports Mode's rail stands beside the page on a wide screen.
+
     final vertical = _modeActive && MediaQuery.sizeOf(context).width >= 800;
     return SafeArea(
       top: false,
@@ -1640,8 +1474,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     ));
   }
 
-  /// Sports Trak > Highlights: the leagues' finished games and their
-  /// videos, the league picked above first.
   Future<void> _openHighlights() async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => SportsHighlightsScreen(
@@ -1654,7 +1486,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     ));
   }
 
-  /// Channel matches for games outside the day being shown (My Teams).
   Future<Map<String, List<ChannelMatch>>> _matchGames(
       List<SportsGame> games) async {
     final playlist = context.read<PlaylistManager>();
@@ -1665,8 +1496,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     return _matcher.matchDay(games, _picks);
   }
 
-  /// Focus shows the matchup; a first activation starts its matched stream in
-  /// the hero and another opens that same session full screen. Hold stays menu.
   Future<void> _activateGame(SportsGame game,
       [List<ChannelMatch>? matches]) async {
     if (_previewRequested(game)) {
@@ -1677,8 +1506,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     await _setPreview(game, best.channel);
   }
 
-  // Schedule pages have no mini-player surface. Keep their watch action
-  // visible by opening the player on that page, reusing an existing preview.
   Future<void> _activateFromPage(
       BuildContext page, SportsGame game, List<ChannelMatch>? matches) async {
     final best = matches?.firstOrNull;
@@ -1693,10 +1520,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       (_previewOpened?.isCompleted == false || _isPreviewing(game));
 
   void _focusGame(SportsGame game) {
-    // No hero on screen yet (a day without games of its own): build it.
+
     final appears = _heroGame == null;
     _heroGame = game;
-    // Looking at another card changes information, never the playing stream.
+
     _heroPick = _livePreview(context.read<PlaybackService>()) != null &&
             !_isPreviewing(game)
         ? game
@@ -1708,8 +1535,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     }
   }
 
-  /// The card picked to look at beside the playing [preview] (see
-  /// [_heroPick]), refreshed from the latest scores; null = none.
   SportsGame? _shownPick(SportsGame? preview) {
     final pick = _heroPick;
     if (preview == null || pick == null) return null;
@@ -1718,21 +1543,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     return _allGames.where((g) => _gameKey(g) == key).firstOrNull ?? pick;
   }
 
-  /// A channel chosen from the game's menu plays in the hero (OK there =
-  /// full screen).
   Future<void> _watch(Channel channel, SportsGame game) =>
       _setPreview(game, channel);
 
-  /// What plays now: Windows' mini player (DesktopPlayerScreen hands a live
-  /// channel to it on Back), else PlaybackService.
   static Channel? _playingNow(PlaybackService playback) => _desktopSports
       ? DesktopMiniPlayer.instance.channel.value
       : playback.currentChannel;
 
-  // ------------------------------------------------------------- preview
-
-  /// The game playing in the hero, refreshed from the latest scores, or null
-  /// when nothing Sports started is still what [PlaybackService] plays.
   SportsGame? _livePreview(PlaybackService playback) {
     final game = _previewGame;
     final channel = _previewChannel;
@@ -1754,8 +1571,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     return null;
   }
 
-  /// Play/Pause on a game card: its channel plays in the hero; again on the
-  /// same card stops it. No channel yet = the menu, to pick one.
   void _onPlayKey() {
     if (_movingLeague != null) return;
     if (_mvPicks != null) {
@@ -1776,19 +1591,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     unawaited(_setPreview(game, best.channel));
   }
 
-  /// Starts [channel] for [game] in the hero, or stops the hero's stream
-  /// (null). [PlaybackService.play] closes whatever played before (a
-  /// background channel too), so audio never overlaps — but only if two
-  /// plays never run at once: overlapping calls can leave the first stream
-  /// orphaned and still playing (same family as Multiview's audio-underneath
-  /// bug). So presses run one at a time, and a press superseded while
-  /// waiting is skipped. Each start also waits for the stream to open (max
-  /// 10 s) before the next one: 1-connection accounts reject a new
-  /// connection while the old one is still closing.
-  /// [waitReady]: hold the chain until the stream is up, so a quick second
-  /// Play/Pause can't start a stream over one still connecting. OK skips it:
-  /// it goes full screen at once (waiting kept the Fire Stick showing the
-  /// hero for seconds first, owner 2026-10-18).
   Future<void> _setPreview(SportsGame? game, Channel? channel,
       {bool waitReady = true}) {
     final seq = ++_previewSeq;
@@ -1796,9 +1598,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     final playback = context.read<PlaybackService>();
     final storage = context.read<StorageService>();
     final feedHadFocus = _feedFocused;
-    // Sports Mode: the first game opens the big player beside the feed;
-    // once Down has moved to the cards (small player), a game picked there
-    // keeps playing in the small player (owner, 2026-10-29).
+
     final stayOnCards = _modeActive && game != null && _modeBrowsing;
     _previewFeedFocusSeq =
         _modeActive && game != null && !stayOnCards ? seq : null;
@@ -1843,23 +1643,21 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           }
           return;
         }
-        // Which game and channel copy a card started; the next LivePlay line
-        // names the stream (dajokahn's card vs guide stutter, 2026-11-25).
+
         if (game != null) {
           debugPrint('SportsPlay: ${game.league.id} '
               '${game.away.abbreviation}@${game.home.abbreviation} -> '
               '${channel.name} | group ${channel.group}');
         }
         await playback.play(channel);
-        // Full screen may reuse the opening session without waiting for the
-        // separate ready/buffering reserve or issuing another play request.
+
         opened.complete();
         if (waitReady) {
           await playback.initFuture
               ?.timeout(const Duration(seconds: 10), onTimeout: () {});
         }
       } catch (_) {
-        // The playback services report their own errors; keep the chain alive.
+
       } finally {
         if (!opened.isCompleted) opened.complete();
       }
@@ -1881,20 +1679,16 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       return mounted && seq == _previewSeq;
     }
     final seq = _previewSeq;
-    // Full screen returns to the view it was opened from.
+
     setState(() => _heroPick = null);
     await _previewOpened?.future;
     return mounted && seq == _previewSeq;
   }
 
-  /// [watch]: how a chosen channel plays — the hero by default; the live
-  /// list passes its own (full screen, back to the list). It also turns
-  /// "Play here" into "Play" full screen (no hero there).
   Future<void> _openGame(SportsGame game,
       [List<ChannelMatch>? gameMatches,
       Future<void> Function(Channel, SportsGame)? watch]) async {
-    // The mixed My Teams schedule only scans a near-day window. An explicitly
-    // opened future game gets its own bounded lookup (and shares the cache).
+
     if (game.start.isAfter(DateTime.now().add(const Duration(hours: 36)))) {
       final found = await _matchGames([game]);
       if (!mounted) return;
@@ -1918,7 +1712,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     matches = _picks.orderMatches(matches);
     final result = await showGlassMenu<_GameAction>(
       context: context,
-      // Opened by a hold too: drop the held OK's repeats (see the widget).
+
       builder: (_) => SwallowHeldActivate(
           child: _GameDialog(
         game: game,
@@ -1942,12 +1736,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     );
     if (result == null || !mounted) return;
     Future<void> watchChannel(Channel channel) async {
-      // Watching another of the listed channels makes it this game's
-      // default (owner: the card kept showing the first match) — a game
-      // pick only; team-wide picks stay a deliberate "Pick a channel".
-      // Compared with what the card shows (its list is also spread by
-      // distinctCopiesFirst), not this menu's first row: choosing a first
-      // row the card didn't show was never saved, so the card went back.
+
       final shown =
           (gameMatches ?? _matches[_gameKey(game)])?.firstOrNull?.channel.id;
       if (channel.id != shown) {
@@ -1961,7 +1750,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       case _WatchAction(:final channel):
         await watchChannel(channel);
       case _StatsAction():
-        // Watch on a channel there = that channel from the menu.
+
         final channel = await showDialog<Channel>(
           context: context,
           builder: (_) => SwallowHeldActivate(
@@ -2147,10 +1936,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     await (watch ?? _watch)(channel, game);
   }
 
-  /// Fullscreen [channel]. With [game] (Android), it goes through the hero
-  /// preview, so Back from the player shows it there (one stream, no
-  /// reconnect — the hero's VideoPlayerPane stays under the player the same
-  /// way the TV guide's preview box does).
   Future<void> _play(Channel channel,
       {SportsGame? game,
       bool keepPreview = false,
@@ -2159,9 +1944,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _fullScreenPending = true;
     final origin = source ?? context;
     try {
-      // Same split as SearchScreen._openChannel: Windows has its own player.
-      // A game takes the hero's session full screen (no reconnect); Back
-      // there hands it back to DesktopMiniPlayer, i.e. the hero again.
+
       if (_desktopSports) {
         final mini = DesktopMiniPlayer.instance;
         (Player, VideoController)? session;
@@ -2192,16 +1975,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         _refocusAfterFeed();
         return;
       }
-      // Settings > Playback > external player: a preview start still
-      // waiting in the chain is skipped and the hand-off stops the hero's
-      // preview, so only the other app holds the provider's connection.
+
       if (ExternalPlayer.instance.wants(channel)) {
         _previewSeq++;
         await _previewChain;
         if (!mounted) return;
         if (await ExternalPlayer.instance.handOff(channel)) {
-          // Its preview stopped for the other app (not when a recording's
-          // question was answered Cancel: it plays on).
+
           if (mounted &&
               context.read<PlaybackService>().currentChannel == null) {
             setState(() {
@@ -2217,8 +1997,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       if (game != null || keepPreview) {
         if (!await _ensurePreviewForFullScreen(channel, game)) return;
       } else {
-        // RedZone: not a game; the hero goes back to normal and a preview
-        // still waiting in the chain is skipped.
+
         _previewSeq++;
         setState(() {
           _previewGame = null;
@@ -2244,8 +2023,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     }
   }
 
-  /// Back from full screen returns focus to the mounted game feed, or to
-  /// the cards when a channel change has ended that feed's preview.
   void _refocusAfterFeed() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
@@ -2253,9 +2030,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           !(ModalRoute.of(context)?.isCurrent ?? false)) {
         return;
       }
-      // Full screen from the Live TV guide: back on the guide, not the
-      // feed under it (user report, Shield 1.0.48: the selector sat under
-      // the see-through guide and the arrows scrolled the page).
+
       if (_liveOpen) {
         _livePanel.currentState?.focusLast();
         return;
@@ -2270,13 +2045,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     });
   }
 
-  // ---------------------------------------------------------------- build
-
   @override
   Widget build(BuildContext context) {
     final mode = context.watch<AppPreferences>().sportsMode;
     final channelPage = SportsChannelsScreen(
-      // What the Games hero plays carries into Networks' hero.
+
       initialPreview: _desktopSports
           ? DesktopMiniPlayer.instance.channel.value
           : (_livePreview(context.read<PlaybackService>()) != null
@@ -2287,8 +2060,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       onFullScreen: (channel) => _play(channel, keepPreview: true),
     );
     final sections = _sections;
-    // Games layout switched in Settings: the focused card (or the guide)
-    // is gone, so the same zone gets focus in the new layout.
+
     final guide = _guideLayout;
     if (_guideWas != null && _guideWas != guide) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2302,11 +2074,9 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _guideWas = guide;
     final playback = context.watch<PlaybackService>();
     final preview = _livePreview(playback);
-    // Sports Mode: a Live TV guide channel plays in the same big player.
+
     final channelOnly = _modeActive && _panelPreview(playback) != null;
-    // Focus can show another matchup beside the same video ([_shownPick]).
-    // Which game the hero shows is read where it's drawn, on each
-    // [_heroTick] (a remote step), never by this build.
+
     SportsGame? heroGame() => _shownPick(preview) ?? preview ?? _heroGame;
     final hasHero = (preview ?? _heroGame) != null;
     Widget heroWidget({double? playingHeight, _HeroPart? part}) =>
@@ -2328,8 +2098,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
               narrow: _narrow,
               playingHeight: playingHeight,
               part: part,
-              // Tap/click the playing video = full screen on the same stream
-              // (owner, 2026-10-18); a remote keeps OK.
+
               onVideoTap: (_touch || _desktopSports) &&
                       _previewGame != null &&
                       _previewChannel != null
@@ -2341,17 +2110,14 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     final header = [
       _buildLeagueBar(mode: mode),
       const SizedBox(height: 8),
-      // One row (live count, day menu, tools), like Sports Mode (owner,
-      // 2026-11-13: the day strip + tools took two rows in Cards too).
+
       _buildModeTools(),
       const SizedBox(height: 4),
       if (hasHero && !_guideHidesHero(preview, channelOnly)) heroWidget(),
     ];
-    // Back while moving a league chip = "done", not leave Sports; Back while
-    // the hero plays stops it first.
+
     final gamesPage = PopScope(
-      // Networks handles Back itself (back to Games, never out of Sports
-      // Trak: leaving from there moved its preview to the main player).
+
       canPop: !_channelsMode &&
           _mvPicks == null &&
           !_liveOpen &&
@@ -2372,9 +2138,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         } else if (!mode && preview != null) {
           unawaited(_setPreview(null, null));
         } else if (mode && !_modeRailFocused) {
-          // Sports Mode (owner, 2026-10-29): Back opens the rail and the
-          // player keeps playing; Back on the rail stops it; Back again
-          // quits (Who's watching / exit prompt).
+
           _modeShell.currentState?.backToMenu();
         } else if (mode && (preview != null || channelOnly)) {
           unawaited(_setPreview(null, null));
@@ -2388,7 +2152,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         (context) => Stack(
           children: [
             const Positioned.fill(child: SettingsGradientBackground()),
-            // The picked league's banner (none on "All").
+
             if (_leagueFilter != null)
               Positioned.fill(
                 child: Builder(builder: (context) {
@@ -2397,7 +2161,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                       logoUrl: league?.logoUrl, league: league);
                 }),
               ),
-            // Its own layer: the 400 ms fade on a card step repaints only it.
+
             Positioned.fill(
                 child: RepaintBoundary(
                     child: ValueListenableBuilder<int>(
@@ -2415,7 +2179,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                               () => _moveLeague(-1),
                           const SingleActivator(LogicalKeyboardKey.arrowRight):
                               () => _moveLeague(1),
-                          // Stay on the chip until OK/Back says "done".
+
                           const SingleActivator(LogicalKeyboardKey.arrowUp):
                               () {},
                           const SingleActivator(LogicalKeyboardKey.arrowDown):
@@ -2426,7 +2190,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                               () => _moveZone(-1),
                           const SingleActivator(LogicalKeyboardKey.arrowDown):
                               () => _moveZone(1),
-                          // Remotes send one combined key or separate ones.
+
                           const SingleActivator(
                               LogicalKeyboardKey.mediaPlayPause): _onPlayKey,
                           const SingleActivator(LogicalKeyboardKey.mediaPlay):
@@ -2439,9 +2203,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                           hasHero ? heroWidget : null, sections, preview,
                           channelOnly: channelOnly)
                       : _touch
-                          // Phones: the bars and hero left the game rows a
-                          // sliver of the screen, so nothing could be swiped
-                          // (owner, 2026-10-18). The whole page scrolls instead.
+
                           ? SingleChildScrollView(
                               padding: EdgeInsets.fromLTRB(_narrow ? 12 : 24,
                                   _narrow ? 4 : 12, _narrow ? 12 : 24, 32),
@@ -2455,8 +2217,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                             )
                           : !_railLayout
                               ? Padding(
-                                  // Phones (iPhone): the page starts right
-                                  // under the status bar.
+
                                   padding: EdgeInsets.fromLTRB(
                                       _narrow ? 12 : 24,
                                       _narrow ? 4 : 12,
@@ -2474,9 +2235,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                                     ],
                                   ),
                                 )
-                              // TV / Windows: leagues in the left rail, the
-                              // day and tools rows on top of the page
-                              // (owner's layout, 2026-11-03).
+
                               : Row(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
@@ -2494,10 +2253,9 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              // Not the league bar (in the rail).
+
                                               ...header.skip(2),
-                                              // Rows apart from the hero:
-                                              // a card step redraws the hero.
+
                                               Expanded(
                                                   child: RepaintBoundary(
                                                       child: _buildBody(
@@ -2516,9 +2274,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         ),
       )),
     );
-    // Channels is built only while shown: hidden in the stack it ran its
-    // whole-catalogue grouping on every Games rebuild and took the focus
-    // (Fire Stick froze on opening Sports Trak, owner 2026-10-22).
+
     return IndexedStack(index: _channelsMode ? 1 : 0, children: [
       ExcludeFocus(excluding: _channelsMode, child: gamesPage),
       if (_channelsMode) channelPage else const SizedBox.shrink(),
@@ -2526,7 +2282,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   }
 
   void _openSportsModeSettings() {
-    // A queued preview must not restart after the switch releases the player.
+
     _previewSeq++;
     showDialog<void>(
         context: context,
@@ -2544,8 +2300,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
             'league:scores',
             'league:mode'
           ],
-        // Sports Mode has no day strip (owner, 2026-10-28: room for a bigger
-        // video): the day is one menu chip leading the tools row.
+
         1 => [],
         2 => [
             'day:menu',
@@ -2557,18 +2312,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         _ => [],
       };
 
-  /// Settings > Sports Trak > Games layout = Guide (opt-in, per viewer).
   bool get _guideLayout => _storage.getSportsLayout() == 'guide';
 
-  /// Guide: the big matchup panel only while something plays in it (its
-  /// mini player). Otherwise the selected row already says the same and
-  /// the panel left room for two games on a TV (owner photo, 2026-11-07).
   bool _guideHidesHero(SportsGame? preview, bool channelOnly) =>
       _guideLayout && preview == null && !channelOnly;
 
-  /// Guide: moving through the leagues (rail, Sports Mode rail and bar)
-  /// shows their games without OK, like a TV guide's groups (owner,
-  /// 2026-11-07). A short wait so fast scrolling doesn't load every league.
   void _followGuideLeague() {
     if (!mounted || !_guideLayout || _movingLeague != null) return;
     String? focused;
@@ -2581,7 +2329,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _guideLeagueTimer?.cancel();
     if (focused == null) return;
     final id = focused == 'all' ? null : focused;
-    if (id != null && sportsLeagueById(id) == null) return; // edit, scores...
+    if (id != null && sportsLeagueById(id) == null) return;
     _guideLeagueTimer = Timer(const Duration(milliseconds: 350), () {
       if (!mounted || _movingLeague != null) return;
       if (!(_chipNodes['league:$focused']?.hasPrimaryFocus ?? false)) return;
@@ -2636,7 +2384,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       }
       return KeyEventResult.handled;
     }
-    // Row headers and the empty-day action have no horizontal neighbours.
+
     if (_chipNodes.values.any((node) => node.hasFocus)) {
       if (delta < 0) {
         _leftFromContent();
@@ -2655,12 +2403,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           await context.read<ViewerProfileService>().requireUnlock(context);
       if (!unlocked || !mounted) return;
     }
-    // Share one stream owner with the destination, just as the normal sports
-    // Back path does. Preserve rail focus when the destination is closed.
+
     await _setPreview(null, null);
     if (!mounted) return;
-    // Multiview runs its own players: no other stream may keep playing
-    // underneath (same as the Live TV column's Multiview row).
+
     if (stopPlayback) {
       if (_desktopSports) {
         DesktopMiniPlayer.instance.clear();
@@ -2671,8 +2417,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     }
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
     if (!mounted) return;
-    // A closed destination has no video surface on the sports home. Release
-    // its player instead of leaving an unseen stream consuming a connection.
+
     if (_desktopSports) {
       DesktopMiniPlayer.instance.clear();
     } else {
@@ -2681,10 +2426,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     if (mounted) _modeShell.currentState?.focusRail();
   }
 
-  /// The remote's Guide button on the Sports Mode root ([GuideKey]): the
-  /// rail's Live TV panel on the playing channel's group, the game in the
-  /// small player keeps playing (owner, 2026-10-29: the TV home stopped
-  /// it). Touch/narrow layouts have no panel: the TV home, as the rail does.
   void _openGuide() {
     if (context.read<AppPreferences>().hideLiveTv) return;
     if (!_livePanelLayout) {
@@ -2697,8 +2438,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         .addPostFrameCallback((_) => _livePanel.currentState?.openGuide());
   }
 
-  /// Left from the page's left edge: the Live TV panel when it's open (its
-  /// guide, else its groups; owner 2026-10-29), else the rail.
   void _leftFromContent() {
     final panel = _liveOpen ? _livePanel.currentState : null;
     if (panel != null) {
@@ -2719,9 +2458,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         .addPostFrameCallback((_) => _livePanel.currentState?.focusGroups());
   }
 
-  /// Back with the Live TV panel open: guide -> groups -> closed, then the
-  /// page again (the rail stays hidden: all three collapsed). From the rail
-  /// it closes the panel at once.
   void _liveBack() {
     final panel = _livePanel.currentState;
     if (!_modeRailFocused && panel != null && panel.back()) return;
@@ -2736,20 +2472,12 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     });
   }
 
-  /// The channel previewing from the Live TV panel (no game, so the hero
-  /// stays as it is), while it really plays.
   Channel? _panelPreview(PlaybackService playback) {
     final channel = _previewChannel;
     if (_previewGame != null || channel == null) return null;
     return _playingNow(playback)?.id == channel.id ? channel : null;
   }
 
-  /// OK on a guide channel plays it in the Sports Mode player itself (the
-  /// big video beside the feed, same spot as a game; owner, 2026-10-29),
-  /// like the TV guide's preview; one stream, so a game's preview ends. OK
-  /// again on it: full screen on the same session; Back returns with it
-  /// still playing (the channel full screen ended on, after CH+/-). It
-  /// stays when the guide/panel close; Back on the page stops it.
   Future<void> _playLive(Channel channel, List<Channel> list) async {
     if (!_desktopSports) {
       context.read<PlaybackService>().zapList = list;
@@ -2767,8 +2495,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     if (mounted && _liveOpen) _livePanel.currentState?.focusLast();
   }
 
-  /// The guide's channel the remote stayed on (Preview on highlight): the
-  /// preview plays it, as the first OK does; OK then goes full screen.
   void _previewLive(Channel channel, List<Channel> list) {
     if (_previewGame == null && _previewChannel?.id == channel.id) return;
     if (!_desktopSports) {
@@ -2777,8 +2503,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     unawaited(_setPreview(null, channel));
   }
 
-  /// Sports Mode root Back leaves the app like the TV home's
-  /// ([AppExit.back]: warm on Android, asks first on a computer).
   Future<void> _confirmModeExit() async {
     if (_exitPromptOpen) return;
     if (ProfileGate.backToSelector()) return;
@@ -2811,7 +2535,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
 
   bool get _previewOn => _livePreview(context.read<PlaybackService>()) != null;
 
-  /// Up from the top card row while browsing: back to the feed + big video.
   bool _backToFeed(int delta, int zone) {
     if (!_modeActive ||
         !_modeBrowsing ||
@@ -2827,10 +2550,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     return true;
   }
 
-  /// The feed beside Sports Mode's big video: My Teams and Live now only
-  /// (owner photo, 2026-11-14: games not playing don't belong beside the
-  /// video). Everything else (Later today, the next days, Final) is in the
-  /// card rows under it (Down past the end).
   List<_Section> get _feedSections => [
         for (final s in _sections)
           if (s.id == 'teams' || s.id == 'live') s
@@ -2839,7 +2558,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   List<SportsGame> get _feedGames =>
       [for (final s in _feedSections) ...s.games];
 
-  /// Every game of the page, in its rows' order (the Guide layout).
   List<SportsGame> get _guideGames => [for (final s in _sections) ...s.games];
 
   void _focusFeed({SportsGame? game, bool last = false}) {
@@ -2855,12 +2573,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _feedNode.requestFocus();
   }
 
-  /// Position of game [index] in the feed's list, section headers included.
   int _feedItemOf(int index) {
     var item = 0;
     var seen = 0;
     for (final s in _feedSections) {
-      item++; // its header
+      item++;
       if (index < seen + s.games.length) return item + index - seen;
       item += s.games.length;
       seen += s.games.length;
@@ -2869,15 +2586,15 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   }
 
   void _selectFeed(int index) {
-    // The rows listen ([_feedRepaint]): no rebuild of the page per step.
+
     _feedIndex = index;
     _heroTick.value++;
-    // Keep the row on screen - jumpTo, never animateTo (NOTES.md 10).
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_feedScroll.hasClients) return;
       final pos = _feedScroll.position;
       final item = _feedItemOf(index);
-      // A section's header comes along with its first row.
+
       final top = (item - 1) * _feedRowHeight;
       final bottom = (item + 1) * _feedRowHeight;
       if (top < pos.pixels) {
@@ -2889,13 +2606,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     });
   }
 
-  /// OK on a feed row: the game plays in the big video (OK on the playing
-  /// one = full screen); no channel yet = its menu.
   Future<void> _watchFeedGame(SportsGame game) async {
     await _activateGame(game);
   }
 
-  /// Hold OK on a feed row: its stats, as from the player's side panel.
   Future<void> _feedStats(SportsGame game) async {
     final channel = await showDialog<Channel>(
       context: context,
@@ -2924,8 +2638,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter ||
         key == LogicalKeyboardKey.gameButtonA) {
-      // Tap = watch (on key-up), hold = stats; a hold needs the remote's
-      // own repeats, as in HoldToActivate / PlayerSidePanel.
+
       if (event is KeyDownEvent) {
         _feedSelectDown = true;
         _feedHoldFired = false;
@@ -2980,32 +2693,22 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       _leftFromContent();
       return KeyEventResult.handled;
     }
-    // Right no longer opens full screen (owner, 2026-10-31): OK plays in
-    // the player, OK again goes full screen.
+
     if (key == LogicalKeyboardKey.arrowRight) return KeyEventResult.handled;
     return KeyEventResult.ignored;
   }
 
-  // ------------------------------------------------------------ guide layout
-
   double get _guideTextScale =>
       (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.6);
 
-  /// Narrow screens (phones): two-line rows.
   bool _guideCompact(double width) => width < 640;
 
-  // Dense on purpose: the point of Guide is many games at once (owner,
-  // 2026-11-07: 72 px rows showed two games on the Formuler).
   double _guideRowExtent(bool compact) =>
       (compact ? 70.0 : 54.0) * _guideTextScale;
   double get _guideHeaderExtent => 30.0 * _guideTextScale;
   double get _guideLeagueExtent => 28.0 * _guideTextScale;
   static const _guideTopPad = 6.0;
 
-  /// Phones' Guide: compact rows have no league tag, so a league line
-  /// starts each league's run of games (owner's iPhone photo, 2026-11-19:
-  /// Stars then Colts, hockey into football with nothing between). Not
-  /// when one league is picked: every row is that league.
   bool _guideLeagueLines(bool compact) => compact && _leagueFilter == null;
 
   static bool _leagueLineBefore(List<SportsGame> games, int i) =>
@@ -3018,7 +2721,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         games.first;
   }
 
-  /// Focus the guide on [key] (else the remembered row, else the first).
   void _focusGuide([String? key]) {
     final games = _guideGames;
     if (games.isEmpty) return;
@@ -3032,8 +2734,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _guideNode.requestFocus();
   }
 
-  /// Selects a row: the hero shows that game (like focusing a card), and
-  /// the row is kept on screen with jumpTo (never animateTo, NOTES.md 10).
   void _selectGuide(String key) {
     final sections = _sections;
     final r =
@@ -3042,7 +2742,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     final game = sections[r].games.firstWhere((g) => _gameKey(g) == key);
     _zone = _firstRowZone + r;
     _lastCardInRow[sections[r].id] = key;
-    // The rows listen ([_guideRepaint]): no rebuild of the page per step.
+
     _guideKey = key;
     _heroTick.value++;
     if (_heroGame != game || _heroPick != null) _focusGame(game);
@@ -3051,7 +2751,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       if (_guideScroll.hasClients) {
         _guideKeepVisible(sections, key);
       } else {
-        // In-page list (phones / short screens): the page scrolls.
+
         final ctx = _guideRowKeys[key]?.currentContext;
         if (ctx != null && ctx.mounted && !_touch) {
           Scrollable.ensureVisible(ctx,
@@ -3076,7 +2776,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           offset += _guideLeagueExtent;
         }
         if (_gameKey(g) == key) {
-          // A section's header (and a league line) come along with the row.
+
           top = i == 0 ? headerTop : lineTop;
           break;
         }
@@ -3094,8 +2794,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     }
   }
 
-  /// OK on a row: the same as OK on its card (first press previews, the
-  /// next one is full screen; no channel = the game menu).
   void _guideTap(SportsGame game) {
     if (_mvPicks != null) {
       _toggleMultiviewPick(game);
@@ -3104,7 +2802,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     }
   }
 
-  /// Hold OK on a row: the game menu, as on a card.
   void _guideHold(SportsGame game) {
     if (_mvPicks != null) {
       unawaited(_openMultiviewPicks());
@@ -3121,10 +2818,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter ||
         key == LogicalKeyboardKey.gameButtonA) {
-      // HoldToActivate's rule: tap on key-up; a hold needs 550 ms AND the
-      // remote's own repeats (a late key-up on a busy Fire Stick is no
-      // hold). A key-up without our key-down (focus just arrived) is
-      // ignored.
+
       void fireHold() {
         if (_guideHoldFired || !_guideSelectDown) return;
         _guideHoldFired = true;
@@ -3171,7 +2865,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       if (i >= 0 && i < games.length - 1) _selectGuide(_gameKey(games[i + 1]));
       return KeyEventResult.handled;
     }
-    // CH+/CH- and page keys: a page of rows at a time.
+
     final pageUp =
         key == LogicalKeyboardKey.channelUp || key == LogicalKeyboardKey.pageUp;
     final pageDown = key == LogicalKeyboardKey.channelDown ||
@@ -3197,9 +2891,9 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       {bool inPage = false}) {
     return LayoutBuilder(builder: (context, constraints) {
       final compact = _guideCompact(constraints.maxWidth);
-      _guideIsCompact = compact; // for the scroll math in _guideKeepVisible
+      _guideIsCompact = compact;
       final rowExtent = _guideRowExtent(compact);
-      // Once per build: every row compares against it.
+
       final allKeys = [
         for (final s in sections)
           for (final g in s.games) _gameKey(g)
@@ -3348,7 +3042,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     });
   }
 
-  /// Down past the feed: the card rows under a small hero.
   void _browseCards() {
     setState(() => _modeBrowsing = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3474,16 +3167,14 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         );
     return SportsModeShell(
       key: _modeShell,
-      // TV: the rail hides while the content has focus and Left brings it
-      // back, like the Live TV columns (owner, 2026-10-28: bigger video).
+
       collapse: !scrollPage,
       moving: _movingLeague != null,
       onMove: _moveLeague,
       topCount: 1 + (prefs.homeHidden ? 0 : 1) + (prefs.hideMultiview ? 0 : 1),
       leagueCount: _navigationLeagues.take(5).length,
       entries: [
-        // The top of the Live TV tabs column, so Sports Mode keeps every
-        // destination in its own rail (owner, 2026-10-28).
+
         if (!prefs.homeHidden)
           app('home', tr('Home'), Icons.home_outlined, const HomeScreen()),
         app('search', tr('Search'), Icons.search,
@@ -3509,8 +3200,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
             onTap: () => _tapLeague(league.id),
             onHold: () => _startLeagueMove(league.id),
           ),
-        // TV: the Live TV panel inside Sports Mode; touch/narrow layouts
-        // keep the TV home (the panel needs the side-by-side room).
+
         if (!prefs.hideLiveTv)
           scrollPage
               ? app('tv', tr('Live TV'), Icons.live_tv, const TvHomeScreen())
@@ -3528,7 +3218,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         if (!prefs.hideShows)
           app('series', tr('TV Shows'), Icons.video_library_outlined,
               const TvHomeScreen(initialTab: 'TV Shows')),
-        // Settings > Appearance > Tabs > Favourites (off by default).
+
         if (!prefs.isTabHidden(AppPreferences.favouritesTab))
           app('favourites_tab', tr('Favourites'), Icons.star_outline,
               const TvHomeScreen(initialTab: AppPreferences.favouritesTab)),
@@ -3552,8 +3242,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
             enabled: _movingLeague == null,
             selected: true,
             onTap: _openSportsModeSettings),
-        // The full Live TV's Exit row, last (a Windows user, 2026-11-14).
-        // Never on an iPhone (iOS apps don't quit themselves).
+
         if (!isIosTarget)
           SportsModeRailEntry(
               id: 'exit',
@@ -3616,8 +3305,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                   if (_feedVisible && _previewFeedFocusSeq == _previewSeq) {
                     final seq = _previewSeq;
                     _previewFeedFocusSeq = null;
-                    // Playback can open several frames after OK. Transfer
-                    // focus only once the replacement feed is mounted.
+
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (!mounted ||
                           seq != _previewSeq ||
@@ -3628,8 +3316,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                       _focusFeed(game: preview);
                     });
                   }
-                  // A guide channel on a day without games (no hero to
-                  // lend its player): the same player at the same spot.
+
                   if (channelOnly && hero == null) {
                     final height = math
                         .min(
@@ -3672,11 +3359,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                           Expanded(child: _buildBody(sections, preview)),
                         ]);
                   }
-                  // Playing: a big video on the right, the game and its rows
-                  // in a column on its left (owner, 2026-10-28: the cards
-                  // were cut off under a wider hero). The left column keeps
-                  // room for one card; the video takes the rest, below its
-                  // frame (8) and hint line (24).
+
                   final videoHeight = math
                       .min(
                           (constraints.maxWidth - _GameCard.width - 56) *
@@ -3710,8 +3393,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   }
 
   List<Widget> _leagueControls({bool mode = false}) => [
-        // Sports Mode makes the existing menu visible and one press away.
-        // Regular Sports Trak retains short OK = All, hold OK = league menu.
+
         HoldToActivate(
           key: const ValueKey('league:all'),
           onTap: mode ? _openLeagueMenu : () => _setLeagueFilter(null),
@@ -3728,9 +3410,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         ),
         for (final l in _navigationLeagues.skip(mode ? 5 : 0))
           HoldToActivate(
-            // Keyed: the list reorders in move mode, and unkeyed chips
-            // swapped focus nodes — focus dropped and stale "focused"
-            // outlines stuck on other chips (owner: three focuses).
+
             key: ValueKey('league:${l.id}'),
             onTap: () => _tapLeague(l.id),
             onHold: () => _startLeagueMove(l.id),
@@ -3787,7 +3467,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           ));
     }
     final text = Theme.of(context).textTheme;
-    // Flexible: a narrow screen with large text overflowed here.
+
     final title = Flexible(
       child: Text(AppConstants.sportsTabName,
           maxLines: 1,
@@ -3795,17 +3475,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           style: (_narrow ? text.titleLarge : text.headlineSmall)
               ?.copyWith(fontWeight: FontWeight.w800)),
     );
-    // Not a lazy ListView: Up from the day row focuses the selected
-    // league's chip, and once enough leagues are added it sat off
-    // screen, unbuilt — Up did nothing. ~20 chips, all built is fine.
+
     final leagues = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(children: _leagueControls(mode: mode)),
     );
     if (_narrow) {
-      // Phones (owner, 2026-11-19, iPhone photo): beside the big title only
-      // two leagues fit. The TV tab's short wordmark ("Sports" + a small
-      // gold "Trak") leads the chips and scrolls away with them.
+
       return SizedBox(
         height: 44,
         child: Row(children: [
@@ -3847,7 +3523,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         .format(DateTime(n.year, n.month, n.day + offset));
   }
 
-  /// The day chip: Yesterday to six days ahead in a roll-down menu.
   Future<void> _openDayMenu() async {
     final node = _chipNode('day:menu');
     final picked = await showRollDownMenu<int>(
@@ -3874,12 +3549,9 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     node.requestFocus();
   }
 
-  /// The one tools row (Sports Mode and regular Sports Trak): live count,
-  /// day menu, Standings / My Teams / Networks / RedZone (zone 2).
   Widget _buildModeTools() {
     final live = _games.where((g) => g.state == GameState.live).length;
-    // The time at the right end, pinned while the chips scroll (owner,
-    // 2026-11-21: Show clock didn't reach Sports Trak).
+
     return Row(children: [
       Expanded(
         child: Align(
@@ -3914,9 +3586,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     ]);
   }
 
-  /// In the tools row beside the day menu (was the last chip of the league
-  /// bar — owner: hard to find there). Names the filtered league so it's
-  /// clear which table opens. Golf, fighting, racing and cups have no table.
   bool get _showStandingsChip =>
       sportsLeagueById(_leagueFilter ?? '')?.hasStandings ?? true;
 
@@ -3946,8 +3615,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         onFocus: () => _zone = 2,
         onTap: _openMyTeams,
       ),
-      // Finished games' videos by league, day and team (owner, 2026-12-05).
-      // Never in an App Store build (the const leaves the page out).
+
       if (!kAppStoreBinary)
         SportsChip(
           focusNode: _chipNode('highlights'),
@@ -3958,7 +3626,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           onFocus: () => _zone = 2,
           onTap: _openHighlights,
         ),
-      // Sports networks (TSN, ESPN…) as cards (SportsChannelsScreen).
+
       SportsChip(
         focusNode: _chipNode('networks'),
         label: tr('Networks'),
@@ -3978,8 +3646,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     ];
   }
 
-  /// [inPage]: inside the phone's page scroll — a plain column (an Expanded
-  /// or a nested vertical ListView has no height to fill there).
   Widget _buildBody(List<_Section> sections, SportsGame? preview,
       {bool inPage = false}) {
     if (inPage && (sections.isEmpty || (_loading && _games.isEmpty))) {
@@ -4046,13 +3712,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         child: _buildBody(sections, preview, inPage: true),
       );
     }
-    // Not a lazy ListView: Down focuses a card in the next row, and with the
-    // coming days' rows that row could be off screen and unbuilt, so the
-    // focus stayed put (NOTES.md §10). Each row is still a lazy list.
-    // The page clips above and below only: its own clip cut the left frame
-    // off a row's focused first card (1.05 zoom past the page's edge, into
-    // its margin; owner photo, regular Sports Trak, 2026-11-16). The rows
-    // still clip their sides (_RowSideClipper).
+
     return ClipRect(
       clipper: _PageClipper(_zoomRoom(context) + 4),
       child: SingleChildScrollView(
@@ -4069,23 +3729,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     );
   }
 
-  /// A card's node keeps the context of the card it had after that card left
-  /// its lazy row (scrolled away, or every row built again after the big
-  /// player): Flutter's FocusAttachment.detach leaves FocusNode.context set.
-  /// Built = a mounted context, never just a non-null one. LOG-HH6T7J (onn
-  /// 4K box): Later today's remembered card looked built, so its row never
-  /// jumped to it and focus stayed put while the zone moved on: the next
-  /// Down / Up skipped the row, and Later today was out of reach.
   static bool _cardBuilt(FocusNode node) => node.context?.mounted ?? false;
 
-  /// Each request to focus a card: one still waiting for its card to be
-  /// built gives way to a newer one (two quick presses on a slow box).
   int _cardFocusSeq = 0;
 
-  /// Focuses [key]'s card in [section]'s row. A card off its lazy row is
-  /// scrolled to first and takes focus once that frame is laid out; when
-  /// the row's estimated length still kept it out, the nearest built card of
-  /// the row takes it, so a row is never passed over.
   void _focusRowCard(_Section section, String key) {
     final index = section.games.indexWhere((game) => _gameKey(game) == key);
     if (index < 0) return;
@@ -4093,8 +3740,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     final from = FocusManager.instance.primaryFocus;
     void focus(int tries) {
       if (!mounted || seq != _cardFocusSeq) return;
-      // The remote went somewhere else meanwhile (a chip, the feed, the
-      // rail). A scope means the old card left the row: carry on.
+
       final now = FocusManager.instance.primaryFocus;
       if (tries > 0 && now != from && now != null && now is! FocusScopeNode) {
         return;
@@ -4102,8 +3748,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       var target = key;
       if (!_cardBuilt(_cardNode(target))) {
         if (tries < 2) {
-          // The row's length is an estimate until its cards are laid out:
-          // jump, and once more with the better estimate.
+
           _jumpRowTo(section, index);
           WidgetsBinding.instance
             ..addPostFrameCallback((_) => focus(tries + 1))
@@ -4117,10 +3762,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       final node = _cardNode(target);
       final ctx = node.context!;
       node.requestFocus();
-      // Left/Right: scroll only as far as needed (a plain ensureVisible put
-      // every card at the row's left edge: jumpy, and under the Live TV
-      // groups, owner photos 1.0.51). After the frame, on the whole card:
-      // its hold hint appears on focus and widens it.
+
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !ctx.mounted) return;
         var reveal = ctx;
@@ -4138,12 +3780,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     focus(0);
   }
 
-  /// Jumps [section]'s row to its card [index] so the lazy row builds it.
-  /// Distances are measured on a card the row has built, the nearest one:
-  /// its left edge and its width (the Hold hint under a card can be wider
-  /// than the card, a long translation or a wide font, and then every card
-  /// is wider than [_GameCard.widthOf]), plus a league divider (64) before
-  /// each league's first card when the row mixes leagues.
   void _jumpRowTo(_Section section, int index) {
     final positions = _rowScrolls[section.id]?.positions;
     if (positions == null || positions.length != 1) return;
@@ -4182,7 +3818,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     }
     var offset = left;
     if (known < 0) {
-      // Nothing built to measure: from the row's start.
+
       offset = index * extent;
       for (var i = 0; i <= index; i++) {
         offset += divider(i);
@@ -4200,7 +3836,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         offset.clamp(position.minScrollExtent, position.maxScrollExtent));
   }
 
-  /// [game]'s card in its row (the keyed `_GameCard`) while it is built.
   Element? _cardElement(SportsGame game) {
     final key = _gameKey(game);
     final ctx = _cardNodes[key]?.context;
@@ -4216,7 +3851,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     return card;
   }
 
-  /// The built card of [section]'s row nearest to card [index], or null.
   String? _nearestBuiltCard(_Section section, int index) {
     for (var d = 1; d < section.games.length; d++) {
       for (final i in [index - d, index + d]) {
@@ -4229,12 +3863,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     return null;
   }
 
-  /// Scrolls the card's row sideways just enough to show [card] with a
-  /// 20 px margin (its focus zoom, frame and shadow), and nothing else: an
-  /// ensureVisible re-aligned cards already in view (jumpy), and walking up
-  /// to the page scrolled it too; the first card then lost its left edge
-  /// behind the collapsed Sports Mode rail (owner photos, 1.0.51). The page
-  /// itself follows through [_ensureRowVisible].
   static void _revealInRow(BuildContext card) {
     final scrollable = Scrollable.maybeOf(card);
     final box = card.findRenderObject();
@@ -4262,11 +3890,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         .jumpTo(to.clamp(position.minScrollExtent, position.maxScrollExtent));
   }
 
-  /// Left/Right along a game row, explicitly (NOTES.md §10): the row is a
-  /// lazy list, and holding Right on a long row (a full NHL night) reached
-  /// a card not built yet — default traversal then jumped to the nearest
-  /// card it could find, in the row below (owner, 2026-10-17). An unbuilt
-  /// neighbour is scrolled into existence first, then focused.
   KeyEventResult _onRowKey(_Section s, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
@@ -4281,7 +3904,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         s.games.indexWhere((g) => _cardNodes[_gameKey(g)]?.hasFocus ?? false);
     if (i < 0) return KeyEventResult.ignored;
     final target = i + delta;
-    // Row ends: stay put rather than leave the row.
+
     if (target < 0 || target >= s.games.length) {
       if (target < 0 && _modeActive) _leftFromContent();
       if (target < 0 && _railLayout) _focusRail();
@@ -4296,7 +3919,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       final ctx = node.context;
       if (ctx == null || !ctx.mounted) return;
       node.requestFocus();
-      // No duration = a jump (NOTES.md §10).
+
       Scrollable.ensureVisible(ctx,
           alignmentPolicy: delta > 0
               ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
@@ -4320,8 +3943,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   }
 
   Widget _buildSection(_Section s, SportsGame? preview, int zoneIndex) {
-    // Settings > Sports Trak > Game card size scales the card's box; the
-    // row and its scroll math use the same scaled size.
+
     final cardHeight = _GameCard.height *
         (MediaQuery.textScalerOf(context).scale(14) / 14)
             .clamp(1.0, double.infinity);
@@ -4404,25 +4026,20 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                 canRequestFocus: false,
                 skipTraversal: true,
                 onKeyEvent: (_, event) => _onRowKey(s, event),
-                // Clip.none below lets the focused card zoom past the row,
-                // but scrolled-away cards also drew to the left of it, under
-                // the Sports Mode Live TV groups (owner photo, 1.0.51): clip
-                // the sides just past the zoom room, never top/bottom.
+
                 child: ClipRect(
                   clipper: _RowSideClipper(_zoomRoom(context) + 4),
                   child: ListView(
                     controller: _rowScrolls[s.id],
                     scrollDirection: Axis.horizontal,
                     clipBehavior: Clip.none,
-                    // Room for the focused card's 1.05 zoom: the page's scroll
-                    // view clipped its left edge in Sports Mode (owner photo).
+
                     padding: _modeActive
                         ? EdgeInsets.symmetric(horizontal: _zoomRoom(context))
                         : null,
                     children: [
                       for (final (k, g) in s.games.indexed) ...[
-                        // A league divider where the league changes (and
-                        // before the first card) when the row mixes leagues.
+
                         if (_leagueFilter == null &&
                             s.games.any((x) => x.league.id != g.league.id) &&
                             (k == 0 || s.games[k - 1].league.id != g.league.id))
@@ -4469,10 +4086,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   }
 }
 
-// =================================================================== widgets
-
-/// A game row's clip: 10 px past each side (the focused card's 1.05 zoom),
-/// unbounded above and below (the zoom and the hold hint).
 class _RowSideClipper extends CustomClipper<Rect> {
   const _RowSideClipper(this.margin);
 
@@ -4486,8 +4099,6 @@ class _RowSideClipper extends CustomClipper<Rect> {
   bool shouldReclip(_RowSideClipper oldClipper) => oldClipper.margin != margin;
 }
 
-/// The regular Sports Trak page's clip: its top and bottom (rows scroll
-/// under the hero), [margin] past each side for a focused card's zoom.
 class _PageClipper extends CustomClipper<Rect> {
   const _PageClipper(this.margin);
 
@@ -4501,14 +4112,9 @@ class _PageClipper extends CustomClipper<Rect> {
   bool shouldReclip(_PageClipper oldClipper) => oldClipper.margin != margin;
 }
 
-/// How far a focused game card's 1.05 zoom reaches past its side, plus its
-/// frame. Cards grow with the text size: at a large one the fixed 8-10 px
-/// cut the focused card's left frame off (user photo, Homatics, 2026-11-16).
 double _zoomRoom(BuildContext context) =>
     (_GameCard.widthOf(context) * 0.025).ceilToDouble() + 4;
 
-/// Between two leagues' blocks in a game row: the league's logo and short
-/// name over a thin line. Not focusable (row navigation is by game).
 class _LeagueDivider extends StatelessWidget {
   const _LeagueDivider({required this.league});
   final SportsLeague league;
@@ -4538,9 +4144,6 @@ class _LeagueDivider extends StatelessWidget {
   }
 }
 
-/// "See all": one row's games as a grid (user request: "multiple rows
-/// instead of one row scrolling right"). Not lazy, so D-pad traversal
-/// always has its neighbour built; OK returns the game to the row.
 class _SectionGridScreen extends StatefulWidget {
   const _SectionGridScreen(
       {required this.title, required this.games, required this.cardFor});
@@ -4612,9 +4215,6 @@ class _SectionGridScreenState extends State<_SectionGridScreen> {
 
 String _timeLabel(DateTime utc) => TimeFormat.hm.format(utc.toLocal());
 
-/// What a not-yet-started card shows: the start time — except golf, which
-/// ESPN dates at midnight with no tee time; it reads "Oct 15 – 18" (US
-/// Eastern dates, see SportsService._tournamentDay).
 String _preLabel(SportsGame g) {
   final end = g.end;
   if (end == null) return _timeLabel(g.start);
@@ -4626,8 +4226,6 @@ String _preLabel(SportsGame g) {
   return '$first – ${a.month == b.month ? DateFormat.d().format(b) : DateFormat.MMMd().format(b)}';
 }
 
-/// Golf / racing card body: the event's name, then the top three — or,
-/// before it starts (or with scores hidden), the session and venue.
 class _EventCardBody extends StatelessWidget {
   const _EventCardBody({required this.game, required this.hideScores});
   final SportsGame game;
@@ -4642,7 +4240,7 @@ class _EventCardBody extends StatelessWidget {
       if (ev?.session != null) trSports(ev!.session!),
       if (ev?.venue != null) ev!.venue!,
     ].join(' · ');
-    // Golf lists no course; the network is the next useful thing.
+
     if (details.isEmpty) details = game.broadcasts.take(2).join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4713,8 +4311,6 @@ class _EventLeaderLine extends StatelessWidget {
   }
 }
 
-/// The hero for golf / racing: league logo and the event on the left, the
-/// status and channel in the middle (same as a game), the top five right.
 class _EventHero extends StatelessWidget {
   const _EventHero(
       {required this.game, required this.center, required this.hideScores});
@@ -4815,11 +4411,6 @@ class _EventHero extends StatelessWidget {
   }
 }
 
-/// Soft glow of the focused game's two team colours behind everything —
-/// the screen takes on the matchup's identity instead of a flat panel.
-/// Settings > Appearance > Show clock in Sports Trak's top row: the TV
-/// home's time, same size and colour. Its own widget: the row is built
-/// inside LayoutBuilders, where `context.select` asserts (NOTES.md §10).
 class _SportsClock extends StatefulWidget {
   const _SportsClock();
 
@@ -4836,7 +4427,6 @@ class _SportsClockState extends State<_SportsClock> {
     _schedule();
   }
 
-  /// One redraw per minute, on the minute.
   void _schedule() {
     final now = DateTime.now();
     _timer = Timer(
@@ -4884,10 +4474,7 @@ class _TeamGlow extends StatelessWidget {
     return IgnorePointer(
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 400),
-        // SizedBox.expand: AnimatedSwitcher lays children out loosely, so
-        // a bare DecoratedBox would collapse to zero size.
-        // Baked once into a small image: the two full-screen gradients cost
-        // 20 ms of every frame on the Homatics (BakedBackdrop).
+
         child: SizedBox.expand(
           key: ValueKey('${game?.id}'),
           child: BakedBackdrop(layers: [
@@ -4945,9 +4532,6 @@ class _LiveCount extends StatelessWidget {
   }
 }
 
-/// Big summary of the focused game above the rows.
-/// One game in Sports Mode's feed beside the big video: the fullscreen
-/// player's side-panel row (logos, scores, league / status / channel).
 class _FeedRow extends StatelessWidget {
   const _FeedRow({
     super.key,
@@ -5093,9 +4677,6 @@ class _FeedRow extends StatelessWidget {
   }
 }
 
-/// A Guide layout row: one game as a floating glass bubble (league tag,
-/// both teams, a status pill and a channel pill), drawn selected by the
-/// guide's single focus node, never focusable itself.
 class _GuideRow extends StatelessWidget {
   const _GuideRow({
     super.key,
@@ -5195,8 +4776,7 @@ class _GuideRow extends StatelessWidget {
       GameState.post =>
         g.statusText.isEmpty ? tr('Final') : trSports(g.statusText),
     };
-    // On the selected row's bright sheen a dark pill keeps the text
-    // readable (owner photo: "End of 1st" vanished on the pink row).
+
     final status = Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
@@ -5229,7 +4809,7 @@ class _GuideRow extends StatelessWidget {
               padding: EdgeInsets.only(right: 5),
               child: Icon(Icons.schedule, size: 13, color: Colors.white54),
             ),
-          // One text, so a long status shortens instead of overflowing.
+
           Flexible(
             child: Text.rich(
                 TextSpan(children: [
@@ -5432,13 +5012,8 @@ class _GuideRow extends StatelessWidget {
   }
 }
 
-/// Sports Mode's split playing hero: the game (left column, above the rows)
-/// or the video with its hint (right).
 enum _HeroPart { info, video }
 
-/// The Sports Mode / hero player's video frame. Shared by the game hero and
-/// a Live TV guide channel on a day without games, so a stream always sits
-/// in the same player.
 class _HeroVideo extends StatelessWidget {
   const _HeroVideo(
       {super.key, required this.width, required this.height, this.onTap});
@@ -5470,7 +5045,7 @@ class _HeroVideo extends StatelessWidget {
             child: playingChannel == null
                 ? const SizedBox()
                 : miniController != null
-                    // Windows: media_kit renders the mini player's texture.
+
                     ? DesktopVideoWithSpinner(
                         player: miniController.player,
                         video: PlaneVideo(
@@ -5506,18 +5081,12 @@ class _Hero extends StatelessWidget {
     this.part,
   });
 
-  /// Playing only: build just this part of the hero (null = both).
   final _HeroPart? part;
 
-  /// Sports Mode on a TV: the playing hero's height (bigger video), sized
-  /// by the screen to the room the rows leave; null = [height].
   final double? playingHeight;
 
-  /// Touch/mouse: the playing video goes full screen when tapped.
   final VoidCallback? onVideoTap;
 
-  /// [playing], but [game] is a card picked with OK, not the one whose
-  /// stream the video shows (see `_heroPick`): its own channel is named.
   final bool showingOther;
 
   static const double height = 168;
@@ -5528,15 +5097,10 @@ class _Hero extends StatelessWidget {
   final bool matching;
   final bool hideScores;
 
-  /// [game]'s channel is what [PlaybackService] plays: video on the left,
-  /// the game compacted to the right (see [_buildPlaying]).
   final bool playing;
 
-  /// A phone: the hint speaks of taps, not remote keys.
   final bool touch;
 
-  /// Portrait phone: teams stacked over their names, the playing video
-  /// above the game instead of beside it.
   final bool narrow;
 
   @override
@@ -5579,30 +5143,15 @@ class _Hero extends StatelessWidget {
           compact: compact,
           showOdds: context.read<StorageService>().getSportsShowOdds());
 
-  /// The playing hero. Rules from the platform-view bugs (NOTES.md §10,
-  /// LiveResumeHint, PlayerControls):
-  /// * the video is the same [VideoPlayerPane] the TV guide's preview box
-  ///   uses, keyed by channel id, so a new stream gets a fresh platform view
-  ///   (an in-place rebind kept the old channel's last frame frozen);
-  /// * it is the only video of that stream on this screen (cards never show
-  ///   one) and it stays mounted under a pushed fullscreen player, exactly
-  ///   like that preview box — hiding/re-adding it per push raced the
-  ///   platform view teardown (the old Live Island bug);
-  /// * it always sits at the same place in this tree so score refreshes
-  ///   don't recreate it, and nothing is drawn over it or clips it (overlays
-  ///   and rounded clips on a platform view cost weak boxes a lot) — the
-  ///   gold frame is a border around it.
   Widget _buildPlaying(BuildContext context, bool showScore) {
     final playingChannel = _desktopSports
         ? DesktopMiniPlayer.instance.channel.value
         : context.read<PlaybackService>().currentChannel;
-    // The channel named under the score: the picked game's own match, not
-    // the stream still playing.
+
     final channel = showingOther ? null : playingChannel;
     final heroHeight = playingHeight ?? height;
     final videoHeight = heroHeight - 8;
-    // The normal VS layout, smaller, beside the video (owner: the stacked
-    // version wasn't nice).
+
     final info = game.isEventOnly
         ? Row(
             children: [
@@ -5654,7 +5203,7 @@ class _Hero extends StatelessWidget {
     if (part == _HeroPart.video) {
       final videoHint = touch || _desktopSports || showingOther
           ? hint
-          // Sports Mode: Back opens the rail, the player keeps playing.
+
           : _KeyHintText(tr('OK again on a game: full screen  ·  ▶❚❚: stop'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 12, color: Colors.white54));
@@ -5677,7 +5226,7 @@ class _Hero extends StatelessWidget {
             ]);
     }
     if (narrow) {
-      // Portrait phone: no room beside the video, so the game sits under it.
+
       return Column(
         children: [
           LayoutBuilder(builder: (context, c) {
@@ -5717,8 +5266,6 @@ class _Hero extends StatelessWidget {
     );
   }
 
-  /// Portrait phone VS layout: each team's logo above its name, the time or
-  /// score in a narrower middle.
   Widget _narrowInfo(BuildContext context, bool showScore, {Channel? channel}) {
     Widget side(SportsTeam t) => Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -5791,7 +5338,6 @@ class _Hero extends StatelessWidget {
     );
   }
 
-  /// [channel]: what the playing hero shows (it may not be the best match).
   Widget _center(BuildContext context, bool showScore,
       {Channel? channel, bool small = false}) {
     final scheme = Theme.of(context).colorScheme;
@@ -5810,7 +5356,7 @@ class _Hero extends StatelessWidget {
       case GameState.pre:
         final until = game.start.difference(DateTime.now().toUtc());
         status = game.end != null
-            // Golf: no tee time to count down to.
+
             ? DateFormat.MMMEd()
                 .format(game.start.subtract(const Duration(hours: 4)))
             : until.inMinutes > 0 && until.inHours < 24
@@ -5832,8 +5378,7 @@ class _Hero extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // A fight card's name ("UFC 320: Ankalaev vs. Pereira 2") says more
-                    // than "UFC".
+
                     Text(
                         (game.league.kind == SportsKind.fight ||
                                     game.league.kind == SportsKind.tennis) &&
@@ -5931,9 +5476,6 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// A hint whose "▶❚❚" (the remote's Play/Pause key, in every language's
-/// string) is drawn as plain white play / pause icons — as text, Android
-/// renders ▶ as an orange emoji (owner, 2026-10-18).
 class _KeyHintText extends StatelessWidget {
   const _KeyHintText(this.text, {required this.style, this.textAlign});
   final String text;
@@ -5968,9 +5510,6 @@ class _KeyHintText extends StatelessWidget {
   }
 }
 
-/// Small hint under the focused game card (owner: the floating pill was too
-/// big). The first-press preview and hold are spelled out. Its height is
-/// always reserved in the row so focus moves don't shift the layout.
 class _HoldHint extends StatelessWidget {
   const _HoldHint({required this.visible});
   final bool visible;
@@ -6035,8 +5574,6 @@ class _GameCard extends StatefulWidget {
   static const double width = 268;
   static const double height = 132;
 
-  /// Settings > Sports Trak > Game card size (1.0 = Large, the original;
-  /// Medium and Small fit more games for viewers sitting closer).
   static double scaleOf(BuildContext context) =>
       switch (context.read<StorageService>().getSportsCardSize()) {
         'medium' => 0.85,
@@ -6044,8 +5581,6 @@ class _GameCard extends StatefulWidget {
         _ => 1.0,
       };
 
-  /// The card's on-screen width at the viewer's size: rows, See all and the
-  /// live list space and scroll by this.
   static double widthOf(BuildContext context) => width * scaleOf(context);
 
   final double cardHeight;
@@ -6055,16 +5590,13 @@ class _GameCard extends StatefulWidget {
   final bool matching;
   final bool hideScores;
 
-  /// One of My Teams plays.
   final bool starred;
 
-  /// Its channel is playing in the hero.
   final bool previewing;
   final VoidCallback onFocus;
   final VoidCallback onTap;
   final VoidCallback onHold;
 
-  /// Choosing games for Multiview: checked or not; null = not choosing.
   final bool? checked;
 
   @override
@@ -6074,9 +5606,6 @@ class _GameCard extends StatefulWidget {
 class _GameCardState extends State<_GameCard> {
   bool _focused = false;
 
-  /// Game card size: the card is laid out at its original size and drawn
-  /// smaller as one piece (text, logos, padding), so nothing inside can
-  /// overflow, and its box is the scaled size the rows' math uses.
   Widget _scaled(Widget card) {
     final scale = _GameCard.scaleOf(context);
     if (scale == 1.0) return card;
@@ -6096,7 +5625,7 @@ class _GameCardState extends State<_GameCard> {
     final g = widget.game;
     final live = g.state == GameState.live;
     final showScore = g.state != GameState.pre && !widget.hideScores;
-    // Settings > Sports Trak > Betting odds (off by default).
+
     final odds = g.state != GameState.post &&
             context.read<StorageService>().getSportsShowOdds()
         ? g.odds?.line
@@ -6161,16 +5690,14 @@ class _GameCardState extends State<_GameCard> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Remote OK: short = watch, hold = channel menu (key path). Mouse/touch
-          // long-press opens the menu too; a plain click keeps InkWell's onTap.
+
           HoldToActivate(
             onTap: widget.onTap,
             onHold: widget.onHold,
             child: InkWell(
               focusNode: widget.focusNode,
               borderRadius: BorderRadius.circular(16),
-              // Pointer focus and activation are one action, just like OK on
-              // a remote: first press previews, next press is full screen.
+
               onTap: () {
                 widget.focusNode.requestFocus();
                 widget.onTap();
@@ -6191,9 +5718,7 @@ class _GameCardState extends State<_GameCard> {
                     decoration: RefinedFinish.decorate(
                         context,
                         BoxDecoration(
-                          // Watching: a light gold tint + thin frame (the
-                          // "WATCHING" pill is the main cue; a thick frame read
-                          // like the focused card, owner 2026-10-17).
+
                           color: _focused
                               ? null
                               : widget.previewing
@@ -6237,8 +5762,7 @@ class _GameCardState extends State<_GameCard> {
                                     letterSpacing: 1,
                                     color: Colors.white54)),
                             const SizedBox(width: 6),
-                            // The game playing in the hero (it can be another
-                            // card's details the hero shows, see _heroPick).
+
                             if (widget.previewing)
                               Container(
                                 margin: const EdgeInsets.only(right: 6),
@@ -6263,8 +5787,7 @@ class _GameCardState extends State<_GameCard> {
                                 ),
                               ),
                             RecPill(game: g, small: true),
-                            // Takes the rest of the row (status right-aligned)
-                            // and shrinks a long status next to the pill.
+
                             Expanded(
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
@@ -6353,7 +5876,7 @@ class _GameCardState extends State<_GameCard> {
                     ),
                   )),
                 ),
-                // Choosing games for Multiview: a check in the corner.
+
                 if (widget.checked != null)
                   Positioned(
                     top: -6,
@@ -6364,8 +5887,7 @@ class _GameCardState extends State<_GameCard> {
             ),
           ),
           const SizedBox(height: 6),
-          // A smaller card keeps its hint to the card's width (a wider hint
-          // would widen the item and throw off the row's scroll math).
+
           if (_GameCard.scaleOf(context) < 1.0)
             SizedBox(
               width: _GameCard.widthOf(context),
@@ -6405,8 +5927,6 @@ class _MultiviewCheck extends StatelessWidget {
   }
 }
 
-// =================================================================== dialogs
-
 sealed class _GameAction {}
 
 class _WatchAction extends _GameAction {
@@ -6416,7 +5936,6 @@ class _WatchAction extends _GameAction {
 
 class _PickAction extends _GameAction {}
 
-/// Game stats: the stats window ([SportsGameDetailsDialog]).
 class _StatsAction extends _GameAction {}
 
 class _MultiviewAction extends _GameAction {}
@@ -6442,7 +5961,6 @@ class _StopRecordAction extends _GameAction {
   final RecordingEntry entry;
 }
 
-/// Record every game of [team] (null = stop auto-recording).
 class _AutoTeamAction extends _GameAction {
   _AutoTeamAction(this.team);
   final SportsTeam? team;
@@ -6470,23 +5988,16 @@ class _GameDialog extends StatelessWidget {
   final bool hideScores;
   final bool hasPick;
 
-  /// First entry "Play here" (the hero mini player): some remotes have no
-  /// Play/Pause key (user report, 2026-10-18), so hold OK > OK starts it.
   final bool offerPlayHere;
 
-  /// Live list: that first entry is "Play" (full screen) — no hero there.
   final bool playFullScreen;
 
-  /// A live game: "Play in Multiview", then check other live games.
   final bool offerMultiview;
 
-  /// This game's recording (scheduled / running / done), null = none.
   final RecordingEntry? recording;
 
-  /// The team whose every game is recorded, if any.
   final AutoTeam? autoTeam;
 
-  /// Record / Stop recording / Record every <team> game (Android).
   List<Widget> _recordTiles(BuildContext context) {
     if (!RecordingService.supported) return const [];
     final rec = recording;
@@ -6588,7 +6099,7 @@ class _GameDialog extends StatelessWidget {
                       ],
                     ),
                   ),
-                  // Golf/racing: both "sides" are the league placeholder.
+
                   if (!game.isEventOnly) ...[
                     const SizedBox(width: 10),
                     SportsLogo(
@@ -6618,8 +6129,7 @@ class _GameDialog extends StatelessWidget {
                 child: ListView(
                   shrinkWrap: true,
                   children: [
-                    // A finished game's videos (owner, 2026-12-04): first,
-                    // and where the remote starts.
+
                     if (GameHighlights.offered(game))
                       TvMenuTile(
                         autofocus: true,
@@ -6644,11 +6154,7 @@ class _GameDialog extends StatelessWidget {
                         title: tr('More sources'),
                         onTap: () =>
                             Navigator.pop(context, _MoreSourcesAction())),
-                    // The stats straight from the game (Kal-el23, Discord,
-                    // 2026-12-05). Just above Play here (without it, the
-                    // first channel or Pick the channel has the focus): the
-                    // list opens scrolled to the focused row, so this one
-                    // shows with it (at the top it was out of sight).
+
                     TvMenuTile(
                         icon: Icons.scoreboard_outlined,
                         title: tr('Game stats'),
@@ -6684,9 +6190,7 @@ class _GameDialog extends StatelessWidget {
                         leading: _ChannelLogo(channel: matches[i].channel),
                         title: matches[i].channel.name,
                         subtitle: [
-                          // Two providers' TSN 1 look alike: name the
-                          // playlist when the sources come from several
-                          // (same rule as the player's "This game" tab).
+
                           if (playlistsMixed)
                             context
                                 .read<PlaylistManager>()
@@ -6697,8 +6201,7 @@ class _GameDialog extends StatelessWidget {
                               ? matches[i].reason.label
                               : '${matches[i].reason.label} · ${matches[i].detail}',
                         ].where((s) => s.isNotEmpty).join(' · '),
-                        // Found in a hidden group (Find games in hidden
-                        // groups).
+
                         trailing: context
                                 .read<PlaylistManager>()
                                 .isInHiddenGroup(matches[i].channel)
@@ -6765,12 +6268,6 @@ class _ChannelLogo extends StatelessWidget {
   }
 }
 
-/// "Choose a different channel" for [game]: the channel search (team-name
-/// chips + any word), then "Remember this channel?" (this game, a team or
-/// the series), saved as the game's pick. The channel picked, null =
-/// cancelled at either step. Sports Trak's game menu and the full-screen
-/// player's Sources drawer (a provider naming its channels differently,
-/// 2026-11-18) share it; the caller plays the channel.
 Future<Channel?> pickChannelForGame(
     BuildContext context, SportsGame game, SportsChannelMatcher matcher) async {
   final storage = context.read<StorageService>();
@@ -6827,9 +6324,7 @@ class _PickScopeDialog extends StatelessWidget {
               subtitle: tr('Best for channels named after one game'),
               onTap: () => Navigator.of(context).pop(_PickScope.game),
             ),
-            // Event sports: one "always" choice for the whole series (Sky
-            // Sports F1, Golf Channel) — remembering a channel per golfer or
-            // fighter would never come up again.
+
             if (game.league.kind != SportsKind.team)
               TvMenuTile(
                 leading: SportsLogo(
@@ -6865,10 +6360,6 @@ class _PickScopeDialog extends StatelessWidget {
   }
 }
 
-/// Manual "which channel is this game on" search. Quick chips (team names,
-/// league, networks) avoid typing — on a Fire Stick the on-screen keyboard
-/// is slow and swallows Back (NOTES.md §10) — but a text field is there
-/// for anything else.
 class _ChannelPickerScreen extends StatefulWidget {
   const _ChannelPickerScreen({required this.game, required this.matcher});
   final SportsGame game;
@@ -6890,8 +6381,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
   void initState() {
     super.initState();
     final g = widget.game;
-    // Golf/racing have no team names: offer the series ("Formula 1", "PGA
-    // Tour") and the network. Fighters go by last name on event channels.
+
     String lastName(SportsTeam t) =>
         t.name.split(' ').where((w) => w.length > 3).lastOrNull ?? t.name;
     _suggestions = (g.isEventOnly
@@ -6911,8 +6401,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
                 : {
                     g.first.shortName,
                     g.second.shortName,
-                    // Both team codes ("TOR BOS" finds "TOR @ BOS"; GiladG2,
-                    // Discord 2026-11-18).
+
                     if (g.first.abbreviation.trim().length >= 2 &&
                         g.second.abbreviation.trim().length >= 2)
                       '${g.first.abbreviation.trim()} '
@@ -6942,11 +6431,6 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
     super.dispose();
   }
 
-  /// `EditableText` keeps the arrow keys for itself, so after Back closes the
-  /// keyboard (Formuler) the D-pad had no way out of the field. The field's
-  /// own node sees keys before EditableText's shortcuts do: Down -> results,
-  /// Up -> suggestion chips — same idea as Add Playlist's
-  /// `_handleFieldEscapeKey`.
   KeyEventResult _onFieldKey(FocusNode node, KeyEvent event) {
     if (TvTextFieldGate.isEditing(node)) return KeyEventResult.ignored;
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
@@ -6961,8 +6445,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
       _chipNodes[i < 0 ? 0 : i].requestFocus();
       return KeyEventResult.handled;
     }
-    // OK = keyboard is TvTextFieldGate's job (this also reopened it on the
-    // Enter Fire OS sends when Back closes its keyboard).
+
     return KeyEventResult.ignored;
   }
 
@@ -6971,7 +6454,6 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
     setState(() => _query = q);
   }
 
-  /// The game above the search: both crests, the matchup and its time.
   Widget _gameHeader(BuildContext context) {
     final g = widget.game;
     final status =
@@ -7017,9 +6499,6 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
         borderSide: BorderSide(color: color, width: width),
       );
 
-  // Searched once per query: a build also runs on every frame of the
-  // keyboard sliding in or out (viewInsets below), and each one scanned all
-  // channel names again (owner, 2026-11-21: the page was laggy).
   String? _resultsFor;
   List<Channel> _results = const [];
 
@@ -7032,14 +6511,13 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
     final results = _results;
     final epg = context.read<EpgService>();
     final playlists = context.read<PlaylistManager>();
-    // Two providers' TSN 1 look alike: every row names its playlist as soon
-    // as the viewer has more than one (owner, 2026-11-10).
+
     final namePlaylists = playlists.profiles.length > 1;
     return SportsScreenFrame(
         child: withTvThemeIfNeeded(
       context,
       (context) => SettingsScaffold(
-        // A multi-pane tool: the glass panel spans the screen.
+
         wide: true,
         title: tr('Pick the channel'),
         body: Stack(
@@ -7055,8 +6533,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Hidden while the keyboard is up: chips + field +
-                  // results must still fit above it.
+
                   if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
                     _gameHeader(context),
                     const SizedBox(height: 12),
@@ -7079,9 +6556,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  // TV: keyboard only on OK, so Down from the chips can pass
-                  // the field to the results (Fire OS: the keyboard took the
-                  // remote as soon as the field was focused).
+
                   TvTextFieldGate(
                     focusNode: _fieldNode,
                     builder: (context, readOnly) => TextField(
@@ -7101,7 +6576,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
                             _pill(Theme.of(context).colorScheme.primary, 2),
                       ),
                       onChanged: (v) => setState(() => _query = v),
-                      // Done / Fire OS Back: on to the results, never nothing.
+
                       onSubmitted: (_) {
                         if (_firstResult.context != null) {
                           _firstResult.requestFocus();
@@ -7111,12 +6586,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
                   ),
                   const SizedBox(height: 10),
                   Expanded(
-                    // Settings' list look: only the focused row draws its
-                    // glass, idle rows nothing, on a plain outline. A glass
-                    // panel (fill, gradient, shadow) under glass rows was
-                    // drawn again on every frame over the page's backdrop and
-                    // the live video's memory traffic (owner, 2026-11-21:
-                    // "still slow", 70 ms frames).
+
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),

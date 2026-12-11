@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/utils/subtitle_style.dart';
 
-// A user via the owner, 2026-11-29: "customize subtitles? Such as font or
-// removing the black box". SubtitleStyle is shared by both players.
 void main() {
   test('the default is the old look: white on the black box', () {
     const style = SubtitleStyle();

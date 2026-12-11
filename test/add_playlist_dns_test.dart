@@ -1,9 +1,6 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Add Playlist's DNS picker (owner, 2026-12-08): set before the first
-// request, kept by Edit login, reachable with the remote.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -44,11 +41,9 @@ class _Manager extends PlaylistManager {
   _Manager(StorageService storage) : super(storage, CatalogDatabase());
   final entries = <PlaylistProfile>[];
 
-  /// The DNS each step of a save went with.
   final seen = <String>[];
   String? failure;
 
-  /// [addPlaylist] throws before saving.
   bool broken = false;
 
   String _way(String id) => '${PlaylistDns.instance.choiceFor(id).name} '
@@ -188,7 +183,6 @@ void main() {
     final id = manager.entries.single.id;
     expect(storage.getPlaylistDns(), {id: 'cloudflare'});
 
-    // The app's connection to that server asks Cloudflare.
     final asked = <String>[];
     await tester.runAsync(() async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -226,7 +220,7 @@ void main() {
         (server, user, password, id) async => throw const SocketException('x');
     manager.broken = true;
     await choose(tester, 'Google (8.8.8.8)');
-    // The save's own error has nowhere to go but the zone.
+
     final errors = <Object>[];
     await runZonedGuarded(() async {
       await tester.tap(find.widgetWithText(FilledButton, 'Add Playlist'));
@@ -235,7 +229,7 @@ void main() {
     expect(errors.single, isA<FileSystemException>());
     expect(manager.entries, isEmpty);
     expect(storage.getPlaylistDns(), isEmpty);
-    // The form is ready for another try.
+
     expect(
         tester
             .widget<FilledButton>(

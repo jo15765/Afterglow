@@ -15,7 +15,6 @@ import 'package:nox_iptv/widgets/programme_art_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A fake TMDB: [tv] / [movie] = search results by query.
 MockClient fakeTmdb(
     {Map<String, List<Map<String, Object?>>> tv = const {},
     Map<String, List<Map<String, Object?>>> movie = const {},
@@ -179,7 +178,6 @@ void main() {
       await pumpEventQueue();
       expect(asked.where((u) => u.path == '/3/search/tv'), hasLength(1));
 
-      // A miss is kept too.
       art.want('Nothing Like It', apiKey: 'k');
       await pumpEventQueue();
       final before = asked.length;

@@ -12,8 +12,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Media Hub collections (owner, 2026-11-11): Nuvio's collections file,
-/// tiles resolved against the user's own add-on catalogs.
 class _Cache extends ArchiveCache {
   @override
   Future<List<ArchiveMeta>> read(
@@ -29,7 +27,6 @@ class _Cache extends ArchiveCache {
       List<ArchiveMeta> items) async {}
 }
 
-/// The newer export (Nuvio Perfect Collections' shape).
 final _perfect = [
   {
     'id': 'collections.streaming',
@@ -76,7 +73,6 @@ final _perfect = [
   }
 ];
 
-/// The older export: `sources`, a `provider`, a genre.
 final _older = {
   'collections': [
     {
@@ -145,7 +141,7 @@ Future<(ArchiveService, List<Uri>)> _service(
       return http.Response.bytes(
           utf8.encode(jsonEncode(file ?? _perfect)), 200);
     }
-    // /abc/catalog/<type>/<id>[/genre=…].json -> one title named after it.
+
     final type = segs[at + 1];
     final id = segs[at + 2].split('.json').first;
     return http.Response.bytes(
@@ -240,7 +236,6 @@ void main() {
           'Title of tmdb.discover.movie.streaming.netflix');
       expect(service.folderLoading(netflix), isFalse);
 
-      // The tab can leave the tiles' catalogs out of its rows.
       await service.refresh(force: true);
       final keys = service.collectionRowKeys();
       final main = service.rows(ArchiveType.movie).map((r) => r.key).toSet();
@@ -269,8 +264,7 @@ void main() {
 
     test('adding a removed collection again brings its switches back',
         () async {
-      // Owner, 2026-11-11: removing the pack and adding it again lost
-      // Streaming's Show on Home.
+
       final (service, _) = await _service();
       addTearDown(service.dispose);
       await service.importCollections('https://x.example/a.json');
@@ -293,8 +287,7 @@ void main() {
 
     test('tiles find the libraries AIOStreams serves as a Jellyfin server',
         () async {
-      // AIOStreams' Jellyfin API: each catalog of the configuration is a
-      // library naming it ([ArchiveCatalog.addonCatalogId]).
+
       const server = ArchiveSource(
         manifestUrl: 'https://aio.example/jellyfin#u1',
         name: 'AIOStreams',
@@ -315,7 +308,7 @@ void main() {
               id: 'lib-nf-shows',
               name: 'Netflix Shows',
               addonCatalogId: 'tmdb.discover.series.streaming.netflix'),
-          // A plain library (a real Jellyfin) is never a tile's catalog.
+
           ArchiveCatalog(
               type: ArchiveType.movie,
               id: 'tmdb.discover.movie.streaming.netflix',
@@ -329,7 +322,7 @@ void main() {
       final found = service.folderCatalogs(netflix);
       expect(found.map((sc) => sc.$1.name), ['AIOStreams', 'AIOStreams']);
       expect(found.map((sc) => sc.$2.id), ['lib-nf-movies', 'lib-nf-shows']);
-      // Survives storage (and Transfer).
+
       final back = ArchiveSource.fromJson(server.toJson());
       expect(back.catalogs.first.addonCatalogId,
           'tmdb.discover.movie.streaming.netflix');
@@ -338,7 +331,7 @@ void main() {
 
     test('tiles find AIOMetadata catalogs inside an AIOStreams add-on',
         () async {
-      // AIOStreams renames the catalogs it carries `{instance}.{id}`.
+
       const aioStreams = ArchiveSource(
         manifestUrl: 'https://aio.example/stremio/u/p/manifest.json',
         name: 'NoXStreams',
@@ -424,7 +417,7 @@ void main() {
 
     test('catalogs kept off the home screen: tiles only, asked without genre',
         () async {
-      // AIOMetadata set to "not in home": a required genre ("None" first).
+
       final manifest = {
         'id': 'aio-metadata',
         'name': 'AIOMetadata',

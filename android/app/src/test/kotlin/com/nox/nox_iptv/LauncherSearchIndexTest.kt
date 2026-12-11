@@ -9,10 +9,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The launcher's search (LauncherSearchIndex.kt): folding and ranking like Dart's TitleSearch
- * (test/title_search_test.dart has the same cases), Dart's index lines, scope.json's rules.
- */
 class LauncherSearchIndexTest {
     private fun matches(query: String, title: String) = SearchQuery(query).rankTitle(title) != null
 
@@ -58,7 +54,7 @@ class LauncherSearchIndexTest {
 
     @Test
     fun readsDartsIndexLines() {
-        // As LauncherSearch.indexLines writes them (test/launcher_search_test.dart).
+
         val lines = SearchLines(
             " espn hd\tp::espn\tESPN HD\thttp://logo/espn.png\t\n" +
                 " tele quebec\tp::tele\tTélé-Québec\t\t\n" +

@@ -83,7 +83,7 @@ void main() {
   });
 
   test('never steals other commands', () {
-    // Volume, a game feed, a title, the app language.
+
     expect(p('turn off the sound'), isNull);
     expect(p('turn the sound on'), isNull);
     expect(parseVesperCommand('find the English feed of the Habs game')?.tool,

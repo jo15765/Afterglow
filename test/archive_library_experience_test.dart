@@ -147,7 +147,7 @@ void main() {
     expect(hub.isFavorite(_b, second), false);
     await storage.setActiveViewerId(AppConstants.mainViewerId);
     expect(storage.getLastPosition(a), 5000);
-    // Let alias persistence settle before recreating the preference reader.
+
     await Future<void>.delayed(Duration.zero);
     final reopened = StorageService();
     await reopened.init();

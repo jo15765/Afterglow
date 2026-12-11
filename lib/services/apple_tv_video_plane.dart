@@ -18,13 +18,6 @@ import 'apple_tv_display.dart';
 import 'apple_tv_render_size.dart';
 import 'radio_detect.dart';
 
-/// mpv's drawing on the plane ([AppleTvVideoPlane]). One sharp scale
-/// (catmull_rom) from the stream to the screen's real pixels: the texture
-/// path drew the picture at the stream's size (or 1920x1080 for a 4K one
-/// that fell behind) and Flutter stretched it with bilinear filtering. 10-bit
-/// frames stay 10-bit (no `nv12`), and with `target-colorspace-hint` an
-/// HDR10 / HLG stream reaches the TV as HDR. The costly parts of mpv's
-/// default drawing stay off (sigmoid, deband, the per-frame HDR peak).
 const appleTvPlaneDrawing = <String, String>{
   'hwdec-image-format': 'no',
   'scale': 'catmull_rom',
@@ -49,18 +42,8 @@ const appleTvPlaneDrawing = <String, String>{
   'gpu-context': 'moltenvk',
 };
 
-/// What the plane's switch back never gives back: the texture's output
-/// doesn't use them, and changing them while the plane's output still runs
-/// rebuilds it with no window. 1066 restored `wid` first: "WinID missing",
-/// the output failed and mpv turned the video off on every Back to the
-/// guide (LOG-7DNXMK: black preview, sound on, black full screen again).
 const _keptOnDetach = {'vo', 'wid', 'gpu-api', 'gpu-context', 'hwdec'};
 
-/// The plane's switch back to the texture, in order, from mpv's values
-/// before the plane ([before]): (1) the decoder format the texture needs
-/// (nv12; the output switch makes a new decoder with it), (2) the texture's
-/// output while `wid` still names the plane, (3) the rest of its drawing
-/// (fast drawing, sizes), never [_keptOnDetach].
 List<(String, String)> planeDetachSteps(Map<String, String> before) {
   final format = before['hwdec-image-format'] ?? '';
   final vo = before['vo'] ?? '';
@@ -75,11 +58,6 @@ List<(String, String)> planeDetachSteps(Map<String, String> before) {
   ];
 }
 
-/// A picture mode ([VideoFit]) as mpv's own sizing on the plane: mpv fits the
-/// picture to the screen (keepaspect), `video-scale-x` / `-y` then make it
-/// the box the Flutter path draws ([VideoFit.sizeIn]), the screen's edge
-/// crops what overflows. [ratio] = the picture's shape (media_kit's video
-/// rect), null = not known yet (as fitted).
 Map<String, String> planeFitProps(VideoFit fit, Size pane, double? ratio) {
   String f(double v) => v.toStringAsFixed(4);
   if (ratio == null ||
@@ -97,80 +75,34 @@ Map<String, String> planeFitProps(VideoFit fit, Size pane, double? ratio) {
   };
 }
 
-/// The stream's dynamic range for the TV's mode ([AppleTvDisplayMatch]):
-/// `pq` (HDR10), `hlg`, else `sdr`. [gamma] = mpv's `video-params/gamma`.
 String dynamicRangeOf(String gamma) => switch (gamma.trim().toLowerCase()) {
       'pq' => 'pq',
       'hlg' => 'hlg',
       _ => 'sdr',
     };
 
-/// Apple TV: the guide's player drawn by mpv itself on a native Metal layer
-/// behind the transparent Flutter view (`vo=gpu-next`, Vulkan through
-/// MoltenVK, the vendored plugin's `VesperVideoPlane.swift`), the way
-/// NuvioTVOS and MPVKit's own tvOS demo draw. The texture path (mpv into an
-/// OpenGL ES texture that Flutter draws) judders at 0 dropped frames (no
-/// presentation timing), softens the picture and drops 3-9 % of 4K60 HDR
-/// frames on the owner's A1842 (10-bit frames converted to 8-bit `nv12` for
-/// OpenGL ES, then tone-mapped to SDR): box test 2026-11-28, LOG-JCT7GV,
-/// LOG-UJGFRE, LOG-BFKPGV ("the screen is so much clearer on my Homatics").
-///
-/// Every place that shows the guide's player (full screen, the guide's
-/// preview, Home's and Sports Trak's mini players) is a [PlaneVideo]: it
-/// asks for the plane for its player ([want]) and, once mpv draws there
-/// ([showing]), clears its rect so the plane shows through; after each frame
-/// the topmost visible hole's rect goes to the native side, which moves the
-/// plane there (like Android's native surface, NativeVideoHole). mpv keeps
-/// drawing the screen's full size whatever the place: moving between
-/// places is only the layer's frame. 1066 / 1067 switched mpv's output
-/// between the plane and the texture on every full screen / Back: each
-/// switch rebuilt the decoder mid-stream (a spinner at each step, once a
-/// fall back to software decoding, LOG-7DNXMK and the live log 2026-11-28).
-/// The switch to the plane now happens once per player, before its stream
-/// starts when it can.
-///
-/// The TV's mode switches tear down the display pipeline and presenting
-/// Vulkan frames meanwhile crashes MoltenVK (NuvioTVOS's note), so mpv's
-/// video is off during each one ([holdForModeSwitch], also for the switch
-/// back to the TV's own mode) and after a trip to the background until it
-/// settled ([whenDisplaySafe]). A player whose picture never reaches the
-/// plane goes back to the texture for good; a start the app didn't survive
-/// turns the plane off for the next run. Send log: `VideoPlane:`.
 class AppleTvVideoPlane {
   AppleTvVideoPlane._();
 
   static const _channel = MethodChannel('com.alexmercerind/media_kit_video');
 
-  /// SharedPreferences flag: the plane was starting (set before mpv switches
-  /// to it, cleared a few seconds after its first frames).
   static const startingKey = 'vesper_atv_plane_starting';
 
-  /// A decoded picture this long without the plane showing it = the plane
-  /// doesn't work for this player ([planeVerdict]).
   static const startTimeout = Duration(seconds: 4);
 
-  /// Playback moving (not idle, not waiting for its cache) this long with
-  /// no picture decoded at all = the plane doesn't work for this player.
   static const movingTimeout = Duration(seconds: 12);
 
-  /// Nothing decoded or moving after this: back to the texture for now (a
-  /// stream that never opened), the player may try the plane again.
   static const openTimeout = Duration(seconds: 60);
 
-  /// The player whose picture is on the plane: its page leaves the video
-  /// area clear. Null = Flutter draws every picture (the texture).
   static final ValueNotifier<Player?> showing = ValueNotifier(null);
 
   static Player? _attached;
   static final _failed = Expando<bool>('planeFailed');
 
-  /// mpv's display aspect for [_aspectOf], read at [_aspectAt].
   static Player? _aspectOf;
   static double? _aspect;
   static DateTime _aspectAt = DateTime(0);
 
-  /// The last picture mode asked for (the 10 s watch applies it again once
-  /// a new stream's shape is known).
   static (VideoFit, Size)? _lastFit;
   static final Map<String, String> _before = {};
   static String _vidBefore = '';
@@ -180,15 +112,11 @@ class AppleTvVideoPlane {
   static bool _checked = false;
   static Future<void> _queue = Future.value();
 
-  /// This run can use the plane (Apple TV, the plugin has it, the last start
-  /// didn't end the app).
   static bool get available => isAppleTv && !_off;
 
-  /// [player] draws on the plane now.
   static bool isOn(Player? player) =>
       player != null && identical(_attached, player);
 
-  /// One change at a time (a quick Back while the plane starts).
   static Future<T> _serial<T>(Future<T> Function() job) {
     final done = Completer<T>();
     _queue = _queue.then((_) async {
@@ -214,8 +142,6 @@ class AppleTvVideoPlane {
         debugPrint('VideoPlane: $name=$value failed: $e');
       });
 
-  /// Once per run: a start the app didn't survive last time keeps the plane
-  /// off for this run (the flag is cleared, so the next run tries again).
   static Future<bool> _firstStartAllowed() async {
     if (_checked) return !_off;
     _checked = true;
@@ -242,8 +168,6 @@ class AppleTvVideoPlane {
     } catch (_) {}
   }
 
-  /// A [PlaneVideo] shows [player]: mpv draws it on the plane from now on
-  /// (unless it can't: [player] stays on the texture).
   static void want(Player player, {required String why}) {
     if (!available || identical(_attached, player) || _failed[player] == true) {
       return;
@@ -251,9 +175,6 @@ class AppleTvVideoPlane {
     unawaited(attach(player, why: why));
   }
 
-  /// mpv switches [player] to the plane; false = it stays on the texture
-  /// (not Apple TV, no window, failed before). Whether frames come is
-  /// checked beside it ([_confirm]): [showing] says when.
   static Future<bool> attach(Player player, {required String why}) =>
       _serial(() => _attach(player, why));
 
@@ -264,7 +185,7 @@ class AppleTvVideoPlane {
     final native = player.platform;
     if (native is! NativePlayer || native.disposed) return false;
     if (!await _firstStartAllowed()) return false;
-    // Never while the TV switches its mode (MoltenVK).
+
     await AppleTvDisplayMatch.settled();
     if (native.disposed) return false;
     final other = _attached;
@@ -285,8 +206,7 @@ class AppleTvVideoPlane {
       debugPrint('VideoPlane: no plane (no window yet)');
       return false;
     }
-    // The texture path's cheaper steps off (cheaper HDR, 1920x1080), only
-    // the decoder's skipping stays ([RenderSizeGuard]).
+
     await AppleTvRenderSize.capForPlane(player, true);
     _before.clear();
     for (final k in [...appleTvPlaneDrawing.keys, 'wid', 'vo']) {
@@ -303,8 +223,7 @@ class AppleTvVideoPlane {
       await _set(native, e.key, e.value);
     }
     await _set(native, 'wid', '$layer');
-    // mpv builds the new output with the next video it shows (at once for
-    // a stream that already plays: one decoder restart).
+
     await _set(native, 'vo', 'gpu-next');
     debugPrint('VideoPlane: mpv switched to the plane for $why '
         '(${playing ? 'while playing' : 'before its stream'})');
@@ -312,23 +231,6 @@ class AppleTvVideoPlane {
     return true;
   }
 
-  /// Waits for mpv's first frame on the plane: then [showing]. A stream
-  /// still opening has none yet: [startTimeout] counts from the first
-  /// decoded picture (`video-params`), not from `time-pos`. A 4K MKV
-  /// (LOG-Q857UL, Apple TV 1103) had `time-pos` 6.6 s before its first
-  /// decoded frame: the plane gave up while it was still buffering and the
-  /// whole episode played on the texture (10-bit to 8-bit, SDR, stretched).
-  /// No frame [startTimeout] after one was decoded, or [movingTimeout] of
-  /// playback moving without any = back to the texture for this player.
-  ///
-  /// A radio channel (sound, no video track: [RadioDetect.mpvAudioOnly])
-  /// has nothing to draw: it never counts against the plane. Before, 12 s
-  /// of one in the guide's preview (the last channel resumed at start)
-  /// marked the preview's player failed, and every channel after it played
-  /// on the texture for the rest of the run. Now the check waits, once a
-  /// second, with the starting flag and step off (no Vulkan frame to
-  /// crash on), and starts again with the next stream that has a picture
-  /// (a zap on this player).
   static Future<void> _confirm(Player player, NativePlayer native, String why,
       int firstStep, String info) async {
     var step = firstStep;
@@ -337,7 +239,7 @@ class AppleTvVideoPlane {
     DateTime? movingSince;
     var radio = false;
     while (identical(_attached, player) && !native.disposed) {
-      // `vid=no` (a TV mode switch) also has no video track: not radio.
+
       final noPicture = await _get(native, 'vid') != 'no' &&
           RadioDetect.mpvAudioOnly(
               await _get(native, 'current-tracks/video/id'),
@@ -372,8 +274,7 @@ class AppleTvVideoPlane {
             '${DateTime.now().difference(began).inMilliseconds} ms '
             '($info; ${await _describe(native)})');
         _startWatch(player, native);
-        // MoltenVK's own failures come with the first frames: the flag
-        // stays a few seconds more.
+
         Timer(const Duration(seconds: 8), () {
           if (identical(_attached, player)) unawaited(_flagStarting(false));
         });
@@ -418,13 +319,6 @@ class AppleTvVideoPlane {
     AppLog.stepDone(step);
   }
 
-  /// Send log, once 10 s in: what reaches the TV. The size mpv draws at
-  /// (`osd-dimensions`: a swapchain smaller than the screen is stretched
-  /// by the system), what it sends (`video-target-params`: pq / bt.2020 =
-  /// HDR to the TV, bt.1886 = tone-mapped to SDR, which a TV in Dolby
-  /// Vision mode shows flat) and the stream's bit rate. Owner on 1106
-  /// (LOG-LTBHA4): a 4K HDR episode on the plane, 0 dropped, "doesn't look
-  /// like it's playing 4k".
   static Future<String> _output(NativePlayer native) async {
     Future<String> g(String k) => _get(native, k);
     final w = await g('osd-dimensions/w');
@@ -441,7 +335,6 @@ class AppleTvVideoPlane {
         '${fmt.isEmpty ? '' : ' $fmt'}, video $mbit Mbit/s';
   }
 
-  /// Send log: what mpv draws with.
   static Future<String> _describe(NativePlayer native) async {
     final parts = <String>[];
     for (final k in [
@@ -459,8 +352,6 @@ class AppleTvVideoPlane {
     return parts.join(', ');
   }
 
-  /// [player]'s picture back on the texture (Back to the guide's preview, a
-  /// failed start).
   static Future<void> detach(Player player, {required String why}) =>
       _serial(() => _detach(player, why));
 
@@ -476,7 +367,7 @@ class AppleTvVideoPlane {
       for (final (key, value) in planeDetachSteps(_before)) {
         await _set(native, key, value);
       }
-      // An output that failed to start turned mpv's video off.
+
       if (await _get(native, 'vid') == 'no' && _vidBefore != 'no') {
         await _set(native, 'vid', _vidBefore.isEmpty ? 'auto' : _vidBefore);
         result = ', video turned on again';
@@ -491,11 +382,6 @@ class AppleTvVideoPlane {
     debugPrint('VideoPlane: off ($why)$result');
   }
 
-  /// Every 10 s on the plane, for Send log: frames mpv presented late and
-  /// dropped, and the graphics chip's time per frame (`vo-passes`, summed
-  /// over the frame's passes; the first line names the costliest). Tells a
-  /// chip too slow for the drawing from frame timing (1066, LOG-7DNXMK: TVA
-  /// Sports 1080p60 dropped 3-12 of 600 frames per 10 s).
   static void _startWatch(Player player, NativePlayer native) {
     _watch?.cancel();
     double? lastLate;
@@ -544,7 +430,7 @@ class AppleTvVideoPlane {
           '${delta(drops, lastDrops)}'
           '${count == 0 ? '' : ', GPU per frame ${ms(avg)} ms (peak ${ms(peak)}, $count passes)$top'}'
           '${first ? ' · ${await _output(native)}' : ''}');
-      // A channel change on the plane: its shape, for the picture mode.
+
       final last = _lastFit;
       if (last != null) {
         unawaited(applyFit(player, last.$1, last.$2, null));
@@ -555,8 +441,6 @@ class AppleTvVideoPlane {
     });
   }
 
-  /// The player closes (disposeDesktopPlayer): mpv lets go of the plane
-  /// before it goes, so the next picture never shares it with this one.
   static Future<void> playerClosing(Player player) => _serial(() async {
         if (!identical(_attached, player)) return;
         _attached = null;
@@ -584,16 +468,13 @@ class AppleTvVideoPlane {
     } catch (_) {}
   }
 
-  /// The picture mode on the plane ([planeFitProps]); only what changed.
   static Future<void> applyFit(
       Player player, VideoFit fit, Size pane, double? ratio) async {
     if (!identical(_attached, player)) return;
     final native0 = player.platform;
     if (native0 is! NativePlayer || native0.disposed) return;
     _lastFit = (fit, pane);
-    // On the plane media_kit's video rect stays empty (its texture gets no
-    // frames): mpv's own display aspect (1069: no picture mode zoomed,
-    // owner). Read at most once a second (this runs after each frame).
+
     if (ratio == null || !ratio.isFinite || ratio <= 0) {
       final now = DateTime.now();
       if (!identical(_aspectOf, player) ||
@@ -617,9 +498,6 @@ class AppleTvVideoPlane {
         '${props.entries.map((e) => '${e.key} ${e.value}').join(', ')}');
   }
 
-  /// The TV is about to change its mode for [player]'s stream
-  /// ([AppleTvDisplayMatch]): mpv's video stops while it switches. Returns
-  /// what gives the picture back, or null when [player] isn't on the plane.
   static Future<Future<void> Function()?> holdForModeSwitch(
       Player player) async {
     if (!identical(_attached, player)) return null;
@@ -628,8 +506,7 @@ class AppleTvVideoPlane {
     var vid = await _get(native, 'vid');
     if (vid.isEmpty || vid == 'no') vid = 'auto';
     await _set(native, 'vid', 'no');
-    // A switch the app doesn't survive turns the plane off for the next run
-    // too, and names the moment in its log.
+
     await _flagStarting(true);
     final step = AppLog.step('VideoPlane: the TV switching its mode');
     final off = DateTime.now();
@@ -651,15 +528,10 @@ class AppleTvVideoPlane {
     };
   }
 
-  /// [holdForModeSwitch] for whatever player the plane shows (the TV going
-  /// back to its own mode after full screen, with the guide's preview on
-  /// the plane).
   static Future<Future<void> Function()?> holdAttachedForModeSwitch() {
     final player = _attached;
     return player == null ? Future.value(null) : holdForModeSwitch(player);
   }
-
-  // ---- Holes: where the plane shows ------------------------------------
 
   static final List<PlaneVideoState> _holes = [];
   static bool _hooked = false;
@@ -670,7 +542,7 @@ class AppleTvVideoPlane {
     _holes.add(hole);
     if (!_hooked) {
       _hooked = true;
-      // After the renderer's own callback: layout and paint are done.
+
       SchedulerBinding.instance.addPersistentFrameCallback(_afterFrame);
     }
     SchedulerBinding.instance.scheduleFrame();
@@ -681,9 +553,6 @@ class AppleTvVideoPlane {
     SchedulerBinding.instance.scheduleFrame();
   }
 
-  /// After each frame: the plane goes where the topmost visible hole of the
-  /// player it shows is (the last registered wins: full screen over the
-  /// guide's preview); no visible hole, it hides.
   static void _afterFrame(Duration _) {
     final player = showing.value;
     PlaneVideoState? top;
@@ -697,9 +566,7 @@ class AppleTvVideoPlane {
     }
     final box = top?.box;
     if (top == null || box == null || !box.attached || !box.hasSize) {
-      // Nothing shows the picture (a page covers the guide, Multiview): the
-      // plane hides and the Flutter view is opaque again (cheaper for every
-      // frame drawn meanwhile). The hole, back on screen, places it again.
+
       if (_onScreen) {
         _onScreen = false;
         _sentRect = null;
@@ -707,8 +574,7 @@ class AppleTvVideoPlane {
       }
       return;
     }
-    // Window points: through every transform above the hole (Apple TV
-    // draws the app scaled up, TvCanvas).
+
     final rect = MatrixUtils.transformRect(
         box.getTransformTo(null), Offset.zero & box.size);
     if (rect != _sentRect || !_onScreen) {
@@ -726,13 +592,11 @@ class AppleTvVideoPlane {
         'radius': top.radius,
       }).catchError((Object e) => debugPrint('VideoPlane: frame failed: $e')));
     }
-    // The picture mode: full screen's, fitted anywhere else.
+
     unawaited(applyFit(
         player!, top.fit ?? VideoFit.fit, rect.size, top.ratio?.call()));
   }
 
-  /// Back from the background: once the TV settled (tvOS switches back to
-  /// the app's mode then).
   static Future<void> whenDisplaySafe(DateTime since) =>
       AppleTvDisplayMatch.settled(
           maybeFrom: since, startWait: const Duration(milliseconds: 1500));
@@ -761,28 +625,17 @@ class AppleTvVideoPlane {
   }
 }
 
-/// What [AppleTvVideoPlane]'s start check decides each 100 ms.
 enum PlaneVerdict {
-  /// Keep waiting for the plane's first frame.
+
   wait,
 
-  /// A picture was decoded [AppleTvVideoPlane.startTimeout] ago and the
-  /// plane never showed it: texture for this player.
   noFrameShown,
 
-  /// Playback moved [AppleTvVideoPlane.movingTimeout] without one decoded
-  /// picture: texture for this player.
   nothingDecoded,
 
-  /// Nothing decoded or moving for [AppleTvVideoPlane.openTimeout]: texture
-  /// for now (the stream never opened), the plane may be tried again.
   gaveUpOpening,
 }
 
-/// [since] = since mpv switched to the plane; [decodedFor] = since the
-/// first decoded picture (`video-params`), null = none yet; [movingFor] =
-/// since playback last started moving, null = idle or waiting for its
-/// cache. A `time-pos` alone never starts a countdown (LOG-Q857UL).
 @visibleForTesting
 PlaneVerdict planeVerdict(
     {required Duration since, Duration? decodedFor, Duration? movingFor}) {

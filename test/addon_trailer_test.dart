@@ -33,8 +33,6 @@ void main() {
         'stream': ['movie']
       });
 
-  // Owner (2026-10-23): with no trailer add-on, use Cinemeta's own trailer
-  // ids (what Stremio shows) instead of finding nothing.
   test('no add-ons: Cinemeta trailer ids for the exact IMDb id', () async {
     final asked = <String>[];
     final service = TrailerService(client: MockClient((r) async {
@@ -134,8 +132,7 @@ void main() {
         (await service.resolve(request, addons: [source]))!
             .queryParameters['v'],
         id);
-    // Details pages first (the add-on's, then Cinemeta's), stream lists
-    // last (2026-11-26).
+
     expect(paths, [
       'user-addon.example/meta/movie/tt123.json',
       'v3-cinemeta.strem.io/meta/movie/tt123.json',
@@ -143,7 +140,6 @@ void main() {
     ]);
   });
 
-  // Owner, 2026-11-26: trailers took seconds; ARVIO's start in about one.
   group('lookup speed', () {
     String meta(String imdb, String yt) => jsonEncode({
           'meta': {
@@ -215,7 +211,7 @@ void main() {
           (await service.resolve(request, quick: true))!.queryParameters['v'],
           id);
       expect(asked, 1);
-      // The title page's request differs (year, language) but not the title.
+
       expect(
           (await service.resolve(const TrailerRequest(
                   title: 'Film', series: false, imdbId: 'tt123', year: 2026)))!

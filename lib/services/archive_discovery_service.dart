@@ -24,8 +24,6 @@ class ArchiveDiscovery {
   final List<ArchivePerson> cast;
 }
 
-/// On-demand metadata only, using the viewer's existing TMDB key. Never searches
-/// a whole provider library or opens streams while browsing recommendations.
 class ArchiveDiscoveryService {
   ArchiveDiscoveryService({http.Client? client})
       : _client = client ?? http.Client();
@@ -105,8 +103,6 @@ class ArchiveDiscoveryService {
                     person['character'] is String ? person['character'] : null),
       ].take(12).toList();
 
-  /// IPTV details: just this title's cast, never collections/recommendations.
-  /// Without a provider TMDB id, require one exact title/year search result.
   Future<List<ArchivePerson>> castForTitle(
       ArchiveMeta meta, String key, String language) async {
     if (key.trim().isEmpty || meta.wireType != null) return const [];
@@ -116,9 +112,6 @@ class ArchiveDiscoveryService {
     return _cast(await _get('$type/$id/credits', key, language));
   }
 
-  /// [meta]'s TMDB id: its own `tmdb:` id, else the single exact title/year
-  /// search result (null when none or several match). Also how a provider
-  /// show without ids gets Skip intro (series page).
   Future<String?> tmdbIdFor(
       ArchiveMeta meta, String key, String language) async {
     if (key.trim().isEmpty || meta.wireType != null) return null;
@@ -196,13 +189,13 @@ class ArchiveDiscoveryService {
     String? collectionName;
     final group = details['belongs_to_collection'];
     if (group is Map && group['id'] is num) {
-      // Optional enrichment cannot discard already-usable cast/recommendations.
+
       try {
         final result = await _get('collection/${group['id']}', key, language);
         collectionName = result['name'] as String?;
         collection = _titles(result['parts'], type: ArchiveType.movie)
           ..sort((a, b) => (a.year ?? '').compareTo(b.year ?? ''));
-      } catch (_) {/* Keep the other sections. */}
+      } catch (_) {}
     }
     bool different(ArchiveMeta item) => item.id != 'tmdb:$id';
     return ArchiveDiscovery(
@@ -221,7 +214,6 @@ class ArchiveDiscoveryService {
     return _titles(data['cast']);
   }
 
-  /// Resolve only the selected recommendation, avoiding one request per card.
   Future<ArchiveMeta> identify(
       ArchiveMeta item, String key, String language) async {
     if (item.imdb != null || !item.id.startsWith('tmdb:')) return item;

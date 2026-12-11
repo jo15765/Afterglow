@@ -40,7 +40,7 @@ void main() {
     expect(prefs.hideArchive, isTrue);
     expect(prefs.launchWithProfiles, isFalse);
     expect(prefs.effectiveStartSection, 'tv');
-    // Still separate settings: the viewer can bring one tab back.
+
     prefs.setHideArchive(false);
     expect(prefs.hideArchive, isFalse);
 

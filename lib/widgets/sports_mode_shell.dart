@@ -36,8 +36,6 @@ class SportsModeRailEntry {
   final bool moving;
 }
 
-/// Media Hub's rail / floating controls / content arrangement. Every rail node
-/// stays mounted, including those scrolled off-screen, so arrows can find it.
 class SportsModeShell extends StatefulWidget {
   const SportsModeShell({
     super.key,
@@ -55,8 +53,6 @@ class SportsModeShell extends StatefulWidget {
   });
   final List<SportsModeRailEntry> entries;
 
-  /// Entries before the leagues (Home, Search, Multiview: the top of the Live
-  /// TV tabs column, owner 2026-10-28), then [leagueCount] leagues.
   final int topCount;
   final int leagueCount;
   final Widget bar;
@@ -66,13 +62,8 @@ class SportsModeShell extends StatefulWidget {
   final bool moving;
   final ValueChanged<int>? onMove;
 
-  /// The rail shows only while it has focus (Left from the content's first
-  /// control/card), like the Live TV columns; the content gets its width.
   final bool collapse;
 
-  /// Sports Mode's Live TV panel (groups + see-through guide), drawn at the
-  /// content's left: its groups column pushes the content right
-  /// ([SportsModeLivePanel.groupsWidth]), the guide floats over it.
   final Widget? live;
 
   @override
@@ -82,18 +73,15 @@ class SportsModeShell extends StatefulWidget {
 class SportsModeShellState extends State<SportsModeShell> {
   final _rail = FocusScopeNode(debugLabel: 'sports-mode-rail');
   String? _lastRail;
-  // Last focus state reported to SportsScreen (its Back handling uses it).
+
   bool _railFocused = false;
 
-  // Membership, not the previous FocusScope ancestry: a held league can move
-  // between the bar and rail without its FocusNode losing primary focus.
   bool get _hasRailFocus => _shown.any((e) => e.focusNode.hasFocus);
 
   @override
   void didUpdateWidget(SportsModeShell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Reparenting an already-focused league need not emit a scope callback.
-    // Reconcile after layout, when notifying the parent is safe.
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _syncRailFocus();
     });
@@ -108,11 +96,6 @@ class SportsModeShellState extends State<SportsModeShell> {
     widget.onRailFocusChanged(focused);
   }
 
-  /// Home / Search / Multiview (the top of the Live TV tabs column) sit
-  /// behind one Menu row (owner, 2026-10-28). Narrow layouts (phones,
-  /// portrait tablets) show the rail as a top strip of that Menu + the
-  /// leagues, so their menu holds every other entry too: they couldn't
-  /// find their way out of Sports Mode.
   bool _horizontal = false;
   final _menuNode = FocusNode(debugLabel: 'sports-mode-menu');
 
@@ -129,7 +112,6 @@ class SportsModeShellState extends State<SportsModeShell> {
   Iterable<SportsModeRailEntry> get _rest =>
       widget.entries.skip(widget.topCount + widget.leagueCount);
 
-  /// What the rail shows and the arrows walk through.
   List<SportsModeRailEntry> get _shown => [
         if (widget.topCount > 0 || _horizontal) _menuEntry,
         ..._leagues,
@@ -141,7 +123,6 @@ class SportsModeShellState extends State<SportsModeShell> {
         if (_horizontal) ..._rest,
       ];
 
-  /// Where the leagues start in [_shown] (dividers before and after).
   int get _firstLeague => _shown.indexOf(_menuEntry) + 1;
 
   Future<void> openMenu() async {
@@ -166,8 +147,6 @@ class SportsModeShellState extends State<SportsModeShell> {
     items.where((e) => e.id == id).firstOrNull?.onTap();
   }
 
-  /// Back from the content: the rail, or on a narrow layout its menu (the
-  /// strip is always visible there, so focusing it alone showed nothing).
   void backToMenu() => _horizontal ? openMenu() : focusRail();
 
   void focusRail() {
@@ -179,7 +158,7 @@ class SportsModeShellState extends State<SportsModeShell> {
             .take(widget.leagueCount)
             .where((e) => e.selected && e.enabled)
             .firstOrNull ??
-        // A league, not the Menu at the top.
+
         _leagues.where((e) => e.enabled).firstOrNull ??
         enabled.first;
     entry.focusNode.requestFocus();
@@ -211,7 +190,7 @@ class SportsModeShellState extends State<SportsModeShell> {
         widget.onMove?.call(key == previous ? -1 : 1);
         return KeyEventResult.handled;
       }
-      // Keep focus on the moving league; only its visible axis reorders it.
+
       if (key == LogicalKeyboardKey.arrowUp ||
           key == LogicalKeyboardKey.arrowDown ||
           key == LogicalKeyboardKey.arrowLeft ||
@@ -261,8 +240,7 @@ class SportsModeShellState extends State<SportsModeShell> {
               _reveal(entry.focusNode);
             }
           },
-          // A step restyles this tile only: a setState per step rebuilt the
-          // whole shell and every rail tile (frame cost audit, 2026-11-13).
+
           child: ListenableBuilder(
               listenable: entry.focusNode,
               builder: (context, _) {
@@ -410,7 +388,7 @@ class SportsModeShellState extends State<SportsModeShell> {
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                        // Kept mounted while hidden: its nodes must take focus.
+
                         Offstage(
                           offstage: widget.collapse && !railFocused,
                           child: SizedBox(
@@ -421,7 +399,7 @@ class SportsModeShellState extends State<SportsModeShell> {
                                   child: _buildRail(false))),
                         ),
                         if (widget.collapse && !railFocused)
-                          // Says Left opens a menu; a click opens it too.
+
                           GestureDetector(
                             key: const ValueKey('sports-mode-rail-tab'),
                             behavior: HitTestBehavior.opaque,

@@ -20,11 +20,6 @@ import '../../widgets/tv_text_field_gate.dart';
 
 enum _Step { address, code, password, profile, pin }
 
-/// Settings > Connect a media server > Connect Silo: the server's address,
-/// then the TV code (approved on the server's `/activate` page or with the
-/// QR code, as Silo's own TV apps do) or a password, then a household
-/// profile (its PIN when it has one). The libraries become Media Hub rows
-/// (`SiloApi`). Pops `true` when the server was added.
 class SiloConnectScreen extends StatefulWidget {
   const SiloConnectScreen({super.key});
 
@@ -96,8 +91,6 @@ class _SiloConnectScreenState extends State<SiloConnectScreen> {
     super.dispose();
   }
 
-  /// This install's device id for Silo (its sessions list shows it) and
-  /// the last address, so signing in again starts filled in.
   void _loadClient() {
     final saved = _storage.getArchiveOptionsJson(_optionsKey);
     try {
@@ -119,8 +112,6 @@ class _SiloConnectScreenState extends State<SiloConnectScreen> {
     jsonEncode({'id': _deviceId, 'address': _address.text.trim()}),
   );
 
-  /// Up/Down between a step's fields and its button (fields keep the
-  /// arrow keys; same fix as MediaServerScreen).
   List<FocusNode> get _order => switch (_step) {
     _Step.address => [_addressFocus, _goFocus],
     _Step.password => [_userFocus, _passwordFocus, _goFocus],
@@ -184,8 +175,6 @@ class _SiloConnectScreenState extends State<SiloConnectScreen> {
     _ => tr('Could not connect to Silo. Try again.'),
   };
 
-  // ---- Address ----------------------------------------------------------------
-
   Future<void> _findServer() async {
     if (_busy || _address.text.trim().isEmpty) return;
     setState(() {
@@ -201,8 +190,6 @@ class _SiloConnectScreenState extends State<SiloConnectScreen> {
     await _saveClient();
     await _startCode();
   }
-
-  // ---- Code ---------------------------------------------------------------------
 
   Future<void> _startCode() async {
     final generation = ++_generation;
@@ -255,14 +242,13 @@ class _SiloConnectScreenState extends State<SiloConnectScreen> {
         );
       }
     } catch (_) {
-      // A dropped connection: keep asking until the code runs out.
+
       if (mounted && generation == _generation) {
         _schedule(generation, code.interval);
       }
     }
   }
 
-  /// The screen was left with a code nobody approved: withdraw it.
   void _cancelCode() {
     final code = _code;
     final base = _base;
@@ -278,8 +264,6 @@ class _SiloConnectScreenState extends State<SiloConnectScreen> {
     _cancelCode();
     _go(_Step.password);
   }
-
-  // ---- Password -----------------------------------------------------------------
 
   Future<void> _signInWithPassword() async {
     if (_busy || _user.text.trim().isEmpty) return;
@@ -302,8 +286,6 @@ class _SiloConnectScreenState extends State<SiloConnectScreen> {
     }
   }
 
-  // ---- Profile ------------------------------------------------------------------
-
   Future<void> _signedIn(SiloSignIn signIn) async {
     _signIn = signIn;
     setState(() {
@@ -314,7 +296,7 @@ class _SiloConnectScreenState extends State<SiloConnectScreen> {
       final profiles = await _api.profiles(signIn);
       if (!mounted) return;
       _profiles = profiles;
-      // Picked (and unlocked) on the server's page already, or the only one.
+
       final picked = profiles
           .where((p) => p.id == signIn.profileId)
           .firstOrNull;
@@ -393,8 +375,6 @@ class _SiloConnectScreenState extends State<SiloConnectScreen> {
     }
   }
 
-  // ---- UI -------------------------------------------------------------------------
-
   Widget _field({
     required TextEditingController controller,
     required FocusNode focus,
@@ -417,8 +397,7 @@ class _SiloConnectScreenState extends State<SiloConnectScreen> {
       textInputAction: onDone == null
           ? TextInputAction.next
           : TextInputAction.done,
-      // Next/Done only moves focus (Fire OS sends it for Back too):
-      // the next field's keyboard opens on OK (NOTES.md §10).
+
       onSubmitted: (_) {
         next.requestFocus();
         onDone?.call();

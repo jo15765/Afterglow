@@ -11,10 +11,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/tuliprox.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Tuliprox's Player API extensions (3.3.206/207, merged into develop
-/// 2026-11-24; docs/src/player-api.md): split, member health, the DVR,
-/// watch progress, the event stream, channels / EPG / bouquet. Owner:
-/// "Add them all for future proofing". Fixtures follow the doc.
 const _base = 'https://tv.example.com/admin';
 const _url = 'https://tv.example.com/live/labuser/labpass/949.ts';
 
@@ -51,7 +47,7 @@ void main() {
       'joinable_streams': true,
       'stream_split': true,
       'watch_progress': true,
-      'event_stream': false, // the socket has its own test
+      'event_stream': false,
       'recording': 'private',
       'recording_enabled': true,
       'effective_permissions': [
@@ -207,8 +203,7 @@ void main() {
       }
       return http.Response('nope', 404);
     }));
-    // An admin sign-in on the server (like Settings > Tuliprox): signing
-    // out in tearDown clears every cache (capabilities, targets, logins).
+
     Tuliprox.instance.login.value = TuliproxLogin(
         base: _base,
         username: 'admin',
@@ -242,7 +237,7 @@ void main() {
           'https://tv.example.com/live/labuser/labpass/949.ts?dedicated=1');
       expect(note, contains('own connection'));
       expect(calls, contains('POST /admin/api/v1/me/streams/2/split'));
-      // Still the same channel: Sources mark it and list its sources.
+
       expect(Tuliprox.sameStream(played!.url, ch.url), isTrue);
       expect(Tuliprox.instance.refOf(played!)?.id, 949);
       expect((await Tuliprox.instance.groupFor(played!))?.uid, 2);
@@ -264,7 +259,7 @@ void main() {
           tuliproxSplitRefusalText(
               TuliproxSwitchRefused('split_unsupported_protocol', status: 409)),
           contains('HLS'));
-      // A shared-stream switch refusal points at the row when there is one.
+
       expect(
           tuliproxRefusalText(
               TuliproxSwitchRefused('shared_stream_switch_refused',
@@ -401,7 +396,7 @@ void main() {
           http.Response(jsonEncode({'error': 'recording_quota_exceeded'}), 400);
       expect(tuliproxRecordingErrorText((await record())!), contains('full'));
       caps['recording'] = 'read';
-      // Capabilities are kept 5 minutes: a new sign-in reads them again.
+
       await Tuliprox.instance.save(null);
       Tuliprox.instance.login.value = TuliproxLogin(
           base: _base,
@@ -419,13 +414,13 @@ void main() {
       expect(b['virtual_id'], '949');
       expect(b['body'], {
         'kind': 'weekly_timeslot',
-        'weekday': 3, // Wednesday
+        'weekday': 3,
         'local_start_time': '20:00',
         'duration_secs': 5400,
         'timezone': 'UTC',
       });
       expect(rule?.targetId, 'lab');
-      // That rule taught the target: a one-off now goes over REST.
+
       await record();
       expect(calls, contains('POST /admin/api/v1/recording/requests'));
     });
@@ -575,19 +570,16 @@ void main() {
       final l =
           (await Tuliprox.instance.playerLogin(Tuliprox.instance.refOf(ch)!))!;
 
-      // A computer can't read X-Tuliprox-Fallback: the event says it.
       Tuliprox.instance.onEventForTest(l, {'type': 'connection_denied'});
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(Tuliprox.instance.fallbackOf(ch), 'user_connections_exhausted');
       expect(Tuliprox.instance.fallbackNotice.value?.url, ch.url);
 
-      // Another device took it.
       Tuliprox.instance.onEventForTest(
           l, {'type': 'stream_ended', 'uid': 2, 'reason': 'kicked'});
       expect(Tuliprox.instance.eventNotice.value?.text,
           contains('Another device'));
 
-      // The server moved it (not our own switch).
       Tuliprox.instance.eventNotice.value = null;
       Tuliprox.instance.onEventForTest(l, {
         'type': 'failover_member_switched',
@@ -598,7 +590,6 @@ void main() {
       expect(Tuliprox.instance.eventNotice.value?.text,
           contains('another of its sources'));
 
-      // A recording finished: Recordings reload.
       final before = Tuliprox.instance.recordingsChanged.value;
       Tuliprox.instance.onEventForTest(
           l, {'type': 'recording_finished', 'id': 'x', 'state': 'completed'});

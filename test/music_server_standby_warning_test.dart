@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/music_server/music_server_keep_awake.dart';
 import 'package:nox_iptv/widgets/music_server_standby_warning.dart';
 
-/// The energy warning shown when the V-Musik server switch is turned on
-/// (owner, 2026-12-06).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -34,7 +32,6 @@ void main() {
     MusicServerKeepAwake.debugAndroid = null;
   });
 
-  // The server's switch, turned on.
   Future<void> turnOn(WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Builder(

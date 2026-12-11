@@ -30,15 +30,13 @@ void main() {
     return events;
   }
 
-  // Closing the window with players still open crashed libmpv on Linux
-  // (Steam Machine, 2026-11-08): the players close first.
   test('a computer quits: players close first, then the window', () async {
     AppExit.isWindows = true;
     final events = recordWindow();
     AppExit.beforeQuit = () async => events.add('players');
     await AppExit.full();
     expect(events, ['players', 'destroy']);
-    // The close button again while quitting: nothing more.
+
     await AppExit.quit();
     expect(events, ['players', 'destroy']);
   });
@@ -69,7 +67,6 @@ void main() {
     AppExit.beforeWarm = () async => events.add('stop');
     AppExit.afterWarm = () => events.add('resume');
 
-    // A resume without a warm exit (Home key, screensaver) does nothing.
     AppExit.resumed();
     expect(events, isEmpty);
 
@@ -106,7 +103,7 @@ void main() {
     var asked = 0;
     await AppExit.back(() async {
       asked++;
-      return false; // Stay
+      return false;
     });
     expect(asked, 1);
     expect(events, isEmpty, reason: 'no warm exit on a computer');

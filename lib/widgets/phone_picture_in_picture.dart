@@ -7,8 +7,6 @@ import 'package:video_player_hdr/video_player_hdr.dart';
 
 import '../utils/route_observer.dart';
 
-/// Keeps the existing fullscreen player mounted while Android resizes it.
-/// Only the visible phone player owns the bridge; browsing/pause disables PiP.
 class PhonePictureInPicture extends StatefulWidget {
   const PhonePictureInPicture({
     super.key,
@@ -31,12 +29,6 @@ class _PhonePictureInPictureState extends State<PhonePictureInPicture>
   static _PhonePictureInPictureState? _owner;
   static bool _listening = false;
 
-  /// One handler for the app's life, never cleared: Android says "stopped"
-  /// every time the app leaves the screen (MainActivity.onStop). With no
-  /// handler set, Flutter kept that message and gave it to the next
-  /// player's handler, which paused the stream just opened: Sports Trak's
-  /// small player, Home, back, full screen = paused (cillfog LOG-N4EPNR,
-  /// owner LOG-UPYRTT, 2026-12-05). Now nobody listening = dropped.
   static void _listen() {
     if (_listening) return;
     _listening = true;
@@ -123,9 +115,9 @@ class _PhonePictureInPictureState extends State<PhonePictureInPicture>
       await _channel.invokeMethod<void>(
           'configure', {'enabled': enabled, 'aspect': aspect});
     } on PlatformException {
-      // PiP may be unavailable or disabled in Android's per-app settings.
+
     } on MissingPluginException {
-      // Older/unsupported platform builds continue ordinary playback.
+
     }
   }
 
@@ -134,9 +126,7 @@ class _PhonePictureInPictureState extends State<PhonePictureInPicture>
     if (call.method == 'modeChanged') {
       setState(() => _active = call.arguments == true);
     } else if (call.method == 'stopped') {
-      // Android reports the stop to Flutter's lifecycle first (FlutterActivity
-      // .onStop before MainActivity's message): one that finds the app on
-      // screen is an old one held back from before this player opened.
+
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         return;
       }

@@ -31,8 +31,6 @@ class _Harness {
   Uri? result = _url;
   Future<void> Function(String)? execute;
 
-  /// A YouTube trailer's own files: none unless a test gives some (never
-  /// YouTube itself from a test).
   YouTubeTrailerStream? stream;
   final streamAsks = <String>[];
 
@@ -229,7 +227,7 @@ void main() {
       expect(preview.size, size);
       expect(preview.overlaps(details), isTrue);
       expect(details.size, size);
-      // The video platform view stays fully painted, including while loading.
+
       expect(
           find.ancestor(
               of: find.byKey(const ValueKey('preview')),
@@ -271,7 +269,7 @@ void main() {
     await tester.pumpWidget(h.page());
     await tester.pumpAndSettle();
     expect(h.lookups,
-        1); // metadata/progress rebuild does not restart a stopped preview
+        1);
   });
 
   testWidgets('stop awaits the embedded pause before main playback can start',
@@ -429,7 +427,7 @@ void main() {
 
     expect(h.lookups, 1);
     expect(h.documents, hasLength(1));
-    expect(h.scripts, isEmpty); // never paused or restarted
+    expect(h.scripts, isEmpty);
     expect(find.byKey(const ValueKey('preview')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
@@ -502,8 +500,7 @@ void main() {
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     });
-    // Stream cancellation completes in the root zone; let it drain before
-    // checking the fake controller disposal from the widget-test zone.
+
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(milliseconds: 10));
     }
@@ -522,7 +519,6 @@ void main() {
     await video.events.close();
   });
 
-  // Owner, 2026-11-26: YouTube's web player took 6-7 s on the Homatics.
   group("a YouTube trailer's own file", () {
     final hls = Uri.parse('https://manifest.googlevideo.com/api/manifest/'
         'hls_variant/id/1/file/index.m3u8');
@@ -556,7 +552,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.streamAsks, ['AbCdEfGhI12']);
       expect(h.documents, isEmpty);
-      // The HD playlist for a full-page trailer.
+
       expect(video.created.single.uri, hls.toString());
       expect(video.created.single.formatHint, VideoFormat.hls);
       video.events.add(VideoEvent(
@@ -585,7 +581,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.documents, hasLength(1));
       expect(find.byKey(const ValueKey('preview')), findsOneWidget);
-      // Once: the web player's own end doesn't come back to the file.
+
       h.event!({'type': 'ended'});
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('preview')), findsNothing);

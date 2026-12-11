@@ -15,13 +15,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// cillfog (Discord, 2026-11-23): Dispatcharr streams on a Redirect stream
-/// profile play as the channel but not when picked in Sources. Checked on
-/// a real Dispatcharr 0.34.1 the same day: the channel's address answers a
-/// 302 to the provider; one stream's address (`/proxy/ts/stream/<hash>`)
-/// answers 200 and 188 bytes, then nothing (only channels are redirected);
-/// with `skip_redirect=true` and the user's X-API-Key it plays, proxied. A
-/// Standard user is never shown a stream's provider address, an admin is.
 const _server = 'http://10.0.0.5:9191';
 const _uuid = '6abc2d09-db85-4038-9248-24643491820b';
 const _provider = 'https://cdn.example.tv/live/zen/index.m3u8';
@@ -30,12 +23,11 @@ http.Response _json(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status,
         headers: {'content-type': 'application/json'});
 
-/// The profiles of a 0.34.1 server: 4 is the locked Redirect.
 final _profiles = [
   {'id': 3, 'name': 'Proxy', 'command': '', 'locked': true},
   {'id': 4, 'name': 'Redirect', 'command': '', 'locked': true},
   {'id': 1, 'name': 'FFmpeg', 'command': 'ffmpeg', 'locked': true},
-  // A user's own profile with the same name is not Dispatcharr's Redirect.
+
   {'id': 9, 'name': 'Redirect', 'command': 'ffmpeg', 'locked': false},
 ];
 
@@ -94,7 +86,7 @@ void main() {
             'id': 263,
             'name': 'XITE Siempre Latino (1080p)',
             'stream_hash': 'h263',
-            // Its own profile, whatever the default.
+
             'stream_profile_id': 1,
             if (admin) 'url': 'https://cdn.example.tv/other.m3u8',
           },
@@ -267,7 +259,7 @@ void main() {
       final redirect = row(rows, 'XITE Nuevo Latino (1080p)');
       expect(redirect.url, '$_server/proxy/ts/stream/h262?skip_redirect=true');
       expect(redirect.httpHeaders['X-API-Key'], 'k');
-      // A stream on its own (FFmpeg) profile is as before.
+
       expect(row(rows, 'XITE Siempre Latino (1080p)').url,
           '$_server/proxy/ts/stream/h263');
     });
@@ -280,8 +272,7 @@ void main() {
       expect(redirect.url, _provider);
       expect(redirect.httpHeaders.containsKey('X-API-Key'), isFalse,
           reason: "the Dispatcharr key never goes to the provider");
-      // Picking it: the channel isn't proxied on the server (Redirect), so
-      // the switch is refused and the stream plays itself.
+
       final played = <Channel>[];
       await playPickedLiveSource(playing, redirect, (c) async => played.add(c));
       expect(played.single.url, _provider);

@@ -203,8 +203,6 @@ void main() {
     expect(newChannel.logoUrl, 'https://logo.example/custom.png');
   });
 
-  // Afterglow TV fork: US English only (FORK.md), so editor labels and
-  // guide source names stay in English whatever language is requested.
   test('new editor labels and guide source names stay in US English',
       () async {
     for (final code in ['fr', 'es', 'it', 'el', 'de']) {

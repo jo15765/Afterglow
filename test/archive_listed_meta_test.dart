@@ -9,9 +9,6 @@ import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A list-only metadata add-on (AIOMetadata set to Portuguese) gives the
-/// title page its own details; Cinemeta (English only) stays the fallback.
-/// User report, 2026-11-09.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

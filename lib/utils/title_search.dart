@@ -1,9 +1,5 @@
-/// A title folded once for [TitleSearch.rankFolded]: [spaced] is the
-/// folded name after a space, [joined] the same without spaces.
 typedef FoldedTitle = ({String spaced, String joined});
 
-/// Shared title matching for local catalogs and Media Hub search.
-/// Keep Unicode letters; punctuation and word spacing are interchangeable.
 class TitleSearch {
   TitleSearch(String query)
       : folded = fold(query),
@@ -56,15 +52,11 @@ class TitleSearch {
     'ß': 'ss',
   };
 
-  /// [letter] (as [fold] gives it) with every form that folds to it, both
-  /// cases: for a database pattern run over unfolded titles.
   static String formsOf(String letter) {
     final all = '$letter${_accents[letter] ?? ''}';
     return {...all.split(''), ...all.toUpperCase().split('')}.join();
   }
 
-  /// Folded titles, remembered: Search folds every channel/title name on
-  /// each rebuild, and the same names come back on every keystroke.
   static final Map<String, String> _folded = {};
   static final Map<String, String> _joined = {};
   static const _cacheMax = 60000;
@@ -81,7 +73,7 @@ class TitleSearch {
     final lower = text.toLowerCase();
     final units = lower.codeUnits;
     if (units.every((c) => c < 128)) {
-      // ASCII: letters/digits kept, every other run becomes one space.
+
       final out = StringBuffer();
       var gap = false;
       for (final c in units) {
@@ -104,7 +96,6 @@ class TitleSearch {
     return out.toString().replaceAll(_separators, ' ').trim();
   }
 
-  /// Uncached: the catalog database keys every synced title through here.
   static String key(String text) => _fold(text).replaceAll(' ', '');
 
   static String _joinedFold(String text) {
@@ -114,7 +105,6 @@ class TitleSearch {
     return _joined[text] = fold(text).replaceAll(' ', '');
   }
 
-  /// Lower ranks win; all query words may match in a different order.
   int? rank(String title) {
     if (isEmpty) return null;
     final name = fold(title);
@@ -126,17 +116,11 @@ class TitleSearch {
     return null;
   }
 
-  /// [title] folded for [rankFolded], outside the fold caches. For a list
-  /// ranked again on every keystroke (Search's live channels): two big
-  /// playlists had 68k channel names, more than the caches keep (60k), so
-  /// each letter emptied them and folded every name again, ~3 s per letter
-  /// on an Onn box (LOG-GT8TZG).
   static FoldedTitle prepare(String title) {
     final name = _fold(title);
     return (spaced: ' $name', joined: name.replaceAll(' ', ''));
   }
 
-  /// [rank] for a title already [prepare]d: no folding, no allocation.
   int? rankFolded(FoldedTitle title) {
     if (isEmpty) return null;
     final joined = title.joined;
@@ -149,8 +133,6 @@ class TitleSearch {
 
   bool matches(String title) => rank(title) != null;
 
-  /// At most three requests. Full variants preserve provider alias matches;
-  /// the short prefix only discovers joined compounds and is filtered locally.
   List<({String text, bool broad})> remoteQueries(String original) {
     if (isEmpty) return const [];
     final queries = <({String text, bool broad})>[];

@@ -6,8 +6,6 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../services/playlist_dns.dart';
 
-/// A playlist's DNS (`PlaylistDns`): System / Cloudflare / Google. Playlist
-/// Manager and Add Playlist.
 class PlaylistDnsField extends StatelessWidget {
   const PlaylistDnsField(
       {super.key,

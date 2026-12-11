@@ -45,20 +45,6 @@ import '../utils/desktop_platform.dart';
 import '../services/usenet_streams.dart';
 import '../widgets/top_notice_overlay.dart';
 
-/// Starting playback of Archive titles, shared by the movie page
-/// (`ArchiveDetailScreen`) and Archive shows, which open the regular
-/// [SeriesDetailScreen] through [openArchiveSeries].
-///
-/// Play asks the source(s) for every direct stream: one plays at once,
-/// several open [pickArchiveStream]. An episode's queue (Next, auto-
-/// advance) holds placeholder channels without a URL; the resolver handed
-/// to the player looks the next one's streams up when it's due and keeps
-/// to the pick made here — same source, same stream name (quality) when
-/// it has one — via [preferredArchiveStream].
-
-/// The stream list for a title with several: each row shows the stream's
-/// `name` (source, quality) over its `title` (file, size, language). Null
-/// when dismissed with Back.
 Future<ArchiveStreamOption?> pickArchiveStream(
         BuildContext context, List<ArchiveStreamOption> options,
         {ArchiveStreamSession? session,
@@ -77,8 +63,6 @@ Future<ArchiveStreamOption?> pickArchiveStream(
             autoSelect: autoSelect,
             notice: notice));
 
-/// The option of [options] closest to [previous]: same source and same
-/// stream name, else the same source's first, else the first of all.
 ArchiveStreamOption preferredArchiveStream(
     List<ArchiveStreamOption> options, ArchiveStreamOption? previous) {
   if (previous == null) return options.first;
@@ -100,31 +84,10 @@ ArchiveStreamOption preferredArchiveStream(
   return sameSource.firstOrNull ?? options.first;
 }
 
-/// The link the player gets: an add-on stream's redirect chain followed
-/// once ([resolveRedirects] — every request the player makes for a big file
-/// then goes straight to the CDN). A media server's link is direct already.
-/// [_track] keeps the original link: `ArchiveReadyWatch` must re-ask the
-/// add-on, not the "being downloaded" clip it redirected to. A version
-/// AIOStreams' Jellyfin API serves is an add-on link, off the server.
-/// A Silo version starts a play on the server, which hands out the link
-/// ([SiloApi.startPlayback]); each Play gets a new one.
 Future<ResolvedLink> _resolve(ArchiveService service, ArchiveStreamOption o,
         {ArchiveVideo? episode}) =>
     resolveArchiveOption(service, o, episode: episode);
 
-/// The address the player gets for [o]. An add-on's link has its redirects
-/// followed once here (a debrid chain walked once instead of per request).
-/// An IPTV copy ([ArchiveService.isIptvSource]) plays its playlist address
-/// as is, like the Movies tab: an IPTV server's redirect is often good for
-/// one request (a token, a Dispatcharr VOD session that ends with the
-/// request that opened it), so the link opened here first answered 404 to
-/// the player (cillfog, LOG-ZDAGD9, 1112: "works from the movie section but
-/// not from media hub").
-///
-/// A usenet stream (`nzbUrl`) opens on the engine ([UsenetStreams]), which
-/// gives a local link; [episode] helps it pick the file in a season pack. A
-/// failure throws [LinkOpenFailed] (the release can't be read). Never on an
-/// App Store build ([kAppStoreBinary]: no usenet code there).
 @visibleForTesting
 Future<ResolvedLink> resolveArchiveOption(
     ArchiveService service, ArchiveStreamOption o,
@@ -154,22 +117,15 @@ Future<ResolvedLink> resolveArchiveOption(
   return resolveLink(o.stream.url, headers: o.stream.requestHeaders);
 }
 
-/// A Silo server's file: its link is only good for one play, so a resume
-/// never reuses one saved earlier.
 bool _isSilo(ArchiveStreamOption o) =>
     o.source.server?.kind == MediaServerKind.silo &&
     SiloApi.isPlayLink(o.stream.url);
 
-/// A link Resume / the next episode must never take from an earlier play:
-/// a Silo play link (one play) and an IPTV copy (its saved address may be a
-/// spent one-time redirect from a build that resolved it).
 bool _freshEachPlay(ArchiveStreamOption o) =>
     _isSilo(o) ||
     ArchiveService.isIptvSource(o.source) ||
     (!kAppStoreBinary && o.stream.isUsenet);
 
-/// Play failed on the server's side (a Silo server refused the file or the
-/// sign-in ran out): said plainly, nothing plays.
 void _serverPlayFailed(BuildContext context, Object error) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content: Text(error is MediaServerLoginException
@@ -183,8 +139,6 @@ void _serverPlayFailed(BuildContext context, Object error) {
   ));
 }
 
-/// [archiveProviderFailed]: the link answered with the provider's error
-/// clip. Said plainly instead of playing a clip that looks like our error.
 void _providerFailed(BuildContext context) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content:
@@ -193,9 +147,6 @@ void _providerFailed(BuildContext context) {
   ));
 }
 
-/// Lets the players report this title to Trakt/Simkl (by IMDb id; titles
-/// without one aren't reported). See `WatchTracker`. Also lets them tell a
-/// source's "being downloaded" clip from the title (`ArchiveReadyWatch`).
 void _track(Channel channel, ArchiveMeta meta, ArchiveVideo? episode) {
   ArchiveReadyWatch.instance
       .register(channel.id, metaId: meta.id, url: channel.url);
@@ -209,11 +160,6 @@ void _track(Channel channel, ArchiveMeta meta, ArchiveVideo? episode) {
               season: episode.season, episode: episode.episode));
 }
 
-/// Looks up [meta]'s (or its [episode]'s) streams, lets the user pick when
-/// there are several, and plays it. With [queue] (every episode, in order,
-/// as placeholders) and [videosById] (their [ArchiveVideo]s by channel id)
-/// the player's Next / auto-advance continue with the same source.
-/// [chosen] plays that stream without the list (Vesper AI's media_hub).
 Future<void> playArchiveTitle(
   BuildContext context, {
   required ArchiveSource source,
@@ -222,9 +168,7 @@ Future<void> playArchiveTitle(
   List<Channel>? queue,
   Map<String, ArchiveVideo> videosById = const {},
   ArchiveStreamOption? chosen,
-  // Play in external player / Open in external player (Android): the stream
-  // picked as usual goes to the Player app whatever Settings' automatic
-  // choice says; the app can't open it = VesperTV's player, with a notice.
+
   bool external = false,
 }) async {
   final service = context.read<ArchiveService>();
@@ -235,8 +179,7 @@ Future<void> playArchiveTitle(
       service
           .channelFor(source, meta, const ArchiveStream(), episode: episode)
           .id);
-  // Play on TV from the player names the title (and the queued episodes)
-  // from this note.
+
   PlayOnTvItems.noteHub(source, meta,
       episode: episode, channelId: resumeSource.channelId, queue: videosById);
   final session = service.searchStreams(source, meta, episode: episode);
@@ -252,9 +195,7 @@ Future<void> playArchiveTitle(
         for (final option in options) {
           if (!usable.contains(option)) session.exclude(option);
         }
-        // Resuming a stream the user picked that can't be found again: ask,
-        // don't guess (the largest file looked like the app ignored the pick,
-        // LOG-3NEYPN; owner, 2026-11-07).
+
         if (savedChoice!.picked == null &&
             const {
               ArchiveResumeReason.unmatched,
@@ -266,8 +207,7 @@ Future<void> playArchiveTitle(
           return null;
         }
         final prefs = ArchivePlaybackPreferences.read(storage);
-        // Largest file before Auto-play: the narrower choice wins, as in
-        // hubBestStream (an AI app's "best").
+
         return savedChoice!.picked ??
             (storage.getArchiveAutoLargest()
                 ? largestArchiveStream(prefs.bestLanguage(prefs.ranked(usable)))
@@ -287,14 +227,13 @@ Future<void> playArchiveTitle(
           ? restored.url
           : null;
   Map<String, String>? resolvedHeaders;
-  // A link that failed at the provider: say so and offer the others.
+
   while (resolvedUrl == null && picked!.stream.ytId == null) {
     final ResolvedLink link;
     try {
       link = await _resolve(service, picked, episode: episode);
     } on LinkOpenFailed {
-      // The release can't be read (articles gone, a compressed archive, the
-      // server refused): said like a dead link, the others offered.
+
       if (!context.mounted || !resumeSource.isCurrent) return;
       _providerFailed(context);
       session.exclude(picked);
@@ -356,11 +295,11 @@ Future<void> playArchiveTitle(
                       : 'picker');
   try {
     await resumeSource.remember(first);
-  } catch (_) {/* Playback still works if preferences cannot be written. */}
+  } catch (_) {}
   if (!context.mounted || !resumeSource.isCurrent) {
     return;
   }
-  // Extras' "Recently watched" row (the show, for an episode).
+
   unawaited(service.recordWatched(source, meta, episode: episode));
 
   final selectedStreams = <String, ArchiveStreamOption>{channel.id: first};
@@ -399,7 +338,7 @@ Future<void> playArchiveTitle(
     if (o == null || !nextResume.isCurrent) return null;
     await nextResume.remember(o);
     if (o.stream.ytId != null) return null;
-    picked = o; // the episode after follows this one
+    picked = o;
     selectedStreams[placeholder.id] = o;
     final ch = service
         .channelFor(source, meta, o.stream, episode: video)
@@ -476,18 +415,18 @@ Future<void> playArchiveTitle(
     remember: (id, option) async {
       if (!belongs(id) || !resumeSource.isCurrent) return;
       selectedStreams[id] = option;
-      picked = option; // subsequent episodes follow this source/quality
+      picked = option;
       final tracked = service.channelFor(source, meta, option.stream,
           episode: videoFor(id));
       _track(tracked, meta, videoFor(id));
       try {
         await ArchiveResumeSource(storage, id).remember(option);
-      } catch (_) {/* A preference failure must not prevent playback. */}
+      } catch (_) {}
     },
   );
 
   final hasQueue = queue != null && queue.isNotEmpty;
-  // Same split as MovieDetailScreen._play: Windows has its own player.
+
   if (usesMediaKit) {
     DesktopMiniPlayer.instance.clear();
     await Navigator.of(context).push(MaterialPageRoute(
@@ -501,7 +440,7 @@ Future<void> playArchiveTitle(
                   : null,
             )));
   } else {
-    // Settings > Playback > external player (one title: no Up Next).
+
     if (await ExternalPlayer.instance.handOff(channel, force: external)) {
       return;
     }
@@ -511,8 +450,7 @@ Future<void> playArchiveTitle(
         seasons: hasQueue
             ? {for (final e in videosById.entries) e.key: e.value.season}
             : null);
-    // Awaited so PlayerScreen's own play() doesn't race this one (see
-    // TvHomeScreen._selectChannel).
+
     await playback.play(channel);
     if (!context.mounted) return;
     await Navigator.of(context).push(PlayerPageRoute(
@@ -520,12 +458,6 @@ Future<void> playArchiveTitle(
   }
 }
 
-/// Download (Android): the stream is chosen like Play's, minus the saved
-/// resume pick — Largest file, Auto-play or a single stream choose by
-/// themselves, else the list asks. Episodes after the first keep to its
-/// source and quality, like Up Next. The add-on's own link is kept (not
-/// where it redirects): a debrid link expires, the add-on hands out a
-/// fresh one when the download starts. Null when the list was dismissed.
 Future<List<DownloadItem>?> archiveDownloadItems(
   BuildContext context, {
   required ArchiveSource source,
@@ -577,8 +509,7 @@ Future<List<DownloadItem>?> archiveDownloadItems(
               : preferredArchiveStream(acceptable, first));
       if (!context.mounted) return null;
     }
-    // A Silo file's link is only good for one play (the server's own
-    // downloads aren't wired in yet).
+
     if (o == null ||
         o.stream.ytId != null ||
         o.stream.url.isEmpty ||
@@ -638,9 +569,6 @@ Future<void> openArchiveContinuation(
       videosById: videos);
 }
 
-/// Opens an Archive show on the regular [SeriesDetailScreen]: the meta
-/// (provider's or the source's own) becomes its episodes and details, and
-/// Play goes through [playArchiveTitle] with the whole show as the queue.
 Future<void> openArchiveSeries(
     BuildContext context, ArchiveSource source, ArchiveMeta preview) {
   final service = context.read<ArchiveService>();
@@ -651,8 +579,7 @@ Future<void> openArchiveSeries(
 
   Future<SeriesEpisodesResult> load() async {
     meta = await service.meta(source, preview) ?? preview;
-    // Cinemeta can be days behind on new episodes (a daily soap's newest
-    // one); stream-only add-ons already stream them.
+
     final missing = source.suppliesOwnMetadata || source.server != null
         ? const <ArchiveVideo>[]
         : await MissingEpisodes.instance.find(meta, tmdbKey: tmdbKey).timeout(
@@ -711,7 +638,6 @@ Future<void> openArchiveSeries(
         videosById: videosById);
   }
 
-  // Hold OK on an episode > Open in external player: that one episode.
   Future<void> playExternally(Channel episode) async {
     final video = videosById[episode.id];
     if (video == null) return;
@@ -770,8 +696,6 @@ Future<void> openArchiveSeries(
           )));
 }
 
-/// Hold OK on a Media Hub title: Recently watched = out of the history,
-/// any other row = into / out of Favourites (with a short confirmation).
 Future<void> holdArchiveTitle(BuildContext context, ArchiveRow row,
     ArchiveSource source, ArchiveMeta meta) async {
   final service = context.read<ArchiveService>();
@@ -798,6 +722,6 @@ Future<void> holdArchiveTitle(BuildContext context, ArchiveRow row,
     }
     return;
   }
-  // Favourite, or mark watched / unwatched (title_hold_menu).
+
   await holdHubTitleMenu(context, source, meta);
 }

@@ -14,9 +14,6 @@ class _Counting extends CloudSyncService {
   }
 }
 
-/// Owner's Xiaomi, 2026-12-01: in the background Android cuts the app's
-/// network (`blocked=APP_BACKGROUND`); the 5-minute sync failed in ~150 ms
-/// and the Sync page said "Couldn't reach your Tuliprox server".
 void main() {
   testWidgets('timed syncs wait while VesperTV is in the background',
       (tester) async {
@@ -35,6 +32,6 @@ void main() {
     onScreen = true;
     await tester.pump(const Duration(minutes: 5));
     expect(sync.syncs, 1);
-    sync.dispose(); // its timer, before the test's own check
+    sync.dispose();
   });
 }

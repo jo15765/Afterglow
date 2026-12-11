@@ -41,7 +41,7 @@ void main() {
       expect(p('go back')?.args['seconds'], -30);
       expect(p('fast forward 2 minutes')?.args['seconds'], 120);
       expect(p('rewind 30 seconds')?.args['seconds'], -30);
-      // Typed without a space.
+
       expect(p('fast forward 2min')?.args['seconds'], 120);
       expect(p('rewind 30sec')?.args['seconds'], -30);
     });
@@ -67,8 +67,7 @@ void main() {
       ]) {
         expect(p(s)?.args, {'action': 'previous_episode'}, reason: s);
       }
-      // A bare "next" stays channel up (the tool plays the next episode
-      // when a show is playing).
+
       expect(p('next')?.args['action'], 'channel_up');
     });
   });
@@ -143,7 +142,7 @@ void main() {
     expect(hub('sigue viendo Spider-Man'), spider);
     expect(
         hub('play Carrie in Media Hub'), {'action': 'play', 'query': 'carrie'});
-    // The player and sections keep their meaning.
+
     expect(p('continue')?.args, {'action': 'resume'});
     expect(hub('resume playback'), isNull);
     expect(hub('continue watching'), isNull);

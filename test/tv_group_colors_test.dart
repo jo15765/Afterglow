@@ -17,9 +17,6 @@ import 'package:nox_iptv/utils/group_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Hold OK on a group > Colour… (owner, 2026-11-25): the row wears the
-/// colour as a fine fade (white name) while the remote is elsewhere and
-/// keeps the usual highlight when the remote is on it.
 class _Groups extends PlaylistManager {
   _Groups(StorageService storage) : super(storage, CatalogDatabase());
 
@@ -139,7 +136,6 @@ void main() {
   Color? colorOf(WidgetTester tester, String label) =>
       tester.widget<Text>(rowText(label).first).style?.color;
 
-  /// The colour of the fade behind [label]'s row, if any.
   Color? fadeOf(WidgetTester tester, String label) {
     for (final box in tester.widgetList<DecoratedBox>(find.ancestor(
         of: rowText(label).first, matching: find.byType(DecoratedBox)))) {
@@ -157,7 +153,6 @@ void main() {
     final playlist = await pumpHome(tester);
     final red = GroupColor.of('red')!;
 
-    // A live group offers it too.
     await holdOk(tester, 'Liga');
     expect(find.text('Colour…'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
@@ -185,7 +180,6 @@ void main() {
     expect(fadeOf(tester, 'Mine'), isNull,
         reason: 'highlighted normally when the remote is on it');
 
-    // The picker starts on the current colour; No colour clears it.
     await holdOk(tester, 'Mine');
     await tester.tap(find.text('Colour…'));
     await settle(tester);
@@ -200,28 +194,28 @@ void main() {
   testWidgets('Colour… > Select more groups… colours several at once',
       (tester) async {
     final playlist = await pumpHome(tester);
-    // (This fake has no playlist sessions: own groups keep the colours.)
+
     await playlist.createUserGroup('Mine 2');
     await settle(tester);
     await holdOk(tester, 'Mine');
     await tester.tap(find.text('Colour…'));
     await settle(tester);
-    // The menu scrolls on a TV-sized screen (Live styles… made it taller).
+
     await tester.ensureVisible(find.text('Select more groups…'));
     await tester.pump();
     await tester.tap(find.text('Select more groups…'));
     await settle(tester);
-    // Own groups first, then the playlist's; Mine ticked and focused.
+
     final picker = find
         .byWidgetPredicate((w) => w.runtimeType.toString() == 'GroupMultiPick');
     expect(picker, findsOneWidget);
     expect(find.text('Choose a colour (1)'), findsOneWidget);
-    // A new own group is listed first, like the column: tick it by touch.
+
     await tester
         .tap(find.descendant(of: picker, matching: find.text('Mine 2')));
     await tester.pump();
     expect(find.text('Choose a colour (2)'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // the button
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await settle(tester);
     expect(find.text('Colour for 2 groups'), findsOneWidget);
@@ -234,11 +228,10 @@ void main() {
     expect(playlist.groupColorOf(null, 'Mine 2'), 'blue');
     expect(find.text('Cup'), findsWidgets);
 
-    // Back cancels, ticks or not (owner, 1019).
     await holdOk(tester, 'Mine 2');
     await tester.tap(find.text('Colour…'));
     await settle(tester);
-    // The menu scrolls on a TV-sized screen (Live styles… made it taller).
+
     await tester.ensureVisible(find.text('Select more groups…'));
     await tester.pump();
     await tester.tap(find.text('Select more groups…'));
@@ -252,11 +245,10 @@ void main() {
     expect(playlist.groupColorOf(null, 'Mine'), 'blue');
     expect(playlist.groupColorOf(null, 'Mine 2'), 'blue');
 
-    // Nothing ticked: the button does nothing; Back = cancelled.
     await holdOk(tester, 'Mine 2');
     await tester.tap(find.text('Colour…'));
     await settle(tester);
-    // The menu scrolls on a TV-sized screen (Live styles… made it taller).
+
     await tester.ensureVisible(find.text('Select more groups…'));
     await tester.pump();
     await tester.tap(find.text('Select more groups…'));
@@ -294,15 +286,13 @@ void main() {
         d.color
     ];
     expect(colors, contains(GroupColor.of('red')));
-    // The horizontal lines too (owner's photo: tabs column, under the
-    // preview, under the guide's hours).
+
     final across = [
       for (final d in tester.widgetList<Divider>(find.byType(Divider))) d.color
     ];
     expect(across, contains(GroupColor.of('red')));
   });
 
-  // uzumaki, 2026-11-29: "add transparent option to seperator lines".
   testWidgets('Transparent hides every line, the space stays', (tester) async {
     await pumpHome(tester, columnLines: 'none');
     final down = [

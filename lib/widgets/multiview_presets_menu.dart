@@ -13,8 +13,6 @@ import 'hold_to_activate.dart';
 import 'move_to_group_dialog.dart';
 import 'tv_dialog_option.dart';
 
-/// The screens on show, for Save / Replace: each place's channel (null =
-/// empty), the 1 + 3 layout, picture in picture, the screen with the sound.
 typedef MultiviewScreensNow = ({
   List<Channel?> channels,
   bool main,
@@ -22,14 +20,6 @@ typedef MultiviewScreensNow = ({
   bool pip
 });
 
-/// Multiview's **Presets** menu (header button, and on opening Multiview
-/// empty when presets exist): the viewer's presets (OK opens one; hold =
-/// Rename… / Replace with these screens / Delete) and **Save these screens
-/// as a preset** (at most [MultiviewPresets.max]: when full, it asks which
-/// one to replace). Saves itself; returns the preset to open, or null.
-/// Same menu on every platform (remote, mouse hold, touch long-press).
-///
-/// [nine]: the screens on show are the 9 screens (3x3) layout.
 Future<MultiviewPreset?> showMultiviewPresets(BuildContext context,
     {MultiviewScreensNow? now, bool nine = false}) async {
   final storage = context.read<StorageService>();
@@ -116,7 +106,6 @@ Future<void> _save(BuildContext context, StorageService storage,
       content: Text(tr('Saved as a preset: {name}', {'name': preset.name}))));
 }
 
-/// Hold on a preset. True when it is still there (focus it again).
 Future<bool> _manage(
     BuildContext context,
     StorageService storage,
@@ -162,8 +151,7 @@ Future<bool> _manage(
       return true;
     case 'replace':
       if (current == null) return true;
-      // A name the viewer gave stays; one made from the old channels
-      // follows the new ones.
+
       final auto =
           MultiviewPresets.autoName([for (final s in preset.screens) s?.name]);
       await MultiviewPresets.write(
@@ -310,8 +298,6 @@ class _Note extends StatelessWidget {
       );
 }
 
-/// After a preset opened: says how many of its channels weren't found
-/// (hidden since, or gone from the playlist).
 void tellMissingPresetChannels(BuildContext context, int missing, int total) {
   if (missing <= 0) return;
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(

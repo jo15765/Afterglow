@@ -16,9 +16,6 @@ import 'package:nox_iptv/services/sports_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 
-// Arsenal's season from ESPN's `soccer/all` team schedule: league games
-// and cups mixed, each event naming its competition.
-
 Map<String, dynamic> _team(String id, String name, {bool home = false}) => {
       'homeAway': home ? 'home' : 'away',
       'team': {
@@ -121,8 +118,7 @@ void main() {
 
   testWidgets('calendar: D-pad selects days, details show the cup',
       (tester) async {
-    // Decorative logos use the image cache asynchronously. Provide its
-    // platform paths so a late cache open cannot fail after this test exits.
+
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('plugins.flutter.io/path_provider'),
@@ -153,7 +149,7 @@ void main() {
         ),
       ),
     ));
-    // The season parses on a background isolate: let real time run.
+
     await tester.runAsync(() async {
       for (var i = 0;
           i < 50 &&
@@ -165,7 +161,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('No game this day.'), findsOneWidget);
-    // The next game is offered while today has none.
+
     expect(find.text('vs Chelsea'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -174,13 +170,11 @@ void main() {
     expect(find.text('English Premier League'), findsNothing);
     expect(find.text('Premier League'), findsOneWidget);
 
-    // A week down from tomorrow: the Carabao Cup game.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     expect(find.text('vs Brentford'), findsOneWidget);
     expect(find.text('Carabao Cup'), findsOneWidget);
 
-    // CH-/PgDn changes month and keeps the calendar focused.
     final month = DateTime(_localDay(8).year, _localDay(8).month);
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await tester.pumpAndSettle();

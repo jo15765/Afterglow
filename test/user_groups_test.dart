@@ -7,10 +7,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/user_groups.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The viewer's own live groups (owner, 2026-10-21): not tied to a
-/// playlist, so one group holds channels from every playlist; a moved
-/// channel leaves its provider group; Remove from group / delete send it
-/// back.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -59,24 +55,21 @@ void main() {
     mine.move('a::2', 'My picks');
     mine.move('b::7', 'My picks');
 
-    // Each playlist gives its moved channels to the group…
     final all = [
       ...a.visibleChannels(groupTitle: 'My picks', category: 'tv'),
       ...b.visibleChannels(groupTitle: 'My picks', category: 'tv'),
     ];
     expect(ids(all), ['a::2', 'b::7']);
-    // …and they leave their provider groups.
+
     expect(
         ids(a.visibleChannels(groupTitle: 'Sports', category: 'tv')), ['a::1']);
     expect(b.visibleChannels(groupTitle: 'News', category: 'tv'), isEmpty);
-    // The group isn't a playlist's group (it has rows of its own).
+
     expect(a.tvGroups.map((g) => g.title), ['Sports']);
 
-    // Move Up / Down across playlists.
     expect(mine.moveChannel('My picks', 'b::7', -1, all), 0);
     expect(ids(mine.ordered('My picks', all)), ['b::7', 'a::2']);
 
-    // Remove from group.
     mine.move('a::2', null);
     expect(ids(a.visibleChannels(groupTitle: 'Sports', category: 'tv')),
         ['a::1', 'a::2']);
@@ -87,7 +80,7 @@ void main() {
     expect(mine.create('Later'), 'Later');
     expect(mine.create('Kids'), 'Kids');
     expect(mine.groups, ['Kids', 'Later']);
-    // A provider group or own group with that name: numbered.
+
     expect(mine.create('Sports', taken: {'Sports'}), 'Sports 2');
     expect(mine.create('Kids'), 'Kids 2');
 
@@ -108,7 +101,7 @@ void main() {
     again.delete('Kids');
     expect(again.groups, isEmpty);
     expect(again.groupOf('a::1'), isNull);
-    // Corrupt data reads as empty, never throws.
+
     expect((UserGroups()..load('{oops')).groups, isEmpty);
   });
 

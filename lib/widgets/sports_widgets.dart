@@ -14,10 +14,6 @@ import 'tv_menu_tile.dart';
 import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
 
-// Pieces shared by the Sports screen and its Standings / My Teams screens.
-
-/// Follow / unfollow [team] (My Teams). True = the user confirmed the
-/// change. Opened by a hold, so the held OK is swallowed.
 Future<bool> showSportsFollowDialog(BuildContext context,
     {required SportsTeam team, required bool followed}) async {
   final confirmed = await showGlassMenu<bool>(
@@ -64,8 +60,6 @@ Future<bool> showSportsFollowDialog(BuildContext context,
   return confirmed ?? false;
 }
 
-/// Hold OK on a team (Standings, My Teams): its season Schedule, or
-/// Follow / Unfollow; My Teams also offers a preferred channel. Null = cancelled.
 enum SportsTeamAction { schedule, follow, preferredChannel }
 
 Future<SportsTeamAction?> showSportsTeamMenu(BuildContext context,
@@ -141,8 +135,6 @@ Color? sportsTeamColor(String? hex) {
   return v == null ? null : Color(0xFF000000 | v);
 }
 
-/// Team or league logo in a soft disc; initials on the team colour when
-/// there's no logo (or it fails to load).
 class SportsLogo extends StatelessWidget {
   const SportsLogo(
       {super.key,
@@ -190,7 +182,7 @@ class SportsLogo extends StatelessWidget {
       child: src == null
           ? initials
           : CachedNetworkImage(
-              // Dark-background variant first, the original if there's none.
+
               imageUrl: darkSrc ?? src,
               fit: BoxFit.contain,
               memCacheWidth: px,
@@ -208,9 +200,6 @@ class SportsLogo extends StatelessWidget {
   }
 }
 
-/// The app-wide focus look (`_SelectableRow`, `TvMenuTile`): a dark ->
-/// accent -> dark diagonal sheen. A flat `scheme.primary` / white-alpha fill
-/// reads pastel on Dark/Gold — reported again on the Sports chips.
 LinearGradient sportsFocusSheen(ColorScheme scheme) => LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
@@ -222,10 +211,6 @@ LinearGradient sportsFocusSheen(ColorScheme scheme) => LinearGradient(
       stops: const [0.0, 0.5, 1.0],
     );
 
-/// Pill used for league/day/option rows. Same language as `_SelectableRow`:
-/// focused = sheen + thick accent contour + glow, selected = accent text +
-/// faint contour (kept clearly quieter than focus — on the TV the two read
-/// alike), idle = faint fill.
 class SportsChip extends StatefulWidget {
   const SportsChip({
     super.key,
@@ -251,14 +236,10 @@ class SportsChip extends StatefulWidget {
   final IconData? icon;
   final bool compact;
 
-  /// A visible affordance for chips whose primary action opens choices.
   final bool dropdown;
 
-  /// "Move" mode (league reorder): arrows either side of the label.
   final bool moving;
 
-  /// False = dimmed and skipped by the D-pad (e.g. the other league chips
-  /// while one is being moved).
   final bool enabled;
 
   @override
@@ -266,9 +247,7 @@ class SportsChip extends StatefulWidget {
 }
 
 class _SportsChipState extends State<SportsChip> {
-  // Seeded from the node, and re-read when the node changes: a state that
-  // inherits another node never gets the focus-lost callback, which left
-  // stale "focused" outlines behind.
+
   late bool _focused = widget.focusNode.hasFocus;
 
   @override
@@ -360,10 +339,6 @@ class _SportsChipState extends State<SportsChip> {
   }
 }
 
-/// NFL RedZone shortcut beside Standings / My Teams: an NFL-red pill that
-/// slowly floats and breathes a red glow (a few breaths, then while it has
-/// focus); focus adds the usual accent contour. One 2.4 s controller, inside
-/// a RepaintBoundary so only the pill repaints (weak boxes).
 class RedZonePill extends StatefulWidget {
   const RedZonePill({
     super.key,
@@ -377,7 +352,6 @@ class RedZonePill extends StatefulWidget {
   final VoidCallback onTap;
   final VoidCallback onFocus;
 
-  /// Hold OK (or long-press): choose the RedZone channel.
   final VoidCallback? onHold;
 
   @override
@@ -388,11 +362,6 @@ class _RedZonePillState extends State<RedZonePill>
     with SingleTickerProviderStateMixin {
   static const _red = Color(0xFFD50A0A);
 
-  // Three breaths when it appears, then for as long as it has focus: a
-  // controller repeating forever drew a frame 60 times a second while
-  // Sports Trak was open (NOTES.md §10 "Frame cost on weak boxes" (1)).
-  // An even count ends at rest (passes alternate up and down).
-  // Focus style Quiet (FocusLook): never breathes, its rest frame stays.
   late final AnimationController _pulse = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 2400));
   late bool _focused = widget.focusNode.hasFocus;
@@ -501,12 +470,6 @@ class _RedZonePillState extends State<RedZonePill>
   }
 }
 
-/// The Sports screens were laid out for a TV (~960 logical px wide). A big
-/// desktop display (4K at 150 % = 2560 px) showed everything tiny, so wider
-/// screens render the same layout at [_designWidth] and scale it up — the
-/// whole screen grows together, like on the TV. Never shrinks (TV boxes and
-/// smaller windows are untouched). Logos decode at the scaled density so
-/// they stay sharp. Windows also gets Esc = Back here (no remote there).
 class SportsScreenFrame extends StatelessWidget {
   const SportsScreenFrame({super.key, required this.child});
 
@@ -561,9 +524,6 @@ class SportsScreenFrame extends StatelessWidget {
   }
 }
 
-/// Windows has no remote Back button: a mouse-clickable back arrow before a
-/// Sports screen's title. Kept out of D-pad traversal so the screens'
-/// explicit zone navigation is unchanged. Nothing on Android.
 class SportsBackButton extends StatelessWidget {
   const SportsBackButton({super.key});
 
@@ -583,10 +543,6 @@ class SportsBackButton extends StatelessWidget {
   }
 }
 
-/// Windows (mouse): ‹ › buttons over a horizontal row of cards, each click
-/// scrolls about one screen. Only shown when there's more that way. jumpTo,
-/// not animateTo (NOTES.md §10). Kept out of D-pad focus; on Android this is
-/// just [child].
 class SportsRowArrows extends StatefulWidget {
   const SportsRowArrows({
     super.key,
@@ -597,8 +553,6 @@ class SportsRowArrows extends StatefulWidget {
 
   final ScrollController controller;
 
-  /// Height (from the top) the arrows are centred in — the cards themselves,
-  /// not the hint line below them.
   final double arrowAreaHeight;
   final Widget child;
 
@@ -701,25 +655,17 @@ class _SportsRowArrowsState extends State<SportsRowArrows> {
   }
 }
 
-/// The picked league's (or team's) banner behind a Sports page: its logo
-/// large and dimmed on the right, its colour as a soft glow, the sport's
-/// icon when there's no logo (user request, Discord 2026-10-22: "a big
-/// background banner for each sport when browsing NBA, NFL"). Logos only —
-/// no player photos (no source we may use). Static, no scores, decoded at
-/// most 512 px wide so a Fire Stick doesn't pay for it.
 class SportsBackdrop extends StatelessWidget {
   const SportsBackdrop({super.key, this.logoUrl, this.color, this.league});
 
   final String? logoUrl;
 
-  /// Team colour (`SportsTeam.color`, hex); null = no glow.
   final String? color;
 
-  /// For the sport icon when [logoUrl] is missing.
   final SportsLeague? league;
 
   static IconData sportIcon(SportsLeague? league) {
-    // Darts rides on the fight-card code (event days), not its icon.
+
     if (league?.isDarts ?? false) return Icons.track_changes;
     switch (league?.kind) {
       case SportsKind.golf:
@@ -747,8 +693,6 @@ class SportsBackdrop extends StatelessWidget {
     };
   }
 
-  /// ESPN logos at [px] through its resizer; anything else as is (a
-  /// TheSportsDB `/tiny` is 100 px — too small for a banner).
   static String? _src(String? url, int px) {
     if (url == null || url.isEmpty) return null;
     return url.startsWith('https://a.espncdn.com/')
@@ -776,9 +720,7 @@ class SportsBackdrop extends StatelessWidget {
                 .clamp(64, 512);
             final src = _src(logoUrl, px);
             final dark = _src(sportsDarkLogoUrl(logoUrl), px);
-            // Faded by tinting the image / icon (modulate = the same alpha),
-            // not an Opacity layer: that one drew the logo offscreen again on
-            // every frame of the page (Pick the channel, owner 2026-11-21).
+
             final alpha = src == null ? 0.05 : 0.08;
             final fade = Colors.white.withValues(alpha: alpha);
             final icon = Icon(sportIcon(league), size: side * 0.8, color: fade);
@@ -786,8 +728,7 @@ class SportsBackdrop extends StatelessWidget {
               children: [
                 if (glow != null)
                   Positioned.fill(
-                    // Baked once (BakedBackdrop): a full-screen gradient
-                    // redrawn on every frame costs ~10 ms on the Homatics.
+
                     child: BakedBackdrop(layers: [
                       BoxDecoration(
                         gradient: RadialGradient(

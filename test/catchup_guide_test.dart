@@ -22,8 +22,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// The Timeline guide's catch-up: Left into the past on a catch-up row,
-/// Back = back to now, OK on a past programme = catch-up.
 final _cu = Channel(
   id: 'p::cu.ca',
   rawId: 'cu.ca',
@@ -62,14 +60,11 @@ class _Playlist extends PlaylistManager {
       [_cu, _plain].where((c) => c.hasCatchup).toList();
 }
 
-/// Half-hour programmes from 30 h ago to 6 h ahead, for both channels.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
   int shift = 0;
 
-  /// Moves every programme by [minutes]: each block is rebuilt with a new
-  /// key, like rows arriving from the database replacing placeholders.
   void reshuffle(int minutes) {
     shift += minutes;
     _rows.clear();
@@ -94,8 +89,6 @@ class _Epg extends EpgService {
       });
 }
 
-/// Host-independent video view: `flutter test` registers the host's real
-/// video_player plugin (AVFoundation on macOS), whose view throws in tests.
 class _Platform extends VideoPlayerPlatform {
   @override
   Future<void> init() async {}
@@ -191,8 +184,7 @@ void main() {
             navigatorObservers: [appRouteObserver],
             home: const TvHomeScreen())));
     await tester.pumpAndSettle();
-    // TV now starts on Favourites. These catch-up fixtures exercise News,
-    // so choose that group explicitly before the existing remote sequence.
+
     final tabFocus = Focus.of(tester.element(find.text('TV')));
     await tester.tap(find.text('News'));
     await tester.pumpAndSettle();
@@ -227,8 +219,6 @@ void main() {
     return FocusScope.of(primary.context!).debugLabel ?? '';
   }
 
-  /// Left held down on the programme airing now (owner, 2026-12-04): the
-  /// step into the past. A tap there opens the groups instead.
   Future<void> holdLeft(WidgetTester tester) async {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pump(const Duration(milliseconds: 400));
@@ -236,7 +226,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Tabs -> groups -> guide (first row = the catch-up channel).
   Future<void> intoGuide(WidgetTester tester) async {
     await key(tester, LogicalKeyboardKey.arrowRight);
     await key(tester, LogicalKeyboardKey.arrowRight);
@@ -248,21 +237,20 @@ void main() {
     await pumpHome(tester);
     await intoGuide(tester);
     expect(find.text('Now'), findsNothing);
-    // Past the usual window (an hour back) on a catch-up row.
-    // A hold walks back from now (a tap there opens the groups).
+
     await holdLeft(tester);
     await key(tester, LogicalKeyboardKey.arrowLeft, times: 5);
     expect(find.text('Now'), findsOneWidget,
         reason: 'the past window shows the Now chip');
     expect(focusedScope(), 'timeline-grid');
-    // Ended programmes in the archive carry the replay mark.
+
     expect(find.byIcon(Icons.history), findsWidgets);
-    // Back: to now, still in the guide.
+
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Now'), findsNothing);
     expect(focusedScope(), 'timeline-grid');
-    // Back again: the groups, as before.
+
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(focusedScope(), isNot('timeline-grid'));
@@ -273,7 +261,7 @@ void main() {
       (tester) async {
     await pumpHome(tester);
     expect(find.text('Now'), findsNothing);
-    // A swipe to the window's start, then on past it.
+
     for (var i = 0; i < 3; i++) {
       await tester.drag(find.textContaining('cu.ca #').hitTestable().first,
           const Offset(900, 0));
@@ -281,8 +269,7 @@ void main() {
     }
     expect(find.text('Now'), findsOneWidget,
         reason: 'the swipe loaded an older window');
-    // Swiping back toward now past the window's end loads the later one,
-    // and reaching the usual window drops the Now chip.
+
     for (var i = 0; i < 12 && find.text('Now').evaluate().isNotEmpty; i++) {
       await tester.drag(find.textContaining('cu.ca #').hitTestable().first,
           const Offset(-900, 0));
@@ -296,7 +283,7 @@ void main() {
       (tester) async {
     await pumpHome(tester);
     expect(find.text('Plain channel'), findsWidgets);
-    await key(tester, LogicalKeyboardKey.arrowRight); // groups column opens
+    await key(tester, LogicalKeyboardKey.arrowRight);
     await tester.tap(find.text('Catch-up'));
     await tester.pumpAndSettle();
     expect(find.text('Catchup channel'), findsWidgets);
@@ -313,7 +300,7 @@ void main() {
     }
 
     await focusRow('Catchup channel');
-    // Row text + card title.
+
     expect(find.text('Catchup channel'), findsNWidgets(2));
     expect(find.text('Plain channel'), findsOneWidget);
     await focusRow('Plain channel');
@@ -334,10 +321,10 @@ void main() {
             (w) => w.runtimeType.toString() == '_ChannelLabel'),
         matching: find.text('Catchup channel'));
     expect(inGuideRows, findsOneWidget);
-    // The pick went into the channels: Back to the groups.
+
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    // Hold = Colour… + Catch-up playlists (2026-11-26).
+
     await tester.longPress(find.text('Catch-up'));
     await tester.pumpAndSettle();
     expect(find.text('Colour…'), findsOneWidget);
@@ -347,10 +334,9 @@ void main() {
     expect(find.text('1 channels'), findsOneWidget);
     await tester.tap(find.text('1 channels'));
     await tester.pumpAndSettle();
-    // Gone from the guide's rows (the card above may still name the
-    // programme the guide last had focused).
+
     expect(inGuideRows, findsNothing);
-    // Shown again the same way.
+
     await tester.longPress(find.text('Catch-up'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Catch-up playlists'));
@@ -376,8 +362,7 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowDown);
     await key(tester, LogicalKeyboardKey.arrowLeft, times: 3);
     expect(find.text('Now'), findsNothing);
-    // Leaving for the groups column at this size hits an overflow that
-    // predates catch-up (same with the guide before it); not this test's.
+
     tester.takeException();
   });
 
@@ -398,23 +383,21 @@ void main() {
       (tester) async {
     await pumpHome(tester, fullVideo: true);
     await intoGuide(tester);
-    // The search button was focused once (Up from the top row): it is then
-    // in the guide column's focus history, where a lost focus falls back.
+
     await key(tester, LogicalKeyboardKey.arrowUp);
     expect(FocusManager.instance.primaryFocus?.debugLabel,
         'timeline-filter-button');
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedScope(), 'timeline-grid');
     final seen = <String>{};
-    // A hold walks back from now (a tap there opens the groups), then
-    // fast presses.
+
     await holdLeft(tester);
     for (final k in [
       ...List.filled(13, LogicalKeyboardKey.arrowLeft),
       ...List.filled(14, LogicalKeyboardKey.arrowRight),
     ]) {
       await tester.sendKeyEvent(k);
-      // Fast presses: a frame or two between them, not a settle.
+
       await tester.pump(const Duration(milliseconds: 16));
       final primary = FocusManager.instance.primaryFocus;
       seen.add(primary?.debugLabel ??
@@ -433,7 +416,7 @@ void main() {
       (tester) async {
     await pumpHome(tester, fullVideo: true);
     await intoGuide(tester);
-    // A hold walks back from now (a tap there opens the groups).
+
     await holdLeft(tester);
     await key(tester, LogicalKeyboardKey.arrowLeft, times: 3);
     expect(focusedScope(), 'timeline-grid');
@@ -449,7 +432,7 @@ void main() {
       (tester) async {
     await pumpHome(tester);
     await intoGuide(tester);
-    // A hold walks back from now (a tap there opens the groups).
+
     await holdLeft(tester);
     await key(tester, LogicalKeyboardKey.arrowLeft, times: 5);
     await key(tester, LogicalKeyboardKey.enter);
@@ -473,7 +456,7 @@ void main() {
       (tester) async {
     await pumpHome(tester, fullVideo: true);
     await intoGuide(tester);
-    // A hold walks back from now (a tap there opens the groups).
+
     await holdLeft(tester);
     await key(tester, LogicalKeyboardKey.arrowLeft, times: 3);
     expect(focusedScope(), 'timeline-grid');
@@ -491,7 +474,7 @@ void main() {
       (tester) async {
     await pumpHome(tester);
     await intoGuide(tester);
-    // A hold walks back from now (a tap there opens the groups).
+
     await holdLeft(tester);
     await key(tester, LogicalKeyboardKey.arrowLeft, times: 3);
     await key(tester, LogicalKeyboardKey.enter);
@@ -499,16 +482,15 @@ void main() {
     expect(playback.catchup, isNotNull);
     expect(playback.catchup!.live.id, _cu.id);
     expect(opened.last, contains('/timeshift/u/pw/'));
-    // The guide shows the catch-up in the preview, like live.
+
     expect(find.text('Now'), findsOneWidget);
-    // Back: the guide returns to now (the programme keeps playing until
-    // the user picks live).
+
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Now'), findsNothing);
     expect(focusedScope(), 'timeline-grid');
     expect(playback.catchup, isNotNull);
-    // Hold menu's Back to live / the player's LIVE: live again.
+
     await playback.backToLive();
     await tester.pump(const Duration(seconds: 1));
     expect(playback.catchup, isNull);
@@ -525,14 +507,14 @@ void main() {
     addTearDown(CatchupResume.debugReset);
     playback.catchupGuide = (live) => epgRef.getPrograms(live.epgId);
     await intoGuide(tester);
-    // A hold walks back from now (a tap there opens the groups).
+
     await holdLeft(tester);
     await key(tester, LogicalKeyboardKey.arrowLeft, times: 3);
     expect(find.byType(CatchupPlaceLine), findsNothing);
     await key(tester, LogicalKeyboardKey.enter);
     await tester.pump(const Duration(seconds: 1));
     final start = playback.catchup!.requestStart;
-    // Watched 12 minutes of the half hour, then stopped.
+
     final c = playback.controller!;
     c.value = c.value.copyWith(position: const Duration(minutes: 12));
     await playback.stop();
@@ -541,8 +523,7 @@ void main() {
     expect(
         tester.widget<CatchupPlaceLine>(find.byType(CatchupPlaceLine)).watched,
         closeTo(12 / 30, 0.01));
-    // OK on it again: catch-up from where it was left, and the viewer is
-    // told.
+
     await key(tester, LogicalKeyboardKey.enter);
     await tester.pump(const Duration(seconds: 1));
     expect(
@@ -552,10 +533,6 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
   });
 
-  // Owner, 2026-12-04 (Zeek on Discord: "Hate pressing the left button on
-  // the guide and it takes me to a previous program"): on the programme
-  // airing now, a tap of Left opens the groups and a hold walks back into
-  // earlier programmes; elsewhere Left steps back as before.
   group('Left on now: tap = groups, hold = earlier programmes', () {
     testWidgets('a tap on now opens the groups (catch-up row)',
         (tester) async {
@@ -565,7 +542,7 @@ void main() {
       tester.takeException();
       expect(focusedScope(), isNot('timeline-grid'));
       expect(find.text('Now'), findsNothing, reason: 'no step into the past');
-      // Right comes back into the guide, on now again.
+
       await key(tester, LogicalKeyboardKey.arrowRight);
       expect(focusedScope(), 'timeline-grid');
     });
@@ -577,8 +554,7 @@ void main() {
       await holdLeft(tester);
       expect(focusedScope(), 'timeline-grid',
           reason: 'one programme back, still in the guide');
-      // Off now: a tap steps back as before (6 steps = past the usual
-      // window, as the walk test above).
+
       await key(tester, LogicalKeyboardKey.arrowLeft, times: 5);
       expect(focusedScope(), 'timeline-grid');
       expect(find.text('Now'), findsOneWidget,

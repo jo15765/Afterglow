@@ -46,7 +46,7 @@ void main() {
     expect(
         ArchivePosters.normalize('https://x.example/%7btmdb_id%7d/%7BTYPE%7D'),
         'https://x.example/{tmdb_id}/{type}');
-    // Other encoded text is left alone.
+
     expect(ArchivePosters.normalize('https://x.example/a%20b/{imdb_id}'),
         'https://x.example/a%20b/{imdb_id}');
     ArchivePosters.pattern = 'https://x.example/%7Bimdb_id%7D.jpg';

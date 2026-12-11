@@ -76,7 +76,7 @@ void main() {
       'setOnDemandBuffering',
       'setLiveBuffer',
     ]);
-    // The live buffer applies to live channels only.
+
     expect(calls.map((c) => c.arguments), [
       {'playerId': 37, 'on': true},
       {'playerId': 37, 'ms': 0},

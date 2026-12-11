@@ -1,12 +1,5 @@
 part of 'vesper_tools.dart';
 
-// The playlist editor for Vesper and AI apps: the same layer the editor
-// page writes ([PlaylistEdits]: rules, hidden channels, renames, fallbacks),
-// never the provider's playlist. Every change goes in [AiEditLog] so it can
-// be undone without touching anything changed since. The manual for the
-// model is `vesper_help` topic `playlist_editor` (vesper_help.dart).
-// See dev-notes/vesper-ai.md (Playlist editor tool).
-
 const _editorChangeActions = {
   'hide_no_guide',
   'hide_dead',
@@ -21,8 +14,6 @@ const _editorChangeActions = {
   'set_option',
 };
 
-/// The playlists an action works on: [name] (id or name), or every enabled
-/// playlist when empty and [allowAll], else the only one.
 List<PlaylistSession> _editorSessions(VesperToolbox box, String name,
     {bool allowAll = true}) {
   final all = [
@@ -55,8 +46,6 @@ List<PlaylistSession> _editorSessions(VesperToolbox box, String name,
       '${all.map((s) => s.profile.name).join(', ')}.');
 }
 
-/// A live channel from a `find_channels` id (`playlistId::rawId`) or a
-/// search ref ("l12").
 (PlaylistSession, Channel) _editorChannel(VesperToolbox box, String id) {
   var key = id.trim();
   if (!key.contains('::')) {
@@ -102,7 +91,6 @@ bool? _bool(Map<String, Object?> args, String key) {
 
 PlaylistEdits _copyEdits(PlaylistEdits e) => PlaylistEdits.fromJson(e.toJson());
 
-/// The rawIds [edits] would hide in [s] (restores the saved layer after).
 Set<String> _editorHiddenBy(PlaylistSession s, PlaylistEdits edits) {
   try {
     return edits.apply(s.allLiveChannels);
@@ -111,7 +99,6 @@ Set<String> _editorHiddenBy(PlaylistSession s, PlaylistEdits edits) {
   }
 }
 
-/// What saving [next] would change on the TV in [s], with a few examples.
 Map<String, Object?> _editorEffect(PlaylistSession s, PlaylistEdits next) {
   final live = s.allLiveChannels.toList();
   final beforeHidden = {...s.editHidden};
@@ -149,7 +136,6 @@ Map<String, Object?> _editorEffect(PlaylistSession s, PlaylistEdits next) {
   };
 }
 
-/// The localized words for the TV's confirm question.
 String _editorWhat(int hidden, int shown, int renamed, Iterable<EditsDiff> d) {
   final parts = <String>[
     if (hidden > 0) tr('{n} channels hidden', {'n': hidden}),
@@ -170,7 +156,7 @@ AiEditLog _editorLog(VesperToolbox box) =>
 
 Future<void> _saveEditorLog(VesperToolbox box, AiEditLog log) async {
   var json = log.encode();
-  // A hide of thousands of channels is a big diff: keep the log small.
+
   while (json.length > 1500000 && log.changes.length > 1) {
     log.changes.removeAt(0);
     json = log.encode();
@@ -178,9 +164,6 @@ Future<void> _saveEditorLog(VesperToolbox box, AiEditLog log) async {
   await box.storage.setAiEditorUndo(json);
 }
 
-/// Plans with [plan] (null = nothing to change in that playlist), shows
-/// or applies the result. [plan] runs again after the TV's confirm, on the
-/// edits as they are then (the viewer may have used the editor page).
 Future<Map<String, Object?>> _editorCommit(
   VesperToolbox box,
   VesperCaller caller,
@@ -248,7 +231,7 @@ Future<Map<String, Object?>> _editorCommit(
     if (diff.isEmpty) continue;
     final before = s.edits;
     await s.saveEdits(next);
-    // Group rename rules: retitled groups keep their place, star, colour...
+
     await box.playlist.carryRuleGroupRenames(s.profile.id, before);
     diffs[s.profile.id] = diff;
   }
@@ -355,8 +338,7 @@ Map<String, Object?> _editorFind(
       if (!keep) continue;
       total++;
       if (out.length >= 30) continue;
-      // The group the TV lists it in (renamed, merged or moved to), as the
-      // editor page's Group column shows it (2026-11-19).
+
       final group = box.playlist.liveGroupOf(c);
       final placed = box.playlist.placementOf(c);
       out.add({
@@ -488,7 +470,7 @@ Future<Map<String, Object?>> _runPlaylistEditor(
             ..shown.removeAll(raw);
         }
         next.hidden.removeAll(raw);
-        // Still hidden by a rule / Collapse copies: "always show" them.
+
         final still = _editorHiddenBy(s, next);
         next.shown.addAll(raw.where(still.contains));
         return next;
@@ -589,12 +571,9 @@ Future<Map<String, Object?>> _runPlaylistEditor(
       final sessions = _editorSessions(box, playlist);
       final unknown = <String>[];
       final bySession = <PlaylistSession, Map<String, String>>{};
-      // Shown title before -> after, per playlist: the group's order, star
-      // and channel order follow it once saved.
+
       final carried = <(PlaylistSession, String, String)>[];
-      // Before the save: a merged group stays shown when any of its parts
-      // (or the group it joins) was shown (Discord 2026-12-03: a merge into
-      // a hidden group's name hid every channel).
+
       final hiddenBefore = {
         for (final s in sessions) s: {...s.savedHiddenGroups}
       };
@@ -610,9 +589,7 @@ Future<Map<String, Object?>> _runPlaylistEditor(
         for (final s in sessions) {
           final titles = {for (final c in s.allLiveChannels) c.group};
           final folded = TitleSearch.fold(group);
-          // The name the TV shows first: a merged group is several
-          // provider groups, all renamed together (renaming only the first
-          // split the merge). Else one provider group by its own name.
+
           var providers = [
             for (final t in titles)
               if (TitleSearch.fold(s.edits.groupTitle(t)) == folded) t
@@ -649,7 +626,7 @@ Future<Map<String, Object?>> _runPlaylistEditor(
           ], plan: (s, cur) {
         final next = _copyEdits(cur);
         for (final e in bySession[s]!.entries) {
-          // '' or the name the group rename rules give = no rename.
+
           if (e.value.isEmpty || e.value == next.ruleGroupTitle(e.key)) {
             next.groupNames.remove(e.key);
           } else {
@@ -740,7 +717,6 @@ Future<Map<String, Object?>> _runPlaylistEditor(
   throw VesperToolError('Unknown action "$action".');
 }
 
-/// `renames`: [{key: ..., new_name: ...}], or one [key] + `new_name`.
 List<(String, String)> _renames(Map<String, Object?> args, String key) {
   String clean(String s) => s.length > 120 ? s.substring(0, 120) : s;
   final out = <(String, String)>[];
@@ -789,7 +765,7 @@ Future<Map<String, Object?>> _editorUndo(VesperToolbox box,
     return next;
   });
   if (preview) return {...result, 'undoes': change.summary};
-  // Undone, or nothing left to undo: out of the log either way.
+
   final fresh = _editorLog(box);
   fresh.changes.removeWhere((c) => c.id == change.id);
   await _saveEditorLog(box, fresh);

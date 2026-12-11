@@ -11,9 +11,6 @@ import 'package:nox_iptv/widgets/settings_scaffold.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Settings (rework 2026-11-10): categories on the left, the focused
-/// category's rows on the right; Right enters them, Left / Back returns.
-/// Switches flip in place, choices roll down beside the row.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -57,7 +54,7 @@ void main() {
     await pump(tester);
     expect(focusedLabel(), 'Playlists & sources');
     expect(find.text('Playlist Manager'), findsOneWidget);
-    // No playlist yet: Start here (Add Playlist, language, colour) first.
+
     expect(find.text('START HERE'), findsOneWidget);
     expect(find.text('Refined finish'), findsNothing);
 
@@ -66,26 +63,20 @@ void main() {
     expect(find.text('Theme color'), findsOneWidget);
     expect(find.text('Playlist Manager'), findsNothing);
 
-    // Right: the first row; Down stays in the pane.
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedLabel(), 'Theme color');
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedLabel(), 'Refined finish');
 
-    // Left: back on the same category.
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedLabel(), 'Appearance');
 
-    // Down: Playback, the player's settings and no appearance ones.
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedLabel(), 'Playback');
     expect(find.text('Automatic trailers'), findsOneWidget);
     expect(find.text('Theme color'), findsNothing);
   });
 
-  // Moving through the categories builds no page on the way (a whole-screen
-  // rebuild per step on the Homatics, 2026-11-13); the one it rests on comes
-  // after a short pause, and Right goes into it at once.
   testWidgets('categories: the page follows a rest, Right uses it at once',
       (tester) async {
     await pump(tester);
@@ -95,7 +86,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(focusedLabel(), 'Playback');
     expect(find.text('Playlist Manager'), findsOneWidget);
-    // The gold frame is on it already; only the page waits.
+
     bool selected(String title) => tester
         .widget<SettingRow>(find.widgetWithText(SettingRow, title).first)
         .selected;
@@ -118,9 +109,9 @@ void main() {
   testWidgets('a switch flips in place and the help line follows focus',
       (tester) async {
     await pump(tester);
-    await key(tester, LogicalKeyboardKey.arrowDown); // Appearance
-    await key(tester, LogicalKeyboardKey.arrowRight); // Theme color
-    await key(tester, LogicalKeyboardKey.arrowDown); // Refined finish
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await key(tester, LogicalKeyboardKey.arrowDown);
     expect(prefs.refinedFinish, isFalse);
     expect(
         find.text(
@@ -128,7 +119,7 @@ void main() {
         findsOneWidget);
     await key(tester, LogicalKeyboardKey.enter);
     expect(prefs.refinedFinish, isTrue);
-    // Focus stays on the row (no page was opened).
+
     expect(focusedLabel(), 'Refined finish');
     expect(
         tester
@@ -142,8 +133,8 @@ void main() {
 
   testWidgets('a choice rolls down and saves the pick', (tester) async {
     await pump(tester);
-    await key(tester, LogicalKeyboardKey.arrowDown); // Appearance
-    await key(tester, LogicalKeyboardKey.arrowRight); // Theme color
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    await key(tester, LogicalKeyboardKey.arrowRight);
     expect(prefs.palette.id, isNot('dark_gold'));
     await key(tester, LogicalKeyboardKey.enter);
     expect(find.byType(GlassMenuSurface), findsOneWidget);
@@ -197,14 +188,14 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowUp);
     expect(focusedLabel(), 'Search settings');
     await key(tester, LogicalKeyboardKey.arrowRight);
-    // OK opens the text box (gated on a TV), then type.
+
     await key(tester, LogicalKeyboardKey.enter);
     await tester.enterText(find.byType(TextField), 'atmos');
     await tester.pumpAndSettle();
     final result =
         find.widgetWithText(SettingRow, 'Surround passthrough (Dolby Atmos)');
     expect(result, findsOneWidget);
-    // Where it lives, instead of its description.
+
     expect(find.descendant(of: result, matching: find.text('Playback › Audio & subtitles')),
         findsOneWidget);
     expect(prefs.audioPassthrough, isFalse);
@@ -227,14 +218,13 @@ void main() {
     await tester.tap(find.widgetWithText(SettingRow, 'Support & credits'));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsFloating), findsOneWidget);
-    // Its glass is the page below captured once, never a live blur (30-60
-    // ms frames on the Homatics while a field's cursor blinked, +834).
+
     expect(
         find.descendant(
             of: find.byType(SettingsFloating),
             matching: find.byType(BackdropFilter)),
         findsNothing);
-    // Settings stays underneath (dimmed), Back closes the panel only.
+
     expect(find.byType(SettingsMenuScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

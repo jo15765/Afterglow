@@ -85,7 +85,7 @@ void main() {
     }
     expect(seriesTitleKey('The Nightly Show Special'), isNot(key));
     expect(seriesTitleKey('Nightly News'), isNot(key));
-    // A title that is only a tag still has a key.
+
     expect(seriesTitleKey('(Live)'), isNotEmpty);
   });
 
@@ -98,7 +98,7 @@ void main() {
       airing(time.add(const Duration(hours: 2)), title: 'Something else'),
       airing(time.add(const Duration(days: 1)), title: 'The Nightly Show (R)'),
       airing(time.add(const Duration(days: 2))),
-      // Past the horizon: added by a later refresh.
+
       airing(time.add(const Duration(days: 10))),
     ];
     final r = await service.addSeries(programmeChannel, first, guide);
@@ -109,7 +109,7 @@ void main() {
     expect(lastSchedule(), hasLength(3));
     expect(service.items.every((e) => e.seriesId == r.rule.id), isTrue);
     expect(service.nextOf(r.rule)?.startAt, first.start.toLocal());
-    // Holding another airing of the same show finds the same series.
+
     expect(service.seriesFor(programmeChannel, 'New: The Nightly Show'),
         same(r.rule));
     expect(
@@ -132,11 +132,11 @@ void main() {
     final first = airing(time.add(const Duration(hours: 1)), description: plot);
     final guide = [
       first,
-      // The late-night repeat of the same episode.
+
       airing(time.add(const Duration(hours: 5)), description: plot),
       airing(time.add(const Duration(days: 1)),
           description: 'Tonight: a cooking contest in a tiny kitchen.'),
-      // No description: can't tell, recorded.
+
       airing(time.add(const Duration(days: 2))),
     ];
     final r = await service.addSeries(programmeChannel, first, guide,
@@ -159,13 +159,11 @@ void main() {
     final r = await service.addSeries(programmeChannel, first, [first, second]);
     expect(r.added, 2);
 
-    // The viewer cancels tomorrow's airing (Recordings tab or the guide).
     final tomorrow = service.items.firstWhere(
         (e) => e.startAt == second.start.toLocal());
     await service.stop(tomorrow);
     expect(service.scheduledCount(r.rule), 1);
 
-    // The guide now lists a third airing and moved the first by an hour.
     final moved = airing(time.add(const Duration(hours: 2)));
     final third = airing(time.add(const Duration(days: 3)));
     final guide = [
@@ -181,14 +179,12 @@ void main() {
     expect(starts, {moved.start.toLocal(), third.start.toLocal()});
     expect(lastSchedule(), hasLength(2));
 
-    // A new stream link reaches the scheduled airings.
     final relinked =
         programmeChannel.copyWith(url: 'https://example.test/live/new');
     await service.refreshSeries(
         channels: {relinked.id: relinked}, programmes: (_) async => guide);
     expect(service.items.every((e) => e.url == relinked.url), isTrue);
 
-    // Its channel not loaded (playlist off): nothing changes.
     calls.clear();
     await service.refreshSeries(
         channels: const {}, programmes: (_) async => guide);

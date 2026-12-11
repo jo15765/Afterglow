@@ -22,13 +22,11 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** All methods that access the engine or commit a checkpoint run on main. */
 object EpisodeAlertsWork {
     const val CHANNEL = "vespertv/episode_background"
     const val NAME = "vespertv-episode-alerts"
     val gate = EpisodeWorkGate()
 
-    /** [again]: replaces a scheduled job (a new wait from the current clock, [WorkClock]). */
     fun enqueue(context: Context, again: Boolean = false) {
         try {
             val request = PeriodicWorkRequest.Builder(
@@ -76,7 +74,6 @@ object EpisodeAlertsWork {
     }
 }
 
-/** Bounded headless worker: no Activity, rendering, player or SQLite plugin. */
 class EpisodeAlertsWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     private val main = Handler(Looper.getMainLooper())
     private val finished = CountDownLatch(1)
@@ -118,8 +115,7 @@ class EpisodeAlertsWorker(context: Context, params: WorkerParameters) : Worker(c
             loader.ensureInitializationComplete(applicationContext, null)
             val headless = FlutterEngine(applicationContext, null, false)
             engine = headless
-            // SharedPreferences is the only plugin this entrypoint needs. No
-            // GeneratedPluginRegistrant: that would register the native player.
+
             headless.plugins.add(SharedPreferencesPlugin())
             val notifier = EpisodeNotifier(applicationContext)
             MethodChannel(headless.dartExecutor.binaryMessenger, "vespertv/notify")
@@ -146,8 +142,7 @@ class EpisodeAlertsWorker(context: Context, params: WorkerParameters) : Worker(c
                             val viewerExists = viewer == "main" || (0 until profiles.length()).any {
                                 profiles.optJSONObject(it)?.optString("id") == viewer
                             }
-                            // Check and commit in this main-loop turn. Activity onStart
-                            // invalidates the lease before the UI can edit preferences.
+
                             val saved = allowed() && viewerExists && key == validKey && data != null &&
                                 prefs.getString("flutter.$key", null) == expected &&
                                 prefs.edit().putString("flutter.$key", data).commit()

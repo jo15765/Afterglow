@@ -8,7 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The engine's protocol 1 records (nuvio-usenet-engine cmd/nuvio-usenet/main.go, internal/engine/server.go). */
 class UsenetEngineTest {
     @Test
     fun openRequest_carriesTheStreamSelectionAndNuviosDefaults() {

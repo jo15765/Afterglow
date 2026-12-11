@@ -52,8 +52,6 @@ void main() {
             (_) {});
   }
 
-  // What the engine does with Android's messages: kept in Flutter's channel
-  // buffer while no handler listens, handed over when one is set.
   void engineSends(String method) {
     ServicesBinding.instance.channelBuffers.push(
         channel.name,
@@ -77,11 +75,6 @@ void main() {
         ),
       );
 
-  // Android says "stopped" each time the app leaves the screen
-  // (MainActivity.onStop). With no full-screen player listening, Flutter kept
-  // it and gave it to the next player's handler, which paused the stream just
-  // opened: Sports Trak's small player, Home, back, full screen = paused
-  // (cillfog LOG-N4EPNR on 1170, owner LOG-UPYRTT on alpha 1198, 2026-12-05).
   testWidgets('away with no player open: the first one then is not paused',
       (tester) async {
     lifecycle(AppLifecycleState.resumed);
@@ -135,7 +128,7 @@ void main() {
     await tester.pump();
     expect(find.text('controls'), findsOneWidget);
     expect(controller.pauses, 0);
-    // The PiP window closed: Android stops the app, then says so.
+
     lifecycle(AppLifecycleState.paused);
     await native('stopped', null);
     await tester.pump();

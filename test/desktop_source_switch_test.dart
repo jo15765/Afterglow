@@ -1,11 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/desktop_source_switch.dart';
 
-/// mpv (iPhone / Apple TV / computers) after a Tuliprox source switch: the
-/// queued old source is dropped (or the stream opened again when the new
-/// source has its own PIDs) and "Source changed" comes with the new picture
-/// (owner, 2026-11-30: "add all these to TVos and iOS"). The real libmpv's
-/// timings are in DesktopSourceSwitch's comment.
 class _FakeMpv implements SwitchPlayer {
   _FakeMpv(this.queued, {this.newPids = false});
   double? queued;
@@ -25,7 +20,7 @@ class _FakeMpv implements SwitchPlayer {
   Future<void> dropQueued() async => drops++;
   @override
   Future<int> videoTracks() async {
-    // The first read is before the switch landed: one video track.
+
     trackReads++;
     return newPids && trackReads > 1 ? 2 : 1;
   }
@@ -52,7 +47,7 @@ void main() {
     expect(mpv.drops, 0);
     await tester.pump(const Duration(milliseconds: 200));
     expect(mpv.drops, 1);
-    // Two moving polls after the drop.
+
     await tester.pump(const Duration(milliseconds: 1000));
     expect(told, 1);
     expect(result, isTrue);

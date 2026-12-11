@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/gap_extent_list.dart';
 
-/// [GapExtentList]: fixed rows with one taller row (the Timeline guide's
-/// programme details open under it).
 void main() {
   const rowExtent = 50.0;
   const count = 200;
@@ -63,7 +61,7 @@ void main() {
     expect(topOf(tester, 2) - origin, 2 * rowExtent);
     expect(topOf(tester, 3) - origin, 3 * rowExtent + 120);
     expect(topOf(tester, 4) - origin, 4 * rowExtent + 120);
-    // The gapped row's child gets the taller slot.
+
     final slot = tester.getSize(find
         .ancestor(of: find.text('row 2'), matching: find.byType(Align))
         .first);
@@ -74,18 +72,18 @@ void main() {
   testWidgets('scrolled into and past the gap, the right rows are built',
       (tester) async {
     final scroll = await pumpList(tester, gapAfter: 10, gap: 130);
-    // Inside the gap: row 10 starts the view (its slot is 180 tall).
+
     scroll.jumpTo(10 * rowExtent + 100);
     await tester.pump();
     expect(find.text('row 10'), findsOneWidget);
     expect(find.text('row 9'), findsNothing);
-    // Exactly at the gap's end: row 11 is the first one.
+
     scroll.jumpTo(11 * rowExtent + 130);
     await tester.pump();
     expect(find.text('row 10'), findsNothing);
     expect(
         topOf(tester, 11), tester.getTopLeft(find.byType(CustomScrollView)).dy);
-    // The end of the list.
+
     scroll.jumpTo(scroll.position.maxScrollExtent);
     await tester.pump();
     expect(find.text('row ${count - 1}'), findsOneWidget);

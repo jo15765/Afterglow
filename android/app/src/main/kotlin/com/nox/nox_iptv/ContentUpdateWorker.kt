@@ -27,28 +27,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Settings > Profiles & startup > Startup > Update while VesperTV is closed: an hourly job
- * that refreshes the guide and the playlists due for a full sync while the app isn't on
- * screen. lib/services/content_updates.dart decides what's due.
- *  - The app's own engine still exists (Back > Exit only hides the app): it updates itself
- *    (`runInApp`), no second copy of the catalog in memory.
- *  - Otherwise a headless engine runs `contentUpdateBackgroundMain` with only the plugins the
- *    update needs. It stops when the app comes on screen (the gate), and the app waits for it
- *    at launch (`isRunning`). Both engines share sqflite's native connection (static, one per
- *    database file), so neither may close it.
- * All methods that touch an engine run on the main thread.
- */
 object ContentUpdateWork {
     const val CHANNEL = "vespertv/content_updates"
     const val NAME = "vespertv-content-updates"
     private const val STATUS = "vespertv-content-updates"
     val gate = EpisodeWorkGate()
 
-    /** A headless run's engine exists: the app waits for it at launch. */
     @Volatile var headlessRunning = false
 
-    /** The app's own engine's channel, while that engine exists. */
     var app: MethodChannel? = null
     private var appEngine: FlutterEngine? = null
 
@@ -58,17 +44,12 @@ object ContentUpdateWork {
     fun enabled(context: Context) =
         flutterPrefs(context).getBoolean("flutter.vesper_content_updates", false)
 
-    /** When something is next due (ms), written by the Dart side; 0 = check now. */
     fun nextDue(context: Context): Long = try {
         flutterPrefs(context).getLong("flutter.vesper_content_next_due", 0L)
     } catch (_: ClassCastException) {
         0L
     }
 
-    /**
-     * [again]: replaces a scheduled job (a new wait from the current clock): [WorkClock.repair]
-     * after a boot left it waiting months.
-     */
     fun schedule(context: Context, on: Boolean, again: Boolean = false) {
         try {
             val work = WorkManager.getInstance(context)
@@ -93,13 +74,11 @@ object ContentUpdateWork {
 
     private fun stamp(ms: Long) = SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(ms))
 
-    /** A job firing, even when nothing was due (Send log: is it running at all?). */
     fun checked(context: Context) {
         context.getSharedPreferences(STATUS, Context.MODE_PRIVATE).edit()
             .putLong("lastCheck", System.currentTimeMillis()).apply()
     }
 
-    /** One run that did something: kept with the 5 before it. */
     fun record(context: Context, outcome: Map<*, *>?, path: String, startedAt: Long) {
         val result = outcome?.get("result") as? String ?: "error"
         val line = "${stamp(startedAt)} $path result=$result" +
@@ -113,10 +92,6 @@ object ContentUpdateWork {
         Log.i("ContentUpdateBg", line)
     }
 
-    /**
-     * Off the main thread (WorkManager's query blocks). `jobWait` = the wait Android's job
-     * scheduler was given: an hour or less; months = the boot clock problem ([WorkClock]).
-     */
     fun diagnostics(context: Context): String {
         val prefs = context.getSharedPreferences(STATUS, Context.MODE_PRIVATE)
         val last = prefs.getLong("lastCheck", 0L)
@@ -141,7 +116,7 @@ object ContentUpdateWork {
                 "schedule" -> {
                     schedule(context, call.argument<Boolean>("on") == true)
                     result.success(null)
-                    // Every launch: a job a boot left waiting months is scheduled again.
+
                     Thread { WorkClock.repair(context, "launch") }.start()
                 }
                 "isRunning" -> result.success(headlessRunning)
@@ -177,9 +152,9 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
     private val startedAt = System.currentTimeMillis()
     private var engine: FlutterEngine? = null
     private var lease: Long? = null
-    /** "app" (the app's own engine) or "closed" (a headless one), for the record. */
+
     @Volatile private var path = "app"
-    /** Last call from the headless engine's Dart side (it asks every second). */
+
     @Volatile private var lastHeard = 0L
 
     override fun doWork(): Result {
@@ -189,19 +164,18 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
             return Result.success()
         }
         ContentUpdateWork.checked(context)
-        // On screen: the app updates itself (launch sync, guide timer).
+
         if (ContentUpdateWork.gate.foreground) return Result.success()
         if (System.currentTimeMillis() < ContentUpdateWork.nextDue(context)) return Result.success()
         main.post { start() }
         try {
-            // Android stops a job after 10 minutes; the Dart side stops at 8.
+
             val deadline = startedAt + TimeUnit.MINUTES.toMillis(9)
             while (!finished.await(15, TimeUnit.SECONDS)) {
                 val now = System.currentTimeMillis()
                 val silent = lastHeard != 0L && now - lastHeard > 60_000
                 if (now < deadline && !silent) continue
-                // A headless engine that never runs its Dart side (or stops answering) isn't
-                // kept for the whole 9 minutes.
+
                 ContentUpdateWork.record(context,
                     mapOf("result" to if (silent) "error(no_answer)" else "error(timeout)"),
                     path, startedAt)
@@ -242,7 +216,6 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
                 finished.countDown()
             }
 
-            // The app's engine hasn't finished starting (warm exit during the splash).
             override fun notImplemented() {
                 finished.countDown()
             }
@@ -264,8 +237,7 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
             engine = headless
             ContentUpdateWork.headlessRunning = true
             lastHeard = System.currentTimeMillis()
-            // Only what the update needs. No GeneratedPluginRegistrant: that would register the
-            // native player. JNI = path_provider.
+
             headless.plugins.add(SharedPreferencesPlugin())
             headless.plugins.add(SqflitePlugin())
             headless.plugins.add(JniPlugin())

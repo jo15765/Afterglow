@@ -10,7 +10,6 @@ import 'episode_alert_lookup.dart';
 import 'episode_alerts.dart';
 import 'storage_service.dart';
 
-/// Foreground integration only; WorkManager owns the persistent schedule.
 class EpisodeAlertsBackground with WidgetsBindingObserver {
   EpisodeAlertsBackground(this.alerts, {this.onOpen});
   final bool Function()? onOpen;
@@ -94,8 +93,6 @@ class EpisodeBackgroundResult {
       {'result': result, 'shows': shows, 'new': fresh};
 }
 
-/// No UI, catalog initialization, EPG, playback, SQLite or global viewer switch.
-/// The same EpisodeAlerts.checkAll handles baselines and notice deduplication.
 class EpisodeBackgroundRunner {
   EpisodeBackgroundRunner({
     required this.storage,
@@ -174,11 +171,9 @@ class EpisodeBackgroundRunner {
   }
 }
 
-/// Invoked directly by EpisodeAlertsWorker, never calls the normal app main().
 @pragma('vm:entry-point')
 void episodeAlertsBackgroundMain() {
-  // Provider errors may contain private URLs; the worker reports only counts
-  // and a fixed result code, and does not rotate or append to the UI log file.
+
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
     const bridge = EpisodeAlertsBackground.channel;
@@ -215,7 +210,7 @@ void episodeAlertsBackgroundMain() {
       final outcome = await runner.run();
       await bridge.invokeMethod<void>('finish', outcome.toJson());
     } catch (_) {
-      // A foreground transition or changed preference invalidates a commit.
+
       final allowed = await bridge.invokeMethod<bool>('canRun') ?? false;
       await bridge.invokeMethod<void>('finish', {
         'result': allowed ? 'error' : 'skipped(foreground)',

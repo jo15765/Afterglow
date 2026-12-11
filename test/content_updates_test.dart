@@ -13,9 +13,6 @@ import 'package:nox_iptv/services/xtream_api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Settings > Startup > Update while VesperTV is closed: what's due comes
-/// from the saved times alone, the runner does the guide then the due
-/// playlists, and a stopped run never counts as a full sync.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late StorageService storage;
@@ -54,11 +51,9 @@ void main() {
       expect(ContentDue.playlistsDue(storage, now), 1);
     });
 
-    // Owner, 2026-12-03: with Every hour picked, the closed app updates
-    // the guide every 3 hours at most (the app's own timer stays hourly).
     test('Every hour: closed, the guide is due every 3 hours at most',
         () async {
-      // M3U: no playlist sync due, only the guide.
+
       await storage
           .setPlaylists([playlist('a', mode: 'm3u', epg: 'http://x/epg.xml')]);
       await storage.setRefreshInterval(60);
@@ -74,7 +69,7 @@ void main() {
       expect(ContentDue.guideDue(storage, now.add(const Duration(hours: 3))),
           isTrue);
       expect(ContentDue.next(storage, now), now.add(const Duration(hours: 3)));
-      // Longer intervals are kept as they are.
+
       await storage.setRefreshInterval(720);
       expect(ContentDue.guideInterval(storage), const Duration(hours: 12));
       expect(ContentDue.guideDue(storage, now.add(const Duration(hours: 3))),
@@ -93,8 +88,7 @@ void main() {
           'b', now.subtract(const Duration(hours: 1)));
       expect(ContentDue.guideDue(storage, now), isFalse);
       expect(ContentDue.playlistsDue(storage, now), 0);
-      // a: 6 h after its sync less 1.5 h early (a quarter of 6 h) = 1.5 h
-      // from now; the guide: 2 h; b: 3.5 h.
+
       expect(ContentDue.next(storage, now),
           now.add(const Duration(hours: 1, minutes: 30)));
       expect(
@@ -104,9 +98,6 @@ void main() {
           isTrue);
     });
 
-    // Owner, 2026-11-27: "I still get the update content prompt on launch".
-    // A sync starts the next interval, so one done at launch came due again
-    // right around the next launch: the job syncs a little before.
     test('the job syncs a playlist before it is due, not at launch', () async {
       expect(ContentDue.earlyFor(const Duration(hours: 1)),
           const Duration(minutes: 15));
@@ -127,14 +118,13 @@ void main() {
             syncFrequencyHours: 24,
             createdAt: DateTime(2026)),
       ]);
-      // Synced at last night's launch, 22 h ago: the launch check says not
-      // due for 2 more hours; the job already takes it.
+
       await storage.setLastFullSyncAt(
           'daily', now.subtract(const Duration(hours: 22)));
       expect(ContentDue.playlistsDue(storage, now), 1);
       expect(ContentDue.next(storage, now),
           now.subtract(const Duration(hours: 1)));
-      // 20 h ago: not yet (the job's time is 1 h away).
+
       await storage.setLastFullSyncAt(
           'daily', now.subtract(const Duration(hours: 20)));
       expect(ContentDue.playlistsDue(storage, now), 0);
@@ -146,7 +136,7 @@ void main() {
         playlist('m3u', mode: 'm3u'),
       ]);
       expect(ContentDue.playlistsDue(storage, now), 0);
-      // The disabled one's guide doesn't count either.
+
       expect(ContentDue.guideDue(storage, now), isFalse);
     });
   });
@@ -222,7 +212,7 @@ void main() {
     CatalogDatabase? catalog;
 
     setUp(() async {
-      HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+      HttpOverrides.global = null;
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
       temp = await Directory.systemTemp.createTemp('vesper-closed-');
@@ -288,9 +278,6 @@ void main() {
           isTrue);
     });
 
-    // Send logs (onn 4K Pro, SHIELD): "app result=partial playlists=0/1
-    // took=0s" every hour. With the app hidden, the launch's catalog warm-up
-    // was still going and a forced pass gave up at once.
     test('a forced pass waits for the warm-up running, then updates', () async {
       final s = session();
       s.isWarmingCatalog = true;

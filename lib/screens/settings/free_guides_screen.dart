@@ -15,10 +15,6 @@ import '../../services/storage_service.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/settings_scaffold.dart';
 
-/// Settings > TV guide (EPG) > More guides > Free guides by country: the
-/// free site's guides for one playlist ([FreeGuides]), the countries its
-/// groups name ticked first; Add loads them and links the channels without
-/// a guide ([FreeGuideFill]). OK on a country already added removes it.
 class FreeGuidesScreen extends StatefulWidget {
   const FreeGuidesScreen({super.key, required this.playlistId});
 
@@ -67,8 +63,7 @@ class _FreeGuidesScreenState extends State<FreeGuidesScreen> {
           playlists: context.read<PlaylistManager>(),
           epg: context.read<EpgService>(),
           playlistId: widget.playlistId);
-      // The countries the playlist's groups name, with channels to fill,
-      // ticked first (as many as there is room for).
+
       var room = _room;
       _ticked.clear();
       for (final c in choices) {

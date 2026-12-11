@@ -133,7 +133,7 @@ void main() {
     expect(added['not_live_channels'], ['nope']);
     expect(manager.userGroups, ['Sports']);
     expect(names('Sports'), ['TSN 1', 'RDS', 'CP24']);
-    // They left their provider groups.
+
     expect(names('SPORTS'), isEmpty);
     expect(names('NEWS'), ['CNN']);
 
@@ -179,7 +179,7 @@ void main() {
     expect(copied['copied'], ['CNN']);
     expect(names('SPORTS'), ['TSN 1', 'RDS', 'CNN']);
     expect(names('NEWS'), ['CNN', 'CP24']);
-    // A copy moves inside the group it is copied into.
+
     final up = await box.call('my_groups', {
       'action': 'move',
       'ref': ref('CNN'),

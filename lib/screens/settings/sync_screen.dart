@@ -33,8 +33,6 @@ String _syncDeviceLimitText() => tr(
     'This sync already has {max} devices. Stop syncing on one of them, then try again. A device unused for 30 days frees its place on its own.',
     {'max': kSyncMaxDevices});
 
-/// [server]: where the sync lives (a Tuliprox is named when it can't be
-/// reached).
 String _syncError(TransferException error, {SyncServer? server}) =>
     switch (error.kind) {
       TransferError.tooBig => tr(
@@ -54,11 +52,8 @@ String _syncError(TransferException error, {SyncServer? server}) =>
           'Couldn\'t reach the Afterglow TV transfer server. Check this device\'s internet connection and try again.'),
     };
 
-/// "96 KB" ("?" when unknown).
 String _kb(int? bytes) => bytes == null ? '?' : '${(bytes / 1024).ceil()} KB';
 
-/// The sync's Tuliprox or Dispatcharr refused it ([SyncServerRefused]).
-/// [server]: the one that refused (the move's target while moving).
 String _serverProblemText(SyncServerRefused refusal, SyncServer? server) {
   final problem = refusal.problem;
   if (server != null && server.dispatcharr) {
@@ -99,12 +94,9 @@ String _serverProblemText(SyncServerRefused refusal, SyncServer? server) {
   };
 }
 
-/// Settings > Device & data > Sync. The app owns lifecycle and live apply;
-/// this route only observes the service and performs explicit user actions.
 class SyncScreen extends StatefulWidget {
   const SyncScreen({super.key, this.notice});
 
-  /// Shown first (a scanned QR on a device that already syncs).
   final String? notice;
 
   @override
@@ -119,8 +111,6 @@ class _SyncScreenState extends State<SyncScreen> {
   SyncStatus? _shown;
   bool _restartShown = false;
 
-  /// Tuliprox servers of this device's playlists that keep the sync
-  /// (Tuliprox 3.3.215+, uzumaki): Set up sync asks where, Move offers it.
   List<SyncServer> _homes = const [];
 
   @override
@@ -141,8 +131,7 @@ class _SyncScreenState extends State<SyncScreen> {
   FocusNode _node(String id) => _nodes.putIfAbsent(id, FocusNode.new);
 
   void _focus(String id) => WidgetsBinding.instance.addPostFrameCallback((_) {
-        // A failed join changes status while its code-entry route is still
-        // open. The banner underneath must not steal that route's focus.
+
         if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
           _node(id).requestFocus();
         }
@@ -178,12 +167,8 @@ class _SyncScreenState extends State<SyncScreen> {
     }
   }
 
-  /// Where a move is going while it runs: a refusal names that server.
   SyncServer? _moving;
 
-  /// uzumaki / owner, 2026-12-01: the sync on the viewer's own Tuliprox (no
-  /// device limit), or back to VesperTV's server. Owner, 2026-12-02: or the
-  /// viewer's Dispatcharr ([dispatcharr]: its App Data).
   Widget _moveTile(CloudSyncService sync, {SyncServer? dispatcharr}) {
     final back = sync.server != null;
     final id = dispatcharr != null ? 'move-dispatcharr' : 'move';
@@ -221,7 +206,6 @@ class _SyncScreenState extends State<SyncScreen> {
             }));
   }
 
-  /// Reddit user, 2026-11-29: which devices hold the places, and free one.
   Widget _devicesTile() => _tile(
       'devices',
       Icons.devices_other,
@@ -274,7 +258,7 @@ class _SyncScreenState extends State<SyncScreen> {
     final restart = on && sync.restartNeeded;
     final home = sync.server;
     final canMove = home != null || _homes.isNotEmpty;
-    // Settings > Dispatcharr signed in: the sync can live there too.
+
     final dispatcharr = home == null ? sync.dispatcharrHome() : null;
     final ids = on
         ? [
@@ -477,7 +461,7 @@ class _SyncScreenState extends State<SyncScreen> {
                               if (code != null) {
                                 await _showCode(code, first: true);
                               }
-                              // Synced on VesperTV's server: say why.
+
                               if (notMoved != null) throw notMoved;
                             })),
                     _tile(
@@ -507,9 +491,6 @@ class _SyncScreenState extends State<SyncScreen> {
   }
 }
 
-/// A scanned Link a device QR ([SyncLinks]): Sync, and over it the join
-/// screen with the code filled in. It still asks first: a QR from someone
-/// else would otherwise put this device's setup into their sync.
 Future<void> openSyncLink(NavigatorState nav, String code) async {
   final sync = nav.context.read<CloudSyncService>();
   if (sync.status == SyncStatus.on) {
@@ -525,9 +506,6 @@ Future<void> openSyncLink(NavigatorState nav, String code) async {
       builder: (_) => _SyncJoinScreen(initialCode: code)));
 }
 
-/// First launch > From another device > Sync: Sync, and over it I have a
-/// code. A new device joins the other one's sync: its Set up sync row
-/// would start a second, empty sync (BallerMC, Discord, 2026-11-22).
 Future<void> openSyncJoin(NavigatorState nav) async {
   final on = nav.context.read<CloudSyncService>().status == SyncStatus.on;
   unawaited(
@@ -538,8 +516,6 @@ Future<void> openSyncJoin(NavigatorState nav) async {
   }
 }
 
-/// Explicit traversal also includes the header Back button. Non-lazy content
-/// keeps every destination mounted; ensureVisible uses an immediate jump.
 class _SyncNavigation extends StatelessWidget {
   const _SyncNavigation({required this.nodes, required this.child});
   final List<FocusNode> nodes;
@@ -571,10 +547,6 @@ class _SyncNavigation extends StatelessWidget {
       );
 }
 
-/// Settings > Sync > Devices on this sync: the relay's places with the names
-/// the devices sealed (`SyncDeviceLabel`), most recently seen first; OK on
-/// another device = Remove (it stops at its next sync). On a device refused
-/// for the limit it makes room, then joins.
 class _SyncDevicesScreen extends StatefulWidget {
   const _SyncDevicesScreen();
 
@@ -667,11 +639,11 @@ class _SyncDevicesScreenState extends State<_SyncDevicesScreen> {
     try {
       await sync.removeDevice(d.id);
       if (sync.status == SyncStatus.full) {
-        // This device was the one refused: take the place just freed.
+
         try {
           await sync.joinAgain();
         } on SyncDeviceLimit {
-          // Still full (another device took it): the list says so.
+
         }
         if (!mounted) return;
         if (sync.status == SyncStatus.on) {
@@ -779,8 +751,6 @@ class _SyncDevicesScreenState extends State<_SyncDevicesScreen> {
   }
 }
 
-/// Set up sync with a Tuliprox that keeps it: where the sync lives. Pops
-/// true = [home], false = VesperTV's server, null = Back.
 class _SyncWhereScreen extends StatefulWidget {
   const _SyncWhereScreen({required this.home});
   final SyncServer home;
@@ -948,9 +918,7 @@ class _SyncCodeScreenState extends State<_SyncCodeScreen> {
             ],
             const SizedBox(height: 20),
             if (active) ...[
-              // A link code's QR is a link a phone's camera opens VesperTV
-              // with, the code after the # (never sent to a server:
-              // syncLinkUrl). The recovery code's stays plain text.
+
               ExcludeFocus(
                   child: SelectableText(
                 link == null ? code : formatCloudCode(code),
@@ -998,7 +966,6 @@ class _SyncCodeScreenState extends State<_SyncCodeScreen> {
 class _SyncJoinScreen extends StatefulWidget {
   const _SyncJoinScreen({this.initialCode});
 
-  /// From a scanned QR ([openSyncLink]): filled in, Join focused.
   final String? initialCode;
   @override
   State<_SyncJoinScreen> createState() => _SyncJoinScreenState();
@@ -1041,8 +1008,7 @@ class _SyncJoinScreenState extends State<_SyncJoinScreen> {
         await sync.joinWithLinkCode(_clean);
       }
       if (!mounted) return;
-      // A join can return normally with a network error: keep the code here
-      // so the user can retry, rather than presenting success.
+
       if (sync.lastError != null) throw sync.lastError!;
       if (sync.status != SyncStatus.on) {
         throw const TransferException(TransferError.invalid);

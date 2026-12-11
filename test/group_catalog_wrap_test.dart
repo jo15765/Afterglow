@@ -11,9 +11,6 @@ import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Expand catalog on a TV (owner photo, 2026-11-17): Right on a row's last
-// title went up to Sort at the top right; it goes on to the next row now.
-
 class _Catalog extends CatalogDatabase {
   _Catalog(this.items);
   final List<Channel> items;
@@ -88,12 +85,11 @@ void main() {
           .getTopLeft(find.widgetWithText(PosterCard, focusedTitle()!))
           .dy);
     }
-    // Right walked every title in order, across rows, and never left the
-    // grid for Sort.
+
     expect(steps, movies.length - 1);
     expect(focusedTitle(), 'Movie ${movies.length - 1}');
     expect(rowTops.length, greaterThan(1));
-    // Left from the first title of a row goes to the previous row's last.
+
     for (var i = 0; i < movies.length - 1; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pump();

@@ -13,11 +13,6 @@ import '../../l10n/l10n.dart';
 import '../phone_pairing_service.dart' show privateLanIpv4;
 import 'spotify_export.dart';
 
-/// TV boxes: Spotify's data download comes from the phone (a TV has no file
-/// picker). The TV serves a page on the Wi-Fi; any phone's browser (iPhone
-/// too, no app needed) picks the ZIP from Spotify's email and sends it
-/// straight here. Nothing goes through VesperTV's server. Stops after a good
-/// file, or 15 minutes.
 class SpotifyFileServer {
   SpotifyFileServer({
     required this.tvName,
@@ -26,8 +21,6 @@ class SpotifyFileServer {
 
   static const preferredPort = 8935;
 
-  /// One file and all of them together (a ZIP of Account data is a few MB;
-  /// Extended streaming history can be more).
   static const fileLimit = 64 * 1024 * 1024;
   static const totalLimit = 160 * 1024 * 1024;
 
@@ -41,14 +34,11 @@ class SpotifyFileServer {
   HttpServer? _server;
   Timer? _idle;
 
-  /// The data download read from the phone's files, or null when it stopped
-  /// without one.
   Future<SpotifyExport?> get result => _done.future;
 
   @visibleForTesting
   String get debugToken => _token;
 
-  /// The QR's address, or null when this device has no home-network address.
   Future<String?> start() async {
     final ip = await _lanAddress();
     if (ip == null) return null;
@@ -133,7 +123,7 @@ class SpotifyFileServer {
     } catch (_) {
       try {
         res.statusCode = HttpStatus.internalServerError;
-      } catch (_) {/* Headers already sent. */}
+      } catch (_) {}
     } finally {
       await res.close();
     }
@@ -148,7 +138,6 @@ class SpotifyFileServer {
     return bytes.takeBytes();
   }
 
-  /// The page the QR opens: pick the file(s), send, done.
   String _page() {
     const esc = HtmlEscape();
     final config = jsonEncode({
@@ -212,12 +201,9 @@ document.getElementById('f').addEventListener('change',async function(){
   }
 }
 
-/// A ZIP among [files] is read whole; else its JSON files ([compute]: a
-/// big listening history shouldn't hold the TV's screen).
 SpotifyExport? _readFiles(Map<String, List<int>> files) =>
     readSpotifyUpload(files);
 
-/// What the viewer gave: Spotify's ZIP, or JSON files from it.
 SpotifyExport? readSpotifyUpload(Map<String, List<int>> files) {
   for (final e in files.entries) {
     if (e.key.toLowerCase().endsWith('.zip')) {

@@ -7,12 +7,6 @@ import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// cillfog (Discord, LOG-ZDAGD9, 1112): The Odyssey played from Movies but
-/// its IPTV copy in Media Hub answered HTTP 404. Media Hub opened the link
-/// itself first to follow its redirect, and an IPTV server's redirect can be
-/// good for one request only (a token, a Dispatcharr VOD session): the
-/// player then asked for a spent address. Movies hands the player the
-/// playlist address, so each play gets a fresh redirect.
 void main() {
   late HttpServer server;
   late ArchiveService service;
@@ -31,7 +25,7 @@ void main() {
         res.statusCode = HttpStatus.found;
         res.headers.set(HttpHeaders.locationHeader, '/session/abc/1.mkv');
       } else if (req.uri.path == '/session/abc/1.mkv' && !sessionUsed) {
-        sessionUsed = true; // one request, then the session is gone
+        sessionUsed = true;
         res.statusCode = HttpStatus.partialContent;
         res.headers.set(HttpHeaders.contentRangeHeader, 'bytes 0-0/1000');
         res.add([0]);
@@ -75,7 +69,7 @@ void main() {
             source: addon, stream: ArchiveStream(url: movie())));
     expect(link.url, endsWith('/session/abc/1.mkv'));
     expect(link.totalBytes, 1000);
-    // What the player met with an IPTV copy before: the spent session.
+
     final again =
         await (await HttpClient().getUrl(Uri.parse(link.url))).close();
     expect(again.statusCode, HttpStatus.notFound);

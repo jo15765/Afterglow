@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/apple_tv_render_size.dart';
 import 'package:nox_iptv/services/desktop_stream_setup.dart';
 
-/// A fake mpv: the test sets the properties, the guard reads them.
 class _Mpv {
   final props = <String, String>{};
   var _n = 0;
@@ -58,13 +57,13 @@ void main() {
       '4K at 60 fps dropping most frames (LOG-B7D5U7): cheaper HDR first, '
       '1080p only when that is not enough, then remembered', () async {
     mpv.stream(3840, 2160, 59.94);
-    await guard.tick(); // new stream
-    await windows(1, 250); // ~85 % of 300 frames due in 5 s
+    await guard.tick();
+    await windows(1, 250);
     expect(calls, isEmpty, reason: 'one bad window is not enough');
     await windows(1, 250);
     expect(calls, ['+hdr']);
     expect(log.last, contains('now cheaper HDR tone-mapping'));
-    await windows(2, 250); // still dropping
+    await windows(2, 250);
     expect(calls, ['+hdr', '+1080']);
     await windows(1, 3);
     expect(log.last, contains('1920x1080: 1% of the 59.9 fps'));
@@ -88,7 +87,7 @@ void main() {
       () async {
     mpv.stream(3840, 2160, 50);
     await guard.tick();
-    await windows(6, 10); // 4 % of 250
+    await windows(6, 10);
     expect(calls, isEmpty);
     expect(guard.level, 0);
   });
@@ -116,7 +115,7 @@ void main() {
     await windows(4, 250);
     expect(calls, isEmpty);
     guard.covered = false;
-    await windows(1, 250); // starts a fresh window
+    await windows(1, 250);
     expect(calls, isEmpty);
     await windows(2, 250);
     expect(calls, ['+hdr']);
@@ -126,7 +125,7 @@ void main() {
     mpv.stream(1920, 1080, 59.94);
     await guard.tick();
     await windows(3, 280);
-    mpv.stream(2880, 2160, 59.94); // 4:3
+    mpv.stream(2880, 2160, 59.94);
     await guard.tick();
     await windows(3, 280);
     expect(calls, isEmpty);
@@ -159,8 +158,7 @@ void main() {
     await g.tick();
     expect(g.level, 0);
     expect(starts, ['+dec', '-dec']);
-    // A 50 fps channel whose estimate still reads 42.9 just after it
-    // opened (LOG-RH94RB): its own rate decides ("start twice").
+
     mpv.stream(3840, 2160, 42.9);
     mpv.props['container-fps'] = '50';
     await g.tick();
@@ -181,7 +179,7 @@ void main() {
     await windows(4, 250);
     expect(guard.level, 1, reason: 'capped');
     expect(log.last, contains('nothing cheaper left'));
-    // Back on the texture: steps go on again when it drops.
+
     await guard.setCap(null);
     await windows(2, 250);
     expect(guard.level, 2);

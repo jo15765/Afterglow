@@ -3,8 +3,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/sports_channel_matcher.dart';
 import 'package:nox_iptv/utils/channel_name_matching.dart';
 
-/// Audit item 5: quality copies of one channel no longer fill a game's
-/// slots ahead of other matches.
 void main() {
   ChannelMatch m(String name, int score) => ChannelMatch(
       Channel(

@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import '../models/sports.dart';
 
-/// Public Genius Sports feeds embedded by CFL.ca's own gametracker. The
-/// customer segment identifies CFL's public widget; no API key is used.
 Uri cflGameStatsUrl(String widget, String gameId) => Uri.https(
       'gsm-widgets.betstream.betgenius.com',
       '/v1/widget/$widget/customer/democfl_light/locale/en-US/geolocale/any-',
@@ -25,8 +23,6 @@ Map? _details(String? body) {
   }
 }
 
-/// Keep the home/away order from the feed: the shared dialog does the
-/// final on-screen ordering. Either feed may be unavailable before kickoff.
 SportsGameSummary parseCflGameStats((String?, String?, String, String) args) {
   final (teamBody, playerBody, homeId, awayId) = args;
   final teamStats = <(String, String, String)>[];
@@ -79,9 +75,6 @@ SportsGameSummary parseCflGameStats((String?, String?, String, String) args) {
     }
   }
 
-  // The first column is also the sort key: the top eight performers,
-  // never an arbitrary roster prefix. Participation flags in this feed
-  // sometimes say ActiveNotPlayed even for players with real game stats.
   const groups = [
     (
       'passing',

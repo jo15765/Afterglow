@@ -20,10 +20,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// The Timeline guide with Settings > Your provider's channel numbers
-/// (di5cord20, 2026-12-02): the provider's numbers before the channels
-/// (5 digits on the owner's Tuliprox), and typed numbers find channels
-/// from the Live TV tab.
 final _a = Channel(
     id: 'p::a.ca',
     rawId: 'a.ca',
@@ -151,7 +147,7 @@ void main() {
     expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('7199'), findsNothing);
-    // The number keys do nothing.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.digit7);
     expect(ChannelNumberKeys.instance.entry.value, isNull);
     expect(tester.takeException(), isNull);
@@ -175,7 +171,7 @@ void main() {
     final entry = ChannelNumberKeys.instance.entry.value;
     expect(entry?.digits, '55910');
     expect(entry?.channel?.name, 'BBC One London');
-    // Back forgets it (nothing plays in this test).
+
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     expect(ChannelNumberKeys.instance.entry.value, isNull);
     await tester.pump(const Duration(seconds: 3));

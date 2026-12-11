@@ -12,10 +12,8 @@ import 'music_lyrics.dart' show cleanSongTitle;
 import 'music_models.dart';
 import 'music_catalog.dart';
 
-/// A song as Spotify lists it.
 typedef SpotifySong = ({String title, List<String> artists, Duration? length});
 
-/// A Spotify playlist or album read from its public page.
 @immutable
 class SpotifyList {
   const SpotifyList(
@@ -24,7 +22,6 @@ class SpotifyList {
       required this.name,
       required this.songs});
 
-  /// 'playlist' or 'album'.
   final String kind;
   final String id;
   final String name;
@@ -33,7 +30,6 @@ class SpotifyList {
   String get link => 'https://open.spotify.com/$kind/$id';
 }
 
-/// The import's answer: the playlist made and the songs not found.
 typedef SpotifyImport = ({
   String name,
   List<MusicTrack> found,
@@ -47,10 +43,6 @@ class SpotifyUnavailable implements Exception {
   String toString() => 'SpotifyUnavailable($why)';
 }
 
-/// "Import from Spotify" (owner: Spotify import only, no Spotify account):
-/// a public playlist's / album's songs are read from Spotify's embed page
-/// (what a website shows for it; no sign-in, no key) and each is found on
-/// YouTube Music, which plays it.
 class SpotifyImporter {
   SpotifyImporter({http.Client? client, MusicCatalog? ytm})
       : _client = client ?? http.Client(),
@@ -60,8 +52,6 @@ class SpotifyImporter {
   final MusicCatalog? _given;
   MusicCatalog get _ytm => _given ?? MusicCatalog.current;
 
-  /// A Spotify link ("open.spotify.com/playlist/...", "spotify:album:...",
-  /// with any "intl-xx" or "?si=" around it) as kind + id.
   static ({String kind, String id})? parseLink(String text) {
     final m = RegExp(
             r'(?:open\.spotify\.com/(?:intl-[a-z-]+/)?|spotify:)(playlist|album)[/:]([A-Za-z0-9]{10,40})')
@@ -97,8 +87,6 @@ class SpotifyImporter {
     return list;
   }
 
-  /// Every song found on YouTube Music (4 lookups at a time); [progress]
-  /// gets (done, total).
   Future<SpotifyImport> match(SpotifyList list,
       {void Function(int done, int total)? progress}) async {
     final found = List<MusicTrack?>.filled(list.songs.length, null);
@@ -113,7 +101,7 @@ class SpotifyImporter {
           final results = await _ytm.searchSongs(query);
           found[i] = bestMatch(song, results);
         } on MusicUnavailable {
-          // Left out; counted as missing.
+
         }
         done++;
         progress?.call(done, list.songs.length);
@@ -136,7 +124,6 @@ class SpotifyImporter {
   }
 }
 
-/// The song list of Spotify's embed page (its `__NEXT_DATA__`).
 @visibleForTesting
 SpotifyList? parseSpotifyEmbed(String html,
     {required String kind, required String id}) {
@@ -183,11 +170,6 @@ SpotifyList? parseSpotifyEmbed(String html,
       songs: songs);
 }
 
-/// The YouTube Music song that is [song]: same title (cleaned, folded) and
-/// one of its artists, about the same length. Another artist's song of that
-/// title (a cover) only when it's YouTube Music's first answer and its length
-/// is within 2 s (artists named differently on the two services). Also the
-/// whole-library import's (spotify_library_import.dart).
 MusicTrack? bestMatch(SpotifySong song, List<MusicTrack> results) {
   String fold(String s) =>
       TitleSearch.fold(cleanSongTitle(s)).replaceAll(RegExp(r'[^a-z0-9]'), '');
@@ -216,7 +198,7 @@ MusicTrack? bestMatch(SpotifySong song, List<MusicTrack> results) {
     }
     final sameArtist =
         t.artists.any((x) => artists.contains(TitleSearch.fold(x.name)));
-    // One of its artists outweighs any length or title detail.
+
     if (sameArtist) return points + 10;
     final likely =
         place == 0 && exact && off != null && off <= const Duration(seconds: 2);
@@ -224,7 +206,7 @@ MusicTrack? bestMatch(SpotifySong song, List<MusicTrack> results) {
   }
 
   MusicTrack? best;
-  var bestScore = 3; // a title match alone isn't enough
+  var bestScore = 3;
   for (final (place, t) in results.take(8).indexed) {
     final s = score(t, place);
     if (s > bestScore) {

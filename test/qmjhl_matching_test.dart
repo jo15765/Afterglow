@@ -7,9 +7,6 @@ import 'package:nox_iptv/services/sports_db_source.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// QMJHL event channels name games by city ("QMJHL 11: Cape Breton @
-/// Quebec - #519 | Fri 7th 12:00AM", owner's provider, 2026-11-09), while
-/// the feed names teams ("Quebec Remparts"). Real names from that group.
 void main() {
   Channel ch(String id, String name) => Channel(
       id: 'p::$id',

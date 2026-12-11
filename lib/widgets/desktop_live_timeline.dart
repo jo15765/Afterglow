@@ -15,12 +15,9 @@ import '../utils/scrub_steps.dart';
 import '../utils/time_format.dart';
 import 'gold_tag.dart';
 
-/// The target picked on [DesktopLiveTimeline] (a wall-clock time), null
-/// while nothing is picked. The player's Back cancels it first ([cancel]).
 class LiveScrubController extends ValueNotifier<DateTime?> {
   LiveScrubController() : super(null);
 
-  /// Drops a target OK hasn't confirmed; true when there was one.
   bool cancel(String why) {
     final t = value;
     if (t == null) return false;
@@ -30,16 +27,6 @@ class LiveScrubController extends ValueNotifier<DateTime?> {
   }
 }
 
-/// Line 2 of the Apple TV / TV-remote live info bar (computers / iPhone /
-/// Apple TV player): the programme's start, how far it is, its end; a
-/// remote target like Android's `_LiveTimeline` when the channel has
-/// catch-up or Live pause & rewind runs ([timeshift]). Up from the bar's
-/// buttons reaches it; Left / Right move a marker back in time (Skip
-/// buttons steps, a held key's grow: [ScrubSteps]) and float the target's
-/// time above it; OK plays there ([onGo]: what's kept first, then
-/// catch-up); Back or leaving without OK cancels. Down = back to the
-/// buttons ([onDown]). Explicit keys (NOTES.md §10 D-pad focus): Left /
-/// Right / Up / Down never reach the default traversal.
 class DesktopLiveTimeline extends StatefulWidget {
   const DesktopLiveTimeline({
     super.key,
@@ -58,17 +45,14 @@ class DesktopLiveTimeline extends StatefulWidget {
   final Channel channel;
   final String epgId;
 
-  /// Live pause & rewind's state (null = off).
   final ValueListenable<TimeshiftState?> timeshift;
   final LiveScrubController scrub;
   final FocusNode focusNode;
 
-  /// OK on a target.
   final void Function(DateTime target) onGo;
   final VoidCallback? onDown;
   final VoidCallback? onActivity;
 
-  /// The programme on now (tests); null = the guide's.
   final EpgProgram? programme;
   final DateTime Function()? clock;
 
@@ -87,7 +71,7 @@ class _DesktopLiveTimelineState extends State<DesktopLiveTimeline> {
     super.initState();
     widget.timeshift.addListener(_changed);
     widget.scrub.addListener(_changed);
-    // The bar up to now moves on its own.
+
     _tick = Timer.periodic(const Duration(seconds: 30), (_) => _changed());
   }
 
@@ -124,7 +108,6 @@ class _DesktopLiveTimelineState extends State<DesktopLiveTimeline> {
 
   bool get _canScrub => widget.channel.hasCatchup || _shift != null;
 
-  /// The time on screen: now, or behind it in what's kept.
   DateTime _playingAt(DateTime now) {
     final ts = _shift;
     return ts == null || ts.atLive ? now : now.subtract(ts.behind);
@@ -218,7 +201,7 @@ class _DesktopLiveTimelineState extends State<DesktopLiveTimeline> {
       }
     }
     final shift = _shift;
-    // No guide listing: what's kept is the bar (Android hid it).
+
     final DateTime start, end;
     if (programme != null &&
         programme.stop.difference(programme.start).inSeconds > 0) {
@@ -324,7 +307,6 @@ class _DesktopLiveTimelineState extends State<DesktopLiveTimeline> {
 
   static final _said = <String, DateTime>{};
 
-  /// One line a second at most (held keys repeat up to 20 a second).
   static void _say(String line) {
     final now = DateTime.now();
     final last = _said['step'];
@@ -342,14 +324,12 @@ class _DesktopLiveTimelineState extends State<DesktopLiveTimeline> {
   }
 }
 
-/// "14:03:27" for Send log.
 String liveScrubClock(DateTime t) {
   String two(int v) => v.toString().padLeft(2, '0');
   final l = t.toLocal();
   return '${two(l.hour)}:${two(l.minute)}:${two(l.second)}';
 }
 
-/// The timeline's label floating above it ([at]: 0 = left end, 1 = right).
 class _Note extends StatelessWidget {
   const _Note({super.key, required this.at, required this.text, this.color});
 
@@ -382,9 +362,6 @@ class _Note extends StatelessWidget {
       );
 }
 
-/// "−1:23" (gold) while Live pause & rewind is behind live, or where the
-/// gathered skip presses will land; nothing at live. Android's
-/// `TimeshiftBehindTag` on the media_kit player.
 class DesktopTimeshiftTag extends StatelessWidget {
   const DesktopTimeshiftTag({
     super.key,

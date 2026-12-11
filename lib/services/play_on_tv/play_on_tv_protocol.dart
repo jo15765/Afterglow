@@ -10,43 +10,14 @@ import 'package:cryptography/cryptography.dart';
 
 import '../music/music_models.dart' show MusicArtistRef, MusicTrack;
 
-/// **Play on TV** (owner + Discord, 2026-12-07: "Play on TV option from a
-/// phone. Using same wifi or maybe with syncd devices"): a phone picks a
-/// live channel, a movie, an episode or a Media Hub title, picks a TV by
-/// name, and VesperTV open on that TV plays it. dev-notes/features.md "Play
-/// on TV" has the whole design; this file is the wire format both sides
-/// share (no Flutter, no app services: unit-tested on its own).
-///
-/// Two ways in, one message:
-/// - **Same Wi-Fi**: the phone finds TVs with a UDP probe
-///   ([kPlayOnTvDiscoveryPort]) and talks to the TV's small HTTP server
-///   (`/vtv-play/hello`, `/vtv-play/send`). Every message is bound to a
-///   one-time challenge from `hello`, so a copy can't be played again.
-/// - **Through the sync** (the TV isn't on the phone's network): the relay's
-///   `/api/sync/<id>/play` routes (tools/pair_relay/play_link.py), which only
-///   carry sealed bytes.
-///
-/// Trust: devices on the same sync seal with a key derived from the sync
-/// secret ([PlayOnTvSyncKeys]); a phone that isn't on the TV's sync pairs
-/// with an X25519 key ([PlayOnTvIdentity]) and the TV asks once on screen
-/// before it plays anything from it ([PlayOnTvAllowed]).
-
-/// The UDP port TVs listen on for discovery probes.
 const int kPlayOnTvDiscoveryPort = 47631;
 
-/// The TV's HTTP server port when free (else any): a steady port keeps the
-/// address in the TV's sync label right across launches.
 const int kPlayOnTvHttpPort = 47632;
 
 const int kPlayOnTvVersion = 1;
 
-/// A TV's features, as its beacon, `hello` and sync label list them: what
-/// it takes beyond the first Play on TV build's kinds. A TV with no list at
-/// all is that first build; a list without a feature can't do it. A phone
-/// never sends a kind the TV doesn't list.
 const String kPlayOnTvMusicFeature = 'music';
 
-/// A feature list as sent ([kPlayOnTvMusicFeature]); null = none sent.
 List<String>? playOnTvFeatures(Object? json) => json is List
     ? [
         for (final f in json.take(16))
@@ -54,56 +25,36 @@ List<String>? playOnTvFeatures(Object? json) => json is List
       ]
     : null;
 
-/// What a phone sends: the kinds a TV knows how to find.
 enum PlayOnTvKind { live, movie, episode, show, hub, music }
 
-/// What the TV did with a message. [name] is the wire code.
 enum PlayOnTvResult {
-  /// It plays now.
+
   playing,
 
-  /// It's in a group locked with the parental PIN: the TV asks for it.
   pin,
 
-  /// Nothing like it in this TV's playlists (or its profile hides it).
   missing,
 
-  /// The viewer said no to this phone, or the phone isn't allowed.
   refused,
 
-  /// The TV is already asking about another phone.
   busy,
 
-  /// Something else went wrong on the TV.
   failed,
 
-  /// The TV has no V-Musik for this profile (Apple TV, the tab hidden).
   nomusic,
 
-  /// VesperTV isn't ready to play: still starting, or no profile chosen yet
-  /// (Who's watching?, a locked profile's PIN). Nothing was asked or
-  /// remembered. A phone from before this reads it as [failed].
   notready,
 
-  // Only on the phone (never sent by a TV):
-
-  /// VesperTV isn't open on the TV (the relay says so).
   offline,
 
-  /// Neither the Wi-Fi nor the relay reached the TV.
   unreachable,
 
-  /// The TV's VesperTV is too old for what was picked: not sent.
   update;
 
   static PlayOnTvResult parse(Object? code) => PlayOnTvResult.values
       .firstWhere((r) => r.name == code, orElse: () => PlayOnTvResult.failed);
 }
 
-/// The phone's playlist the item comes from. Playlist ids differ per device
-/// (a playlist added on each device on its own, `matchSyncPlaylists`), so
-/// the TV finds its own copy by [account]: a hash of the provider account
-/// (sync_merge.dart `syncPlaylistAccount`), never the address or login.
 class PlayOnTvPlaylistRef {
   const PlayOnTvPlaylistRef(
       {this.account = '', required this.id, this.name = ''});
@@ -112,7 +63,6 @@ class PlayOnTvPlaylistRef {
   final String id;
   final String name;
 
-  /// [syncPlaylistAccount]'s text as sent: 32 hex characters.
   static String accountHash(String? account) => account == null
       ? ''
       : hash.sha256.convert(utf8.encode(account)).toString().substring(0, 32);
@@ -129,9 +79,6 @@ class PlayOnTvPlaylistRef {
   }
 }
 
-/// A Media Hub title: the source by a hash of its add-on address (the TV
-/// has the same sources through the sync, and an add-on address can hold
-/// a debrid key), the title's preview and, for an episode, which one.
 class PlayOnTvHubRef {
   const PlayOnTvHubRef(
       {required this.source,
@@ -142,7 +89,6 @@ class PlayOnTvHubRef {
 
   final String source;
 
-  /// `ArchiveMeta.toJson()` without episodes (id, type, name, poster...).
   final Map<String, Object?> meta;
   final String? videoId;
   final int season, episode;
@@ -169,13 +115,8 @@ class PlayOnTvHubRef {
   }
 }
 
-/// What of V-Musik a phone sends: a song (then its radio), the queue as it
-/// is, a list of the phone's own, an album or YouTube Music playlist, or an
-/// artist's Mix.
 enum PlayOnTvMusicType { song, queue, list, album, playlist, mix }
 
-/// V-Musik's part of a [PlayOnTvItem]: ids and titles (and each song's
-/// cover address), never a sound's address: the TV asks its own V-Musik.
 class PlayOnTvMusic {
   const PlayOnTvMusic(
       {required this.type,
@@ -187,27 +128,17 @@ class PlayOnTvMusic {
 
   final PlayOnTvMusicType type;
 
-  /// The list's, album's or artist's name (the TV's "Playing from").
   final String title;
 
-  /// An album's / playlist's / artist's browse id (and its params).
   final String id;
   final String? params;
 
-  /// The song, the queue or the list; an album's or playlist's songs too,
-  /// for one only the phone's account can open.
   final List<MusicTrack> tracks;
 
-  /// Where [tracks] starts (the queue's playing song).
   final int index;
 
-  /// The most the songs may take: the relay takes 16 KB a message.
   static const budget = 12000;
 
-  /// [tracks] cut to what one message holds, keeping [index]'s song, what
-  /// follows it, then what came before. Every song kept goes with its id,
-  /// title and artist; the nearest ones with their cover and album too
-  /// while there's room. The TV's radio carries on after the last one.
   static ({List<MusicTrack> tracks, int index}) fit(
       List<MusicTrack> tracks, int index,
       {int budget = PlayOnTvMusic.budget}) {
@@ -230,7 +161,7 @@ class PlayOnTvMusic {
             if (t.artists.isNotEmpty) MusicArtistRef(cut(t.artistLine))
           ],
           duration: t.duration);
-      // The playing song and the next few go whole whatever the length.
+
       final pick = n < 12 && used + size(t) <= budget ? t : small;
       if (used + size(pick) > budget) break;
       used += size(pick);
@@ -287,10 +218,6 @@ class PlayOnTvMusic {
   }
 }
 
-/// One thing to play, named so the TV can find its own copy: the playlist
-/// ([PlayOnTvPlaylistRef]) + the provider's raw id, with the name, group
-/// and season / episode numbers when that fails. Never a stream address:
-/// the TV plays from its own playlists or not at all.
 class PlayOnTvItem {
   const PlayOnTvItem({
     required this.kind,
@@ -308,26 +235,20 @@ class PlayOnTvItem {
 
   final PlayOnTvKind kind;
 
-  /// The channel, movie, episode or show name as the phone shows it.
   final String name;
   final PlayOnTvPlaylistRef? playlist;
 
-  /// `Channel.rawId` (live, movie, episode) or '' (show, hub).
   final String rawId;
   final String group;
 
-  /// An Xtream show's id (episode, show).
   final int? seriesId;
 
-  /// The show an episode belongs to.
   final String showName;
 
-  /// 0 = not known.
   final int season, episode;
   final PlayOnTvHubRef? hub;
   final PlayOnTvMusic? music;
 
-  /// What the TV and the phone call it in their notices.
   String get title =>
       (kind == PlayOnTvKind.episode || kind == PlayOnTvKind.hub) &&
               showName.isNotEmpty
@@ -378,7 +299,6 @@ class PlayOnTvItem {
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
 
-/// One request as the TV reads it, once opened.
 class PlayOnTvMessage {
   PlayOnTvMessage({
     required this.item,
@@ -392,13 +312,10 @@ class PlayOnTvMessage {
 
   final PlayOnTvItem item;
 
-  /// The sending device's name ("Pixel 8") and kind.
   final String fromName, fromKind;
 
-  /// Where a movie / episode was on the phone: the TV goes on from there.
   final int? positionMs;
 
-  /// Random: the TV takes each one once.
   final String id;
   final int sentAt;
 
@@ -428,7 +345,6 @@ class PlayOnTvMessage {
   }
 }
 
-/// What the TV answers: a [PlayOnTvResult] and the title it plays.
 class PlayOnTvAnswer {
   const PlayOnTvAnswer(this.result, {this.title = ''});
   final PlayOnTvResult result;
@@ -443,7 +359,6 @@ class PlayOnTvAnswer {
       : const PlayOnTvAnswer(PlayOnTvResult.failed);
 }
 
-/// A TV as the discovery probe's answer describes it.
 class PlayOnTvBeacon {
   const PlayOnTvBeacon(
       {required this.id,
@@ -453,18 +368,13 @@ class PlayOnTvBeacon {
       this.syncTag = '',
       this.features});
 
-  /// The TV's random Play on TV id (also in its sync label).
   final String id;
   final String name, kind;
 
-  /// Its HTTP server.
   final int port;
 
-  /// [PlayOnTvSyncKeys.tagFor] its id on its sync ('' = not syncing): a
-  /// phone on the same sync recognises it; nobody else learns anything.
   final String syncTag;
 
-  /// See [kPlayOnTvMusicFeature].
   final List<String>? features;
 
   static List<int> probe() =>
@@ -515,9 +425,6 @@ class PlayOnTvBeacon {
   }
 }
 
-// ------------------------------------------------------------------ crypto
-
-/// Random ids and challenges: 16 bytes, base64url.
 String randomPlayOnTvId([int bytes = 16]) {
   final rng = Random.secure();
   return base64Url
@@ -538,9 +445,6 @@ List<int>? decodePlayOnTvB64(Object? text) {
 
 const _sealVersion = 1;
 
-/// AES-256-GCM: `[version][nonce 12][ciphertext][tag 16]`, [aad] binding
-/// the box to where it goes (a TV, a challenge, a message) so it opens
-/// nowhere else.
 Future<Uint8List> sealPlayOnTv(
     List<int> key, List<int> clear, String aad) async {
   final box = await AesGcm.with256bits()
@@ -549,7 +453,6 @@ Future<Uint8List> sealPlayOnTv(
       [_sealVersion, ...box.nonce, ...box.cipherText, ...box.mac.bytes]);
 }
 
-/// [sealPlayOnTv]'s plaintext, or null (wrong key, other [aad], damaged).
 Future<List<int>?> openPlayOnTv(
     List<int> key, List<int> blob, String aad) async {
   if (blob.length < 1 + 12 + 16 || blob[0] != _sealVersion) return null;
@@ -567,12 +470,10 @@ Future<List<int>?> openPlayOnTv(
   }
 }
 
-/// Seals [json] for [aad] as base64url text.
 Future<String> sealPlayOnTvJson(
         List<int> key, Map<String, Object?> json, String aad) async =>
     _b64(await sealPlayOnTv(key, utf8.encode(jsonEncode(json)), aad));
 
-/// Opens [sealPlayOnTvJson]'s text; null when it doesn't open.
 Future<Map<String, Object?>?> openPlayOnTvJson(
     List<int> key, Object? text, String aad) async {
   final blob = decodePlayOnTvB64(text);
@@ -587,24 +488,17 @@ Future<Map<String, Object?>?> openPlayOnTvJson(
   }
 }
 
-/// Where a box goes ([sealPlayOnTv]'s aad).
 class PlayOnTvAad {
   PlayOnTvAad._();
 
-  /// A message over the Wi-Fi to TV [receiverId], for [challenge].
   static String lan(String mode, String receiverId, String challenge) =>
       'vtv-play/lan/$mode/$receiverId/$challenge';
 
-  /// A message through the relay to the sync place [slot].
   static String relay(String slot) => 'vtv-play/relay/$slot';
 
-  /// The TV's answer to message [id] (relay).
   static String answer(String id) => 'vtv-play/answer/$id';
 }
 
-/// The keys every device of one sync derives from the sync secret (never
-/// the sync's own storage key): one seals messages, one makes the tag a TV
-/// shows on the Wi-Fi ([PlayOnTvBeacon.syncTag]).
 class PlayOnTvSyncKeys {
   const PlayOnTvSyncKeys(this.key, this.tagKey);
   final List<int> key, tagKey;
@@ -621,16 +515,12 @@ class PlayOnTvSyncKeys {
     return PlayOnTvSyncKeys(await part('key'), await part('tag'));
   }
 
-  /// The tag of TV [receiverId] on this sync: 12 bytes of an HMAC.
   String tagFor(String receiverId) => _b64(hash.Hmac(hash.sha256, tagKey)
       .convert(utf8.encode(receiverId))
       .bytes
       .sublist(0, 12));
 }
 
-/// This device's Play on TV identity, kept on the device only: [id] names
-/// a TV on the Wi-Fi and in its sync label; the X25519 key pairs a phone
-/// that isn't on the TV's sync.
 class PlayOnTvIdentity {
   PlayOnTvIdentity._(this.id, this._pair, this.publicKey);
 
@@ -651,8 +541,6 @@ class PlayOnTvIdentity {
     return PlayOnTvIdentity._(id, pair, public.bytes);
   }
 
-  /// The key a phone and a TV share (X25519, then HKDF): only those two
-  /// can open what the other sealed with it.
   Future<List<int>> pairKey(List<int> theirPublic) async {
     final shared = await X25519().sharedSecretKey(
         keyPair: _pair,
@@ -666,8 +554,6 @@ class PlayOnTvIdentity {
   }
 }
 
-/// A phone the viewer allowed on this TV ("Allow <phone> to play on this
-/// TV?" > Allow): its public key and the name it had.
 class PlayOnTvAllowed {
   const PlayOnTvAllowed(
       {required this.key, required this.name, required this.since});
@@ -706,7 +592,6 @@ class PlayOnTvAllowed {
       jsonEncode([for (final a in list) a.toJson()]);
 }
 
-/// A sync this device is on, as Play on TV uses it.
 class PlayOnTvSyncAccess {
   const PlayOnTvSyncAccess({
     required this.syncId,
@@ -716,16 +601,11 @@ class PlayOnTvSyncAccess {
     this.relayRoot,
   });
 
-  /// The sync's id and write token on the relay (`VaultKeys` of the
-  /// secret) and this device's raw place id (`X-Sync-Device`).
   final String syncId, token, deviceId;
   final PlayOnTvSyncKeys keys;
 
-  /// `<relay>/api/sync` when the sync lives on VesperTV's relay; null on a
-  /// Tuliprox / Dispatcharr (no relay path there: Wi-Fi only).
   final String? relayRoot;
 
-  /// This device's place as the relay names it (`syncDeviceSlot`).
   String get slot =>
       hash.sha256.convert(ascii.encode(deviceId)).toString().substring(0, 32);
 

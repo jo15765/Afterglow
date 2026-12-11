@@ -45,7 +45,7 @@ void main() {
       return http.Response('{"code":400}', 400);
     }));
     final game = _game(_nhl);
-    // Null: a goal alert stops waiting for a scorer.
+
     expect(await service.gameSummary(game), isNull);
     expect(requests, 1, reason: 'no second try after a 4xx');
     expect(await service.gameSummary(game), isNull);

@@ -1,14 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// A row label that never breaks inside a word: a word wider than the row
-/// (bold "Recordings" at a large font size broke into "Recording / s" on a
-/// user's Homatics, 2026-11-16) shrinks the label until it fits instead.
-///
-/// Words are measured in the style the [Text] really draws: [style] merged
-/// over the inherited [DefaultTextStyle] (Material's carries letter
-/// spacing), bold when the system asks for it. Measured with [style] alone,
-/// the focused (bold) "Recordings" fit by a few pixels on paper and still
-/// broke on screen (owner photo, 2026-11-17).
 class WholeWordsText extends StatelessWidget {
   const WholeWordsText(this.text,
       {super.key,
@@ -43,8 +34,7 @@ class WholeWordsText extends StatelessWidget {
           if (painter.width > widest) widest = painter.width;
           painter.dispose();
         }
-        // A pixel to spare: a word exactly as wide as the row can still
-        // wrap after rounding.
+
         if (widest > box.maxWidth - 1) scale = (box.maxWidth - 1) / widest;
       }
       return Text(

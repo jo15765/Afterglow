@@ -13,12 +13,6 @@ import 'hold_to_activate.dart';
 import '../utils/desktop_platform.dart';
 import 'ink_layer.dart';
 
-/// One poster/backdrop tile in a browse row — scales and glows when
-/// focused, which is the standard "this is where the D-pad is" affordance
-/// on TV browse UIs. Shared by the Movies/TV Shows catalog rows
-/// ([TvHomeScreen]'s `_CategoryRow`) and the season/episode rows
-/// ([SeriesDetailScreen]) — same card shape either way, just fed a movie's
-/// poster or an episode's still image.
 class PosterCard extends StatefulWidget {
   const PosterCard({
     super.key,
@@ -53,142 +47,70 @@ class PosterCard extends StatefulWidget {
     this.onSelect,
   });
 
-  /// Computers (Media Hub): the mouse came onto (true) or left (false) the
-  /// card. The card lifts a little while hovered; the caller may preview
-  /// the title (hero + backdrop) after a short rest.
   final ValueChanged<bool>? onHover;
 
-  /// Computers (Media Hub): a click on a card that isn't selected calls
-  /// this, then focuses the card; a click on the selected card opens it,
-  /// so a double click still opens at once. Without it a computer keeps
-  /// click = focus, double click = open (which waits out the double-click
-  /// window before the first click registers).
   final VoidCallback? onSelect;
 
-  /// Settings > Interface > Tabs > Wide cards: every card is 16:9 (the
-  /// caller passes a 16:9 [cardWidth]) and shows [backdropUrl]. Without
-  /// one yet, the poster sits on the left over a soft, dimmed copy of
-  /// itself, and [loadBackdrop] (keyed by [artKey], run through
-  /// [WideArtQueue] once the card has been on screen a moment) may bring
-  /// one.
   final bool wideStyle;
   final String? backdropUrl;
   final String? artKey;
   final Future<String?> Function()? loadBackdrop;
 
-  /// Media Hub's focused card (Nuvio style): set by the caller while this
-  /// card is the focused one, the artwork grows to this width and shows
-  /// [wideImageUrl] (the backdrop) with [wideLogoUrl] over it. Same height,
-  /// so the row keeps its shape; the caller widens the list slot to match.
   final double? wideWidth;
   final String? wideImageUrl;
   final String? wideLogoUrl;
 
-  /// Drawn over the wide card's backdrop, under its logo: Media Hub's
-  /// trailer ([CardTrailer]). Only while [wideWidth] is set or the card is
-  /// a [wideStyle] 16:9 one (Expand collection / catalog).
   final Widget? wideVideo;
 
-  /// A wide card's width for [posterHeight]: 16:9 artwork.
   static const double wideCardWidth = posterHeight * 16 / 9;
 
-  /// Decode widths of a [width]-wide card's picture and of its title logo.
-  /// `WideCardArt` loads a wide card's backdrop and logo at these before the
-  /// card widens: the same widths find the same image-cache entries, so the
-  /// card draws them in its first wide frame.
   static int wideArtDecodeWidth(BuildContext context, double width) =>
       HdNetworkImage.cardDecodeWidth(context, width);
   static int wideLogoDecodeWidth(BuildContext context, double width) =>
       HdNetworkImage.cardDecodeWidth(context, width * 0.65);
 
-  /// Wide cards (Settings > Interface > Tabs) are this much taller than
-  /// the posters, and 16:9: the TV home rows and the Expand catalog grid.
   static const double wideStyleScale = 1.1;
   static const double wideStylePosterHeight = posterHeight * wideStyleScale;
   static const double wideStyleWidth = wideStylePosterHeight * 16 / 9;
   static const double wideStyleHeight =
       wideStylePosterHeight + titleHeight * wideStyleScale;
 
-  /// Touch: the first tap only focuses the card (the browse hero shows
-  /// its description), a tap on the focused card or a double tap opens
-  /// it — like Select-to-preview on the live list. Always on for Windows.
   final bool tapToPreview;
 
-  /// Was 120x168 with the title overlaid on the poster (and only shown at
-  /// all when there was no artwork) — reported directly as a real
-  /// usability gap: plenty of titles have no poster, and there was no
-  /// way to read one without moving D-pad focus onto it first (the hero
-  /// banner at the top of the screen is the only other place a title
-  /// shows). The title now always renders in its own row below the
-  /// poster, for every card, so this is smaller than before (less to
-  /// decode/cache per poster too — see cacheWidth/cacheHeight below).
-  /// Shrunk again (was 104x148/34) per feedback that the catalog should
-  /// show more at once and leave more room for a bigger hero banner —
-  /// same ~0.70 poster aspect ratio kept; titleHeight only trimmed to
-  /// what 11pt/2 lines actually needs, not the font itself.
   static const double width = 84;
   static const double posterHeight = 120;
   static const double titleHeight = 30;
   static const double height = posterHeight + titleHeight;
 
-  /// Extra height a card needs when it shows a [sourceLabel] line.
   static const double sourceHeight = 14;
 
   final String title;
 
-  /// One small grey line under the title — Search uses it for the
-  /// playlist an item came from when more than one playlist is enabled.
   final String? sourceLabel;
   final String? imageUrl;
   final String? rating;
   final VoidCallback onTap;
   final VoidCallback onFocusGained;
 
-  /// Only the groups quick-jump needs this (on the first card of a row,
-  /// so it can focus that row directly after scrolling to it) — every
-  /// other card leaves this null and gets its own internal node as usual.
   final FocusNode? focusNode;
 
-  /// Shows a checkmark badge instead of the rating — used by episode cards
-  /// for "fully watched" (see StorageService.isFullyWatched).
   final bool watched;
 
-  /// 0.0-1.0 — shows a progress bar + percentage when set and not
-  /// [watched] (an episode/movie partway through, not finished).
   final double? progressFraction;
 
-  /// Shows a star badge when true. [onToggleFavorite] is null for callers
-  /// that don't have a favorite concept for this item (e.g. episode cards)
-  /// — the hold-to-favorite gesture is only wired up when it's provided.
   final bool isFavorite;
 
-  /// Media Hub: the source finished preparing a title that played as a
-  /// "being downloaded" clip (`ArchiveReadyWatch`) — gold "Ready" tag in
-  /// the rating's corner.
   final bool ready;
 
-  /// Media Hub: that title is still being checked — outlined "Fetching…".
   final bool fetching;
 
-  /// Media Hub: a release tag in the rating's corner ("Coming soon", or
-  /// "NEW" with [tagStrong]: theme colour), see `hubReleaseTag`.
   final String? tag;
   final bool tagStrong;
   final VoidCallback? onToggleFavorite;
 
-  /// Override [PosterCard.width]/[PosterCard.posterHeight] per instance —
-  /// a search result's channel-logo row sits in the same row shape as
-  /// Movies/TV Shows results but reads better noticeably smaller, since a
-  /// broadcast logo carries far less detail than a movie poster. Every
-  /// existing call site keeps the original static sizing unchanged.
   final double cardWidth;
   final double cardPosterHeight;
 
-  /// `BoxFit.cover` (the default) is right for a movie/show poster
-  /// designed to fill its whole rectangle — a broadcast logo is usually a
-  /// transparent-background mark meant to be seen whole, so search's
-  /// channel row passes `BoxFit.contain` instead, same convention
-  /// `ChannelListTile` already uses for the same kind of image.
   final BoxFit fit;
 
   @override
@@ -217,16 +139,10 @@ class _PosterCardState extends State<PosterCard> {
     }
   }
 
-  /// Only [widget.focusNode] (the first-card-of-a-row case) gives this an
-  /// externally-owned node — every other instance needs its own stable
-  /// handle too, on Windows, to call `.requestFocus()` on directly (see
-  /// the `onTap` doc comment below); left as `null` on InkWell otherwise,
-  /// it manages one internally that this widget has no reference to.
   FocusNode? _ownedFocusNode;
   FocusNode get _effectiveFocusNode =>
       widget.focusNode ?? (_ownedFocusNode ??= FocusNode());
 
-  /// A wide card's backdrop that arrived after it was built.
   String? _loadedBackdrop;
   Timer? _artTimer;
   String? _askedKey;
@@ -291,7 +207,7 @@ class _PosterCardState extends State<PosterCard> {
     final wide = widget.wideWidth != null;
     final cardWidth = widget.wideWidth ?? widget.cardWidth;
     final wideBackdrop = widget.wideStyle ? _backdrop : null;
-    // Wide cards without a backdrop yet: the poster beside the title area.
+
     final posterBeside = widget.wideStyle && wideBackdrop == null;
     final imageUrl = wide
         ? (widget.wideImageUrl ?? widget.imageUrl)
@@ -299,14 +215,7 @@ class _PosterCardState extends State<PosterCard> {
     final hasImage = imageUrl != null && imageUrl.isNotEmpty;
     final logoUrl = wide ? widget.wideLogoUrl : null;
     final showProgress = !widget.watched && widget.progressFraction != null;
-    // Derived from however much bigger than the TV-tuned default
-    // `cardWidth` actually is (1.0 for every caller that doesn't override
-    // it) — the title row's height and its text both need to grow along
-    // with a much bigger poster (Windows's browse rows, see
-    // TvHomeScreen's `_browsePosterWidth`/`_browseCardHeight`), or a
-    // fixed 30px/11pt title underneath a ~1.8x taller poster reads as a
-    // mismatched sliver of mostly-blank space under tiny text.
-    // A wide card is wider for the same height: scale by the height.
+
     final scale = widget.wideStyle
         ? widget.cardPosterHeight / PosterCard.posterHeight
         : widget.cardWidth / PosterCard.width;
@@ -320,24 +229,9 @@ class _PosterCardState extends State<PosterCard> {
           child: InkWell(
         focusNode: _effectiveFocusNode,
         borderRadius: BorderRadius.circular(10),
-        // The poster's own border + glow is the focus look. InkWell's grey
-        // focus highlight sat around the unscaled card, so under the 1.10
-        // zoom it showed as a stray box below the title (Media Hub photo,
-        // 2026-10-20).
+
         focusColor: Colors.transparent,
-        // Windows only — same fix/reasoning as TvHomeScreen's
-        // _ProgramBlock (the Timeline guide's program cells): a single
-        // click immediately opening the detail screen (the old, only
-        // behavior here) never gave the hero banner above this grid a
-        // chance to show anything — the click that would populate it via
-        // onFocusGained also navigated away in the same instant,
-        // reported directly as "nothing shows in the hero banner."
-        // Explicit `.requestFocus()` on the first click, not left to
-        // InkWell's own tap-triggers-focus behavior — confirmed
-        // unreliable there once onTap itself is null. A second click
-        // (onDoubleTap) is the only thing that still opens it. Remote/
-        // touch (HoldToActivate below, and every other platform) is
-        // untouched — same scoping as the Timeline guide fix.
+
         onTap: isDesktop
             ? _desktopClick
             : widget.tapToPreview
@@ -349,8 +243,7 @@ class _PosterCardState extends State<PosterCard> {
             (isDesktop && widget.onSelect == null) || widget.tapToPreview
                 ? widget.onTap
                 : null,
-        // The lift below is the hover look; InkWell's grey hover box sat
-        // around the unscaled card like the focus one did.
+
         hoverColor: widget.onHover == null ? null : Colors.transparent,
         onHover: widget.onHover == null ? null : _setHovered,
         onFocusChange: (f) {
@@ -358,12 +251,7 @@ class _PosterCardState extends State<PosterCard> {
           if (f) widget.onFocusGained();
         },
         child: AnimatedScale(
-          // Bumped from 1.08 — the same relative scale at this smaller
-          // card size grew it by fewer pixels, so the focus "pop" read
-          // as noticeably weaker; this restores a similarly visible glow.
-          // A wide card zooms less: 10 % of its width ran over both
-          // neighbours.
-          // Focus style Quiet: a slight lift (FocusLook.maxZoom).
+
           scale: FocusLook.zoom(
               context,
               _focused
@@ -384,7 +272,7 @@ class _PosterCardState extends State<PosterCard> {
                   foregroundDecoration: RefinedFinish.artworkRim(
                       context, BorderRadius.circular(10),
                       focused: _focused),
-                  // Focus style Quiet: off-white outline + a soft shadow.
+
                   decoration: quiet
                       ? (_focused
                           ? FocusLook.card(BorderRadius.circular(10))
@@ -406,13 +294,7 @@ class _PosterCardState extends State<PosterCard> {
                             : _hovered
                                 ? Border.all(color: Colors.white70, width: 1.5)
                                 : null,
-                        // Was two layered shadows (primary + secondary at
-                        // different blur/spread) for a duo-tone glow — on this
-                        // hardware (Impeller already disabled elsewhere for GPU
-                        // weakness) that showed up as part of a real flicker
-                        // during scrolling. One shadow in a blended color keeps
-                        // the "not just one flat accent" feel at half the
-                        // compositing cost.
+
                         boxShadow: GlassBlur.shadows(_focused
                             ? [
                                 BoxShadow(
@@ -431,8 +313,7 @@ class _PosterCardState extends State<PosterCard> {
                   child: Stack(
                     children: [
                       if (hasImage && posterBeside) ...[
-                        // A tiny decode stretched over the card reads as a
-                        // soft blur without a blur filter's cost.
+
                         Positioned.fill(
                           child: HdNetworkImage(
                             url: imageUrl,
@@ -463,7 +344,7 @@ class _PosterCardState extends State<PosterCard> {
                       ] else if (hasImage)
                         Positioned.fill(
                           child: HdNetworkImage(
-                            // Keyed: the wide card swaps poster -> backdrop.
+
                             key: ValueKey(imageUrl),
                             url: imageUrl,
                             kind: (wide && widget.wideImageUrl != null) ||
@@ -471,35 +352,10 @@ class _PosterCardState extends State<PosterCard> {
                                 ? ImageKind.backdrop
                                 : ImageKind.poster,
                             fit: widget.fit,
-                            // Provider posters commonly come in well above
-                            // this card's on-screen size; without a cap,
-                            // Flutter decodes and caches each one at full
-                            // source resolution, which is the real memory
-                            // cost of browsing a catalog (not the item
-                            // metadata) — this was still causing device-
-                            // wide OOM kills on a memory-constrained
-                            // Firestick even after capping items per
-                            // category. Decode-time downsampling to the
-                            // card's physical size cuts each cached image
-                            // by an order of magnitude or more. Width only
-                            // (a width + height pair stretched every image
-                            // to the card's exact shape), and 1.2x so the
-                            // 1.10 focus zoom isn't an upscale. Also picks
-                            // the TMDB rendition (w342 on a 1080p TV box)
-                            // — see hdImageUrl.
+
                             decodeWidth: PosterCard.wideArtDecodeWidth(
                                 context, cardWidth),
-                            // A poster popping in instantly from the grey
-                            // placeholder reads as a jarring flash,
-                            // especially when scrolling back re-triggers a
-                            // fetch after the tight in-memory cache evicted
-                            // it — fadeInDuration is purely cosmetic, same
-                            // cost either way. The disk cache underneath
-                            // (this package's whole point over plain
-                            // Image.network) is what actually avoids a full
-                            // network re-fetch on that same scroll-back,
-                            // which the memory cache ceiling alone
-                            // couldn't do.
+
                             fadeInDuration: const Duration(milliseconds: 250),
                             errorWidget: (_) => const _PosterFallbackIcon(),
                           ),
@@ -621,9 +477,7 @@ class _PosterCardState extends State<PosterCard> {
                             ),
                           ),
                         ),
-                      // Stacked below the watched checkmark (not on top of
-                      // it) when both apply, rather than picking one over
-                      // the other.
+
                       if (widget.isFavorite)
                         Positioned(
                           top: widget.watched ? 26 : 4,
@@ -646,21 +500,7 @@ class _PosterCardState extends State<PosterCard> {
                               bottomLeft: Radius.circular(10),
                               bottomRight: Radius.circular(10),
                             ),
-                            // Was a plain 4px `scheme.primary` bar directly
-                            // on the poster — reported directly as barely
-                            // visible, and on a focused card actively
-                            // blending into the focus border/glow above it
-                            // (also `scheme.primary`, by design, so the two
-                            // were never going to read as separate things).
-                            // An opaque backing strip plus a percentage
-                            // label fixes both at once: legible against any
-                            // poster art regardless of focus state, and a
-                            // real number reads at a glance without having
-                            // to notice a thin bar's fill length at all.
-                            // `scheme.secondary` for the fill — this app's
-                            // whole duo-tone design already guarantees that
-                            // reads as a distinct hue from whatever
-                            // `scheme.primary` the focus glow is using.
+
                             child: ColoredBox(
                               color: Colors.black.withValues(alpha: 0.78),
                               child: Padding(

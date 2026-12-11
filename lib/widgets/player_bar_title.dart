@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import '../services/app_preferences.dart';
 import '../utils/time_format.dart';
 
-/// Shared by the Android/TV and Windows lower player bars.
 class PlayerBarTitle extends StatefulWidget {
   const PlayerBarTitle({super.key, required this.title, this.style});
 
@@ -103,7 +102,6 @@ class _PlayerBarTitleState extends State<PlayerBarTitle>
   }
 }
 
-/// The time alone, redrawn on the minute (the live player's info bar).
 class PlayerBarClock extends StatefulWidget {
   const PlayerBarClock({super.key, required this.style});
 

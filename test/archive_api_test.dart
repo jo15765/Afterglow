@@ -6,7 +6,6 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/archive_api_service.dart';
 
-/// A fake source speaking the catalog/meta/stream schema.
 http.Client _fakeSource() => MockClient((req) async {
       final path = req.url.path;
       Object? body;
@@ -38,7 +37,7 @@ http.Client _fakeSource() => MockClient((req) async {
               'poster': 'https://img/detour.jpg',
               'releaseInfo': '1945'
             },
-            {'id': 'broken'}, // no name: dropped
+            {'id': 'broken'},
           ]
         };
       } else if (path == '/pd/meta/series/ia_flash.json') {
@@ -105,7 +104,7 @@ void main() {
     expect(s.catalogs.map((c) => c.id), ['noir', 'serials', 'search']);
     expect(s.catalogs.last.searchOnly, isTrue);
     expect(s.catalogs.last.searchable, isTrue);
-    // Round-trips through the stored JSON.
+
     final back = ArchiveSource.fromJson(s.toJson());
     expect(back.catalogs.length, 3);
     expect(back.catalogs.last.searchOnly, isTrue);
@@ -344,7 +343,7 @@ void main() {
       expect(streams[0].name, 'My Streams\n4K');
       expect(streams[0].title, 'Film.2160p.mkv\n💾 20 GB 🇫🇷');
       expect(streams[0].label, 'My Streams\n4K · Film.2160p.mkv 💾 20 GB 🇫🇷');
-      expect(streams[1].title, 'English'); // description stands in
+      expect(streams[1].title, 'English');
       expect(streams[2].name, isNull);
       expect(streams[2].label, isNull);
     });

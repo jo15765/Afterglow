@@ -247,8 +247,7 @@ void main() {
       await tester.ensureVisible(category);
       await tester.tap(category);
       await tester.pumpAndSettle();
-      // A choice in the Settings list now (2026-11-10): it rolls down
-      // beside the row, the current pick focused.
+
       final entry = find.widgetWithText(SettingRow, 'Preferred playlist');
       await tester.scrollUntilVisible(entry, 120,
           scrollable: find.byType(Scrollable).last);
@@ -260,8 +259,7 @@ void main() {
       expect(storage.getSportsPreferredPlaylist(), 'a');
       expect(find.descendant(of: entry, matching: find.text('Provider a')),
           findsOneWidget);
-      // The Sports Trak switch above it (2026-11-24) puts the row at the
-      // bottom edge at 720 p.
+
       await tester.ensureVisible(entry);
       await tester.pumpAndSettle();
       await tester.tap(entry);
@@ -307,7 +305,7 @@ void main() {
       final row = find.byKey(const ValueKey('setting-sports_playlist'));
       await tester.scrollUntilVisible(row, 160,
           scrollable: find.byType(Scrollable).last);
-      // On a phone the row shows its explanation: why it is not used.
+
       expect(
           find.descendant(
               of: row,
@@ -316,13 +314,12 @@ void main() {
           findsOneWidget);
       await tester.tap(row);
       await tester.pumpAndSettle();
-      // The disabled playlist shows (it is the saved one) but dimmed;
-      // only enabled ones are offered otherwise.
+
       expect(find.text('Provider disabled'), findsWidgets);
       await tester.tap(find.text('Provider a').last);
       await tester.pumpAndSettle();
       expect(storage.getSportsPreferredPlaylist(), 'a');
-      // A viewer switch under the open page: the old row can't write.
+
       await storage.setActiveViewerId('other');
       await tester.tap(row);
       await tester.pumpAndSettle();

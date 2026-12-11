@@ -19,10 +19,6 @@ import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Media Hub > More catalogs (woodbooger, Discord 2026-11-19): catalogs an
-/// add-on keeps off the home screen (AIOMetadata's Home switch off: a
-/// required genre, [ArchiveCatalog.homeHidden]) stay out of the rows but
-/// can be opened one at a time as a full grid.
 class _Cache extends ArchiveCache {
   @override
   Future<List<ArchiveMeta>> read(
@@ -146,7 +142,7 @@ void main() {
     final (s, c) = service.browseOnlyCatalogs(ArchiveType.movie).single;
     final folder = service.browseFolder(s, c);
     expect(folder.title, 'TMDB Top Rated');
-    // Not the series catalog of the same name (a tile's page would add it).
+
     expect(service.folderPageCatalogs(folder).map((e) => e.$2.type),
         [ArchiveType.movie]);
     await service.loadFolder(folder);
@@ -189,8 +185,7 @@ void main() {
 
   testWidgets('one OK opens the picker; the remote repeat picks nothing',
       (tester) async {
-    // Owner, +889 on the Homatics: one press opened the first catalog (its
-    // remote sends an OK repeat ~420 ms after a press).
+
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
@@ -212,7 +207,6 @@ void main() {
     expect(find.text('TMDB Top Rated'), findsOneWidget,
         reason: 'still choosing');
 
-    // A real second press picks the focused catalog.
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(find.byType(ArchiveCatalogScreen), findsOneWidget);

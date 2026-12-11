@@ -12,9 +12,6 @@ import 'package:nox_iptv/services/subtitle_tracks.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Subtitle add-ons (Settings > Add-ons) for Media Hub titles, asked with the
-// title's IMDb id; and the preferred subtitle language falling back to them.
-
 const _source = ArchiveSource(
   manifestUrl: 'https://aio.example/manifest.json',
   name: 'NoxAIO',
@@ -39,7 +36,6 @@ Future<StorageService> _storage({String? preferred}) async {
   return storage;
 }
 
-/// OpenSubtitles answering for whatever id is asked; [asked] records paths.
 MockClient _subtitles(List<String> asked) => MockClient((r) async {
       asked.add(r.url.path);
       return http.Response(
@@ -80,7 +76,7 @@ void main() {
             season: 2,
             episode: 3));
     expect(episode.imdbId, 'tt0903747');
-    // Survives the history/resume round trip.
+
     expect(Channel.fromJson(episode.toJson()).imdbId, 'tt0903747');
 
     final noId = service.channelFor(
@@ -143,7 +139,6 @@ void main() {
         () => _subtitles([]));
     expect(match?.lang, 'fre');
 
-    // An explicit choice wins until the player's row forgets it.
     await SubtitleTracks.rememberForSeries(storage, movie);
     expect(SubtitleTracks.seriesChoiceFor(storage, movie)?['kind'], 'off');
     await SubtitleTracks.forgetForSeries(storage, movie);

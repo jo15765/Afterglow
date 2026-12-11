@@ -6,9 +6,6 @@ import 'package:nox_iptv/services/sports_channel_matcher.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Matching audit (dev-notes/sports-matcher-audit, 2026-10-21): strict US
-/// network names, an index that notices a renamed channel, and a reason for
-/// every game left without a channel.
 void main() {
   Channel ch(String id, String name) => Channel(
       id: 'p::$id',

@@ -5,10 +5,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/m3u_parser.dart';
 import 'package:nox_iptv/services/tuliprox.dart';
 
-/// Tuliprox 2bfb3991 (uzumaki, 2026-11-23): M3U-only setups find the Player
-/// API in the playlist download (`#EXTM3U x-tuliprox-player-api` or header
-/// `X-Tuliprox-Player-Api-Path`); a reverse-proxy prefix stays in the
-/// address; M3U streams are `/m3u-stream/...`.
 Channel _channel(String url) => Channel(
     id: 'p1::1',
     rawId: '1',
@@ -90,7 +86,7 @@ void main() {
                 'https://host.example/tuliprox/m3u-stream/live/a/b/5.ts'))
             ?.base,
         'https://host.example/tuliprox/ui');
-    // Imported as a file: a channel's own address gives the server.
+
     Tuliprox.instance.noteM3uServer('file:///sdcard/list.m3u', '/',
         streamUrl: 'https://tv.example.com/m3u-stream/live/a/b/5.ts');
     expect(

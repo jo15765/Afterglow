@@ -3,7 +3,6 @@ package com.nox.nox_iptv
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Send log names a Java crash's thread and trace (cillfog, LOG-PESV4J). */
 class JavaCrashNoteTest {
     private fun crash(): Throwable = try {
         try {

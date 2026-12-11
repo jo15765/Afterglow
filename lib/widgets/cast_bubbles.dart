@@ -4,16 +4,6 @@ import 'package:flutter/material.dart';
 import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 
-/// Floating name bubbles for a title's cast, drawn over a detail page's
-/// artwork or its automatic trailer (the Cast button on the movie, show and
-/// Media Hub movie pages). [visible] fades them in one after another and
-/// back out; while shown they drift gently.
-///
-/// Fills its parent and ignores pointers/focus, so the page's buttons and
-/// D-pad order never change. Plain translucent fills, no blur (weak Fire
-/// Sticks). It sits in the detail subtree, so it floats over a playing
-/// trailer without touching it — except on Fire TV, whose WebView draws
-/// a YouTube preview above all Flutter UI (`youtube_platform_view.dart`).
 class CastBubbles extends StatefulWidget {
   const CastBubbles({
     super.key,
@@ -26,20 +16,15 @@ class CastBubbles extends StatefulWidget {
   final List<String> names;
   final bool visible;
 
-  /// Where the bubbles float, as fractions of the parent (0..1 on each side).
   final Rect area;
   final double scale;
 
-  /// At most this many bubbles (provider cast strings can be very long).
   static const maxNames = 8;
 
-  /// The page area right of the title text, above the buttons / episodes.
   static const wideArea = Rect.fromLTRB(0.6, 0.1, 0.97, 0.6);
 
-  /// Over the phone layout's top image.
   static const narrowArea = Rect.fromLTRB(0.04, 0.09, 0.96, 0.3);
 
-  /// Names from a provider's `cast` string ("A, B, C") — trimmed, de-duplicated.
   static List<String> parseNames(String? raw) =>
       raw == null ? const [] : namesFrom(raw.split(RegExp(r'\s*[,;|]\s*')));
 
@@ -59,8 +44,6 @@ class CastBubbles extends StatefulWidget {
   State<CastBubbles> createState() => _CastBubblesState();
 }
 
-/// Scattered resting spots inside [CastBubbles.area] (alignment fractions),
-/// so up to eight names don't stack in a column.
 const _slots = <Offset>[
   Offset(0.12, 0.06),
   Offset(0.78, 0.0),
@@ -81,11 +64,9 @@ class _CastBubblesState extends State<CastBubbles>
     value: widget.visible ? 1 : 0,
   )..addStatusListener(_onStatus);
 
-  // Drifts only while something is on screen.
   late final _drift =
       AnimationController(vsync: this, duration: const Duration(seconds: 7));
 
-  /// Focus style Quiet (FocusLook): the bubbles stay where they are.
   bool get _still => FocusLook.of(context);
 
   @override
@@ -113,7 +94,7 @@ class _CastBubblesState extends State<CastBubbles>
   void _onStatus(AnimationStatus status) {
     if (status == AnimationStatus.dismissed) {
       _drift.stop();
-      if (mounted) setState(() {}); // drop the hidden bubbles
+      if (mounted) setState(() {});
     }
   }
 
@@ -160,7 +141,7 @@ class _CastBubblesState extends State<CastBubbles>
   Widget _buildBubble(int i, String name, double s) {
     final count = widget.names.length;
     final slot = _slots[i % _slots.length];
-    // Staggered: each bubble takes its own slice of the show animation.
+
     final start = count <= 1 ? 0.0 : 0.45 * i / (count - 1);
     final popIn =
         Interval(start, math.min(start + 0.55, 1), curve: Curves.easeOutBack);

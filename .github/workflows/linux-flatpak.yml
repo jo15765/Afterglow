@@ -1,9 +1,9 @@
-# VesperTV as a Flatpak (app.vespertv.VesperTV): one .flatpak file that installs on
-# any distro with Flatpak (Discover on SteamOS, no distrobox), with its own libmpv +
-# FFmpeg (VA-API). Always a workflow artifact; with "release_tag" it is also
-# attached to that release as VesperTV-linux-x86_64.flatpak (release step in
-# dev-notes/release.md; since 1.0.72).
-# Manifest + notes: linux/flatpak/, dev-notes/linux.md (Flatpak).
+
+
+
+
+
+
 name: Linux Flatpak
 
 on:
@@ -25,8 +25,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Linux build tools + libmpv headers
         run: |
-          # libmpv-dev only to compile media_kit's plugin; the Flatpak brings
-          # its own libmpv.so.2. Time out and retry on a slow mirror.
+          
+          
           apt="-o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
           timeout 600 sudo apt-get $apt update
           timeout 900 sudo apt-get $apt install -y clang cmake ninja-build pkg-config \
@@ -38,9 +38,9 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Flatpak application id
-        # The tarball keeps com.nox.nox_iptv (its settings folder is named after
-        # it). Inside the Flatpak the window must carry the Flatpak's id, or a
-        # Wayland desktop shows no icon / name for it.
+        
+        
+        
         run: |
           sed -i 's/^set(APPLICATION_ID "com.nox.nox_iptv")/set(APPLICATION_ID "app.vespertv.VesperTV")/' linux/CMakeLists.txt
           grep -n 'APPLICATION_ID "app.vespertv.VesperTV"' linux/CMakeLists.txt
@@ -54,7 +54,7 @@ jobs:
           echo "version=${version/+/-}" >> "$GITHUB_OUTPUT"
           tar -C build/linux/x64/release -czf vespertv-bundle.tar.gz bundle
           ls -l vespertv-bundle.tar.gz
-          # What the runtime has to provide (libmpv comes from the manifest).
+          
           for f in build/linux/x64/release/bundle/vespertv build/linux/x64/release/bundle/lib/*.so; do
             echo "== ${f##*/}: $(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')"
           done
@@ -84,10 +84,10 @@ jobs:
           name: flutter-bundle
           path: linux/flatpak
       - name: Writable Flatpak installation
-        # The image's runtimes sit in a lower overlayfs layer: updating one
-        # renames directories across layers and fails ("Failed to update
-        # org.gnome.Sdk: Invalid cross-device link", run 44816465001, after a
-        # GNOME 51 SDK update). A copy lives in the container's own layer.
+        
+        
+        
+        
         run: |
           df -h /var/lib | tail -1
           for d in /var/lib/flatpak /root/.local/share/flatpak; do
@@ -103,7 +103,7 @@ jobs:
           grep -n '<release ' linux/flatpak/app.vespertv.VesperTV.metainfo.xml
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          # The artifact gets "-x86_64" added.
+          
           bundle: VesperTV-${{ needs.bundle.outputs.version }}.flatpak
           manifest-path: linux/flatpak/app.vespertv.VesperTV.yml
           cache-key: flatpak-builder-${{ hashFiles('linux/flatpak/app.vespertv.VesperTV.yml') }}
@@ -112,10 +112,10 @@ jobs:
           b="$(find . -maxdepth 2 -name 'VesperTV-*.flatpak' | head -1)"
           echo "bundle: $b"
           flatpak install -y --noninteractive --system "$b"
-          # Everything the app and libmpv load must come from /app or the runtime.
-          # Plugins find libflutter_linux_gtk.so through the binary (already
-          # loaded), hence LD_LIBRARY_PATH; libdartjni.so is package:jni's Android
-          # bridge (wants libjvm.so) and is never loaded on Linux.
+          
+          
+          
+          
           flatpak run --command=sh app.vespertv.VesperTV -c '
             for f in /app/vespertv/vespertv /app/vespertv/lib/*.so /app/lib/libmpv.so.2; do
               [ "${f##*/}" = libdartjni.so ] && continue
@@ -149,18 +149,18 @@ jobs:
           TAG: ${{ inputs.release_tag }}
           REPO: ${{ github.repository }}
         run: |
-          # Only the Flatpak of the release's own commit goes on it.
+          
           tag_sha="$(gh api "repos/$REPO/commits/$TAG" --jq .sha)"
           if [ "$tag_sha" != "$GITHUB_SHA" ]; then
             echo "Tag $TAG is $tag_sha but this run built $GITHUB_SHA"; exit 1
           fi
           f="$(find dl -name '*.flatpak' -type f | head -1)"
           if [ -z "$f" ]; then echo "No .flatpak in the artifact"; find dl; exit 1; fi
-          # One name for every release, so releases/latest/download/... links keep working.
+          
           cp "$f" VesperTV-linux-x86_64.flatpak
           ls -l VesperTV-linux-x86_64.flatpak
           gh release upload "$TAG" VesperTV-linux-x86_64.flatpak --clobber --repo "$REPO"
-          # Older versioned Flatpaks on this release go.
+          
           gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' \
             | grep '\.flatpak$' | grep -vx 'VesperTV-linux-x86_64.flatpak' \
             | while read -r a; do gh release delete-asset "$TAG" "$a" --yes --repo "$REPO"; done

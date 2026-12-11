@@ -56,7 +56,7 @@ void main() {
     const source = ArchiveSource(
         manifestUrl: 'https://custom.example/manifest.json',
         name: 'Custom',
-        // Under Other only when the user says so (2026-11-02).
+
         otherChoice: true,
         catalogs: [
           ArchiveCatalog(
@@ -156,8 +156,7 @@ void main() {
     }));
     final source =
         await api.fetchManifest('https://source.example/manifest.json');
-    // A required genre alone keeps the catalog for collection tiles only
-    // (homeHidden): never browsed, never searched.
+
     expect(source.catalogs.map((c) => c.id), ['modern', 'legacy', 'unsupported']);
     expect(source.catalogs.last.homeHidden, isTrue);
     expect(

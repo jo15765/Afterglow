@@ -40,8 +40,6 @@ ViewerProfile _profile(String id, {bool kids = false}) => ViewerProfile(
 TrackerLogin _trakt(String user, String token) =>
     TrackerLogin(kind: TrackerKind.trakt, accessToken: token, userName: user);
 
-/// Trakt answers each account with its own history: ann watched Heat
-/// (TMDB 949), bob watched Dune (TMDB 438631).
 final _api = TrackerApi(client: MockClient((req) async {
   final where = '${req.url.host}${req.url.path}';
   final token = req.headers['Authorization'];
@@ -66,9 +64,6 @@ final _api = TrackerApi(client: MockClient((req) async {
   return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
 }));
 
-/// Discord, 2026-11-26: "Can Trakt / Simkl be scoped per profile, or is it
-/// just one login for all profiles?" Each profile can now have its own
-/// account of each kind.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -109,7 +104,6 @@ void main() {
       expect(await traktOf('guest'), 'ann');
       expect(await traktOf('kid'), isNull);
 
-      // The guest connects their own: only theirs changes.
       await storage.setActiveViewerId('guest');
       await archive.addTracker(_trakt('bob', 'TB'));
       expect(await traktOf(main), 'ann');
@@ -123,7 +117,6 @@ void main() {
         'trakt://account/bob'
       ]);
 
-      // Plays are reported to the profile in use's account only.
       await storage.setActiveViewerId('guest');
       expect(
           [for (final l in await archive.trackerLogins()) l.userName], ['bob']);
@@ -147,7 +140,7 @@ void main() {
     test('an account left on no profile is removed', () async {
       await archive.addTracker(_trakt('ann', 'TA'), profileIds: {main});
       await archive.addTracker(_trakt('bob', 'TB'), profileIds: {'guest'});
-      // Media Hub sources > bob > Profiles: every regular profile.
+
       final bob = archive.trackerAccounts(TrackerKind.trakt).last;
       await archive.setSourceProfiles([bob.manifestUrl], {main, 'guest'});
       expect(accounts(), ['bob']);
@@ -162,7 +155,7 @@ void main() {
       await archive.addTracker(_trakt('bob', 'TB'));
       expect(accounts(), ['bob']);
       expect(await traktOf(main), 'bob');
-      // Simkl is its own account.
+
       await archive.addTracker(const TrackerLogin(
           kind: TrackerKind.simkl, accessToken: 'SA', userName: 'Bo'));
       expect(await traktOf(main), 'bob');
@@ -183,7 +176,6 @@ void main() {
     expect(h.movieWatched(heat), isTrue);
     expect(h.movieWatched(dune), isFalse);
 
-    // Within the 5-minute cache, but another profile: its own history.
     await storage.setActiveViewerId('guest');
     h = (await TrackerSync.instance.history())!;
     expect(h.movieWatched(heat), isFalse);
@@ -194,8 +186,7 @@ void main() {
   });
 
   group('Connect window', () {
-    // Discord (cillfog, 2026-11-26): on a phone the code ran down one letter
-    // per line past the window.
+
     final signIn = TrackerApi(client: MockClient((req) async {
       final where = '${req.url.host}${req.url.path}';
       if (where == 'api.trakt.tv/oauth/device/code') {
@@ -209,7 +200,7 @@ void main() {
             }),
             200);
       }
-      return http.Response('', 400); // Not approved yet.
+      return http.Response('', 400);
     }));
 
     Future<void> open(WidgetTester tester, Size logical) async {
@@ -251,7 +242,7 @@ void main() {
       final window = tester.getRect(find.byType(AlertDialog));
       expect(window.contains(codeBox.topLeft), isTrue);
       expect(window.contains(codeBox.bottomRight), isTrue);
-      // Stacked: the steps above the QR code.
+
       expect(tester.getRect(find.byType(QrImageView)).top,
           greaterThan(codeBox.bottom));
       expect(find.text('Open in browser'), findsOneWidget);

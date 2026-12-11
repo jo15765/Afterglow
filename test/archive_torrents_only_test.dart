@@ -14,9 +14,6 @@ import 'package:nox_iptv/services/archive_stream_session.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/archive_stream_picker.dart';
 
-/// Reddit (LOG-MGPDXB): a Torrentio without a debrid service answered 76
-/// torrent links and nothing else, and the picker only said "No streams" /
-/// "No playable stream for this title." It now says why.
 const _torrentio = ArchiveSource(
     manifestUrl: 'https://torrentio.example/manifest.json', name: 'Torrentio');
 const _comet = ArchiveSource(

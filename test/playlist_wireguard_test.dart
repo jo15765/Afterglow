@@ -15,10 +15,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// WireGuard per playlist (owner, 2026-12-04: "Wired guard. Per playlist.
-/// Your recommended. Import on each device."): a wg-quick file imported on
-/// this device; a playlist's connections go through its tunnel's relays
-/// (the engine is faked here by a small control server), never direct.
 void main() {
   final wg = PlaylistWireGuard.instance;
   final dns = PlaylistDns.instance;
@@ -48,7 +44,7 @@ PersistentKeepalive = 25
       expect(c.privateKey, key1);
       expect(
           c.addresses, ['10.64.222.21/32', 'fc00:bbbb:bbbb:bb01::1:de14/128']);
-      // A search domain isn't a DNS server.
+
       expect(c.dns, ['10.64.0.1']);
       expect(c.peers, hasLength(1));
       final p = c.peers.single;
@@ -132,7 +128,7 @@ PersistentKeepalive = 25
         r.response.write('provider: ${r.headers.host}${r.uri.path}');
         r.response.close();
       });
-      // The engine's control API (android/wireguard/main.go).
+
       engine = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       engine.listen((r) {
         final res = r.response..headers.contentType = ContentType.json;
@@ -207,18 +203,18 @@ PersistentKeepalive = 25
       final t = await wg.add(file());
       await wg.assign('p1', t.id);
       dns.notePlaylists([playlist('p1', 'http://blocked-provider.test:8080')]);
-      // The name only exists inside the tunnel: the relay is the way in.
+
       expect(await get('http://blocked-provider.test:8080/player_api.php'),
           'provider: blocked-provider.test/player_api.php');
       expect(forwards, ['blocked-provider.test:8080']);
-      // The endpoint was looked up here, the keys went as they are.
+
       final config = jsonDecode(startedWith.single) as Map;
       expect((config['peers'] as List).single['endpoint'], '203.0.113.7:51820');
       expect(config['dns'], ['10.64.0.1']);
-      // One relay per host: asked once.
+
       await get('http://blocked-provider.test:8080/xmltv.php');
       expect(forwards, hasLength(1));
-      // Another playlist, or none: as always.
+
       expect(await get('http://127.0.0.1:${provider.port}/x'),
           startsWith('provider:'));
       expect(forwards, hasLength(1));
@@ -231,8 +227,7 @@ PersistentKeepalive = 25
       dns.debugInstalled = true;
       final route = await dns.routeFor('p1');
       expect(route?.tunnel?['control'], engine.port);
-      // Isolates don't share HttpOverrides.global: the route carries it. A
-      // host the playlist never named (a redirect) goes through it there too.
+
       final body = await _fetchInIsolate(route);
       expect(body, 'provider: other-cdn.test/list.m3u');
       expect(forwards, ['other-cdn.test:9000']);
@@ -257,7 +252,7 @@ PersistentKeepalive = 25
       expect(dns.streamHeaders(channel)[PlaylistWireGuard.header], isNull);
       final t = await wg.add(file());
       await wg.assign('p1', t.id);
-      // Not started yet: the stream fails rather than going direct.
+
       expect(dns.streamHeaders(channel)[PlaylistWireGuard.header], '0 down');
       expect(
           await wg.prepareToPlay('p1', Uri.parse(channel.url),
@@ -282,7 +277,7 @@ PersistentKeepalive = 25
           .prepareToPlay('p1', channel, ask: no);
       expect(played, isFalse);
       expect(asked.single, contains("didn't answer"));
-      // Play without it: this run, until the tunnel answers again.
+
       expect(await wg.prepareToPlay('p1', channel, ask: (_, __) async => true),
           isTrue);
       expect(await wg.prepareToPlay('p1', channel, ask: no), isTrue);
@@ -315,7 +310,7 @@ PersistentKeepalive = 25
       await wg.assign('p1', t.id);
       await wg.assign('p2', t.id);
       expect(wg.playlistsOf(t.id), ['p1', 'p2']);
-      // Both in the manager once, then p2 deleted.
+
       await wg.keepPlaylists(['p1', 'p2']);
       await wg.keepPlaylists(['p1']);
       expect(wg.playlistsOf(t.id), ['p1']);
@@ -327,26 +322,21 @@ PersistentKeepalive = 25
       expect(storage.getWireGuardPlaylists(), isEmpty);
     });
 
-    // Alpha 1195 review W8: Add Playlist picks the tunnel before the
-    // playlist is in PlaylistManager, and every manager notification runs
-    // keepPlaylists meanwhile.
     test('a tunnel picked for a playlist being added is kept until it shows',
         () async {
       final t = await wg.add(file());
       await wg.assign('new', t.id);
       await wg.keepPlaylists(['p-other']);
       expect(wg.tunnelFor('new')?.id, t.id);
-      // Saved: in the manager now.
+
       await wg.keepPlaylists(['p-other', 'new']);
       expect(wg.tunnelFor('new')?.id, t.id);
-      // Deleted later: its assignment goes.
+
       await wg.keepPlaylists(['p-other']);
       expect(wg.tunnelFor('new'), isNull);
       expect(storage.getWireGuardPlaylists(), isEmpty);
     });
 
-    // Alpha 1195 review W2: a good answer from before the server died must
-    // not override the viewer's Play without WireGuard.
     test('Play without WireGuard after the tunnel was healthy: no header',
         () async {
       PlaylistWireGuard.goodFor = const Duration(milliseconds: 200);
@@ -366,23 +356,20 @@ PersistentKeepalive = 25
           isTrue);
       expect(dns.streamHeaders(channel)[PlaylistWireGuard.header],
           '${engine.port} secret');
-      // The playlist's server stops answering through the tunnel; the good
-      // answer runs out.
+
       reachable = false;
       await Future<void>.delayed(const Duration(milliseconds: 300));
       var asked = 0;
       expect(
           await wg.prepareToPlay('p1', url, ask: (_, __) async {
             asked++;
-            return true; // Play without WireGuard
+            return true;
           }),
           isTrue);
       expect(asked, 1);
       expect(dns.streamHeaders(channel)[PlaylistWireGuard.header], isNull);
     });
 
-    // Alpha 1195 review W7: a server that stops answering gets its name
-    // looked up again on the next try (a home server on dynamic DNS).
     test('no answer from the server: the next try starts and looks up again',
         () async {
       var lookups = 0;
@@ -400,8 +387,6 @@ PersistentKeepalive = 25
       expect(lookups, 2);
     });
 
-    // Alpha 1195 review W3: two playlists on one server, one tunneled: its
-    // Dart requests go through the tunnel whichever was noted last.
     test('two playlists on one host: the tunneled one decides', () async {
       final t = await wg.add(file());
       await wg.assign('a', t.id);
@@ -414,8 +399,6 @@ PersistentKeepalive = 25
       expect(forwards, ['blocked-provider.test:8080']);
     });
 
-    // Alpha 1195 review part 2, W10: quick zaps while the tunnel is down
-    // share one check and one question; a play left meanwhile asks nothing.
     test('a tunnel that is down: one question for quick zaps', () async {
       PlaylistWireGuard.firstAnswerWait = const Duration(milliseconds: 300);
       final t = await wg.add(file());
@@ -431,7 +414,7 @@ PersistentKeepalive = 25
 
       final first = wg.prepareToPlay('p1', url, ask: ask);
       final second = wg.prepareToPlay('p1', url, ask: ask);
-      // A third zap that is already left when the check ends.
+
       final left = wg.prepareToPlay('p1', url,
           ask: (_, __) async => fail('asked for a channel already left'),
           wanted: () => false);
@@ -443,8 +426,6 @@ PersistentKeepalive = 25
       expect(asked, 1);
     });
 
-    // W11: after Play without WireGuard, plays don't wait for the tunnel; it
-    // is checked again behind them and used again once it answers.
     test('played without the tunnel: no wait, and back once it answers',
         () async {
       PlaylistWireGuard.firstAnswerWait = const Duration(milliseconds: 300);
@@ -462,7 +443,7 @@ PersistentKeepalive = 25
       handshake = false;
       expect(await wg.prepareToPlay('p1', url, ask: (_, __) async => true),
           isTrue);
-      // Down, but the viewer chose to play without it: no wait at all.
+
       PlaylistWireGuard.firstAnswerWait = const Duration(seconds: 5);
       final watch = Stopwatch()..start();
       expect(
@@ -471,7 +452,7 @@ PersistentKeepalive = 25
           isTrue);
       expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
       expect(dns.streamHeaders(channel)[PlaylistWireGuard.header], isNull);
-      // The tunnel answers again: the check behind the next play finds it.
+
       handshake = true;
       await wg.prepareToPlay('p1', url,
           ask: (_, __) async => fail('already answered'));
@@ -493,8 +474,6 @@ PersistentKeepalive = 25
   });
 }
 
-/// A background isolate's download, as M3uParser's: its own function, so the
-/// isolate only gets [route] (a closure in the test would carry the servers).
 Future<String> _fetchInIsolate(PlaylistNetRoute? route) =>
     Isolate.run(() async {
       PlaylistWireGuard.debugSupported = true;

@@ -8,11 +8,6 @@ import 'hold_to_activate.dart';
 import 'poster_card.dart';
 import '../utils/refined_finish.dart';
 
-/// One tile of a Media Hub collection row (owner, 2026-11-11, Nuvio's
-/// collections): the folder's still cover, its animated picture while
-/// focused (an animated WebP: "they look like GIFs"), the name under it.
-/// Same height as a [PosterCard] so tile rows and poster rows share one
-/// row extent; a landscape tile is as wide as a focused wide card.
 class CollectionTile extends StatefulWidget {
   const CollectionTile({
     super.key,
@@ -28,12 +23,9 @@ class CollectionTile extends StatefulWidget {
   final FocusNode focusNode;
   final VoidCallback onTap;
 
-  /// Hold OK (or a long press): the collection's menu.
   final VoidCallback? onHold;
   final VoidCallback? onFocusGained;
 
-  /// Play the animated picture without focus: a phone has no focus, and
-  /// Nuvio's phone app plays every tile on screen.
   final bool animate;
 
   static double widthOf(HubTileShape shape) => switch (shape) {
@@ -42,8 +34,6 @@ class CollectionTile extends StatefulWidget {
         HubTileShape.square => PosterCard.posterHeight,
       };
 
-  /// A tile's slot in a row: the tile, its own 6 px padding each side and
-  /// the row's 4 px each side (the same sum as a poster's slot).
   static double slotOf(HubTileShape shape) => widthOf(shape) + 12 + 8;
 
   @override
@@ -61,8 +51,7 @@ class _CollectionTileState extends State<CollectionTile> {
     final decode = HdNetworkImage.cardDecodeWidth(context, width);
     final moving = folder.focusUrl != null && (_focused || widget.animate);
     final fallback = _TileFallback(folder: folder);
-    // OK / Enter opens on every platform (a computer's click only focuses,
-    // see onTap below); PosterCard does the same.
+
     return HoldToActivate(
       onTap: widget.onTap,
       onHold: widget.onHold,
@@ -72,8 +61,7 @@ class _CollectionTileState extends State<CollectionTile> {
           focusNode: widget.focusNode,
           borderRadius: BorderRadius.circular(10),
           focusColor: Colors.transparent,
-          // A computer's first click shows the tile in the hero, the second
-          // opens it (same as PosterCard).
+
           onTap: isDesktop ? widget.focusNode.requestFocus : widget.onTap,
           onDoubleTap: isDesktop ? widget.onTap : null,
           onLongPress: widget.onHold,
@@ -124,9 +112,7 @@ class _CollectionTileState extends State<CollectionTile> {
                           )
                         else
                           fallback,
-                        // Only the moving tile decodes its frames, on its
-                        // own layer: each new frame repainted the whole row
-                        // (and Home's page layer) around it (2026-12-08).
+
                         if (moving)
                           RepaintBoundary(
                               child: HdNetworkImage(
@@ -165,7 +151,6 @@ class _CollectionTileState extends State<CollectionTile> {
   }
 }
 
-/// No picture (or it failed): the folder's emoji and name.
 class _TileFallback extends StatelessWidget {
   const _TileFallback({required this.folder});
 

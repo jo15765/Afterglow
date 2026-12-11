@@ -4,9 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/epg_database.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The launch's "on in the next hours" slice (EpgService preloads it for
-/// every channel): bounded on the (stop, start) index, no ORDER BY
-/// (owner, 2026-11-19: 13 s on the Homatics before).
 void main() {
   sqfliteFfiInit();
 
@@ -52,7 +49,7 @@ void main() {
             .rawQuery("SELECT name FROM sqlite_master WHERE type = 'index'"))
         .map((r) => r['name'])
         .toSet();
-    // Since 2026-12-08 with channel_id and title (Search's programmes).
+
     expect(names, contains('idx_programme_stop_start_title'));
     expect(names, isNot(contains('idx_programme_stop')));
   });
@@ -73,8 +70,7 @@ void main() {
   });
 
   test('a slice of several pages comes whole, each programme once', () async {
-    // 7,500 channels ending and starting together: the pages break between
-    // rows only the channel id tells apart.
+
     await epg.insertBatch([
       for (var i = 0; i < 7500; i++)
         (
@@ -134,9 +130,6 @@ void main() {
     expect(await epg.channelIdsWithData(now), {'a', 'b', 'c'});
   });
 
-  // LOG-XDMFCK (owner's work Fire Stick, 2026-12-08): 20.7 s at launch, 7-14
-  // s every 15 minutes. Two steps now (index, then descriptions of what's on
-  // now); the answer must be the old single query's, row for row.
   test('two steps answer exactly what the single query did', () async {
     final r = math.Random(11);
     final rows = <EpgRow>[];
@@ -154,7 +147,7 @@ void main() {
         at += len;
       }
     }
-    // A programme starting exactly now, one ending exactly now, one 3 days long.
+
     rows.addAll([
       (
         channelId: 'x',

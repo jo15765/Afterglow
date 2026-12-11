@@ -5,12 +5,6 @@ import 'dart:convert';
 
 final _uriAttribute = RegExp(r'URI="([^"]*)"');
 
-/// [text] (an HLS playlist fetched from [base]) with every link (variant
-/// and segment lines, `URI="..."` of keys, init sections, media and I-frame
-/// playlists) made absolute and handed to [wrap]; other schemes (`skd://`,
-/// `data:`) stay as they are. A playlist's DNS relay (`PlaylistDnsRelay`)
-/// and the V-Musik server (`MusicServer`) both pass a stream's pieces
-/// through themselves this way.
 String rewriteHlsPlaylist(
     String text, Uri base, String Function(Uri link) wrap) {
   String? relay(String link) {

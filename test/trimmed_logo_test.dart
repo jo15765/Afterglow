@@ -4,14 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/trimmed_logo.dart';
 
-/// Collection packs centre their title logos on a big transparent canvas:
-/// the hero measures the visible part and draws only that (owner,
-/// 2026-11-11: the NETFLIX wordmark came out tiny).
 void main() {
   testWidgets('measures the visible part of a padded logo', (tester) async {
     await tester.runAsync(() async {
       final recorder = ui.PictureRecorder();
-      // A 200x100 canvas, transparent, with a wordmark at 40..160 x 30..60.
+
       Canvas(recorder).drawRect(
           const Rect.fromLTRB(40, 30, 160, 60), Paint()..color = Colors.white);
       final image = await recorder.endRecording().toImage(200, 100);

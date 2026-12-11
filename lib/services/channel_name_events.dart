@@ -1,27 +1,15 @@
 import '../l10n/l10n.dart';
 import '../models/epg_program.dart';
 
-/// Guide listings read from a channel's own name, for event channels whose
-/// provider guide has nothing (owner, 2026-11-07: a provider's USA | NBA and
-/// NBA League Pass had no listings at all; the game and its start time were
-/// only in the name, `NBA 01: Nuggets vs. Pacers @ 7 Nov 04:58 PM ET`).
-///
-/// Only names ending in `@ <date> <time> <zone>` are read. A name without a
-/// date or a known zone is skipped: a wrong start time is worse than none.
 class ChannelNameEvent {
   const ChannelNameEvent(this.title, this.start, {this.note});
 
   final String title;
 
-  /// UTC.
   final DateTime start;
 
-  /// Text after the time (`NFL Game Pass 02: … @ Nov 05 08:15 PM ET -
-  /// Prime Feed` → `Prime Feed`), shown as the description.
   final String? note;
 
-  /// Names give no end. Long enough for most games; a provider listing that
-  /// overlaps the event wins anyway ([mergeChannelNameEvent]).
   static const length = Duration(hours: 3);
 
   DateTime get stop => start.add(length);
@@ -41,28 +29,22 @@ class ChannelNameEvent {
 }
 
 const _months = {
-  'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6, //
+  'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
   'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
 };
 
-/// `7 Nov 04:58 PM ET`, `Nov 07 1:00PM ET`, `6 Nov 04:25 PM Oslo`,
-/// `7 Nov 01:30 PM GMT-5`, optionally followed by `- note`.
 final _tail = RegExp(
     r'^\s*(?:(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*\.?'
     r'|([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?)'
-    // am/pm whole, so a 24 h time keeps a zone starting with a/p (PT).
+
     r',?\s+(\d{1,2}):(\d{2})\s*(?:([ap])\.?m\.?(?![a-z]))?\s*'
     r'([a-z]+(?:\s*[+-]\s*\d{1,2}(?::?\d{2})?)?)'
     r'\s*(?:[-|]\s*(.*))?$',
     caseSensitive: false);
 
-/// `NBA 01: `, `NFHS Network 07: `, `Soccer03: `, `PDC 01 | `.
 final _numberedPrefix = RegExp(r'^[^:|]{0,40}?\d{1,4}\s*[:|]\s*');
 final _trailingJunk = RegExp(r'[\s\-|,:]+$');
 
-/// The event in [name], or null when it doesn't end in a readable date,
-/// time and zone. [now] picks the year (names don't have one): the one
-/// that puts the date nearest to now.
 ChannelNameEvent? parseChannelNameEvent(String name, {DateTime? now}) {
   final at = name.lastIndexOf('@');
   if (at <= 0) return null;
@@ -88,7 +70,7 @@ ChannelNameEvent? parseChannelNameEvent(String name, {DateTime? now}) {
   final ref = (now ?? DateTime.now()).toUtc();
   DateTime? best;
   for (final year in [ref.year - 1, ref.year, ref.year + 1]) {
-    if (DateTime.utc(year, month, day).month != month) continue; // 30 Feb
+    if (DateTime.utc(year, month, day).month != month) continue;
     final start = zone.toUtc(year, month, day, hour, minute);
     if (best == null ||
         start.difference(ref).abs() < best.difference(ref).abs()) {
@@ -109,20 +91,12 @@ ChannelNameEvent? parseChannelNameEvent(String name, {DateTime? now}) {
       note: note == null || note.isEmpty ? null : note);
 }
 
-/// Whether [name] is an event channel's: it announces an event
-/// ([parseChannelNameEvent]) or is a numbered slot with nothing on
-/// (`TSN+ 07: NO EVENT`, `CA - TSN+ 07 : `). Such a channel is about its
-/// name, not a network: an EPG id the provider gives it and other channels
-/// too is a placeholder (`Channel.epgId`).
 bool isEventChannelName(String name) {
   final n = name.trim();
   if (n.contains('@') && parseChannelNameEvent(n) != null) return true;
   return isIdleEventChannelName(n);
 }
 
-/// A numbered event slot with nothing on: `TSN+ 07: NO EVENT`,
-/// `CA - TSN+ 07 : `. Its guide row says "No game at this time" when the
-/// provider lists nothing ([noGameRow]; owner, 2026-11-09).
 bool isIdleEventChannelName(String name) {
   final n = name.trim();
   final m = _numberedPrefix.firstMatch(n);
@@ -131,11 +105,9 @@ bool isIdleEventChannelName(String name) {
   return rest.isEmpty || _filler.hasMatch(rest.toLowerCase());
 }
 
-/// A cheap first look for [isIdleEventChannelName] (true for every name it
-/// accepts): the guide scans every live name, ~350k on big playlists.
 bool mayBeIdleEventChannelName(String name) {
   final t = name.trimRight();
-  // The first ':' or '|' must follow a number ("TSN+ 07:"; "US: ESPN" no).
+
   var sep = 0;
   while (sep < t.length) {
     final c = t.codeUnitAt(sep);
@@ -151,11 +123,10 @@ bool mayBeIdleEventChannelName(String name) {
   final digit = t.codeUnitAt(j);
   if (digit < 0x30 || digit > 0x39) return false;
   final last = t.codeUnitAt(t.length - 1);
-  if (last == 0x3A || last == 0x7C) return true; // nothing after the slot
+  if (last == 0x3A || last == 0x7C) return true;
   return _fillerWord.hasMatch(t.substring(sep + 1));
 }
 
-/// What RegExp's `\s` matches, so the quick look stays a superset.
 bool _isSpace(int c) =>
     c == 0x20 ||
     (c >= 0x09 && c <= 0x0D) ||
@@ -172,8 +143,6 @@ bool _isSpace(int c) =>
 final _fillerWord =
     RegExp(r'no |off|stand|announced|tb[ad]$|n/a$', caseSensitive: false);
 
-/// A whole row of "No game at this time" (the same 36 h window as the
-/// blocks around a game) for an idle event slot without any guide.
 List<EpgProgram> noGameRow(String channelId, DateTime now) {
   final local = now.toLocal();
   final from = DateTime(local.year, local.month, local.day, local.hour)
@@ -187,9 +156,6 @@ List<EpgProgram> noGameRow(String channelId, DateTime now) {
   ];
 }
 
-/// The provider's own placeholders: an event read from the name may cover
-/// them, never a real listing. Variants matter: the same provider listed
-/// "No Event Today" over that evening's League Pass games (2026-11-07).
 final _filler =
     RegExp(r'^(?:no (?:events?|games?|programmes?|programs?|program data|'
         r'information|info|title)\b.*|signing off\b.*|sign off|off air\b.*|'
@@ -200,12 +166,6 @@ bool isFillerProgrammeTitle(String title) {
   return _filler.hasMatch(t) || t == tr('No Title').toLowerCase();
 }
 
-/// [programs] (one channel, sorted, not overlapping) with [event] added,
-/// unless a real listing overlaps it: the provider's word wins. Fillers it
-/// overlaps are cut around it. With [fillAround] (now) and no listing at
-/// all from the provider, the rest of the row says "No game at this time",
-/// from 6 h before now to 30 h after it, instead of an empty row
-/// beside the game (owner, League Pass rows, 2026-11-08).
 List<EpgProgram> mergeChannelNameEvent(
     List<EpgProgram> programs, ChannelNameEvent event, String channelId,
     {DateTime? fillAround}) {
@@ -235,9 +195,6 @@ List<EpgProgram> mergeChannelNameEvent(
   return out;
 }
 
-/// The text of the blocks around an event on a row without any guide. A
-/// provider-style placeholder ([isFillerProgrammeTitle] matches it), so
-/// game matching and the event merge treat it as empty.
 String get noGameTitle => tr('No game at this time');
 
 List<EpgProgram> _filledAround(
@@ -251,8 +208,7 @@ List<EpgProgram> _filledAround(
   final title = noGameTitle;
   EpgProgram filler(DateTime a, DateTime b) =>
       EpgProgram(channelId: channelId, title: title, start: a, stop: b);
-  // One block each side (not hourly ones): "next" before the game is then
-  // the game itself, as on the info card.
+
   return [
     if (start.isAfter(from)) filler(from, start.isBefore(to) ? start : to),
     EpgProgram(
@@ -272,7 +228,6 @@ EpgProgram _retimed(EpgProgram p, DateTime start, DateTime stop) => EpgProgram(
     start: start,
     stop: stop);
 
-/// A zone as written in channel names, with its daylight-saving rule.
 class _Zone {
   const _Zone(this.baseMinutes, this.rule);
 
@@ -280,21 +235,21 @@ class _Zone {
   final _Dst rule;
 
   static const _us = {
-    'et': -5, 'est': -5, 'edt': -5, 'eastern': -5, //
+    'et': -5, 'est': -5, 'edt': -5, 'eastern': -5,
     'ct': -6, 'cst': -6, 'cdt': -6, 'central': -6,
     'mt': -7, 'mst': -7, 'mdt': -7, 'mountain': -7,
     'pt': -8, 'pst': -8, 'pdt': -8, 'pacific': -8,
   };
   static const _uk = {
-    'london', 'uk', 'bst', 'dublin', 'lisbon', 'wet', 'west', //
+    'london', 'uk', 'bst', 'dublin', 'lisbon', 'wet', 'west',
   };
   static const _cet = {
-    'cet', 'cest', 'oslo', 'stockholm', 'amsterdam', 'berlin', 'paris', //
+    'cet', 'cest', 'oslo', 'stockholm', 'amsterdam', 'berlin', 'paris',
     'madrid', 'rome', 'copenhagen', 'brussels', 'vienna', 'zurich',
     'warsaw', 'prague', 'budapest', 'belgrade', 'zagreb',
   };
   static const _eet = {
-    'eet', 'eest', 'helsinki', 'athens', 'bucharest', 'sofia', 'kyiv', //
+    'eet', 'eest', 'helsinki', 'athens', 'bucharest', 'sofia', 'kyiv',
   };
   static final _fixed =
       RegExp(r'^(gmt|utc)(?:\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?)?$');
@@ -318,11 +273,11 @@ class _Zone {
     final wall = DateTime.utc(year, month, day, hour, minute);
     final standard = wall.subtract(Duration(minutes: baseMinutes));
     final summer = switch (rule) {
-      // Second Sunday in March to first Sunday in November, 2:00 local.
+
       _Dst.us =>
         !wall.isBefore(DateTime.utc(year, 3, _sunday(year, 3, 2), 2)) &&
             wall.isBefore(DateTime.utc(year, 11, _sunday(year, 11, 1), 2)),
-      // Last Sunday in March to last Sunday in October, 1:00 UTC.
+
       _Dst.eu =>
         !standard.isBefore(DateTime.utc(year, 3, _lastSunday(year, 3), 1)) &&
             standard.isBefore(DateTime.utc(year, 10, _lastSunday(year, 10), 1)),
@@ -332,7 +287,7 @@ class _Zone {
   }
 
   static int _sunday(int year, int month, int nth) {
-    final first = DateTime.utc(year, month).weekday; // Mon 1 … Sun 7
+    final first = DateTime.utc(year, month).weekday;
     return 1 + (7 - first) % 7 + 7 * (nth - 1);
   }
 

@@ -41,9 +41,6 @@ Channel _movie(String id, String name, {String? tmdb}) => Channel(
     url: 'https://example.test/movie/$id.mkv',
     tmdbId: tmdb);
 
-/// cillfog (Discord, 2026-12-08): an IPTV movie paused on the phone never
-/// reached Trakt. A provider movie without a TMDB id was never reported:
-/// now the exact title / year match on TMDB, with the viewer's key.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late List<String> tmdbAsked;
@@ -72,7 +69,7 @@ void main() {
               'adult': false
             }
           ],
-        // Two films of that name that year: no guess.
+
         'Twins' => [
             {'id': 1, 'title': 'Twins', 'release_date': '1988-12-09'},
             {'id': 2, 'title': 'Twins', 'release_date': '1988-01-01'},
@@ -117,7 +114,6 @@ void main() {
     expect(scrobbled.last['path'], '/scrobble/pause');
     expect(scrobbled.last['progress'], 30.0);
 
-    // The next play of it asks TMDB nothing.
     await WatchTracker.instance.startedChannel(matrix);
     expect(tmdbAsked, ['The Matrix']);
   });

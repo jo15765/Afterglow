@@ -16,7 +16,6 @@ import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The TV side of an AI-app request: answers the confirm, records it.
 class _Host implements VesperHost {
   bool answer = true;
   final questions = <String>[];
@@ -38,7 +37,6 @@ class _Host implements VesperHost {
   void showMessage(String text) {}
 }
 
-/// Cache files in a temp folder instead of path_provider's.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -173,8 +171,7 @@ void main() {
 
   test('groups as the TV shows them: merged, renamed as one, moved',
       () async {
-    // Discord, 2026-11-19: renamed and merged groups showed the provider's
-    // names, so channels looked like they were somewhere else.
+
     await edit({
       'action': 'rename_group',
       'renames': [
@@ -187,7 +184,6 @@ void main() {
     expect(tsn['group'], 'SPORTS');
     expect(tsn['provider_group'], 'CA| SPORTS');
 
-    // The merged group by its TV name: both provider groups follow.
     await edit(
         {'action': 'rename_group', 'group': 'SPORTS', 'new_name': 'ALL SPORT'});
     expect(manager.editorSession('p')!.edits.groupNames,
@@ -232,7 +228,7 @@ void main() {
     expect(await manager.addLiveFallback(channel, channel), isFalse);
     expect(manager.liveSourcesFor(channel).map((c) => c.id).take(2),
         [tsn1, canal]);
-    // Playing the fallback's stream: the channel's own still comes first.
+
     expect(
         manager
             .liveSourcesFor(channel.copyWith(url: other.url))
@@ -240,8 +236,7 @@ void main() {
             .take(2),
         [tsn1, canal]);
     expect(manager.failoverCandidatesFor(channel).first.id, canal);
-    // The drawer tags the editor's fallback and shows what it measured
-    // (owner, 2026-11-19: like Dispatcharr's and Tuliprox's rows).
+
     await manager.recordMeasured(
         other,
         ProbeResult(
@@ -278,7 +273,7 @@ void main() {
       ],
     });
     expect(((r['playlists'] as List).single as Map)['renamed'], 2);
-    // The viewer renames TSN 1 again in the editor page.
+
     final s = manager.editorSession('p')!;
     final rawTsn1 = tsn1.split('::').last;
     await s.saveEdits(s.edits..names[rawTsn1] = 'Viewer One');

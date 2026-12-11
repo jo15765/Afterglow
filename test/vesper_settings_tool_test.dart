@@ -18,7 +18,6 @@ import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The TV side of an AI-app request: answers the confirm, records it.
 class _Host implements VesperHost {
   bool answer = true;
   final questions = <String>[];
@@ -40,7 +39,6 @@ class _Host implements VesperHost {
   void showMessage(String text) {}
 }
 
-/// Cache files in a temp folder instead of path_provider's.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -211,7 +209,6 @@ void main() {
     expect(host.questions.single, contains('Goals alert delay: 30 seconds'));
     expect(host.questions.single, contains('NFL RedZone button: turn off'));
 
-    // Minimalist turns its settings off, and back as they were.
     await box.call(
         'settings', {'action': 'set', 'key': 'minimalist', 'value': 'on'});
     expect(prefs.minimalist, isTrue);
@@ -316,9 +313,6 @@ void main() {
     expect(clear['error'], contains('cannot clear'));
   });
 
-  // Afterglow TV fork: US English only (FORK.md). The TV shows the
-  // English texts as written; upstream's dictionaries are compiled in
-  // but never selected, so translation completeness is not required.
   test('every text the TV shows is the US English text', () async {
     await L10n.apply('fr');
     for (final text in vesperSettingTexts) {
@@ -356,7 +350,7 @@ void main() {
         'settings', {'action': 'set', 'key': 'column_lines', 'value': 'red'});
     expect(r['error'], isNull, reason: '$r');
     expect(prefs.columnLines, 'red');
-    // Transparent (2026-11-29).
+
     expect(setting(list, 'column_lines')['choices'], contains('none'));
     await box.call(
         'settings', {'action': 'set', 'key': 'column_lines', 'value': 'none'});
@@ -366,7 +360,6 @@ void main() {
     expect(prefs.columnLines, '');
   });
 
-  // Owner, 2026-12-05: the opt-in Favourites tab (movies + shows).
   test('favourites_tab: off by default, turns the tab on', () async {
     final list = await box.call('settings', {'action': 'list'});
     expect(setting(list, 'favourites_tab')['value'], false);
@@ -399,7 +392,6 @@ void main() {
     }
   });
 
-  // Owner, 2026-12-03: phones only (FrostedTabBar.device).
   test('frosted_tab_bar: off by default, a phone only', () async {
     final list = await box.call('settings', {'action': 'list'});
     expect(setting(list, 'frosted_tab_bar')['value'], false);

@@ -11,10 +11,6 @@ import 'live_style_view.dart';
 import 'tv_dialog_option.dart';
 import '../utils/refined_finish.dart';
 
-/// Colour… > Live styles… (owner, 2026-11-26): the bank, downloaded when
-/// this opens, by category; each row previews its style and moves while
-/// the remote is on it. Returns the picked style's colour id
-/// (`style:<id>`), null = closed.
 Future<String?> showLiveStylePicker(BuildContext context,
         {String? currentId, int? count}) =>
     showGlassMenu<String>(
@@ -28,7 +24,6 @@ Future<String?> showLiveStylePicker(BuildContext context,
       ),
     );
 
-/// Category ids, in the order shown: the viewer's own first.
 const _categories = [
   LiveGroupStyles.mineCategory,
   'seasonal',
@@ -40,7 +35,7 @@ const _categories = [
 String _categoryName(String id) => switch (id) {
       LiveGroupStyles.mineCategory => tr('Your styles'),
       'seasonal' => tr('Seasonal'),
-      // The brand's own look: never translated.
+
       'vesper' => 'Vesper',
       'sports' => tr('Sports'),
       'fun' => tr('Fun'),
@@ -64,7 +59,7 @@ class _LiveStyleGalleryState extends State<_LiveStyleGallery> {
   void initState() {
     super.initState();
     LiveGroupStyles.instance.styles.addListener(_changed);
-    // The viewer's links, fetched again in the background (once a run).
+
     unawaited(MyLiveStyles.instance.refreshLinks());
     _load();
   }
@@ -75,7 +70,6 @@ class _LiveStyleGalleryState extends State<_LiveStyleGallery> {
     super.dispose();
   }
 
-  /// A link refreshed or a style imported / removed while open.
   void _changed() {
     if (mounted && _styles != null) {
       setState(() => _styles = LiveGroupStyles.instance.styles.value);
@@ -168,7 +162,7 @@ class _LiveStyleGalleryState extends State<_LiveStyleGallery> {
     ];
     final current = LiveGroupStyles.instance.styleOf(widget.currentId);
     final first = current ?? (styles.isEmpty ? null : styles.first);
-    // GlassMenuDialog scrolls its content.
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,7 +196,6 @@ class _LiveStyleGalleryState extends State<_LiveStyleGallery> {
   }
 }
 
-/// A group-row-sized preview: moves while its option has the remote.
 class LiveStylePreview extends StatelessWidget {
   const LiveStylePreview(
       {super.key, required this.style, this.on = false, this.subtitle});
@@ -210,7 +203,6 @@ class LiveStylePreview extends StatelessWidget {
   final LiveGroupStyle style;
   final bool on;
 
-  /// A small line after the name (where the style came from).
   final String? subtitle;
 
   @override

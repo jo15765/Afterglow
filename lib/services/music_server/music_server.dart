@@ -22,28 +22,8 @@ import '../storage_service.dart';
 import '../youtube_streams.dart' show MusicAudioStream;
 import 'music_server_keep_awake.dart';
 
-/// A song's sound as the box's own V-Musik opens it.
 typedef MusicServerAudio = Future<MusicAudioStream?> Function(String id);
 
-/// V-Musik settings > V-Musik server: this box or computer shares its
-/// V-Musik with VesperTV on an iPhone, iPad or Apple TV, which has no
-/// V-Musik of its own (owner, 2026-12-06: "use this box as a V-Musik
-/// server. That gives them a login? ... They log that login into media hub
-/// jellyfin server"). dev-notes/vmusik-server.md.
-///
-/// A small Jellyfin-style server on [port] (every network: the home Wi-Fi
-/// and Tailscale, for the car and the gym): Jellyfin's own sign-in calls,
-/// so Media Hub adds it like any Jellyfin server, then VesperTV's music
-/// calls under `/VesperMusic/v1/` answered by the signed-in profile's
-/// V-Musik ([catalogFor]: its own account when it linked one, kids profiles
-/// in Restricted Mode). Songs pass through the box: their links only answer
-/// the address that asked, so `/Audio/<id>/main.m3u8` is the song's playlist
-/// with each piece pointed back here (`/Audio/<id>/seg`, signed so the box
-/// fetches only what it handed out).
-///
-/// Each profile is a login: its name and a password made here
-/// ([passwordFor], [newPassword]). The settings, passwords and signed-in
-/// devices are this device's only (`AppConstants.keyMusicServer`).
 class MusicServer extends ChangeNotifier {
   MusicServer({
     required StorageService storage,
@@ -64,7 +44,6 @@ class MusicServer extends ChangeNotifier {
         _deviceName = deviceName ?? (() async => ''),
         _now = now ?? DateTime.now;
 
-  /// This device's server, set by the app root (Android and computers).
   static MusicServer? instance;
 
   final StorageService _storage;
@@ -84,36 +63,24 @@ class MusicServer extends ChangeNotifier {
   final _pages = <String, MusicPage>{};
   final _failures = <String, List<DateTime>>{};
 
-  /// `/VesperMusic/v1/prove` asks in the last minute, per address and in
-  /// all ([_prove]'s rate limit).
   final _proves = <String, List<DateTime>>{};
   final _provesAll = <DateTime>[];
 
-  /// Why the server couldn't start (its port taken...), or null.
   String? error;
 
-  /// When a song's sound last went out (a playlist or a piece of it).
   DateTime? lastAudioAt;
 
-  /// Someone plays from this server now (sound asked in the last 90 s; a
-  /// player asks for the next piece every few seconds). Windows keeps the
-  /// PC awake meanwhile (DesktopTray).
   bool get listening {
     final at = lastAudioAt;
     return at != null && _now().difference(at) < const Duration(seconds: 90);
   }
 
-  /// Android keeps the box awake for it now (its foreground service runs);
-  /// false elsewhere, or when Android refused while VesperTV wasn't on
-  /// screen ([resumed] asks again).
   bool keptAwake = false;
 
   bool get on => _settings['on'] == true;
 
-  /// The server answers now.
   bool get running => _server != null;
 
-  /// The port it answers on (the one asked for, or the next free one).
   int get port => _server?.port ?? _wantedPort;
 
   int get _wantedPort {
@@ -133,7 +100,6 @@ class MusicServer extends ChangeNotifier {
     return v is Map ? v.cast<String, Object?>() : <String, Object?>{};
   }
 
-  /// Reads the settings and starts the server when it's on.
   Future<void> load() async {
     _settings = Map.of(_storage.getMusicServer());
     var changed = false;
@@ -152,7 +118,6 @@ class MusicServer extends ChangeNotifier {
 
   Future<void> _save() => _storage.setMusicServer(_settings);
 
-  /// V-Musik settings' switch.
   Future<void> setOn(bool value) async {
     if (_settings.isEmpty) await load();
     _settings = {..._settings, 'on': value};
@@ -165,7 +130,6 @@ class MusicServer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// [profileId]'s password, made the first time it's asked.
   String passwordFor(String profileId) {
     final all = _mapOf('pw');
     final kept = all[profileId];
@@ -179,8 +143,6 @@ class MusicServer extends ChangeNotifier {
     return made;
   }
 
-  /// A new password for [profileId]: the devices that signed in with the
-  /// old one have to sign in again.
   Future<String> newPassword(String profileId) async {
     final made = _newPassword();
     final tokens = _mapOf('tk')
@@ -195,14 +157,11 @@ class MusicServer extends ChangeNotifier {
     return made;
   }
 
-  /// The devices signed in as [profileId] (their names).
   List<String> devicesOf(String profileId) => [
         for (final v in _mapOf('tk').values)
           if (v is Map && v['p'] == profileId) '${v['d'] ?? ''}',
       ];
 
-  /// The addresses an iPhone or Apple TV reaches this device on: its home
-  /// network ones, then Tailscale's (100.64.0.0/10) for away from home.
   Future<List<({String address, bool tailscale})>> addresses() async {
     final found = <({String address, bool tailscale})>[];
     try {
@@ -253,9 +212,6 @@ class MusicServer extends ChangeNotifier {
     await _keepAwake();
   }
 
-  /// Android: the foreground service that keeps the box and its Wi-Fi
-  /// awake while the server is on (MusicServerService.kt). Computers keep
-  /// their own sleep settings.
   Future<void> _keepAwake() async {
     keptAwake = await MusicServerKeepAwake.start(
       title: tr('V-Musik server is on'),
@@ -265,10 +221,6 @@ class MusicServer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The app came back on screen: Android 12+ refuses to start the
-  /// keep-awake service while VesperTV isn't on screen (a launch in the
-  /// background), so it's asked again now; it also restarts a server whose
-  /// socket the system closed.
   Future<void> resumed() async {
     if (!on) return;
     if (_server == null) {
@@ -294,8 +246,6 @@ class MusicServer extends ChangeNotifier {
     super.dispose();
   }
 
-  // --- Requests ----------------------------------------------------------------
-
   Future<void> _handle(HttpRequest request) async {
     final response = request.response;
     try {
@@ -313,7 +263,7 @@ class MusicServer extends ChangeNotifier {
           return await response.close();
         case ('POST', 'users/authenticatebyname'):
           return await _signIn(request);
-        // No sign-in: the iPhone asks before it sends one (MusicProof).
+
         case ('GET', 'vespermusic/v1/prove'):
           return await _prove(request);
       }
@@ -384,7 +334,7 @@ class MusicServer extends ChangeNotifier {
         'OperatingSystem': '',
         'Id': serverId,
         'StartupWizardCompleted': true,
-        // VesperTV tells a V-Musik server from a plain Jellyfin by this.
+
         'VesperMusic': 1,
       };
 
@@ -424,8 +374,6 @@ class MusicServer extends ChangeNotifier {
         'StartIndex': 0,
       };
 
-  // --- Sign-in -----------------------------------------------------------------
-
   static final _tokenAttribute =
       RegExp(r'Token="([^"]*)"', caseSensitive: false);
   static final _deviceAttribute =
@@ -434,8 +382,6 @@ class MusicServer extends ChangeNotifier {
   String _client(HttpRequest request) =>
       request.connectionInfo?.remoteAddress.address ?? '';
 
-  /// 10 wrong passwords within 15 minutes from one address: that address
-  /// waits out the 15 minutes.
   bool _blocked(String client) {
     final cutoff = _now().subtract(const Duration(minutes: 15));
     final list = _failures[client]?..removeWhere((t) => t.isBefore(cutoff));
@@ -443,9 +389,6 @@ class MusicServer extends ChangeNotifier {
     return list != null && list.length >= 10;
   }
 
-  /// A request's body as text: at most [limit] bytes, no pause longer than
-  /// 10 s; null when it's bigger or slower (nobody signs in with a
-  /// megabyte, and nobody is let to hold the box's memory that way).
   static Future<String?> _readBody(HttpRequest request,
       {int limit = 64 * 1024}) async {
     final bytes = BytesBuilder(copy: false);
@@ -466,8 +409,7 @@ class MusicServer extends ChangeNotifier {
       return _json(request.response, {'error': 'wait'},
           status: HttpStatus.tooManyRequests);
     }
-    // Counted before the body is read, so requests sent together can't all
-    // slip past the limit; a right password takes only its own back.
+
     final attempt = _now();
     if (_failures.length > 500 && !_failures.containsKey(client)) {
       _failures.remove(_failures.keys.first);
@@ -537,10 +479,6 @@ class MusicServer extends ChangeNotifier {
     });
   }
 
-  /// This box proves it issued a sign-in, without that sign-in being sent
-  /// ([MusicProof]): `n` = the iPhone's nonce, `t` = the sign-in's
-  /// [MusicProof.lookup] for that nonce. 429 past 20 asks a minute from one address (200
-  /// in all); 403 for a sign-in this box doesn't keep; else the answer.
   Future<void> _prove(HttpRequest request) async {
     final response = request.response;
     final now = _now();
@@ -577,8 +515,6 @@ class MusicServer extends ChangeNotifier {
         {'id': serverId, 'p': MusicProof.answer(token, nonce!, serverId)});
   }
 
-  /// The newest 10 sign-ins of each profile (a device signing in again
-  /// makes a new one: the oldest go).
   static Map<String, Object?> _keptTokens(Map<String, Object?> all) {
     int at(Object? v) => v is Map && v['t'] is int ? v['t'] as int : 0;
     final byProfile = <Object?, List<String>>{};
@@ -596,7 +532,6 @@ class MusicServer extends ChangeNotifier {
     return kept;
   }
 
-  /// The same text, compared in a time that doesn't tell where it differs.
   static bool _sameText(String a, String b) {
     final x = utf8.encode(a);
     final y = utf8.encode(b);
@@ -631,8 +566,6 @@ class MusicServer extends ChangeNotifier {
     return null;
   }
 
-  // --- Music -------------------------------------------------------------------
-
   MusicCatalog _catalog(String profileId) =>
       _catalogs.putIfAbsent(profileId, () => _catalogFor(profileId));
 
@@ -660,13 +593,12 @@ class MusicServer extends ChangeNotifier {
     try {
       final Object? answer = switch ((request.method, call)) {
         ('GET', 'info') => {
-            // 2: answers /VesperMusic/v1/prove (MusicProof).
+
             'v': 2,
             'name': _name,
             'signedIn': catalog.signedIn,
             'kids': session.profile.isRestricted,
-            // Where else this device answers (home network, Tailscale): the
-            // iPhone keeps them and moves when one stops answering.
+
             'addrs': [
               for (final a in await addresses()) 'http://${a.address}:$port'
             ],
@@ -767,12 +699,10 @@ class MusicServer extends ChangeNotifier {
       if (stream.saverPlaylist != null) 'us': '/Audio/$id/main.m3u8?saver=1',
       'g': stream.gainDb,
       if (stream.duration != null) 'd': stream.duration!.inSeconds,
-      // A little before the box's own links run out.
+
       'x': stream.until.millisecondsSinceEpoch,
     };
   }
-
-  // --- Sound -------------------------------------------------------------------
 
   String _sign(String id, String link) => base64Url
       .encode(Hmac(sha256, utf8.encode(_text('k') ?? ''))
@@ -801,7 +731,7 @@ class MusicServer extends ChangeNotifier {
         break;
       }
       if (upstream.statusCode != 200) {
-        // Links that ran out: ask again once.
+
         _forgetAudio(id);
         continue;
       }
@@ -853,7 +783,7 @@ class MusicServer extends ChangeNotifier {
       return response.close();
     }
     if (answer.statusCode >= 400) {
-      // The song's links ran out: the next playlist asks for new ones.
+
       if (answer.statusCode == 403 || answer.statusCode == 410) {
         _forgetAudio(id);
       }
@@ -872,11 +802,11 @@ class MusicServer extends ChangeNotifier {
       if (v != null) response.headers.set(name, v);
     }
     try {
-      // A piece whose source stops sending gives up after 20 s.
+
       await response
           .addStream(answer.stream.timeout(const Duration(seconds: 20)));
     } catch (_) {
-      // The player went away mid-piece.
+
     }
     await response.close();
   }
@@ -888,7 +818,6 @@ class MusicServer extends ChangeNotifier {
           _rng.nextInt(256).toRadixString(16).padLeft(2, '0'),
       ].join();
 
-  /// "kq7m-2xpd": no look-alike letters (typed on a phone or a TV).
   static String _newPassword() {
     const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
     String four() => [

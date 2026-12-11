@@ -12,15 +12,6 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../utils/constants.dart';
 
-/// One profile's YouTube Music sign-in (owner, 2026-12-05: "Do option one.
-/// It's optional and doesn't break our no data collection since we don't
-/// keep anything on our server"): the music.youtube.com cookies Google's own
-/// sign-in page left in a web view, as Metrolist and other YouTube Music
-/// apps keep them. With them YouTube Music answers as the account: its own
-/// Quick picks and mixes, liked songs, playlists, albums and artists.
-///
-/// It works like a password, so it is kept apart from everything else
-/// ([YtmAccounts]): its own file on this device, for this profile only.
 @immutable
 class YtmSignIn {
   const YtmSignIn({
@@ -33,26 +24,19 @@ class YtmSignIn {
     this.expired = false,
   });
 
-  /// music.youtube.com's cookies (name -> value).
   final Map<String, String> cookies;
   final DateTime linked;
 
-  /// The account's name, @handle and picture (YouTube Music's account menu).
   final String? name;
   final String? handle;
   final String? photo;
 
-  /// Songs played in V-Musik go into the account's YouTube history, so
-  /// YouTube Music's own Quick picks learn from them too.
   final bool history;
 
-  /// Google stopped taking this sign-in (signed out elsewhere, a password
-  /// change): V-Musik is signed out until the viewer signs in again.
   final bool expired;
 
   static const musicOrigin = 'https://music.youtube.com';
 
-  /// Tells one sign-in from another (caches made with an older one).
   String get key => 'ytm-${linked.microsecondsSinceEpoch}';
 
   String get cookieHeader =>
@@ -60,8 +44,6 @@ class YtmSignIn {
 
   String? get _sapisid => cookies['SAPISID'] ?? cookies['__Secure-3PAPISID'];
 
-  /// YouTube's signed-in web header: `SAPISIDHASH <time>_<sha1 of "time
-  /// SAPISID origin">`, as music.youtube.com sends it.
   String? authorization(DateTime now, {String origin = musicOrigin}) {
     final sapisid = _sapisid;
     if (sapisid == null || sapisid.isEmpty) return null;
@@ -70,15 +52,12 @@ class YtmSignIn {
     return 'SAPISIDHASH ${time}_$hash';
   }
 
-  /// Whether [cookies] are a finished Google sign-in: SAPISID and a SID
-  /// cookie (Google sets them together once the sign-in is done).
   static bool signedIn(Map<String, String> cookies) =>
       (cookies['SAPISID'] ?? cookies['__Secure-3PAPISID'] ?? '').isNotEmpty &&
       (cookies.containsKey('SID') ||
           cookies.containsKey('__Secure-1PSID') ||
           cookies.containsKey('__Secure-3PSID'));
 
-  /// "a=1; b=2" (a web view's cookie header) -> {a: 1, b: 2}.
   static Map<String, String> parseCookieHeader(String header) {
     final out = <String, String>{};
     for (final part in header.split(';')) {
@@ -90,10 +69,6 @@ class YtmSignIn {
     return out;
   }
 
-  /// The cookies a response's Set-Cookie header sets, without the ones it
-  /// deletes. package:http joins several Set-Cookie headers with commas and
-  /// an Expires date has one too ("Thu, 01 Jan 2026"), so a cookie starts
-  /// only where a comma is followed by `name=`.
   static Map<String, String> setCookies(String? header) {
     if (header == null || header.trim().isEmpty) return const {};
     final out = <String, String>{};
@@ -168,20 +143,12 @@ class YtmSignIn {
   }
 }
 
-/// Where [YtmAccounts] keeps its text.
 abstract class SecretStore {
   Future<String?> read();
 
-  /// Null deletes it.
   Future<void> write(String? text);
 }
 
-/// The sign-ins' own file. Android: the folder Android's own backup and its
-/// copy to a new phone always leave out (`noBackupFilesDir`), sealed with a
-/// Keystore key that can't leave the device (`SecretBox.kt`), so even a
-/// copy of the file opens nowhere else. Computers: the app's own folder.
-/// Never in the settings store, so Transfer, backups, sync, Send log and
-/// the AI tools never see it.
 class SecretFile implements SecretStore {
   const SecretFile();
 
@@ -208,7 +175,7 @@ class SecretFile implements SecretStore {
     final json = jsonDecode(text);
     if (json is! Map) return null;
     if (json['box'] case final String box) {
-      // Another device's file (a copied app folder) or a lost key: null.
+
       return _channel.invokeMethod<String>('open', {'box': box});
     }
     return json['plain'] as String?;
@@ -227,7 +194,7 @@ class SecretFile implements SecretStore {
         final box = await _channel.invokeMethod<String>('seal', {'text': text});
         out = jsonEncode({'v': 1, 'box': box});
       } catch (e) {
-        // A box whose Keystore fails: still the folder backups leave out.
+
         debugPrint('Music: sign-in kept unsealed (${e.runtimeType})');
         out = jsonEncode({'v': 1, 'plain': text});
       }
@@ -239,7 +206,6 @@ class SecretFile implements SecretStore {
   }
 }
 
-/// The YouTube Music sign-ins on this device, one per profile.
 class YtmAccounts extends ChangeNotifier {
   YtmAccounts({SecretStore? store}) : _store = store ?? const SecretFile();
 
@@ -247,8 +213,6 @@ class YtmAccounts extends ChangeNotifier {
 
   final SecretStore _store;
 
-  /// The profile in use: set by the app root
-  /// (`StorageService.getActiveViewerId`).
   String Function() viewer = () => AppConstants.mainViewerId;
 
   Map<String, YtmSignIn> _all = const {};
@@ -276,14 +240,10 @@ class YtmAccounts extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// This profile's sign-in, also one Google ended ([YtmSignIn.expired]).
   YtmSignIn? get current => _all[viewer()];
 
-  /// This profile's working sign-in: what YouTube Music is asked with.
   YtmSignIn? get active => activeFor(viewer());
 
-  /// [viewerId]'s working sign-in: the V-Musik server answers each login
-  /// as its own profile, whichever profile the box shows.
   YtmSignIn? activeFor(String viewerId) {
     final signIn = _all[viewerId];
     return signIn == null || signIn.expired ? null : signIn;
@@ -296,7 +256,6 @@ class YtmAccounts extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Forgets the profile's sign-in on this device (Sign out).
   Future<void> unlink({String? viewerId}) async {
     await load();
     final id = viewerId ?? viewer();
@@ -306,7 +265,6 @@ class YtmAccounts extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A profile was deleted.
   Future<void> forgetViewer(String viewerId) => unlink(viewerId: viewerId);
 
   Future<void> setHistory(bool on) async {
@@ -317,8 +275,6 @@ class YtmAccounts extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Google answered [signIn]'s requests as signed out: V-Musik goes back to
-  /// signed out until the viewer signs in again (V-Musik settings say so).
   Future<void> markExpired(YtmSignIn signIn) async {
     final entry = _entryOf(signIn);
     if (entry == null || entry.value.expired) return;
@@ -328,8 +284,6 @@ class YtmAccounts extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Cookies a YouTube Music answer renewed (its Set-Cookie): kept a few
-  /// seconds later, without telling the screens (nothing they show changed).
   void renewed(YtmSignIn signIn, Map<String, String> fresh) {
     if (fresh.isEmpty) return;
     final entry = _entryOf(signIn);
@@ -341,7 +295,6 @@ class YtmAccounts extends ChangeNotifier {
     _saveTimer = Timer(const Duration(seconds: 5), () => unawaited(_save()));
   }
 
-  /// The profile in use changed: screens showing YouTube Music reload.
   void viewerChanged() => notifyListeners();
 
   MapEntry<String, YtmSignIn>? _entryOf(YtmSignIn signIn) =>

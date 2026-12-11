@@ -16,9 +16,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Owner, 2026-11-29: "a QR code when a playlist is being added / inside
-/// the group management for a user to ... sort with your phone before even
-/// saving the playlist".
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -93,7 +90,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(PhoneGroupsDialog), findsOneWidget);
     expect(find.text('Sort the groups on your phone'), findsWidgets);
-    // Opened from the TV tab: the phone lands on the live groups.
+
     expect(
         tester.widget<PhoneGroupsDialog>(find.byType(PhoneGroupsDialog)).kind,
         'tv');
@@ -115,7 +112,7 @@ void main() {
         tester.widget<PhoneGroupsDialog>(find.byType(PhoneGroupsDialog));
     expect(dialog.adding, isTrue);
     expect(dialog.playlistId, 'p');
-    // Close keeps the page (and the phone connected) for Confirm.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

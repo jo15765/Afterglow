@@ -122,8 +122,7 @@ void main() {
             navigatorObservers: [appRouteObserver],
             home: const TvHomeScreen())));
     await tester.pumpAndSettle();
-    // Drain the one-off launch-update delay/timeout in virtual test time.
-    // Widget tests block HTTP; no real update request is made.
+
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 16));
@@ -194,7 +193,7 @@ void main() {
     await tester.pumpAndSettle();
     verify(tabs, true);
     verify(groups, true);
-    // Both focused chrome and idle rows keep the same see-through finish.
+
     Focus.of(tester.element(find.text('Test group'))).requestFocus();
     await tester.pumpAndSettle();
     verify(groups, true);
@@ -239,7 +238,7 @@ void main() {
       (tester) async {
     await pumpHome(tester, const Size(1280, 720),
         television: true, movies: true);
-    // Movies: On Demand's default (its choices fold in the column).
+
     await tester.tap(find.text('On Demand'));
     await tester.pumpAndSettle();
     final group = find.text('Movie group 5');
@@ -277,7 +276,7 @@ void main() {
   testWidgets('empty movie carousel keeps a real group selector',
       (tester) async {
     await pumpHome(tester, const Size(1280, 720), television: true);
-    // Movies: On Demand's default (its choices fold in the column).
+
     await tester.tap(find.text('On Demand'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -302,7 +301,7 @@ void main() {
       expect(find.byTooltip('Back'), findsOneWidget);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      // First Back opens groups; second opens tabs, without exiting.
+
       expect(find.byTooltip('Back'), findsOneWidget);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
@@ -328,8 +327,7 @@ void main() {
           .where((n) => n.debugLabel == 'tv-col1' || n.debugLabel == 'tv-tabs')
           .toList();
       expect(columns, hasLength(2));
-      // Touch navigation must work even while the newly laid-out column
-      // cannot accept focus (for example during fold/unfold reparenting).
+
       for (final node in columns) {
         node.canRequestFocus = false;
       }

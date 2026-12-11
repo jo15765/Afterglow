@@ -7,10 +7,8 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Windows Multiview: the 1 + 3 layout (remembered with Android's keys)
-/// and its Swap mode.
 void main() {
-  /// [tips]: the connections tip shows on open (hidden otherwise).
+
   Future<StorageService> pump(WidgetTester tester,
       {Map<String, Object> prefs = const {}, bool tips = false}) async {
     SharedPreferences.setMockInitialValues(
@@ -37,9 +35,9 @@ void main() {
     await tester.pump();
     final swap = find.widgetWithText(TextButton, 'Swap mode');
     expect(swap, findsOneWidget);
-    // Nothing plays yet: nothing to swap.
+
     expect(tester.widget<TextButton>(swap).onPressed, isNull);
-    // Four empty screens to fill.
+
     expect(find.byIcon(Icons.add_circle_outline), findsNWidgets(4));
   });
 
@@ -66,7 +64,7 @@ void main() {
     final storage = await pump(tester, tips: true);
     await tester.pump();
     expect(find.text('Before you start'), findsOneWidget);
-    // OK has focus (a keyboard's Enter closes it too).
+
     expect(Focus.of(tester.element(find.text('OK'))).hasPrimaryFocus, isTrue);
     await tester.tap(find.text('Don\'t show this again'));
     await tester.pump();
@@ -75,7 +73,6 @@ void main() {
     expect(find.text('Before you start'), findsNothing);
     expect(storage.getMultiviewHideTips(), isTrue);
 
-    // Next time Multiview opens straight on the screens.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(Provider<StorageService>.value(
         value: storage,
@@ -99,7 +96,7 @@ void main() {
               desktopMultiviewOpening(n, remote: false, remembered: remembered),
               (layout: quad, slots: 4));
         }
-        // None or one: the layout chosen last.
+
         for (final n in [0, 1]) {
           expect(
               desktopMultiviewOpening(n, remote: false, remembered: remembered)
@@ -117,19 +114,19 @@ void main() {
               (layout: quad, slots: slots));
         }
       }
-      // Nothing handed over: one screen, or 1 + 3 when chosen last.
+
       expect(desktopMultiviewOpening(0, remote: true, remembered: quad),
           (layout: quad, slots: 1));
       expect(desktopMultiviewOpening(0, remote: true, remembered: dual),
           (layout: quad, slots: 1));
       expect(desktopMultiviewOpening(0, remote: true, remembered: main),
           (layout: main, slots: 4));
-      // 9 screens chosen last: its first screen (Add screen for more).
+
       expect(
           desktopMultiviewOpening(0,
               remote: true, remembered: DesktopMultiviewLayout.nine),
           (layout: DesktopMultiviewLayout.nine, slots: 1));
-      // Picture in picture chosen last comes back too, with its 4 places.
+
       expect(
           desktopMultiviewOpening(0,
               remote: true, remembered: DesktopMultiviewLayout.pip),
@@ -146,12 +143,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(storage.getMultiviewPip(), isTrue);
     expect(storage.getMultiviewMain(), isFalse);
-    // Nothing plays: the big screen alone, no empty boxes over it.
+
     expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Add screen'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Swap mode'), findsOneWidget);
 
-    // Opens on it again.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(Provider<StorageService>.value(
         value: storage,
@@ -176,17 +172,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('9 screens'));
     await tester.pumpAndSettle();
-    // Android's notice: 9 decoders, 9 connections.
+
     expect(find.text("Don't show this again"), findsOneWidget);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(storage.getMultiviewNine(), isTrue);
     expect(storage.getMultiviewMain(), isFalse);
     expect(storage.getMultiviewPip(), isFalse);
-    // A computer: every place of the 3x3 grid.
+
     expect(find.byIcon(Icons.add_circle_outline), findsNWidgets(9));
 
-    // Opens on it again.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(Provider<StorageService>.value(
         value: storage,
@@ -210,7 +205,7 @@ void main() {
   });
 
   test('swap rotation moves every playing screen one place', () {
-    // Screens playing in slots 0, 2, 3: Right moves 2 -> big, 3 -> 2, big -> 3.
+
     expect(swapRotation([0, 2, 3], 1), [2, 3, 0]);
     expect(swapRotation([0, 2, 3], -1), [3, 0, 2]);
   });

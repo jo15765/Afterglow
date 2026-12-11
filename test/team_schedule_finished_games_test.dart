@@ -7,13 +7,6 @@ import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/screens/sports_highlights_screen.dart';
 import 'package:nox_iptv/services/sports_service.dart';
 
-/// ESPN's team schedule gives a finished game's competitor ONE leader
-/// category as an object (`leaders: {name: rating, leaders: [...]}`) where
-/// the scoreboard has a list. Reading it as a list threw, and every
-/// finished game fell out of team schedules (owner, 2026-12-06: Highlights
-/// with a team picked said "No finished games" for yesterday while All teams
-/// listed the game). The fixture is Montreal's real schedule, trimmed to the
-/// 2026-12-05 game (FLA at MTL, final) and the next one.
 class _Schedule extends SportsService {
   _Schedule(this.schedule)
       : super.forTesting(MockClient((_) async => http.Response('{}', 200)));
@@ -58,8 +51,7 @@ void main() {
   test('Highlights with a team: yesterday\'s finished game is listed',
       () async {
     final sports = _Schedule(parse());
-    // The game started 2026-12-05 18:00 UTC: yesterday on the 6th in any
-    // time zone from UTC-12 to UTC+5.
+
     final games = await findHighlightGames(nhl, HighlightDays.yesterday,
         teamId: '10', service: sports, now: DateTime(2026, 12, 6, 9));
     expect(games!.map((g) => g.id), ['401892860']);

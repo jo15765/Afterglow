@@ -12,9 +12,6 @@ typedef YouTubeViewBuilder = Widget Function(
     void Function(Future<void> Function(String)) onController,
     void Function(Object?) onEvent);
 
-/// Supplies our tiny wrapper locally at a real HTTPS origin on both platforms.
-/// Windows loadData ignores baseUrl, so intercept only this exact app-owned URL
-/// instead of NavigateToString/about:blank. YouTube requests pass through intact.
 class YouTubePlatformView extends StatefulWidget {
   const YouTubePlatformView(
       {super.key,
@@ -41,8 +38,7 @@ class _YouTubePlatformViewState extends State<YouTubePlatformView> {
 
   Future<void> _initialize() async {
     try {
-      // flutter_inappwebview has no Linux version: report an error so
-      // callers fall back (detail trailers keep the artwork).
+
       if (Platform.isLinux) throw UnsupportedError('No web view on Linux');
       if (Platform.isWindows) {
         if (await WebViewEnvironment.getAvailableVersion() == null) {
@@ -58,15 +54,7 @@ class _YouTubePlatformViewState extends State<YouTubePlatformView> {
         _environment = await _windowsEnvironment;
       }
       if (Platform.isAndroid) {
-        // Texture composition on every Android box. Fire OS's WebView puts
-        // <video> on its own native layer: hybrid composition left it behind
-        // the opaque page (black, audio only), texture shows it on top of
-        // everything, so Fire TV plays trailers full screen (Settings >
-        // Playback > Trailers says so). Elsewhere hybrid composition froze the
-        // whole UI under the SurfaceView render mode (MainActivity, +745):
-        // Homatics, 2026-11-13, a show page's automatic trailer played sound
-        // while the page stayed on its spinner and ignored the remote until
-        // Back.
+
         _hybrid = false;
       }
       if (mounted) setState(() => _ready = true);
@@ -87,7 +75,7 @@ class _YouTubePlatformViewState extends State<YouTubePlatformView> {
           source: YouTubeEmbedDocument.command('pause'));
       await launchUrl(Uri.parse(url.toString()),
           mode: LaunchMode.externalApplication);
-    } catch (_) {/* Do not navigate the embed into another site. */}
+    } catch (_) {}
   }
 
   @override
@@ -137,7 +125,7 @@ class _YouTubePlatformViewState extends State<YouTubePlatformView> {
               try {
                 await controller.evaluateJavascript(
                     source: 'window.vesperBridgeConnected();');
-              } catch (_) {/* Page may be closing. */}
+              } catch (_) {}
             }
           },
           shouldOverrideUrlLoading: (controller, action) async {

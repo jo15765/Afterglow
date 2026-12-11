@@ -14,7 +14,6 @@ import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The TV side of an AI-app request: answers the confirm, records it.
 class _Host implements VesperHost {
   bool answer = true;
   final questions = <String>[];
@@ -42,7 +41,6 @@ class _Host implements VesperHost {
   void showMessage(String text) {}
 }
 
-/// Cache files in a temp folder instead of path_provider's.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;

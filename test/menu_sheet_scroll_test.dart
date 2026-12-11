@@ -3,8 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/tv_menu_tile.dart';
 
-/// A picker sheet with more entries than fit (a 12-language movie's audio
-/// tracks): the autofocused entry and every D-pad step stay on screen.
 void main() {
   Widget sheet(int selected) => MaterialApp(
         home: Scaffold(

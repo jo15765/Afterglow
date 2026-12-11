@@ -132,7 +132,7 @@ object SportsNotifications {
         }
         val viewer = item.optString("viewer")
         if (!enabled(c, viewer, false)) return
-        // Do not consume the in-app popup's flag while its UI is visible.
+
         if (gate.foreground) return
         val fp = flutter(c); val prefKey = key("vesper_game_reminders", viewer)
         val raw = fp.getString(prefKey, null) ?: return
@@ -198,8 +198,7 @@ object SportsNotifications {
             SportsAlarmPolicy.goalText(hidden, call.argument<String>("text") ?: "",
                 call.argument<String>("hiddenText") ?: ""), target)
     }
-    /** Serialize app writes with alarm delivery; retain sent flags only for
-     *  the same game/start/lead, while new removals/edits remain authoritative. */
+
     private fun saveReminders(c: Context, viewer: String, data: String) {
         if (!viewerExists(c, viewer)) return
         val fp = flutter(c); val prefKey = key("vesper_game_reminders", viewer)

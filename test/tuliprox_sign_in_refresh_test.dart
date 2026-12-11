@@ -5,12 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nox_iptv/services/tuliprox.dart';
 
-/// Owner's logs (2026-11-30 / 12-01): "Tuliprox: token refresh failed" at
-/// every launch. Tuliprox refreshes only a token that is still valid (12 h
-/// on his server then), and the Settings > Tuliprox sign-in was refreshed
-/// only when Sources used it: a box left overnight lost it, and Sources fell
-/// back to "Source 2". A playlist user's Player API sign-in the server no
-/// longer took (new signing secret) stayed remembered for 20 minutes.
 void main() {
   final t = Tuliprox.instance;
   final asked = <String>[];

@@ -9,9 +9,6 @@ import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The D-pad must be able to leave a gated text field that has a cursor
-/// (typed in once): Flutter's own arrow handling moved the cursor instead
-/// and kept the remote on the field ("stuck in the text field").
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -45,7 +42,7 @@ void main() {
         ),
       ),
     ));
-    // A field that was typed in: text and a cursor.
+
     controller.value = const TextEditingValue(
         text: 'nba', selection: TextSelection.collapsed(offset: 3));
     field.requestFocus();
@@ -57,14 +54,14 @@ void main() {
       (tester) async {
     await pump(tester, tv: true);
     addTearDown(tester.view.reset);
-    await tester.sendKeyEvent(LogicalKeyboardKey.select); // opens typing
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     TextField textField() => tester.widget<TextField>(find.byType(TextField));
     expect(textField().readOnly, isFalse);
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pumpAndSettle();
     expect(textField().readOnly, isFalse);
-    tester.view.viewInsets = FakeViewPadding.zero; // Back closed it
+    tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pumpAndSettle();
     expect(textField().readOnly, isTrue);
     expect(field.hasFocus, isTrue);
@@ -103,7 +100,7 @@ void main() {
   testWidgets('TV: zero-inset keyboard yields only after explicit Back',
       (tester) async {
     await pump(tester, tv: true);
-    await tester.sendKeyEvent(LogicalKeyboardKey.select); // opens typing
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     TextField textField() => tester.widget<TextField>(find.byType(TextField));
     expect(textField().readOnly, isFalse);
@@ -122,16 +119,12 @@ void main() {
     expect(textField().readOnly, isTrue);
   });
 
-  // Apple TV's keyboard is a full-screen page with the remote to itself;
-  // Menu closes it without telling the app (no inset, no Back), so the
-  // first arrow the app sees comes after it closed (Mycue66, TestFlight 954:
-  // Search results unreachable, the remote stuck in the search box).
   testWidgets('Apple TV: an arrow after the keyboard closed leaves the field',
       (tester) async {
     TvTextFieldGate.debugFullScreenKeyboard = true;
     addTearDown(() => TvTextFieldGate.debugFullScreenKeyboard = null);
     await pump(tester, tv: true);
-    await tester.sendKeyEvent(LogicalKeyboardKey.select); // opens typing
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     TextField textField() => tester.widget<TextField>(find.byType(TextField));
     expect(textField().readOnly, isFalse);
@@ -144,7 +137,7 @@ void main() {
     expect(textField().readOnly, isTrue);
     expect(TvTextFieldGate.isEditing(field), isFalse);
     expect(controller.text, 'nba finals');
-    // OK on the field opens the keyboard again.
+
     field.requestFocus();
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -167,8 +160,7 @@ void main() {
     final storage = StorageService();
     await storage.init();
     final prefs = AppPreferences(storage)..isTelevision = true;
-    // Like SearchScreen: Up / Down shortcuts around the whole page pick the
-    // row themselves (the first result row, not the nearest widget below).
+
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: prefs,
       child: MaterialApp(
@@ -208,10 +200,6 @@ void main() {
     expect(TvTextFieldGate.isEditing(search), isFalse);
   });
 
-  // Add Playlist (and the Multiview picker, channel linking, EPG matching)
-  // move between fields from a HardwareKeyboard handler registered before
-  // the gate's own, and stand aside while a field is editing
-  // (cleverclogs17's Xtream fields needed Menu before Down).
   testWidgets("Apple TV: a screen's earlier key handler takes the first Down",
       (tester) async {
     TvTextFieldGate.debugFullScreenKeyboard = true;
@@ -222,11 +210,11 @@ void main() {
           TvTextFieldGate.isEditing(FocusManager.instance.primaryFocus)) {
         return false;
       }
-      above.requestFocus(); // the screen's own pick, not the nearest below
+      above.requestFocus();
       return true;
     }
 
-    HardwareKeyboard.instance.addHandler(handler); // before the gate's
+    HardwareKeyboard.instance.addHandler(handler);
     addTearDown(() => HardwareKeyboard.instance.removeHandler(handler));
     await pump(tester, tv: true);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
@@ -259,12 +247,12 @@ void main() {
     expect(page.hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
-    expect(TvTextFieldGate.isEditing(page), isFalse); // never, on Apple TV
+    expect(TvTextFieldGate.isEditing(page), isFalse);
     expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isFalse);
     expect(find.byType(TextField, skipOffstage: false), findsNWidgets(2));
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    // One press: the page is gone (it used to end typing first).
+
     expect(find.byType(TextField, skipOffstage: false), findsOneWidget);
   });
 
@@ -366,8 +354,7 @@ void main() {
   testWidgets("TV: a screen's own key handler keeps the last word",
       (tester) async {
     await pump(tester, tv: true);
-    // Like Add Playlist's _handleFieldEscapeKey: Down goes to a field of its
-    // choosing (here, deliberately not the one below).
+
     bool handler(KeyEvent e) {
       if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.arrowDown) {
         above.requestFocus();

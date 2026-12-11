@@ -18,16 +18,6 @@ import 'playlist_manager.dart';
 import 'playlist_session.dart';
 import 'storage_service.dart';
 
-/// Free guides by country (owner, 2026-11-30: "fetch free EPG directly
-/// from the app ... fill EPG for UK channels ... The more countries the
-/// better"). The list is epgshare01's own file index, read when the viewer
-/// opens it (no list of ours to keep up): 69 countries plus network and
-/// sports guides, rebuilt by the site every day under the same address,
-/// so each guide update downloads that day's file. A picked guide becomes
-/// one of the playlist's extra guides (it only fills channels no earlier
-/// guide fills), then the channels without a guide are linked by name
-/// ([GuideMatcher], the sure matches only) and the guide loads again for
-/// them ([FreeGuideFill]).
 class FreeGuide {
   const FreeGuide({
     required this.code,
@@ -36,21 +26,16 @@ class FreeGuide {
     this.updated,
   });
 
-  /// The file's code: `UK1`, `BR2`, `US_LOCALS1`, `BEIN1`.
   final String code;
   final String url;
 
-  /// Compressed size, from the index.
   final int? bytes;
   final DateTime? updated;
 
   static final _countryCode = RegExp(r'^([A-Z]{2})(\d+)$');
 
-  /// A country's guide: its two-letter code (`UK`, `US`); null = a
-  /// network's or service's guide.
   String? get country => _countryCode.firstMatch(code)?.group(1);
 
-  /// 'United Kingdom', 'Brazil 2', 'beIN', 'US locals'.
   String get name {
     final m = _countryCode.firstMatch(code);
     if (m != null) {
@@ -69,8 +54,6 @@ class FreeGuide {
             .join(' ');
   }
 
-  /// The country's flag (regional indicator letters), or a TV for a
-  /// network's guide.
   String get flag {
     final c = country;
     if (c == null) return '📺';
@@ -81,19 +64,15 @@ class FreeGuide {
 class FreeGuides {
   FreeGuides._();
 
-  /// The site, as the viewer reads it (credit + where the guides come from).
   static const site = 'epgshare01';
   static const indexUrl = 'https://epgshare01.online/epgshare01/';
 
-  /// Larger files are left out: the site's "all sources" guide is ~200 MB
-  /// compressed, too big for a TV box (the site says so itself).
   static const maxBytes = 60 * 1024 * 1024;
 
   static final _row =
       RegExp(r'href="(epg_ripper_([^"/]+?)\.xml\.gz)"[^>]*>[^<]*</a>\s*'
           r'(\d{2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2})?\s*(\d+)?');
 
-  /// The guide files of the site's index page (an nginx file list).
   @visibleForTesting
   static List<FreeGuide> parseIndex(String html, {String base = indexUrl}) {
     final out = <FreeGuide>[];
@@ -115,7 +94,7 @@ class FreeGuides {
   }
 
   static const _months = {
-    'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6, //
+    'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
     'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
   };
 
@@ -131,8 +110,6 @@ class FreeGuides {
   static List<FreeGuide>? _cached;
   static DateTime? _cachedAt;
 
-  /// The site's guides now (kept 30 minutes). Throws when the site doesn't
-  /// answer or lists no guide.
   static Future<List<FreeGuide>> fetchIndex({bool fresh = false}) async {
     final cached = _cached;
     if (!fresh &&
@@ -165,23 +142,19 @@ class FreeGuides {
     _cachedAt = null;
   }
 
-  /// A list as if just read from the site (widget tests).
   @visibleForTesting
   static void debugSetIndex(List<FreeGuide> list) {
     _cached = list;
     _cachedAt = DateTime.now();
   }
 
-  /// The flag emoji of a two-letter (ISO) code.
   static String flagOf(String code) => String.fromCharCodes(
       code.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 0x41));
 
-  /// English names: the site's own codes (`UK`, not `GB`). Proper nouns
-  /// people know in any language; not translated.
   static String countryName(String code) => _countries[code] ?? code;
 
   static const _countries = {
-    'AE': 'United Arab Emirates', 'AL': 'Albania', 'AR': 'Argentina', //
+    'AE': 'United Arab Emirates', 'AL': 'Albania', 'AR': 'Argentina',
     'AT': 'Austria', 'AU': 'Australia', 'BA': 'Bosnia and Herzegovina',
     'BB': 'Barbados', 'BE': 'Belgium', 'BG': 'Bulgaria', 'BR': 'Brazil',
     'CA': 'Canada', 'CH': 'Switzerland', 'CL': 'Chile', 'CO': 'Colombia',
@@ -204,7 +177,7 @@ class FreeGuides {
 
   @visibleForTesting
   static const networkNames = {
-    'ALJAZEERA': 'Al Jazeera', 'AMCCHANNELS': 'AMC channels', //
+    'ALJAZEERA': 'Al Jazeera', 'AMCCHANNELS': 'AMC channels',
     'ASIANTELEVISION': 'Asian Television', 'AUDACY': 'Audacy',
     'BEIN': 'beIN', 'DELUXEMUSIC': 'Deluxe Music',
     'DIRECTVSPORTS': 'DirecTV Sports', 'DISTROTV': 'DistroTV',
@@ -217,11 +190,8 @@ class FreeGuides {
     'WHALETVPLUS': 'Whale TV+',
   };
 
-  /// What a group title names its country by (lower case, no accents):
-  /// codes and names, in the words playlists use. `ar` is left out: in a
-  /// playlist it means Arabic, at the site Argentina.
   static const _countryWords = {
-    'uk': 'UK', 'gb': 'UK', 'united kingdom': 'UK', 'england': 'UK', //
+    'uk': 'UK', 'gb': 'UK', 'united kingdom': 'UK', 'england': 'UK',
     'britain': 'UK', 'great britain': 'UK', 'scotland': 'UK',
     'us': 'US', 'usa': 'US', 'united states': 'US', 'america': 'US',
     'ca': 'CA', 'can': 'CA', 'canada': 'CA',
@@ -295,10 +265,6 @@ class FreeGuides {
 
   static final _head = RegExp(r'\s*(?:\||:|✦|»|\s-\s|–|—)\s*');
 
-  /// The country a live group is named after (`UK | Sports`, `USA:
-  /// News`, `🇳🇿 New Zealand`, `Japan - 日本`), as the site's code; null =
-  /// none. Only the part before the first separator counts, so `Live |
-  /// Serie A 🇮🇹` names none.
   static String? countryOfGroup(String title) {
     final t = title.trim();
     if (t.isEmpty) return null;
@@ -327,7 +293,6 @@ class FreeGuides {
   }
 }
 
-/// One country (or network) of the list for one playlist.
 class FreeGuideChoice {
   FreeGuideChoice({
     required this.key,
@@ -338,27 +303,20 @@ class FreeGuideChoice {
     required this.added,
   });
 
-  /// The country code, or the guide's code for a network's guide.
   final String key;
   final String name;
   final String flag;
 
-  /// The country's files (BR1 + BR2), in order.
   final List<FreeGuide> guides;
 
-  /// Shown channels of this country's groups with no guide now.
   final int withoutGuide;
 
-  /// Already one of the playlist's guides.
   final bool added;
 
   bool get isCountry => guides.first.country != null;
   int get bytes => guides.fold(0, (n, g) => n + (g.bytes ?? 0));
 }
 
-/// The list for [playlistId]: one choice per country (its files together)
-/// and per network guide, with how many shown channels of that country's
-/// groups have no guide; suggested first (most channels without a guide).
 List<FreeGuideChoice> freeGuideChoices(List<FreeGuide> guides,
     {required PlaylistManager playlists,
     required EpgService epg,
@@ -400,9 +358,6 @@ List<FreeGuideChoice> freeGuideChoices(List<FreeGuide> guides,
   return out;
 }
 
-/// [playlistId]'s live channels shown in Live TV with no guide data now
-/// (not a divider row, not a dated event channel: their guide comes from
-/// their name).
 List<Channel> shownChannelsWithoutGuide(
     PlaylistManager playlists, EpgService epg, String playlistId) {
   final shown = {
@@ -424,14 +379,12 @@ List<Channel> shownChannelsWithoutGuide(
 
 enum FreeGuideStep { downloading, linking, loading, done, failed }
 
-/// Where a fill is, for the page (it runs on when the page closes).
 class FreeGuideProgress {
   const FreeGuideProgress(this.playlistId, this.step,
       {this.names = const [], this.report, this.error});
   final String playlistId;
   final FreeGuideStep step;
 
-  /// The guides being added.
   final List<String> names;
   final FreeGuideReport? report;
   final String? error;
@@ -445,22 +398,15 @@ class FreeGuideReport {
     required this.notLoaded,
   });
 
-  /// Channels linked to a guide channel now.
   final int linked;
 
-  /// Channels with a possible match that isn't sure (EPG Matching).
   final int unsure;
 
-  /// Guide name -> channels linked to it.
   final Map<String, int> byGuide;
 
-  /// Guides that didn't download.
   final List<String> notLoaded;
 }
 
-/// Adds free guides to a playlist and links its channels to them; removes
-/// them again with the links they made. One at a time, app-wide: the page
-/// can be left while it runs ([progress]).
 class FreeGuideFill {
   FreeGuideFill._();
   static final instance = FreeGuideFill._();
@@ -474,9 +420,6 @@ class FreeGuideFill {
         step != FreeGuideStep.failed;
   }
 
-  /// Adds [guides] to [playlistId] (after its other guides), loads them,
-  /// links the channels without a guide that surely match one of the
-  /// playlist's guide channels, and loads the guides those links need.
   Future<FreeGuideReport?> add(
     List<FreeGuide> guides, {
     required String playlistId,
@@ -508,8 +451,7 @@ class FreeGuideFill {
       }
       final urls = {for (final g in guides) g.url};
       debugPrint('FreeGuides: adding ${names.join(', ')} to ${profile.name}');
-      // First load: the guides' channel lists (no channel uses their ids
-      // yet, so nothing is stored).
+
       await epg.loadGuides(playlists.epgSources(), urls);
 
       step(FreeGuideStep.linking);
@@ -519,8 +461,7 @@ class FreeGuideFill {
       await _keepLinks(storage, playlistId, linked.links);
 
       step(FreeGuideStep.loading);
-      // Again, for the channels now linked to them (and any other guide of
-      // the playlist a link uses an id of that it doesn't load yet).
+
       final reload = {...urls, ...linked.needs};
       if (linked.links.isNotEmpty) {
         await epg.loadGuides(playlists.epgSources(), reload);
@@ -551,8 +492,6 @@ class FreeGuideFill {
     }
   }
 
-  /// Removes guide [url] from [playlistId] and the links the fill made to
-  /// it (a link changed since is left alone), then updates the guide.
   Future<void> remove(
     String url, {
     required String playlistId,
@@ -582,10 +521,6 @@ class FreeGuideFill {
     unawaited(epg.refreshAll());
   }
 
-  /// Links [session]'s channels without a guide to the guide channel they
-  /// surely are ([isSure]), among the playlist's guides and its channels
-  /// that have one. [urls]: the guides just added (their links are kept
-  /// for [remove]).
   Future<
           ({
             int count,
@@ -631,9 +566,6 @@ class FreeGuideFill {
     return (count: plan.length, unsure: unsure, links: links, needs: needs);
   }
 
-  /// The guide channels [session]'s channels can be linked to: its guides'
-  /// channel lists and its channels that have a guide (like the AI's EPG
-  /// matching).
   List<GuideEntry> _entries(
       PlaylistSession session, PlaylistManager playlists, EpgService epg) {
     final byId = <String, GuideEntry>{};
@@ -667,7 +599,6 @@ class FreeGuideFill {
     return byId.values.toList();
   }
 
-  /// playlist id -> guide url -> channel rawId -> guide id.
   static Map<String, Map<String, Map<String, String>>> _readLinks(
       StorageService storage) {
     try {

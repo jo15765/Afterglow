@@ -44,14 +44,11 @@ class GameScoreAlertMenuTile extends StatelessWidget {
   }
 }
 
-/// Goals alert for every game of a league (owner, 1.0.51): game hold menu
-/// and League manager.
 class LeagueGoalAlertMenuTile extends StatelessWidget {
   const LeagueGoalAlertMenuTile(
       {super.key, required this.league, this.onDone, this.autofocus = false});
   final SportsLeague league;
 
-  /// Called after the switch is saved (a menu closes itself).
   final VoidCallback? onDone;
   final bool autofocus;
 

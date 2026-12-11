@@ -1,22 +1,5 @@
 import 'dart:convert';
 
-/// DRM a playlist entry declares: Kodi `inputstream.adaptive` `#KODIPROP`
-/// lines (the format TiviMate, OTT Navigator and Kodi read). Public
-/// broadcaster playlists (m3upt.com: RTP, SIC and 65 more Portuguese
-/// channels, 2026-11-22) give DASH `.mpd` links with ClearKey key pairs:
-///
-/// ```
-/// #KODIPROP:inputstream.adaptive.license_type=org.w3.clearkey
-/// #KODIPROP:inputstream.adaptive.license_key=<kid hex>:<key hex>
-/// ```
-///
-/// The channel carries it inside its headers under [headerKey] (see
-/// `Channel.playlistHeaders`), so every place that swaps a stream (Sources,
-/// copy fallback, the native-zap check) takes it along with the URL. The
-/// Android player removes it before any request ([HttpVideoAsset]) and
-/// builds ExoPlayer's DRM setup from it. Other players drop it
-/// ([withoutDrm]): the bundled libmpv's DASH reader (FFmpeg 6.0) crashed on
-/// these live manifests.
 class StreamDrm {
   const StreamDrm({
     required this.system,
@@ -25,13 +8,10 @@ class StreamDrm {
     this.licenseHeaders = const {},
   });
 
-  /// [clearKey], [widevine] or [playReady].
   final String system;
 
-  /// ClearKey key id -> key, both lower-case hex (32 characters).
   final Map<String, String> keys;
 
-  /// A license server (Widevine, PlayReady, or ClearKey without [keys]).
   final String? licenseUrl;
   final Map<String, String> licenseHeaders;
 
@@ -39,7 +19,6 @@ class StreamDrm {
   static const widevine = 'widevine';
   static const playReady = 'playready';
 
-  /// Never sent to a server: the Android player takes it out first.
   static const headerKey = 'X-VesperTV-DRM';
 
   bool get isClearKey => system == clearKey;
@@ -51,7 +30,6 @@ class StreamDrm {
         if (licenseHeaders.isNotEmpty) 'headers': licenseHeaders,
       });
 
-  /// The DRM in [headers], if the playlist declared one.
   static StreamDrm? of(Map<String, String> headers) {
     final raw = headers[headerKey];
     if (raw == null) return null;
@@ -79,10 +57,8 @@ class StreamDrm {
     }
   }
 
-  /// Request-lineage tag: like [headerKey], never sent to a server.
   static const _lineageKey = 'x-rq-origin-M4tP9z';
 
-  /// [headers] for a player or a request that can't use the DRM.
   static Map<String, String> withoutDrm(Map<String, String> headers) =>
       headers.containsKey(headerKey) || headers.containsKey(_lineageKey)
           ? ({...headers}
@@ -90,9 +66,6 @@ class StreamDrm {
             ..remove(_lineageKey))
           : headers;
 
-  /// The ClearKey license ExoPlayer's `LocalMediaDrmCallback` answers every
-  /// key request with: a JWK set, ids and keys base64url without padding
-  /// (W3C Encrypted Media Extensions, ClearKey).
   Map<String, Object> clearKeyLicense() => {
         'keys': [
           for (final e in keys.entries)
@@ -101,13 +74,6 @@ class StreamDrm {
         'type': 'temporary',
       };
 
-  /// The entry's DRM from its `#KODIPROP` lines ([props]: names
-  /// lower-cased, without `inputstream.adaptive.`). Null when it declares
-  /// none or nothing usable.
-  ///
-  /// Three spellings: `license_type` + `license_key` (most playlists),
-  /// `drm_legacy=<system>|<keys or license url>|<headers>` and
-  /// `drm=<JSON>` (Kodi 21).
   static StreamDrm? fromKodiProps(Map<String, String> props) {
     final legacy = props['drm_legacy'];
     if (legacy != null) {
@@ -124,17 +90,14 @@ class StreamDrm {
     final type = props['license_type'];
     final key = props['license_key'];
     if (type == null && key == null) return null;
-    // A key pair without a type is ClearKey: only ClearKey takes keys.
+
     if (type == null) return _build(clearKey, key!, '');
     if (key == null) return null;
-    // Widevine / PlayReady: <url>|<headers>|<body>|<response>. Only the
-    // plain kind (raw challenge, raw license: R{SSM}, the default) works.
+
     final parts = key.split('|');
     return _build(type, parts.first, parts.length > 1 ? parts[1] : '');
   }
 
-  /// `{"org.w3.clearkey":{"license":{"keyids":{"<kid>":"<key>"}}}}` or
-  /// `{"com.widevine.alpha":{"license":{"server_url":"…","req_headers":"…"}}}`.
   static StreamDrm? _fromDrmJson(String raw) {
     Object? json;
     try {
@@ -189,8 +152,6 @@ class StreamDrm {
     return null;
   }
 
-  /// `kid:key,kid:key`, a JSON object `{"kid":"key"}` or a JWK set
-  /// `{"keys":[{"kid":…,"k":…}]}`; ids and keys hex or base64(url).
   static Map<String, String> _clearKeys(String data) {
     final keys = <String, String>{};
     if (data.startsWith('{')) {
@@ -228,8 +189,6 @@ class StreamDrm {
 
   static final RegExp _hex32 = RegExp(r'^[0-9a-fA-F]{32}$');
 
-  /// A 16-byte id or key as lower-case hex: hex (dashes allowed, the UUID
-  /// spelling of a key id) or base64 / base64url.
   static String? _hexOf(Object? value) {
     if (value is! String) return null;
     final v = value.trim();
@@ -254,7 +213,6 @@ class StreamDrm {
     return base64Url.encode(bytes).replaceAll('=', '');
   }
 
-  /// `Name=value&Other=value` (Kodi's header spelling, values URL-encoded).
   static Map<String, String> parseHeaderQuery(String raw) {
     final headers = <String, String>{};
     for (final part in raw.split('&')) {

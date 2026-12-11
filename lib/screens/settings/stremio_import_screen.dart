@@ -13,8 +13,6 @@ import '../../widgets/glass_menu.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/source_profiles.dart';
 
-/// The summary shown after an import ([AddonImportResult]), one line per
-/// outcome that happened.
 String addonImportSummary(AddonImportResult r) => [
       if (r.added.isNotEmpty)
         tr('Added to the Media Hub: {names}', {'names': r.added.join(', ')}),
@@ -32,10 +30,6 @@ String addonImportSummary(AddonImportResult r) => [
         tr("Couldn't reach: {names}", {'names': r.unreachable.join(', ')}),
     ].join('\n\n');
 
-/// Settings > Media Hub sources > Import from Stremio: sign in to Stremio
-/// on a phone with the code shown here, pick from the account's add-ons,
-/// and they're added like pasted links ([AddonImporter]). The session is
-/// signed out again right after reading the list.
 class StremioImportScreen extends StatefulWidget {
   const StremioImportScreen({super.key});
 
@@ -57,8 +51,6 @@ class _StremioImportScreenState extends State<StremioImportScreen> {
   AddonImportResult? _result;
   String? _error;
 
-  /// The Profiles row's choice; null = the usual (every regular profile).
-  /// Each person can import their own Stremio account for their profile.
   Set<String>? _profiles;
 
   static const _pollEvery = Duration(seconds: 3);
@@ -138,7 +130,7 @@ class _StremioImportScreenState extends State<StremioImportScreen> {
       _focusMain();
     } catch (e) {
       debugPrint('StremioImport: $e');
-      // Waiting is the normal case; a real failure after sign-in:
+
       if (_step == _Step.code && _poll?.isActive == false) {
         _fail(tr("Couldn't read your Stremio add-ons. Try again."));
       }

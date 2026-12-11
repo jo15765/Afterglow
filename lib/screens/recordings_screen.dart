@@ -31,17 +31,6 @@ import 'player_screen.dart';
 import '../widgets/ink_layer.dart';
 import '../utils/refined_finish.dart';
 
-/// The Recordings tab (Android): what's recording or downloading, what's
-/// scheduled, and what's been recorded or downloaded. Apple TV and other
-/// devices that neither record nor download
-/// ([RecordingService.serverRecordingsOnly]): the Tuliprox server's part,
-/// and on Apple TV / iPhone the network folder's videos (what an Android
-/// box recorded there: OK plays, hold = Play / Delete).
-/// A game shows as a Sports Trak style card with
-/// both teams (never the score); a channel recording as a card with the
-/// channel's logo and the guide programme that was on. OK = play (a
-/// recording in progress plays live through the recorder's tap), hold
-/// OK = Play from the start / Stop / Cancel / Delete.
 class RecordingsScreen extends StatefulWidget {
   const RecordingsScreen({super.key});
 
@@ -52,31 +41,21 @@ class RecordingsScreen extends StatefulWidget {
 class _RecordingsScreenState extends State<RecordingsScreen> {
   final _service = RecordingService.instance;
 
-  /// The network folder's videos (other devices' downloads and
-  /// recordings): copied here for watching offline, or played from there.
   List<NetworkFile> _netFiles = const [];
   String? _netError;
   bool _netLoading = false;
 
-  /// Recordings on the Tuliprox servers of the playlists (their DVR,
-  /// Player API), per playlist user.
   List<TuliproxServerRecordings> _server = const [];
 
-  /// Weekly rules' channel names from the playlist, by server channel id.
   Map<String, String> _ruleNames = const {};
 
-  /// [_server] has been read once (the server-only page says Loading… until).
   bool _serverRead = false;
 
-  /// The viewer's Dispatcharr's recordings and series rules (its DVR).
   DispatcharrServerRecordings? _dispatcharr;
   bool _dispatcharrRead = false;
 
-  /// Playlist channel logos by Dispatcharr channel id (Xtream playlists).
   Map<int, String> _dispatcharrLogos = const {};
 
-  /// Reads [_dispatcharr] again while something there records or starts
-  /// soon (its status changes on the server).
   Timer? _dispatcharrPoll;
 
   @override
@@ -95,8 +74,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
 
   void _dispatcharrChanged() => unawaited(_loadDispatcharr());
 
-  /// The viewer's Dispatcharr (Settings > Dispatcharr), when this account
-  /// may see its recordings and a playlist of this profile plays from it.
   Future<void> _loadDispatcharr() async {
     _dispatcharrPoll?.cancel();
     if (!mounted) return;
@@ -126,8 +103,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
           '${at.recordings.where((r) => r.running).length} recording, '
           '${at.recordings.where((r) => r.upcoming(now)).length} to come), '
           '${at.rules.length} series rule(s), ${at.access.name}');
-      // A status changes on the server: read again while one records,
-      // starts within 10 minutes or just ended.
+
       final busy = at.recordings.any((r) =>
           r.running ||
           (r.upcoming(now) &&
@@ -149,8 +125,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
 
   void _serverChanged() => unawaited(_loadServer());
 
-  /// One channel per playlist tells whether it plays from a Tuliprox (its
-  /// first channel decides: never a parse of every channel).
   Future<void> _loadServer() async {
     final manager = context.read<PlaylistManager>();
     await manager.ensureLiveChannelsLoaded();
@@ -171,8 +145,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
             '(done=${s.snapshot.tasks.where((r) => r.completed).length}) '
             'rules=${s.rules.length} (own=${s.rules.where((r) => r.own).length})').join('; ')} '
         '(serverOnly=${RecordingService.serverRecordingsOnly})');
-    // A weekly rule names its channel by the server's id (and guide id):
-    // the playlist's own channel name instead ("ADDIKTV.CA", owner's box).
+
     final want = {
       for (final s in list)
         for (final r in s.rules) r.virtualId
@@ -225,7 +198,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
       return r.complete ? playDownload(context, r) : downloadMenu(context, r);
     }
     if (r.state == RecState.recording) {
-      // Live, from the recorder's tap (PlaybackService.openUrlFor).
+
       return _push(_liveChannel(r));
     }
     if (r.playable) return _push(_service.channelFor(r));
@@ -401,7 +374,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     final now = all
         .where((r) => !r.isDownload && r.state == RecState.recording)
         .toList();
-    // Oldest start first: the order the recorder takes them in.
+
     final downloading = all
         .where((r) =>
             r.isDownload &&
@@ -493,9 +466,9 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     return withTvThemeIfNeeded(
       context,
       (context) => SettingsScaffold(
-        // A multi-pane tool: the glass panel spans the screen.
+
         wide: true,
-        // Windows has downloads only; Apple TV the server's recordings only.
+
         title: RecordingService.supported || serverOnly
             ? tr('Recordings')
             : tr('Downloads'),
@@ -515,8 +488,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                       style: const TextStyle(color: Colors.white70)),
                 ]),
               ),
-            // With a network folder on a server-only device (Apple TV) its
-            // own section says what's there.
+
             if (all.isEmpty &&
                 series.isEmpty &&
                 offered.isEmpty &&
@@ -564,7 +536,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                     'used': _size(_service.usedBytes),
                     'cap': _service.settings.capGb,
                   }),
-                  // The cap is this device's; the share has its own disk.
+
                   if (networkBytes > 0)
                     tr('{size} in the network folder',
                         {'size': _size(networkBytes)}),
@@ -577,14 +549,10 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     );
   }
 
-  /// [_serverSection] has something to show for [at].
   static bool _serverHasItems(TuliproxServerRecordings at) =>
       at.snapshot.tasks.any((r) => r.status != 'cancelled') ||
       at.rules.any((r) => r.own);
 
-  /// "On the Tuliprox server": what the server records for this playlist
-  /// user (its DVR, even with this box off) and its weekly rules. Null when
-  /// there is nothing to show.
   Widget? _serverSection(TuliproxServerRecordings at,
       {required bool autofocus, required bool several}) {
     if (!_serverHasItems(at)) return null;
@@ -647,7 +615,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     );
   }
 
-  /// A server recording drawn like a channel recording.
   static RecordingEntry _serverEntry(TuliproxRecording r) {
     final start = r.programStart ?? r.completedAt ?? DateTime.now();
     return RecordingEntry(
@@ -676,7 +643,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     );
   }
 
-  /// A weekly server rule drawn like a channel recording.
   static RecordingEntry _ruleEntry(TuliproxRecordingRule r,
       {String? channelName}) {
     final day = DateFormat('EEEE')
@@ -731,7 +697,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
           ? _push(Tuliprox.instance.recordingChannel(at, r))
           : _serverMenu(at, r);
 
-  /// Play / Stop / Cancel / Delete, as the server allows now.
   Future<void> _serverMenu(
       TuliproxServerRecordings at, TuliproxRecording r) async {
     final action = await showGlassMenu<String>(
@@ -789,7 +754,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     Tuliprox.instance.recordingsChanged.value++;
   }
 
-  /// Stop a weekly server rule; the recordings it made stay unless asked.
   Future<void> _ruleMenu(
       TuliproxServerRecordings at, TuliproxRecordingRule r) async {
     final action = await showGlassMenu<String>(
@@ -829,9 +793,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     Tuliprox.instance.recordingsChanged.value++;
   }
 
-  /// [_dispatcharrSection] has something to show for [at]: recordings,
-  /// rules, or (an account that may not record) why there's no Record on
-  /// the server.
   static bool _dispatcharrHasItems(DispatcharrServerRecordings? at) =>
       at != null &&
       (at.recordings.isNotEmpty ||
@@ -839,11 +800,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
           at.weekly.isNotEmpty ||
           !at.access.canRecord);
 
-  /// "On the Dispatcharr server": its series and weekly rules (each with
-  /// how many it has to come and the next one), then what records now,
-  /// the one-off recordings to come and what it recorded. An account that
-  /// may only watch gets one line on what recording needs. Null when
-  /// there is nothing.
   Widget? _dispatcharrSection(DispatcharrServerRecordings at,
       {required bool autofocus}) {
     if (!_dispatcharrHasItems(at)) return null;
@@ -856,7 +812,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
       for (final r in at.recordings)
         if (r.running) r
     ]..sort((a, b) => a.start.compareTo(b.start));
-    // A rule's airings show on its card, not one by one.
+
     final coming = [
       for (final r in at.recordings)
         if (r.upcoming(now) && !ruled(r)) r
@@ -915,12 +871,9 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     );
   }
 
-  /// The programme title a card's TMDB picture is looked up by: none when
-  /// the card only names its channel.
   static String? _dispatcharrArtTitle(RecordingEntry e) =>
       e.title.isEmpty || e.title == e.channelName ? null : e.title;
 
-  /// A Dispatcharr recording drawn like a channel recording.
   RecordingEntry _dispatcharrEntry(
       DispatcharrServerRecordings at, DispatcharrRecording r, DateTime now) {
     final channel = at.channelNames[r.channelId] ?? 'Dispatcharr';
@@ -954,8 +907,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     );
   }
 
-  /// A Dispatcharr series rule drawn like a channel recording: its title,
-  /// which airings, and the next one.
   RecordingEntry _dispatcharrRuleEntry(DispatcharrServerRecordings at,
       DispatcharrSeriesRule rule, DateTime now) {
     final id = rule.channelId;
@@ -987,7 +938,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     );
   }
 
-  /// The airings [rule] has to come, soonest first.
   static List<DispatcharrRecording> _dispatcharrComing(
           DispatcharrServerRecordings at,
           DispatcharrSeriesRule rule,
@@ -997,7 +947,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
           if (r.upcoming(now) && rule.covers(r)) r
       ]..sort((a, b) => a.start.compareTo(b.start));
 
-  /// "3 scheduled", or waiting for the server's guide to list one.
   String _dispatcharrRuleStatus(DispatcharrServerRecordings at,
       DispatcharrSeriesRule rule, DateTime now) {
     final count = _dispatcharrComing(at, rule, now).length;
@@ -1006,7 +955,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
         : tr('{count} scheduled', {'count': '$count'});
   }
 
-  /// The recordings weekly [rule] has to come, soonest first.
   static List<DispatcharrRecording> _dispatcharrWeeklyComing(
           DispatcharrServerRecordings at,
           DispatcharrRecurringRule rule,
@@ -1016,9 +964,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
           if (r.ruleId == rule.id && r.upcoming(now)) r
       ]..sort((a, b) => a.start.compareTo(b.start));
 
-  /// A Dispatcharr weekly rule drawn like a channel recording: its name,
-  /// days and time (this device's clock: from its next recording when
-  /// there is one), and its last day.
   RecordingEntry _dispatcharrWeeklyEntry(DispatcharrServerRecordings at,
       DispatcharrRecurringRule rule, DateTime now) {
     final channel = at.channelNames[rule.channelId] ?? 'Dispatcharr';
@@ -1031,7 +976,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
       days = DateFormat('EEEE').format(next.start);
       time = TimeFormat.hm.format(next.start);
     } else {
-      // Dispatcharr's own clock (a rule made in its page, or none to come).
+
       days = rule.days.map(dayName).join(', ');
       final parts = rule.startTime.split(':');
       time = TimeFormat.hm.format(DateTime(
@@ -1067,7 +1012,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     );
   }
 
-  /// "4 scheduled", or Weekly when none is left to come.
   String _dispatcharrWeeklyStatus(DispatcharrServerRecordings at,
       DispatcharrRecurringRule rule, DateTime now) {
     final count = _dispatcharrWeeklyComing(at, rule, now).length;
@@ -1076,8 +1020,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
         : tr('{count} scheduled', {'count': '$count'});
   }
 
-  /// Stop a weekly rule: Dispatcharr cancels the recordings it has to come
-  /// (one recording now and the finished ones stay).
   Future<void> _dispatcharrWeeklyMenu(
       DispatcharrServerRecordings at, DispatcharrRecurringRule rule) async {
     if (!at.access.canRecord) return;
@@ -1143,15 +1085,12 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     return TimeFormat.dayTime(r.start);
   }
 
-  /// OK: a finished recording plays; anything else opens its menu.
   Future<void> _dispatcharrOpen(
           DispatcharrServerRecordings at, DispatcharrRecording r) =>
       r.finished
           ? _push(DispatcharrDvr.instance.recordingChannel(at, r))
           : _dispatcharrMenu(at, r);
 
-  /// Play / Stop / Cancel / Delete, as the account may (Dispatcharr's DVR
-  /// access: watching only = Play).
   Future<void> _dispatcharrMenu(
       DispatcharrServerRecordings at, DispatcharrRecording r) async {
     final now = DateTime.now();
@@ -1215,8 +1154,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     }
   }
 
-  /// Stop a series rule: the server also cancels the airings it has to
-  /// come; what it recorded stays.
   Future<void> _dispatcharrRuleMenu(
       DispatcharrServerRecordings at, DispatcharrSeriesRule rule) async {
     if (!at.access.canRecord) return;
@@ -1265,8 +1202,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     }
   }
 
-  /// "Network folder": what other devices saved there. OK = Copy to this
-  /// device / Play from the network folder.
   Widget _networkSection(List<NetworkFile> files, {required bool autofocus}) {
     Widget note(String text) => Padding(
           padding: const EdgeInsets.only(top: 2, bottom: 6),
@@ -1298,7 +1233,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                   autofocus: autofocus && i == 0,
                   status: _size(files[i].size),
                   icon: Icons.folder_shared_outlined,
-                  // Apple TV / iPhone can't copy: OK plays at once.
+
                   onTap: () => RecordingService.downloadsSupported
                       ? _openNetworkFile(files[i])
                       : playDownloadChannel(context, files[i].toChannel()),
@@ -1319,7 +1254,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     unawaited(_loadNetwork());
   }
 
-  /// A network file drawn like a download card (poster, title, show).
   static RecordingEntry _displayEntry(NetworkFile f) => RecordingEntry(
         id: f.path,
         title: f.title,
@@ -1379,7 +1313,6 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
       };
 }
 
-/// A download in the Recordings tab: poster, title, how far it got.
 class _DownloadCard extends StatefulWidget {
   const _DownloadCard({
     required this.entry,
@@ -1396,7 +1329,6 @@ class _DownloadCard extends StatefulWidget {
   final VoidCallback onHold;
   final bool autofocus;
 
-  /// Instead of the download state's icon (a file in the network folder).
   final IconData? icon;
 
   @override
@@ -1425,8 +1357,7 @@ class _DownloadCardState extends State<_DownloadCard> {
           borderRadius: BorderRadius.circular(16),
           onTap: widget.onTap,
           onLongPress: widget.onHold,
-          // The border + glow is the focus look (InkWell's grey highlight
-          // showed around the unscaled card).
+
           focusColor: Colors.transparent,
           onFocusChange: (f) => setState(() => _focused = f),
           child: AnimatedScale(
@@ -1438,10 +1369,7 @@ class _DownloadCardState extends State<_DownloadCard> {
               height: _RecordingCard.height,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                // With a poster, the card is the poster's own colours (a soft
-                // copy behind a dark scrim), not the Sports Trak sheen: that
-                // turned the whole card a flat gold block (owner photo,
-                // 2026-11-10).
+
                 color: poster == null
                     ? (_focused ? null : Colors.white.withValues(alpha: 0.07))
                     : Colors.black,
@@ -1462,8 +1390,7 @@ class _DownloadCardState extends State<_DownloadCard> {
               ),
               child: Stack(children: [
                 if (poster != null) ...[
-                  // A tiny decode stretched over the card reads as a blur
-                  // without a blur filter's cost (PosterCard does the same).
+
                   Positioned.fill(
                     child: HdNetworkImage(
                       url: poster,
@@ -1599,11 +1526,8 @@ class _RecordingCard extends StatefulWidget {
   final VoidCallback onHold;
   final bool autofocus;
 
-  /// The programme whose TMDB picture fills the card (Dispatcharr server
-  /// cards, ProgrammeArtBuilder); null = the channel logo as before.
   final String? artTitle;
 
-  // Same size as a Sports Trak game card.
   static const double width = 268;
   static const double height = 132;
 
@@ -1654,7 +1578,7 @@ class _RecordingCardState extends State<_RecordingCard> {
     }
 
     final body = r.isChannel && art != null
-        // The picture shows the programme: its words, the logo in a corner.
+
         ? Text(r.program.isEmpty ? tr('Live channel') : r.program,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
@@ -1688,7 +1612,7 @@ class _RecordingCardState extends State<_RecordingCard> {
                 ),
               ])
             : r.team2.isEmpty
-                // Golf / racing: one line, the event.
+
                 ? teamLine(r.logo, r.team1, r.abbr1, r.color1)
                 : Column(children: [
                     teamLine(r.logo, r.team1, r.abbr1, r.color1),
@@ -1743,7 +1667,7 @@ class _RecordingCardState extends State<_RecordingCard> {
                               MediaQuery.devicePixelRatioOf(context))
                           .round()),
                       fit: BoxFit.cover,
-                      // Decoded at the card's size (NOTES.md §10 (6)).
+
                       memCacheWidth: (_RecordingCard.width *
                               MediaQuery.devicePixelRatioOf(context))
                           .round(),
@@ -1751,7 +1675,7 @@ class _RecordingCardState extends State<_RecordingCard> {
                       errorWidget: (_, __, ___) => const SizedBox.shrink(),
                     ),
                   ),
-                  // A card-sized shade so the words stay readable.
+
                   const Positioned.fill(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -1839,8 +1763,6 @@ class _RecordingCardState extends State<_RecordingCard> {
   }
 }
 
-/// One series recording (hold OK on a guide programme > Record series):
-/// same size as a recording card, OK = Stop series recording.
 class _SeriesCard extends StatefulWidget {
   const _SeriesCard({
     required this.rule,

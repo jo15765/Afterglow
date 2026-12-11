@@ -21,21 +21,16 @@ import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// [live] TSN channels; [vod] movies and one show (M3U, no catalog
-/// database).
 class _Playlists extends PlaylistManager {
   _Playlists(super.storage, super.catalogDb,
       {this.live = 3, this.vod = 1, this.years = const [], this.vodNames});
 
-  /// The movies' names, when a test needs its own.
   final List<String>? vodNames;
   final int live;
   final int vod;
 
-  /// Movie names with these years ("TSN Film A (1984)"; null = none).
   final List<int?> years;
 
-  /// With [vodNames], the same channels each time (as the real lists are).
   final _kept = <String, List<Channel>>{};
 
   @override
@@ -68,18 +63,14 @@ class _Playlists extends PlaylistManager {
       ];
 }
 
-/// Now / next for every channel; [programmes] = the guide's answer to a
-/// programme search for "tsn".
 class _Epg extends EpgService {
   _Epg(super.storage, {this.programmes = false});
   final bool programmes;
   final _at = DateTime.now();
 
-  /// Programme searches asked of the guide, and their words.
   int calls = 0;
   final asked = <String>[];
 
-  /// Holds every answer until completed (a slow guide).
   Completer<void>? gate;
 
   @override
@@ -104,7 +95,7 @@ class _Epg extends EpgService {
                 title: 'TSN SportsCentre',
                 start: _at.add(const Duration(days: 1)),
                 stop: _at.add(const Duration(days: 1, hours: 1))),
-            // A guide channel none of the viewer's channels show.
+
             EpgProgram(
                 channelId: 'elsewhere',
                 title: 'TSN Replay',
@@ -127,7 +118,6 @@ class _Epg extends EpgService {
       stop: _at.add(const Duration(minutes: 90)));
 }
 
-/// TMDB says 1999 for everything.
 class _Years extends TmdbEnrichmentService {
   _Years(super.storage, super.db);
   @override
@@ -191,7 +181,7 @@ void main() {
             home: const SearchScreen(initialScope: 'all'))));
     if (text != null) {
       await tester.enterText(find.byType(TextField), text);
-      // Results follow the text once typing pauses.
+
       await tester.pump(const Duration(milliseconds: 400));
     }
     await tester.pumpAndSettle();
@@ -245,7 +235,7 @@ void main() {
     expect(find.textContaining('Hockey on tv1'), findsOneWidget);
     expect(find.textContaining('SportsCentre'), findsNWidgets(3));
     expect(find.byType(LinearProgressIndicator), findsNWidgets(3));
-    // Movies and shows stay poster rows.
+
     expect(
         tester
             .widgetList<PosterCard>(find.byType(PosterCard))
@@ -257,12 +247,12 @@ void main() {
   testWidgets('each category switches between Row and List, remembered',
       (tester) async {
     await pump(tester, views: {'live': 'list'});
-    // Live TV's switch (the first one): to Row.
+
     await tester.tap(find.byType(SearchViewSwitch).first);
     await tester.pumpAndSettle();
     expect(find.byType(SearchChannelTile), findsNothing);
     expect(storage.getSearchViews()['live'], 'row');
-    // Movies' switch (the second): to Grid.
+
     await tester.tap(find.byType(SearchViewSwitch).at(1));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('moviesg_vod1')), findsOneWidget);
@@ -302,7 +292,7 @@ void main() {
   testWidgets('a long list stops at 150 and says how to narrow it',
       (tester) async {
     await pump(tester, live: 400, views: {'live': 'list'});
-    // The line comes after the 150th channel: scroll the page down to it.
+
     await tester.scrollUntilVisible(
         find.textContaining('Showing 150 of 400'), 600,
         scrollable: find
@@ -335,9 +325,6 @@ void main() {
     await done(tester);
   });
 
-  // Owner on Apple TV 1144: "for VOD and tv shows (media hub included)
-  // users would prefer a grid type instead of list. And use either the
-  // normal poster or 16:9 if it's on for them."
   String film(int i) {
     final n = i + 1;
     return 'TSN Film ${n <= 26 ? String.fromCharCode(64 + n) : 'Z${String.fromCharCode(38 + n)}'}';
@@ -346,8 +333,6 @@ void main() {
   PosterCard gridCard(WidgetTester tester, int i) =>
       tester.widget<PosterCard>(find.byKey(ValueKey('moviesg_vod${i + 1}')));
 
-  // Cards a line on the 1280-wide test screen: a card is its width + 12,
-  // the lines have 10 on each side.
   int columns(WidgetTester tester) =>
       ((1280 - 20) / (gridCard(tester, 0).cardWidth + 12)).floor();
 
@@ -378,7 +363,7 @@ void main() {
       (tester) async {
     await pump(tester, vod: 30, views: {'movies': 'list'});
     final cols = columns(tester);
-    // 30 cards leave a short third line for 11 to 14 a line.
+
     expect(cols, inInclusiveRange(11, 14));
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(focused(), 'TSN 1');
@@ -421,7 +406,7 @@ void main() {
     final below =
         tester.getTopLeft(find.byKey(ValueKey('moviesg_vod${cols + 1}')));
     expect(below.dx, first.dx);
-    // The row view stays posters.
+
     await tester.tap(find.byType(SearchViewSwitch).at(1));
     await tester.pumpAndSettle();
     expect(
@@ -432,9 +417,6 @@ void main() {
     await done(tester);
   });
 
-  // Apple session's review: the sizes the owner sees. The Apple TV draws on
-  // a 960x540 canvas (TvCanvas); an Android TV box at 1080p. Cards at a TV's
-  // size (not a computer's x1.26), Wide cards off and on.
   for (final size in const [Size(960, 540), Size(1920, 1080)]) {
     for (final wide in const [false, true]) {
       testWidgets(
@@ -449,14 +431,13 @@ void main() {
             tv: true,
             wide: wide,
             size: size);
-        // On TV the field takes typing after OK (TvTextFieldGate).
+
         await press(tester, LogicalKeyboardKey.select);
         await tester.enterText(find.byType(TextField), 'tsn');
-        // Results follow the text once typing pauses.
+
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pumpAndSettle();
-        // The keyboard closes (Back on the remote): the field is read-only
-        // again and Down goes to the results.
+
         TvTextFieldGate.stopEditing(FocusManager.instance.primaryFocus!);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'nothing overflows');
@@ -466,7 +447,7 @@ void main() {
             card.cardWidth, wide ? PosterCard.wideStyleWidth : PosterCard.width,
             reason: "a TV's card size");
         final cols = ((size.width - 20) / (card.cardWidth + 12)).floor();
-        // The whole line is on screen.
+
         final last =
             tester.getTopRight(find.byKey(ValueKey('moviesg_vod$cols')));
         expect(last.dx, lessThanOrEqualTo(size.width));
@@ -487,7 +468,6 @@ void main() {
     }
   }
 
-  // Discord suggestion "Program search" ("like on Tivimate").
   Future<void> programmesIn(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 450));
     await tester.pumpAndSettle();
@@ -503,8 +483,8 @@ void main() {
             .widgetList<PosterCard>(find.byType(PosterCard))
             .map((p) => p.title),
         [
-          'TSN 1', 'TSN 2', 'TSN 3', //
-          'TSN Hockey', 'TSN SportsCentre', // not TSN Replay
+          'TSN 1', 'TSN 2', 'TSN 3',
+          'TSN Hockey', 'TSN SportsCentre',
           'TSN Story vod', 'TSN Story series',
         ]);
     final onNow = tester
@@ -519,29 +499,24 @@ void main() {
     await done(tester);
   });
 
-  // 2026-12-08: opening Search read every title of the guide (4.6 s on the
-  // Homatics, 241 s on a Fire Stick during a guide update).
   testWidgets('programmes: opening Search asks the guide nothing; 3 letters do',
       (tester) async {
     await pump(tester, programmes: true, text: null);
     await tester.pump(const Duration(seconds: 2));
     expect(epg.calls, 0, reason: 'nothing typed');
     await tester.enterText(find.byType(TextField), 'ts');
-    // Results follow the text once typing pauses.
+
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(epg.calls, 0, reason: 'two letters');
     await tester.enterText(find.byType(TextField), 'tsn');
-    // Results follow the text once typing pauses.
+
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(epg.calls, 1);
     await done(tester);
   });
 
-  // LOG-EV8DPH (owner's work Fire Stick, 2026-12-08): every keystroke
-  // rebuilt the page (425-517 ms) and asked the catalog again, queries
-  // queueing up behind each other.
   testWidgets('typing quickly asks once, when typing pauses', (tester) async {
     await pump(tester, programmes: true, text: null);
     for (final t in ['t', 'ts', 'tsn', 'tsn h', 'tsn ho']) {
@@ -588,8 +563,6 @@ void main() {
     await done(tester);
   });
 
-  // cillfog (Discord) and the owner, 2026-12-08: sort the results, filter
-  // them by years.
   testWidgets('Movies: Sort and Year chips; newest first, a decade',
       (tester) async {
     await pump(tester, years: [1984, 2019, 1999, null]);
@@ -626,7 +599,7 @@ void main() {
       (tester) async {
     SearchScreen.debugYearService = _Years.new;
     addTearDown(() => SearchScreen.debugYearService = null);
-    // The Year picked in an earlier test is kept for the app run.
+
     SearchScreen.debugForgetYears();
     await pump(tester, vodNames: ['TSN Film', 'TSN Film (1999)']);
     int films() => tester
@@ -647,7 +620,7 @@ void main() {
     await pump(tester, years: [1984, 2019]);
     final sw = tester
         .widgetList<SearchViewSwitch>(find.byType(SearchViewSwitch))
-        .elementAt(1); // Live TV's first, then Movies'
+        .elementAt(1);
     sw.focusNode.requestFocus();
     await tester.pumpAndSettle();
     String chip() {
@@ -676,7 +649,7 @@ void main() {
     await programmesIn(tester);
     expect(find.byType(SearchProgrammeTile), findsNWidgets(2));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    // Live TV's switch first, then the programmes': a List, not a Grid.
+
     expect(tester.widget<SearchViewSwitch>(find.byType(SearchViewSwitch).at(1)),
         isA<SearchViewSwitch>().having((s) => s.grid, 'grid', isFalse));
     await done(tester);

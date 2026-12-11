@@ -1,5 +1,3 @@
-/// A single XMLTV `<programme>` entry: one show airing on one channel
-/// between [start] and [stop].
 class EpgProgram {
   EpgProgram({
     required this.channelId,

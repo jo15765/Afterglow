@@ -1,27 +1,14 @@
-/// Countries (and other repeated prefixes) at the start of a playlist's
-/// group names, for Group Management's bulk "by country" switch (owner,
-/// 2026-11-11). Providers write the same country many ways — `US: News`,
-/// `US| News`, `|US| News`, `[US] News`, `US - News`, `AM | US - News`,
-/// `USA ▎ News`, `🇺🇸 News`, `US News` — and they all land on one entry.
-/// A short prefix that isn't a country (`VIP | …`, `NBA: …`) is listed
-/// too when two or more groups share it.
 class GroupRegion {
   GroupRegion._(this.key, {required this.country});
 
-  /// `US`, `UK`, `LATAM`, `VIP`… or '' for the groups with no prefix.
   final String key;
 
-  /// A country, language or region code (not just any prefix).
   final bool country;
 
-  /// The groups it covers, in playlist order.
   final List<String> titles = [];
 
-  /// How the provider wrote it (`US:`, `|US|`, `AM | US -`), first seen
-  /// first.
   final List<String> variants = [];
 
-  /// The flag emoji of a country with an unambiguous ISO code.
   String? get flag {
     if (!country) return null;
     final iso = GroupRegions._flagIso[key] ??
@@ -32,8 +19,7 @@ class GroupRegion {
 }
 
 class GroupRegions {
-  /// [titles]' countries (most groups first), then the other shared
-  /// prefixes, then one entry with key '' for every group without one.
+
   static List<GroupRegion> detect(Iterable<String> titles) {
     final byKey = <String, GroupRegion>{};
     final all = titles.toList();
@@ -51,7 +37,7 @@ class GroupRegions {
         region.variants.add(found.variant);
       }
     }
-    // A plain prefix on a single group is part of its name.
+
     for (final region in byKey.values.toList()) {
       if (!region.country && region.titles.length < 2) {
         byKey.remove(region.key);
@@ -72,7 +58,6 @@ class GroupRegions {
     ];
   }
 
-  /// The country or prefix [title] starts with, or null.
   static ({String key, bool country, String variant})? keyOf(String title) {
     final flag = _flagPrefix(title);
     if (flag != null) return flag;
@@ -81,7 +66,7 @@ class GroupRegions {
     for (var i = 0; i < segments.length; i++) {
       final norm = _norm(segments[i].text);
       final lead = _leadMarkers.contains(norm);
-      // `AM | US`, `VIP | UK`: the marker in front of a country.
+
       if (lead &&
           i + 1 < segments.length &&
           _countryKey(_norm(segments[i + 1].text)) != null) {
@@ -95,8 +80,7 @@ class GroupRegions {
           variant: title.substring(0, segments[i].end).trim(),
         );
       }
-      // `US NEWS | CNN` (a word after the code), `4K | US Sports` (the
-      // code after the last marker).
+
       final spaced = lead
           ? (i == segments.length - 1
               ? _spaced(title.substring(segments[i].end))
@@ -125,13 +109,9 @@ class GroupRegions {
     );
   }
 
-  // --- reading the start of a title ---------------------------------------
-
   static const _separators = '|:]})▎┃│⎪•»★☆✦◆■▶►';
   static const _decoration = ' \t|[({«<-_~*#★☆✦◆■▶►•▎┃│⎪';
 
-  /// Up to three leading pieces of [title] that each end in a separator,
-  /// with the index just past that separator.
   static List<({String text, int end})> _segments(String title) {
     final out = <({String text, int end})>[];
     final n = title.length;
@@ -149,8 +129,7 @@ class GroupRegions {
           cut = j;
           break;
         }
-        // `US - News` / `US -News`: a dash with a space beside it (never
-        // inside a word: `Al-Jazeera`, `EX-YU`).
+
         if (c == '-' &&
             ((j > i && title[j - 1] == ' ') ||
                 (j + 1 < n && title[j + 1] == ' '))) {
@@ -167,7 +146,6 @@ class GroupRegions {
     return out;
   }
 
-  /// `US NEWS`: a capital country code and a space, no separator.
   static ({String key, bool country, String variant})? _spaced(String title) {
     final m = RegExp(r'^\s*([A-Z]{2,3})\s+\S').firstMatch(title);
     if (m == null) return null;
@@ -178,7 +156,6 @@ class GroupRegions {
     return (key: country, country: true, variant: word);
   }
 
-  /// `🇺🇸 USA`: two regional indicator letters.
   static ({String key, bool country, String variant})? _flagPrefix(
       String title) {
     final runes = title.trimLeft().runes.take(2).toList();
@@ -207,17 +184,11 @@ class GroupRegions {
     return null;
   }
 
-  /// Every code or name [keyOf] reads as a country at the start of a title
-  /// (ISO codes but TV / SD / FM, UK / LATAM..., 3-letter codes and
-  /// names), for the playlist editor's "country tag" clean-up preset
-  /// (`NameCleanupPresets`).
   static Set<String> get countryTagWords => {
         ..._iso2.difference(_notCountries),
         ..._extra,
         ..._aliases.keys,
       };
-
-  // --- tables ---------------------------------------------------------------
 
   static final Set<String> _iso2 = ('AD AE AF AG AI AL AM AO AQ AR AS AT AU '
           'AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW '
@@ -234,14 +205,10 @@ class GroupRegions {
       .split(' ')
       .toSet();
 
-  /// ISO codes IPTV names use for something else (TV, SD quality, FM radio).
   static const _notCountries = {'TV', 'SD', 'FM'};
 
-  /// ISO codes that providers also use for a continent (`AM` = Americas,
-  /// `AF` = Africa, `ME` = Middle East…): a country only as an alias.
   static const _continentLike = {'AM', 'AF', 'AS', 'NA', 'SA', 'ME'};
 
-  /// Markers in front of the country (`AM | US`, `VIP | UK`, `4K | FR`).
   static const _leadMarkers = {
     ..._continentLike,
     'EU', 'EUR', 'EUROPE', 'OC', 'OCE', 'OCEANIA', 'AMER', 'AMERICA',
@@ -250,15 +217,11 @@ class GroupRegions {
     'HD', 'HEVC', 'H265', 'SD', 'VOD',
   };
 
-  /// Country-like keys that aren't ISO codes.
   static const _extra = {'UK', 'ENG', 'EN', 'LATAM', 'EXYU', 'KSA'};
 
-  /// Codes that aren't a single country's flag (`AR` is Arabic as often as
-  /// Argentina).
   static const _noFlag = {'AR', 'EN', 'EU'};
   static const _flagIso = {'UK': 'GB', 'KSA': 'SA'};
 
-  /// 3-letter codes, names and spellings -> one key.
   static const _aliases = {
     'GB': 'UK', 'GBR': 'UK', 'USA': 'US', 'CAN': 'CA', 'MEX': 'MX',
     'BRA': 'BR', 'FRA': 'FR', 'GER': 'DE', 'DEU': 'DE', 'ESP': 'ES',
@@ -287,7 +250,6 @@ class GroupRegions {
     'LAT': 'LATAM', 'NETHERLANDS': 'NL', 'BELGIUM': 'BE', 'SWEDEN': 'SE',
   };
 
-  /// Capital words that start group names without being a country.
   static const _spacedStop = {
     'IN', 'IS', 'NO', 'MY', 'BE', 'DO', 'GO', 'SO', 'TO', 'AT', 'OR',
     'ON', 'UP', 'BY', 'ID', 'PM', 'TV', 'HD', 'SD', 'FM', 'ALL', 'THE',

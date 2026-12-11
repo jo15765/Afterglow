@@ -11,9 +11,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// The Media Hub "Newest" filter: release-year catalogs only, narrowed by the
-// picked genre on the items (a year catalog takes no second server filter).
-
 class _Cache extends ArchiveCache {
   @override
   Future<DateTime?> fetchedAt(String sourceKey, ArchiveCatalog catalog) async =>
@@ -29,7 +26,6 @@ class _Cache extends ArchiveCache {
 
 final _year = '${DateTime.now().year}';
 
-// Stream-only add-on on Cinemeta: Popular / New / Featured.
 final _torrentio = ArchiveSource(
   manifestUrl: 'https://torrentio.example/manifest.json',
   name: 'Torrentio',
@@ -37,7 +33,6 @@ final _torrentio = ArchiveSource(
   catalogProviderUrl: ArchiveCatalogProvider.baseUrl,
 );
 
-// An add-on with its own catalogs, like AIOStreams + TMDB.
 final _aio = ArchiveSource(
   manifestUrl: 'https://aio.example/manifest.json',
   name: 'NoxAIO',
@@ -80,7 +75,7 @@ Future<ArchiveService> _service(List<String> asked) async {
       });
     }
     if (r.url.host == 'aio.example' && r.url.path.contains('tmdb.year')) {
-      // TMDB's catalog lists carry no genres.
+
       return _json({
         'metas': [_m('tmdb:1', 'Tmdb New')]
       });
@@ -110,7 +105,7 @@ void main() {
     final rows = service.rows(ArchiveType.movie);
     expect(rows.map((r) => r.title), ['New', 'New']);
     expect(rows.map((r) => r.source.name), ['Torrentio', 'NoxAIO']);
-    // The source's own Year catalog is asked for this year.
+
     expect(asked.any((a) => a.contains('aio.example/catalog/movie/tmdb.year')),
         isTrue);
 
@@ -129,7 +124,7 @@ void main() {
     expect(rows, hasLength(1));
     expect(rows.single.source.name, 'Torrentio');
     expect(rows.single.items.map((m) => m.name), ['New Action']);
-    // Back to all genres: both new releases, and NoxAIO's row returns.
+
     await service.setGenre(ArchiveType.movie, null);
     expect(service.rows(ArchiveType.movie).expand((r) => r.items).length, 3);
     service.dispose();

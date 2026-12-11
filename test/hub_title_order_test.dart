@@ -2,9 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/utils/hub_title_order.dart';
 
-/// Media Hub release tags, sort and filters (hub_title_order.dart): read
-/// from what the add-on sends (`released`, `releaseInfo`, `imdbRating`,
-/// `genres`, `popularity`), as Cinemeta's catalogs do.
 ArchiveMeta _m(String name,
         {String? released,
         String? year,
@@ -39,7 +36,7 @@ void main() {
     final again = ArchiveMeta.fromJson(m.toJson())!;
     expect(again.released, m.released);
     expect(again.popularity, 41.5);
-    // A string score reads too; anything else is none.
+
     expect(
         ArchiveMeta.fromJson(
                 {'id': 'a', 'type': 'movie', 'name': 'a', 'popularity': '3.5'})!

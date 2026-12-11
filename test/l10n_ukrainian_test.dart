@@ -14,8 +14,7 @@ void main() {
 
   test('Ukrainian keeps every {placeholder} of its English key', () {
     final re = RegExp(r'\{[a-zA-Z0-9_]+\}');
-    // `{s}` after a letter is English's plural "s" ("day{s}"); Ukrainian
-    // rephrases those strings without it.
+
     final pluralS = RegExp(r'(?<=[a-z])\{s\}');
     for (final e in kUk.entries) {
       final key = e.key.replaceAll(RegExp(r'#(few|one)$'), '');
@@ -30,7 +29,7 @@ void main() {
   });
 
   test('picking Ukrainian keeps the fork in US English', () async {
-    // Afterglow TV fork: US English only (FORK.md).
+
     await L10n.apply('uk');
     expect(L10n.code, 'en');
     expect(tr('Settings'), 'Settings');

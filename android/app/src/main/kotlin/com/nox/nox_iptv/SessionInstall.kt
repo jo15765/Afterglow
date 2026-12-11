@@ -9,22 +9,10 @@ import android.os.Build
 import android.util.Log
 import java.io.File
 
-/**
- * Installs VesperTV's add-ons (remote buttons, Sports helper) through an install session, the way
- * app stores install, instead of handing the file to the package installer (`installApk`).
- *
- * Android 13+ marks an app installed from a file by a non-session installer as "restricted": its
- * accessibility service can't be turned on until App info > Allow restricted settings, a menu
- * many TV boxes don't have (owner's Homatics, Android 14, 2026-12-03: remote buttons add-on 3
- * reinstalled from VesperTV, `ACCESS_RESTRICTED_SETTINGS: deny`, no way to allow it without adb).
- * Session installs aren't restricted. Android still asks the viewer to confirm
- * ([SessionInstallReceiver] shows that screen). VesperTV's own updates keep `installApk`.
- */
 object SessionInstall {
     const val TAG = "VesperInstall"
     private const val ACTION = "com.nox.nox_iptv.SESSION_INSTALL"
 
-    /** Writes [file] into a new session and commits it; throws when Android refuses. */
     fun install(context: Context, file: File) {
         val installer = context.packageManager.packageInstaller
         val params =
@@ -39,8 +27,7 @@ object SessionInstall {
                     }
                 }
                 val intent = Intent(context, SessionInstallReceiver::class.java).setAction(ACTION)
-                // Android adds the result to the intent: it must be mutable (explicit, so
-                // Android 14 allows that).
+
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                 session.commit(
@@ -58,7 +45,6 @@ object SessionInstall {
     }
 }
 
-/** The session's answers: Android's confirm screen first, then the result. */
 class SessionInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status =

@@ -1,12 +1,5 @@
-/// Live TV group presentation that does not rewrite the provider's list.
-///
-/// The 24/7 categories (except any whose name contains "VOD") show as one
-/// group. A short list of local and sports groups is lifted to sit under
-/// Catch-up. Both are title checks, so they stay off the channel scan.
 const String kLive247Channels = '24/7 Channels';
 
-/// [title] as the groups column shows it. A hand rename already applied
-/// by the caller stays as given: this only folds the provider's own name.
 String shownLiveGroupTitle(String title) {
   final folded = title.toLowerCase();
   if (!folded.startsWith('24/7')) return title;
@@ -14,8 +7,6 @@ String shownLiveGroupTitle(String title) {
   return kLive247Channels;
 }
 
-/// Names that sit directly under Catch-up, in this order. Compared with
-/// [_foldLiveGroup] so "Local FOX" and "NCAA MEN's BASKETBALL" match.
 const List<String> kGroupsBelowCatchup = [
   'local abc',
   'local cbs',
@@ -40,10 +31,6 @@ String _foldLiveGroup(String title) => title
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 
-/// [groups] split into the rows that belong under Catch-up and the rest,
-/// in their existing order. NFL groups (a name starting with "NFL") follow
-/// the named rows, A–Z. Groups whose name starts with "18+" go at the
-/// very end. The rest are untouched.
 ({List<T> lead, List<T> rest}) splitPinnedLiveGroups<T>(
     List<T> groups, String Function(T) titleOf) {
   final rank = {

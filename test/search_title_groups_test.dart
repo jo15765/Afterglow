@@ -46,7 +46,7 @@ void main() {
         'Dune - 720p': TitleQuality.hd,
         'SD - Dune': TitleQuality.sd,
         'You Can See Everything (2026)': TitleQuality.none,
-        // Tokens inside words aren't markers.
+
         'Shadows of the HDTV Age': TitleQuality.none,
         'The DVD Club': TitleQuality.none,
         'Uhdina': TitleQuality.none,
@@ -222,8 +222,7 @@ void main() {
     });
 
     group("cillfog's WAR (LOG-D536X5)", () {
-      // TV Shows: the 2026 Sky anthology (no year in its name) and a
-      // 1983 movie the provider also lists as a show.
+
       List<_Copy> shows(int? warYear) => [
             _Copy('WAR', warYear),
             const _Copy('4K: War (1983)'),
@@ -327,7 +326,7 @@ void main() {
       expect([for (final c in ordered.copies) c.name],
           ['FHD: Dune (2021)', '4K: Dune (2021)', 'Dune (2021)']);
       expect([for (final q in ordered.qualities) q.label], ['FHD', '4K', null]);
-      // Never played: as it was.
+
       expect(identical(group.lastPlayedFirst((_) => null), group), isTrue);
     });
   });

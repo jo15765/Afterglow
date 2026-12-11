@@ -31,12 +31,6 @@ import '../desktop_player_screen.dart';
 import '../player_screen.dart';
 import 'play_on_tv_allow.dart';
 
-/// The TV side of Play on TV in the app: finds what a phone sent in this
-/// TV's own playlists ([resolvePlayOnTv]) and plays it the way picking it
-/// here would (the AI `play` tool's paths: [VesperHost.playChannel],
-/// [VesperHub.play], a show's queue like its page), so history, Continue
-/// Watching, profiles and the parental PIN all apply. A short "From
-/// <phone>" notice says where it came from.
 class PlayOnTvHost {
   PlayOnTvHost({
     required this.navigatorKey,
@@ -82,7 +76,7 @@ class PlayOnTvHost {
       case PlayOnTvEpisode(:final episode):
         channel = episode;
     }
-    // A group locked with the PIN: asked here, as opening the group would.
+
     if (playlist.isChannelLocked(channel) && pin.isSet) {
       unawaited(() async {
         final context = navigatorKey.currentContext;
@@ -121,7 +115,7 @@ class PlayOnTvHost {
                   queue: episodes.all,
                   queueSeasons: Map.of(episodes.seasonOf)))));
         } else if (!await ExternalPlayer.instance.handOff(episode)) {
-          // Like the show's page: the queue lets Next episode work.
+
           playback.setUpNextQueue(episodes.all,
               seasons: Map.of(episodes.seasonOf));
           unawaited(nav.push(
@@ -132,7 +126,6 @@ class PlayOnTvHost {
     }
   }
 
-  /// A movie / episode goes on where the phone was.
   Future<void> _resumeAt(Channel channel, int? positionMs) async {
     if (channel.isLive || positionMs == null || positionMs < 5000) return;
     await storage.setLastPosition(channel.id, positionMs);
@@ -146,8 +139,7 @@ class PlayOnTvHost {
         .where((s) => PlayOnTvHubRef.sourceHash(s.manifestUrl) == ref.source)
         .firstOrNull;
     var title = source == null ? null : HubTitle(source.manifestUrl, meta);
-    // Another source with the same title (a source added on one device
-    // only): the same id found by name.
+
     if (title == null) {
       try {
         title = (await hub.search(meta.name, type: meta.type, limit: 20))
@@ -192,11 +184,9 @@ class PlayOnTvHost {
     return PlayOnTvAnswer(PlayOnTvResult.playing, title: message.item.title);
   }
 
-  /// V-Musik: found through this TV's own, then its tab opens and plays
-  /// (starting music stops the live channel, as picking it here does).
   Future<PlayOnTvAnswer> _music(PlayOnTvMessage message, String from) async {
     final item = message.item;
-    // Apple TV: through its V-Musik server (MusicCatalog.current).
+
     if (!playOnTvMusicHere(hidden: storage.getHideMusic())) {
       return PlayOnTvAnswer(PlayOnTvResult.nomusic, title: item.title);
     }
@@ -232,8 +222,6 @@ class PlayOnTvHost {
       tr('From {phone}: {title}', {'phone': phone, 'title': title}),
       duration: const Duration(seconds: 4));
 
-  /// "Allow <phone> to play on this TV?": Allow (focused, OK) remembers the
-  /// phone, Don't allow says no for a while; see [showPlayOnTvAllow].
   Future<bool?> askAllow(String phone) async {
     final context = navigatorKey.currentContext;
     if (context == null || !context.mounted) return null;
@@ -241,8 +229,6 @@ class PlayOnTvHost {
   }
 }
 
-/// [PlayOnTvCatalog] on the app's [PlaylistManager]: only what the active
-/// viewer may see.
 class _AppCatalog implements PlayOnTvCatalog {
   _AppCatalog(this.playlist);
   final PlaylistManager playlist;

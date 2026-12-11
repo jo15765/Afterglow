@@ -9,9 +9,6 @@ import '../utils/time_format.dart';
 import 'glass_menu.dart';
 import 'tv_dialog_option.dart';
 
-/// The player's Sleep timer tile ([SleepTimer]): Off, 15 minutes to 2 hours,
-/// or the end of the programme on now ([programmeEnd], live channels with a
-/// guide). The picked line is focused when the menu opens.
 Future<void> showSleepTimerPicker(BuildContext context,
     {DateTime? programmeEnd}) async {
   final timer = SleepTimer.instance;
@@ -58,7 +55,6 @@ Future<void> showSleepTimerPicker(BuildContext context,
   }
 }
 
-/// "15 minutes", "1 hour", "1 h 30 min", "2 hours".
 String sleepTimerMinutesLabel(int minutes) {
   if (minutes < 60) {
     return tr('{n} minutes', {'n': minutes});
@@ -71,21 +67,15 @@ String sleepTimerMinutesLabel(int minutes) {
   return tr('{h} h {m} min', {'h': hours, 'm': rest});
 }
 
-/// The tile's short line while the timer runs: "Sleep · 25 min".
 String sleepTimerTileLabel(int? minutesLeft) => minutesLeft == null
     ? tr('Sleep')
     : tr('Sleep · {n} min', {'n': minutesLeft < 1 ? 1 : minutesLeft});
 
-/// The last minute of the Sleep timer: "Still watching?" with Keep watching
-/// (focused: [SleepTimer.extendBy] more) and Stop now. Closes by itself when
-/// the timer ends, is turned off or extended elsewhere. Back = keep
-/// watching (someone pressed a button: they're awake).
 class SleepTimerPrompt {
   SleepTimerPrompt._();
 
   static bool _showing = false;
 
-  /// Shows it over [navigator] unless it's up already.
   static Future<void> show(NavigatorState navigator) async {
     if (_showing) return;
     final timer = SleepTimer.instance;
@@ -94,8 +84,7 @@ class SleepTimerPrompt {
     final context = navigator.context;
     Route<Object?>? route;
     void closeIfDone() {
-      // The time is up, or it was turned off / extended: the question is
-      // over.
+
       if (timer.warning.value) return;
       final r = route;
       if (r != null && r.isActive) navigator.removeRoute(r);
@@ -137,10 +126,10 @@ class SleepTimerPrompt {
       );
       if (!timer.on) return;
       if (answer == 'stop') {
-        // The same end as the timer's own.
+
         timer.startUntil(DateTime.now(), label: timer.choice ?? 'stop');
       } else if (answer == 'keep' || answer == null) {
-        // Back (null) while the timer still runs: someone is there.
+
         if (timer.warning.value) timer.extend();
       }
     } finally {
@@ -149,13 +138,10 @@ class SleepTimerPrompt {
     }
   }
 
-  /// Tests: forget a prompt left open by a disposed test widget.
   @visibleForTesting
   static void debugReset() => _showing = false;
 }
 
-/// Keeps [child] rebuilt every time the timer's minutes change (the tile's
-/// label).
 class SleepTimerLabel extends StatelessWidget {
   const SleepTimerLabel({super.key, required this.builder});
 

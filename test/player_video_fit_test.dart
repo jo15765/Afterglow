@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,8 +17,6 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 
 import 'native_live_zap_test.dart' show ZapController, ZapStorage, ZapPlaylist;
 
-/// The player's picture button (owner, 2026-11-11, like Nuvio): each press
-/// is the next way to size the picture, named at the top for a moment.
 class _VideoPlatform extends VideoPlayerPlatform {
   @override
   Future<void> init() async {}
@@ -93,8 +90,6 @@ void main() {
         tester.widget<VideoPlayerPane>(find.byType(VideoPlayerPane)).fit;
     expect(paneFit(), VideoFit.fit);
 
-    // OK shows the bar, Down the options row (TV); only when it has hidden:
-    // OK on the focused picture button would press it.
     Future<Finder> button(String name) async {
       var found = find.text(name).hitTestable();
       if (found.evaluate().isEmpty) {
@@ -109,7 +104,7 @@ void main() {
 
     final names = [for (final f in VideoFit.values) f.label];
     for (var i = 1; i <= names.length; i++) {
-      // The pill has no pointer, so this is the button's label.
+
       final pressed = await button(names[i - 1]);
       expect(pressed, findsOneWidget, reason: names[i - 1]);
       await tester.tap(pressed);
@@ -117,7 +112,7 @@ void main() {
       final now = VideoFit.values[i % names.length];
       expect(prefs.videoFit, now);
       expect(paneFit(), now);
-      // The button's new label and the pill over the video.
+
       expect(find.text(now.label), findsNWidgets(2), reason: now.label);
       await tester.pump(const Duration(seconds: 2));
       final pill = tester

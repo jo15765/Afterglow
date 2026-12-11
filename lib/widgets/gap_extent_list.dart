@@ -1,19 +1,6 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// A fixed-extent list (like `ListView.builder(itemExtent:)`) where one
-/// row, [gapAfter], is [gapExtent] taller: the space under it opens and
-/// the rows after it move down. The Timeline guide opens a programme's
-/// details there.
-///
-/// Not `itemExtentBuilder`: Flutter's varied-extent list adds up every
-/// row above to place each child, on each layout (a 10k-channel group
-/// scrolled to its end = ~150k calls per D-pad step, twice: grid and
-/// channel names). Here every offset is one multiplication.
-///
-/// The gapped row's child gets the taller extent: give children a top
-/// alignment (an `Align`), always, so a row's subtree is the same widget
-/// whether or not its gap is open (a remount loses the focused block).
 class GapExtentList extends SliverMultiBoxAdaptorWidget {
   const GapExtentList({
     super.key,
@@ -25,7 +12,6 @@ class GapExtentList extends SliverMultiBoxAdaptorWidget {
 
   final double rowExtent;
 
-  /// The row followed by the gap; null = no gap.
   final int? gapAfter;
   final double gapExtent;
 
@@ -62,7 +48,6 @@ class RenderGapExtentList extends RenderSliverFixedExtentBoxAdaptor {
 
   double get rowExtent => _rowExtent;
 
-  /// The row followed by the gap, or null (none, or an empty gap).
   int? get gapAfter => _gapExtent > 0 ? _gapAfter : null;
   double get gapExtent => _gapExtent;
 
@@ -84,21 +69,17 @@ class RenderGapExtentList extends RenderSliverFixedExtentBoxAdaptor {
   double? _extentOf(int index, SliverLayoutDimensions _) =>
       index == gapAfter ? _rowExtent + _gapExtent : _rowExtent;
 
-  // Non-null so the base class sizes each child through it (and skips
-  // its fixed-extent-only checks); every offset below is overridden.
   @override
   ItemExtentBuilder get itemExtentBuilder => _extentOf;
 
   @override
   double? get itemExtent => null;
 
-  /// Where the row after the gap starts (null without a gap).
   double? get _gapEnd {
     final g = gapAfter;
     return g == null ? null : (g + 1) * _rowExtent + _gapExtent;
   }
 
-  /// [RenderSliverFixedExtentList]'s own index maths, no gap.
   int _plainMin(double offset) {
     if (_rowExtent <= 0) return 0;
     final actual = offset / _rowExtent;
@@ -131,7 +112,7 @@ class RenderGapExtentList extends RenderSliverFixedExtentBoxAdaptor {
     final g = gapAfter;
     final end = _gapEnd;
     if (g == null || end == null) return _plainMin(scrollOffset);
-    // Up to the gap's end it's the gapped row (or one before it).
+
     if (scrollOffset < end - _tolerance) {
       final i = _plainMin(scrollOffset);
       return i < g ? i : g;
@@ -159,8 +140,6 @@ class RenderGapExtentList extends RenderSliverFixedExtentBoxAdaptor {
     return count * _rowExtent + (g != null && g < count ? _gapExtent : 0);
   }
 
-  // Exact, not the element's average-based guess (the gapped row would
-  // inflate the average and the list would scroll past its end).
   @override
   double estimateMaxScrollOffset(
     SliverConstraints constraints, {

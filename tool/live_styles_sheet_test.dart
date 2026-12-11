@@ -1,8 +1,3 @@
-// Renders every style of docs/styles/group-styles.json at four moments into
-// one PNG, to look at a new or changed style before it goes on the site:
-//   flutter test tool/live_styles_sheet_test.dart --dart-define=OUT=<folder>
-// Not part of the test suite (tool/, not test/). Uses the Flutter SDK's
-// Roboto + MaterialIcons fonts (the test font draws boxes).
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -38,7 +33,7 @@ void main() {
     addTearDown(tester.view.reset);
     final key = GlobalKey();
     final clocks = [for (final t in times) ValueNotifier<double>(t)];
-    // Scenes: the rest moment, then 1.5 / 3 / 4.5 s after the remote came.
+
     final sceneClocks = [
       for (final e in const [null, 1.5, 3.0, 4.5]) ValueNotifier<double?>(e)
     ];

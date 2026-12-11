@@ -6,9 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nox_iptv/services/youtube_streams.dart';
 
-/// V-Musik's songs play YouTube's audio-only HLS rendition (the single
-/// audio files stop after ~1 MB without YouTube's own token, 2026-12-04).
-/// Fixtures: a real Vision Pro player answer + master playlist, scrubbed.
 void main() {
   const id = '4D7u5KF7SP8';
   final playerAnswer =
@@ -65,11 +62,11 @@ void main() {
     final audio = await t.service.resolveAudio(id);
     expect(audio, isNotNull);
     expect(audio!.playlist.toString(), contains('/itag/234/'));
-    // -14 - (-10.86) = -3.14 dB: about 70 % volume.
+
     expect(audio.gainDb, closeTo(-3.14, 0.001));
     expect(audio.volume, closeTo(0.697, 0.002));
     expect(audio.duration, const Duration(seconds: 370));
-    // Kept: a second lookup asks nobody.
+
     final before = t.asked.length;
     expect(await t.service.resolveAudio(id), same(audio));
     expect(t.asked.length, before);
@@ -80,7 +77,7 @@ void main() {
     var now = DateTime(2026, 12, 4, 20);
     final t = make(now: () => now);
     final first = await t.service.resolveAudio(id);
-    // expiresInSeconds 21540 - 900.
+
     expect(first!.until,
         DateTime(2026, 12, 4, 20).add(const Duration(seconds: 20640)));
     now = first.until.add(const Duration(seconds: 1));
@@ -118,7 +115,7 @@ void main() {
         'https://m.test/a/233.m3u8');
     expect(audioRenditionOf('#EXTM3U\n#EXT-X-STREAM-INF:X=1\nv.m3u8\n', base),
         isNull);
-    // Quiet songs are never turned up.
+
     expect(loudnessGainDb({'perceptualLoudnessDb': -20}), 0);
     expect(loudnessGainDb(null, fallbackLoudness: -8), -6);
     expect(loudnessGainDb(null), 0);

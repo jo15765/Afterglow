@@ -17,8 +17,6 @@ import 'hold_to_activate.dart';
 import 'tv_dialog_option.dart';
 import 'tv_menu_tile.dart';
 
-/// [upcoming]: the channel's programmes to come (`EpgService
-/// .upcomingPrograms`), for Record series; null hides it.
 Future<void> showProgrammeActions(
   BuildContext context, {
   required Channel channel,
@@ -38,10 +36,6 @@ Future<void> showProgrammeActions(
             maxConnections: maxConnections,
             upcoming: upcoming));
 
-/// [showProgrammeActions] from anywhere (Search's programmes): what it needs
-/// read as the channel schedule panel reads it (the playlist's connections,
-/// the channel's programmes to come, the Dispatcharr DVR warmed for at most
-/// 0.9 s).
 Future<void> openProgrammeActions(BuildContext context,
     {required Channel channel, required EpgProgram programme}) async {
   final recordings = RecordingService.instance;
@@ -59,7 +53,7 @@ Future<void> openProgrammeActions(BuildContext context,
           .warm(channel)
           .timeout(const Duration(milliseconds: 900));
     } catch (_) {
-      // Slow server: the menu opens without the server rows.
+
     }
   }
   if (!context.mounted) return;
@@ -72,8 +66,6 @@ Future<void> openProgrammeActions(BuildContext context,
       upcoming: () => epg.upcomingPrograms(channel.epgId));
 }
 
-/// Schedules one show to come; returns what to tell the viewer (also when
-/// it couldn't: no free connection, no storage).
 Future<String> recordUpcomingProgramme(
     RecordingService recordings, Channel channel, EpgProgram programme,
     {int maxConnections = 1}) async {
@@ -99,8 +91,6 @@ Future<String> recordUpcomingProgramme(
           'Recording scheduled. Android may delay the start without exact alarm access.');
 }
 
-/// Record series: every airing (false) or skipping repeats (true); null =
-/// the viewer backed out.
 Future<bool?> showSeriesChoice(BuildContext context,
     {required String title, required String channelName}) {
   Widget twoLines(String title, String detail) => Column(
@@ -148,8 +138,6 @@ Future<bool?> showSeriesChoice(BuildContext context,
   );
 }
 
-/// Record series… : asks every airing / skip repeats, then sets it. Returns
-/// what to tell the viewer, null when they backed out.
 Future<String?> recordSeriesFlow(BuildContext context,
     {required RecordingService recordings,
     required Future<List<EpgProgram>> Function() upcoming,
@@ -167,8 +155,6 @@ Future<String?> recordSeriesFlow(BuildContext context,
       maxConnections: maxConnections);
 }
 
-/// Sets the series (after [showSeriesChoice]); returns what to tell the
-/// viewer, also when it couldn't be saved.
 Future<String> addSeriesRecording(RecordingService recordings,
     {required Future<List<EpgProgram>> Function() upcoming,
     required Channel channel,
@@ -374,8 +360,7 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
                                                 'Series recording stopped. Recordings made stay.');
                                           }, tr('Could not schedule recording. Check recording storage and try again.'));
                                         }
-                                        // The choice first: busy would take
-                                        // the focus off this tile meanwhile.
+
                                         final skip = await showSeriesChoice(
                                             context,
                                             title: p.title,
@@ -392,8 +377,7 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
                                                     widget.maxConnections),
                                             tr('Could not schedule recording. Check recording storage and try again.'));
                                       }),
-                                // The channel's Tuliprox server records
-                                // it (its DVR, even with this box off).
+
                                 if (Tuliprox.instance
                                         .canRecordNow(widget.channel) &&
                                     p.stop.isAfter(widget.reminders.now()))
@@ -421,8 +405,7 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
                                                   e);
                                             }
                                           }, '')),
-                                // The channel's Dispatcharr records it (its
-                                // DVR), once, or every episode.
+
                                 if (DispatcharrDvr.instance
                                         .canRecordNow(widget.channel) &&
                                     p.stop.isAfter(widget.reminders.now()))
@@ -452,8 +435,7 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
                                           {'title': p.title}),
                                       onTap: () async {
                                         if (_busy) return;
-                                        // The choice first, as Record
-                                        // series… does.
+
                                         final newOnly =
                                             await showDispatcharrSeriesChoice(
                                                 context,
@@ -503,8 +485,7 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
                                                 months: months),
                                             '');
                                       }),
-                                // An account that may only watch the
-                                // server's recordings: why there's no row.
+
                                 if (DispatcharrDvr.instance
                                     .recordNeedsAccess(widget.channel))
                                   const DispatcharrNeedsManage(),

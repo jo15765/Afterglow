@@ -6,8 +6,6 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/models/playlist_profile.dart';
 import 'package:nox_iptv/services/xtream_api_service.dart';
 
-/// Owner, 2026-11-29: an Xtream account's `max_connections` "0" can be
-/// counted as unlimited (the read-ahead's extra connections, LOG-88RB32).
 void main() {
   Future<XtreamApiService> login(Object? maxConnections) async {
     final api = XtreamApiService(

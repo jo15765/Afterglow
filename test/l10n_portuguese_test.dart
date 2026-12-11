@@ -3,8 +3,6 @@ import 'package:nox_iptv/l10n/fr.dart';
 import 'package:nox_iptv/l10n/l10n.dart';
 import 'package:nox_iptv/l10n/pt.dart';
 
-/// European Portuguese (pt-PT): Ricardo Simões' translation (PR #19), the
-/// strings added after it started filled in the same style.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -14,8 +12,7 @@ void main() {
 
   test('Portuguese keeps every {placeholder} of its English key', () {
     final re = RegExp(r'\{[a-zA-Z0-9_]+\}');
-    // `{s}` after a letter is English's plural "s" ("day{s}"); Portuguese
-    // rephrases those strings without it.
+
     final pluralS = RegExp(r'(?<=[a-z])\{s\}');
     for (final e in kPt.entries) {
       final want = re
@@ -29,9 +26,7 @@ void main() {
   });
 
   test('picking Portuguese keeps the fork in US English', () async {
-    // Afterglow TV fork: US English only (FORK.md). The Portuguese
-    // dictionary is still compiled in (see the coverage test above) but
-    // is never selected.
+
     await L10n.apply('pt');
     expect(L10n.code, 'en');
     expect(L10n.locale.toString(), 'en_US');

@@ -5,7 +5,6 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/phone_pairing_service.dart';
 
-/// Settings > Recordings > Network folder > From phone.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -21,7 +20,7 @@ void main() {
     expect(r.name, 'VesperTV');
     expect(r.username, 'alex');
     expect(r.password, 'p w');
-    // A guest share: no user name or password.
+
     expect(
         PairingResult.fromJson({'mode': 'smb', 'server': 'nas/TV'}), isNotNull);
     expect(PairingResult.fromJson({'mode': 'smb', 'server': ''}), isNull);

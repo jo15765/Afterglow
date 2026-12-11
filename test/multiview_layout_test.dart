@@ -138,11 +138,11 @@ void main() {
     final r = multiviewSlotRects(tv, 4, pip: [3]);
     expect(r[0], Offset.zero & tv);
     expect([r[1], r[2]], everyElement(isNull));
-    // The first small screen on show takes the bottom place.
+
     expect(r[3]!.bottom, closeTo(tv.height - 24, 0.5));
     expect(multiviewSlotRects(tv, 4, pip: const []).whereType<Rect>(),
         hasLength(1));
-    // Full screen still shows one screen alone.
+
     final full = multiviewSlotRects(tv, 4, fullscreen: 2, pip: [1, 2, 3]);
     expect(full[2], Offset.zero & tv);
     expect([full[0], full[1], full[3]], everyElement(isNull));
@@ -170,7 +170,7 @@ void main() {
       child: const MaterialApp(home: MultiviewScreen()),
     ));
     await tester.pump(const Duration(seconds: 5));
-    // No empty boxes over the picture: the big screen alone.
+
     expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
     expect(tester.getRect(find.byType(MultiviewCellTile)), Offset.zero & tv);
     expect(find.text('Picture-in-picture'), findsOneWidget);
@@ -198,13 +198,13 @@ void main() {
         }
         expect(a.width, closeTo(r[0]!.width, 0.01));
       }
-      // Rows left to right, then the next row.
+
       expect(r[1]!.left, greaterThan(r[0]!.right));
       expect(r[2]!.left, greaterThan(r[1]!.right));
       expect(r[3]!.top, greaterThan(r[0]!.bottom));
       expect(r[3]!.left, closeTo(r[0]!.left, 0.01));
       expect(r[8]!.top, greaterThan(r[5]!.bottom));
-      // A third of the screen, about.
+
       expect(r[0]!.width, greaterThan(tv.width / 3 - 40));
     });
 
@@ -216,7 +216,7 @@ void main() {
         expect(five[i], all[i]);
       }
       expect(five.sublist(5), everyElement(isNull));
-      // Full screen still wins.
+
       final full = multiviewSlotRects(tv, 9, nine: true, fullscreen: 7);
       expect(full[7], Offset.zero & tv);
       expect(full.whereType<Rect>(), hasLength(1));
@@ -241,12 +241,12 @@ void main() {
       expect(nineGridMove(7, 9, u), 4);
       expect(nineGridMove(1, 9, d), 4);
       expect(nineGridMove(7, 9, d), isNull);
-      // 5 screens: 0 1 2 / 3 4. Down from 2 lands on 4, Right from 4 stays.
+
       expect(nineGridMove(2, 5, d), 4);
       expect(nineGridMove(0, 5, d), 3);
       expect(nineGridMove(4, 5, r), isNull);
       expect(nineGridMove(3, 5, d), isNull);
-      // 3 screens: one row, Down goes nowhere.
+
       expect(nineGridMove(1, 3, d), isNull);
       expect(nineGridMove(5, 3, r), isNull, reason: 'not on show');
     });
@@ -296,7 +296,7 @@ void main() {
       expect(find.text('9 screens'), findsOneWidget);
       expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
       expect(find.text('Add screen'), findsOneWidget);
-      // Its place is the grid's first, a third of the width.
+
       final tile = tester.getRect(find.byType(MultiviewCellTile));
       expect(tile.width, lessThan(tv.width / 3));
       expect(tile.left, lessThan(tv.width / 3));
@@ -305,7 +305,7 @@ void main() {
     testWidgets(
         'picked from the layout button: the notice, and Don\'t show this '
         'again sticks', (tester) async {
-      // While the header still shows (it slides away after 4 s).
+
       final storage = await pumpMultiview(
           tester, {AppConstants.keyMultiviewPip: true},
           settle: const Duration(seconds: 1));
@@ -320,7 +320,7 @@ void main() {
       await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(storage.getMultiviewNineTipHidden(), isTrue);
       expect(find.textContaining('9 video decoders'), findsNothing);
-      // Next press: back to equal screens. Up from the top row = the header.
+
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('9 screens'));

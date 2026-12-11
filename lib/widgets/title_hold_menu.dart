@@ -22,19 +22,8 @@ import 'hold_to_activate.dart';
 import 'play_on_tv_sheet.dart';
 import 'tv_dialog_option.dart';
 
-/// Hold OK on a movie / show poster (Movies, TV Shows, Expand catalog,
-/// Search, Media Hub): favourite plus watched / unwatched. Holding used to
-/// toggle the favourite at once, and only episodes (on the show page) could
-/// be marked watched (owner, 2026-11-13). [external]: Open in external
-/// player (a movie on Android, owner 2026-12-03). [playOnTv]: Play on TV
-/// (phones, 2026-12-07): handled here, the caller gets null.
 enum TitleHoldAction { favorite, watched, unwatched, external, playOnTv }
 
-/// [watched] is the movie's state; null for a show, which offers both
-/// (whether every episode is watched isn't known before loading them).
-/// [external]: offer Open in external player (the caller checked
-/// `ExternalPlayer.canOpen`). [playOnTv]: what Play on TV sends (a phone
-/// offers it first; picked, the TV list opens here and null comes back).
 Future<TitleHoldAction?> showTitleHoldMenu(
   BuildContext context, {
   required String title,
@@ -102,8 +91,6 @@ void _toast(BuildContext context, String text) =>
       ..showSnackBar(
           SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
 
-/// Marks one IPTV movie (or M3U title) watched / unwatched here and on
-/// Trakt / Simkl (by the provider's TMDB id).
 Future<void> setMovieWatched(BuildContext context, Channel movie,
     {required bool watched}) async {
   final storage = context.read<StorageService>();
@@ -119,7 +106,6 @@ Future<void> setMovieWatched(BuildContext context, Channel movie,
   }
 }
 
-/// Every episode of an IPTV show (loads them first, like the show page).
 Future<void> setSeriesWatched(BuildContext context, XtreamSeries series,
     {required bool watched}) async {
   final storage = context.read<StorageService>();
@@ -156,7 +142,6 @@ Future<void> setSeriesWatched(BuildContext context, XtreamSeries series,
   if (context.mounted) _episodesToast(context, n, watched);
 }
 
-/// A Media Hub movie, or every episode of a Media Hub show.
 Future<void> setHubTitleWatched(
     BuildContext context, ArchiveSource source, ArchiveMeta meta,
     {required bool watched}) async {
@@ -210,8 +195,6 @@ void _episodesToast(BuildContext context, int n, bool watched) => _toast(
             : '{count} episodes marked as unwatched',
         {'count': n}));
 
-/// The whole hold for a Media Hub poster: the menu, then the favourite
-/// toggle or the watched mark.
 Future<void> holdHubTitleMenu(
     BuildContext context, ArchiveSource source, ArchiveMeta meta) async {
   final service = context.read<ArchiveService>();
@@ -224,8 +207,7 @@ Future<void> holdHubTitleMenu(
           ? storage.isFullyWatched(
               ArchiveService.channelId(source, meta.id, episode: false))
           : null,
-      // A film: its stream is picked as Play does, then handed over (a show
-      // has no one stream: hold an episode on its page).
+
       external: movie && ExternalPlayer.inUse(storage),
       playOnTv: PlayOnTvItems.hub(source, meta));
   if (!context.mounted || action == null) return;

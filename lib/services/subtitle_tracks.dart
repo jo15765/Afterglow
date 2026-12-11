@@ -10,8 +10,6 @@ import 'addon_service.dart';
 import 'storage_service.dart';
 import 'stream_languages.dart';
 
-/// Display name for a subtitle/audio language code ("fr-CA" → "Français
-/// (CA)"), in that language — how pickers usually list them.
 String languageName(String? code) {
   if (code == null || code.isEmpty || code == 'und') return '';
   final parts = code.split(RegExp('[-_]'));
@@ -104,15 +102,8 @@ String languageName(String? code) {
   return parts.length > 1 ? '$base (${parts.sublist(1).join('-')})' : base;
 }
 
-/// Placeholder language codes broadcasters put on tracks: "MIS"/"MUL" as
-/// names told nobody anything (TSN2's four tracks, owner photo 2026-10-26).
 const noTrackLanguage = {'und', 'mis', 'mul', 'zxx', 'qaa'};
 
-/// An audio track's name in a picker: its language, with the track's own
-/// name after it when that says something else ("English (Original)",
-/// "English (Commentary)"; owner, 2026-11-09: English tracks named only
-/// "Original" didn't say they were English). One of the two when the other
-/// is missing or already names the language; '' when neither is known.
 String audioTrackName(String? label, String? language) {
   final name = label?.trim() ?? '';
   final code = language?.trim().toLowerCase() ?? '';
@@ -127,20 +118,17 @@ String audioTrackName(String? label, String? language) {
   return '$lang ($name)';
 }
 
-/// The languages offered as a preferred audio/subtitle language.
 const trackLanguages = [
-  'en', 'fr', 'es', 'it', 'el', 'de', 'pt', 'nl', 'ar', 'ru', 'ja', 'ko', //
+  'en', 'fr', 'es', 'it', 'el', 'de', 'pt', 'nl', 'ar', 'ru', 'ja', 'ko',
   'zh', 'hi', 'tr', 'pl', 'sv', 'da', 'no', 'fi',
 ];
 
-/// Treat ISO-639 aliases and region variants as the same base language.
 bool sameTrackLanguage(String? a, String? b) {
   final left = languageName(a?.toLowerCase()).split(' (').first;
   final right = languageName(b?.toLowerCase()).split(' (').first;
   return left.isNotEmpty && left == right;
 }
 
-/// One subtitle track inside the playing file (MKV/MP4 text tracks).
 class SubtitleTrack {
   const SubtitleTrack({
     required this.group,
@@ -161,18 +149,12 @@ class SubtitleTrack {
   final bool forced;
   final bool selected;
 
-  /// Broadcast closed captions (CEA-608/708) on a live channel. Every .ts
-  /// stream lists one; it stays empty on channels that don't carry them.
   final bool closedCaptions;
 
-  /// Picture subtitles (DVB on European live channels, PGS/VobSub in
-  /// Blu-ray/DVD rips): drawn as images ([SubtitleImage]).
   final bool image;
   final String? mimeType;
 }
 
-/// One picture subtitle (a DVB / PGS / VobSub bitmap cue) as PNG bytes,
-/// with its place as fractions of the video (null = not given).
 class SubtitleImage {
   const SubtitleImage(
       {required this.png,
@@ -188,10 +170,8 @@ class SubtitleImage {
   final double? left;
   final double? top;
 
-  /// Width as a fraction of the video's.
   final double? size;
 
-  /// Its horizontal centre (0..1), centred when not given.
   double get centre {
     final w = size ?? 0;
     return left == null ? 0.5 : (left! + w / 2).clamp(0.0, 1.0);
@@ -211,7 +191,6 @@ class SubtitleImage {
   }
 }
 
-/// One complete embedded-caption snapshot, not a delta to append to history.
 class SubtitleCueEvent {
   const SubtitleCueEvent(
       {required this.playerId,
@@ -225,7 +204,6 @@ class SubtitleCueEvent {
   final int playerId;
   final String text;
 
-  /// Picture subtitles on screen now ([SubtitleImage]); empty for text.
   final List<SubtitleImage> images;
   final bool closedCaptions;
   final bool enabled;
@@ -237,8 +215,7 @@ class SubtitleCueEvent {
     var text = data['text'] as String? ?? '';
     final rows = (data['cues'] as List? ?? const []).whereType<Map>().toList();
     if (cc && rows.isNotEmpty) {
-      // Media3 orders boxes by priority, not screen row. Only sort when all
-      // rows share a known coordinate system; otherwise retain source order.
+
       final type = rows.first['lineType'];
       if (type is num &&
           rows.every((r) =>
@@ -248,7 +225,7 @@ class SubtitleCueEvent {
         final indexed = rows.indexed.toList();
         double line(Map row) {
           final value = (row['line'] as num).toDouble();
-          // Numbered negative rows count back from the bottom of the screen.
+
           return type == 1 && value < 0 ? 1000000 + value : value;
         }
 
@@ -284,12 +261,6 @@ class SubtitleCueEvent {
   }
 }
 
-/// Embedded subtitles on Android, through the vendored ExoPlayer plugin's
-/// `SubtitleBridge` (third_party/video_player_android). The stock plugin has
-/// no text-track API; providers' VOD files often carry 20-30 subtitle
-/// languages (user report, 2026-10-18). Text tracks start off on every
-/// player; [select] turns one on and [cues] then carries what to draw.
-/// [playerId] is the controller's `textureId` (the plugin's player id).
 class SubtitleTracks {
   static const _methods = MethodChannel('vespertv/subtitles');
   static const _events = EventChannel('vespertv/subtitles/cues');
@@ -298,9 +269,6 @@ class SubtitleTracks {
       .receiveBroadcastStream()
       .map((e) => SubtitleCueEvent.fromMap(e as Map));
 
-  /// The plugin's player id for [controller]. video_player_hdr marks
-  /// `textureId` test-only, but it is exactly the id the native bridge keys
-  /// players by (the platform-view player's id).
   static int playerIdOf(VideoPlayerHdrController controller) =>
       // ignore: invalid_use_of_visible_for_testing_member
       controller.playerId;
@@ -325,12 +293,8 @@ class SubtitleTracks {
     ];
   }
 
-  /// The player showing a downloaded subtitle file (an add-on's, see
-  /// AddonService) instead of an embedded track; SubtitleOverlay then draws
-  /// the controller's caption.
   static final ValueNotifier<int?> externalFor = ValueNotifier(null);
 
-  /// Shows [text] (SRT or WebVTT) on [controller], embedded tracks off.
   static Future<void> useExternal(
       VideoPlayerHdrController controller, String text) async {
     final id = playerIdOf(controller);
@@ -342,8 +306,6 @@ class SubtitleTracks {
     externalFor.value = id;
   }
 
-  /// Drops a downloaded file from [controller] (picking Off or an embedded
-  /// track).
   static Future<void> clearExternal(VideoPlayerHdrController controller) async {
     final id = playerIdOf(controller);
     if (externalFor.value != id) return;
@@ -351,7 +313,6 @@ class SubtitleTracks {
     await controller.setClosedCaptionFile(null);
   }
 
-  /// null = subtitles off.
   static Future<void> select(int playerId, SubtitleTrack? track) async {
     await _methods.invokeMethod('selectTextTrack', {
       'playerId': playerId,
@@ -364,23 +325,16 @@ class SubtitleTracks {
     }
   }
 
-  /// Players showing a track of their file (closed captions too) by player
-  /// id, as picked through [select]; a downloaded file is [externalFor]. The
-  /// player's Subtitle sync button shows while one of them is on.
   static final ValueNotifier<Set<int>> trackOn = ValueNotifier(const {});
 
-  /// Whether player [playerId] shows subtitles the viewer picked.
   static bool showsSubtitles(int playerId) =>
       trackOn.value.contains(playerId) || externalFor.value == playerId;
 
-  /// Android only: the vendored plugin has the channel.
   @visibleForTesting
   static bool Function() onAndroid = () => Platform.isAndroid;
 
   static int? _nativeDelayMs;
 
-  /// Subtitle sync on Android's players (`SubtitleDelay`, positive = later):
-  /// the vendored `SubtitleDelay.java`, one value for every player.
   static Future<void> setDelay(int ms) async {
     if (!onAndroid() || _nativeDelayMs == ms) return;
     _nativeDelayMs = ms;
@@ -395,13 +349,8 @@ class SubtitleTracks {
   @visibleForTesting
   static void resetDelayForTesting() => _nativeDelayMs = null;
 
-  /// What a downloaded subtitle shows as in the picker, by player id.
   static final Map<int, String> externalLabel = {};
 
-  // ------------------------------------------------- per-series memory
-
-  /// Choices follow a series across episodes and a movie across resumes.
-  /// Explicit Off overrides the viewer's preferred subtitle language.
   static String? seriesKeyOf(Channel channel) {
     final raw = channel.rawId;
     if (raw.startsWith('arc_ep_')) {
@@ -425,8 +374,6 @@ class SubtitleTracks {
     }
   }
 
-  /// The remembered choice for [channel]'s series (`kind`/`lang`/`label`),
-  /// or null — Windows' player reapplies it itself (desktop_subtitles.dart).
   static Map<String, dynamic>? seriesChoiceFor(
       StorageService storage, Channel channel) {
     final key = seriesKeyOf(channel);
@@ -439,9 +386,6 @@ class SubtitleTracks {
         : {'kind': 'embedded', 'lang': language, 'preferred': true};
   }
 
-  /// The viewer's preferred language from an add-on, for a title whose file
-  /// has no track in it: the first match, or null (no add-on on, nothing
-  /// found, or the stream brings its own subtitle file).
   static Future<OnlineSubtitle?> preferredOnline(
       StorageService storage, Channel channel, String? lang) async {
     final addons = AddonService(storage);
@@ -456,8 +400,6 @@ class SubtitleTracks {
         .firstOrNull;
   }
 
-  /// [kind] 'embedded' (a track of the file, matched by [lang] + [label])
-  /// or 'online' (the first add-on match in [lang]); null = explicitly Off.
   static Future<void> rememberForSeries(
       StorageService storage, Channel? channel,
       {String? kind, String? lang, String? label, bool forced = false}) async {
@@ -473,8 +415,6 @@ class SubtitleTracks {
     await storage.setSeriesSubtitlesJson(jsonEncode(all));
   }
 
-  /// Drops [channel]'s remembered choice: the preferred language applies
-  /// again (the player's Preferred subtitle language row).
   static Future<void> forgetForSeries(
       StorageService storage, Channel? channel) async {
     final key = channel == null ? null : seriesKeyOf(channel);
@@ -484,9 +424,6 @@ class SubtitleTracks {
     await storage.setSeriesSubtitlesJson(jsonEncode(all));
   }
 
-  /// Reapplies the series' remembered subtitles on a new episode's player.
-  /// Gives up quietly when the episode has no matching track/subtitle;
-  /// false then.
   static Future<bool> applyForSeries(StorageService storage, Channel channel,
       VideoPlayerHdrController controller,
       {bool Function()? isCurrent}) async {
@@ -520,13 +457,13 @@ class SubtitleTracks {
           languageName(lang).isEmpty ? lang : languageName(lang);
       return true;
     }
-    // Embedded: the track list exists once the file's header is read.
+
     for (var i = 0; i < 6; i++) {
       List<SubtitleTrack> tracks;
       try {
         tracks = await list(id);
       } catch (_) {
-        return false; // player gone
+        return false;
       }
       if (!current()) return false;
       if (tracks.isNotEmpty) {
@@ -548,7 +485,7 @@ class SubtitleTracks {
       }
       await Future<void>.delayed(const Duration(seconds: 2));
     }
-    // The preferred language isn't in the file: an add-on's, if any.
+
     if (choice['preferred'] != true || !current()) return false;
     final match = await preferredOnline(storage, channel, lang);
     if (match == null || !current()) return false;

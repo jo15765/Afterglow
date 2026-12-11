@@ -24,10 +24,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-/// Dispatcharr's DVR ("Record on the server" for a channel of the viewer's
-/// Dispatcharr, its recordings in Recordings). Answers shaped like a real
-/// Dispatcharr 0.34.1: recorded from the PC's throwaway test server
-/// (vespertv-dispatcharr-dvr) on 2026-12-03.
 const _server = 'http://10.0.0.5:9191';
 const _uuid = 'e61e5685-bf5d-4c33-b9de-382300f36189';
 const _key = 'test-key';
@@ -52,8 +48,6 @@ Map<String, Object?> _me({int level = 1, String? dvr}) => {
       'custom_properties': {if (dvr != null) 'dvr_access': dvr},
     };
 
-/// Recordings as 0.34.1 lists them: one recording now, one finished, one
-/// interrupted, two airings a series rule scheduled, one that never ran.
 List<Map<String, Object?>> _recordings(DateTime now) {
   String t(Duration d) => now.add(d).toUtc().toIso8601String();
   return [
@@ -155,7 +149,6 @@ const _rules = {
   ]
 };
 
-/// A fake Dispatcharr: [me] is users/me, [calls] what was asked.
 class _Server {
   _Server({Map<String, Object?>? me, this.guide = true})
       : me = me ?? _me(dvr: 'manage');
@@ -169,10 +162,8 @@ class _Server {
   List<Map<String, Object?>>? recordings;
   http.Response Function(http.Request)? onCreate;
 
-  /// Dispatcharr's System Settings time zone.
   String zone = 'America/Toronto';
 
-  /// What POST recurring-rules makes: these recordings (server times).
   List<Map<String, Object?>> Function(Map body)? weeklyMakes;
   final weekly = <Map<String, Object?>>[];
 
@@ -318,7 +309,7 @@ void main() {
       expect(dvr.canRecordNow(xtream), isTrue);
       expect(dvr.canRecordSeriesNow(xtream), isTrue);
       expect(dvr.needsWarm(xtream), isFalse);
-      // Not a channel of this server: nothing.
+
       expect(dvr.canRecordNow(_ch('http://other.example.com/live/a/b/1.ts')),
           isFalse);
       expect(s.keys.toSet(), {_key});
@@ -507,7 +498,7 @@ void main() {
       expect(done.name, 'VesperTV DVR check');
       final now = dvr.recordingChannel(at, at.recordings[1]);
       expect(now.url, '$_server/api/channels/recordings/2/hls/index.m3u8');
-      // Stopped a moment ago: the file isn't made yet, the HLS still is.
+
       final justStopped = DispatcharrRecording.fromJson({
         'id': 8,
         'start_time': '2026-12-03T20:13:00Z',
@@ -591,7 +582,7 @@ void main() {
 
     test('a weekly rule\'s recording: recording, then completed = one notice',
         () async {
-      final s = _Server(me: _me()); // may only watch: still told
+      final s = _Server(me: _me());
       _signIn(s);
       final now = DateTime.now();
       final start = now.subtract(const Duration(minutes: 5));
@@ -603,7 +594,7 @@ void main() {
       s.recordings = [rec(70, start, end, status: 'completed', rule: true)];
       await dvr.checkRecordings(now: end.add(const Duration(minutes: 1)));
       expect(told, ['A recording on the Dispatcharr server is ready.']);
-      // Told once.
+
       await dvr.checkRecordings(now: end.add(const Duration(minutes: 4)));
       expect(told, hasLength(1));
     });
@@ -659,7 +650,7 @@ void main() {
       final now = DateTime.now();
       final end = now.add(const Duration(minutes: 1));
       s.recordings = [rec(11, now, end), rec(12, now, end)];
-      await dvr.checkOnce([xtream]); // both start now: followed
+      await dvr.checkOnce([xtream]);
       s.recordings = [
         rec(11, now, end, status: 'interrupted'),
         rec(12, now, end)
@@ -817,7 +808,7 @@ void main() {
       expect(s.calls, contains('POST /api/channels/recordings/'));
       expect(
           find.text('The server records VesperTV Test Show.'), findsOneWidget);
-      // Signing out stops the "ready" check this recording armed.
+
       await _signOut();
       await tester.pumpWidget(const SizedBox());
     });
@@ -866,7 +857,7 @@ void main() {
       expect(
           Focus.of(tester.element(find.text('For 3 months'))).hasFocus, isTrue);
       await tester.tap(three);
-      // The dialog closes, then the requests go.
+
       for (var i = 0; i < 3; i++) {
         await tester.pumpAndSettle();
         await tester
@@ -913,7 +904,7 @@ void main() {
           findsNothing);
       expect(find.byKey(const ValueKey('programme-dispatcharr-weekly')),
           findsNothing);
-      // One line instead: what recording there needs.
+
       expect(find.byKey(const ValueKey('dispatcharr-needs-manage')),
           findsOneWidget);
       expect(
@@ -978,8 +969,7 @@ void main() {
           device: toronto,
           months: 6,
           why: (w) => why = w)!;
-      // Toronto moves its clocks on Sunday 14 March 2027: from Thursday
-      // 18 March, 23:20 UTC would be 19:20 there.
+
       expect(six.endDate, DateTime.utc(2027, 3, 11));
       expect(six.clipped, isTrue);
       expect(why, contains('change on different dates'));
@@ -1017,7 +1007,7 @@ void main() {
       await dvr.warm(xtream);
       expect(s.calls, contains('GET /api/core/settings/'));
       expect(dvr.weeklyPlanNow(xtream, start: start, end: end), isNotNull);
-      // A zone the IANA rules don't know: no row.
+
       await _signOut();
       DispatcharrDvr.debugDeviceZone = toronto;
       _signIn(_Server()..zone = 'Mars/Olympus');
@@ -1158,7 +1148,7 @@ void main() {
       expect(
           find.textContaining('VesperTV Test Show · New episodes only\nNext:'),
           findsOneWidget);
-      // The rule's airings are on its card, not one by one.
+
       expect(find.text('VesperTV Test Show · Episode 7'), findsNothing);
       expect(find.text('VesperTV DVR check'), findsOneWidget);
       expect(find.text('Live now'), findsOneWidget);
@@ -1234,7 +1224,7 @@ void main() {
       expect(find.text('3 scheduled'), findsOneWidget);
       expect(find.textContaining('Weekly show · Every '), findsOneWidget);
       expect(find.textContaining('Until '), findsOneWidget);
-      // Its recordings are on the card, not one by one.
+
       expect(find.text('Weekly show'), findsNothing);
       await tester.tap(find.text('3 scheduled'));
       await tester.pumpAndSettle();
@@ -1271,7 +1261,6 @@ class _Live extends PlaylistManager {
       list;
 }
 
-/// No local recorder (the rows under test are the server's).
 class _NoRecorder extends RecordingService {
   _NoRecorder() : super.forTesting(Directory('.'));
   @override

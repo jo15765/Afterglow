@@ -1,6 +1,5 @@
 import '../../utils/title_search.dart';
 
-/// A sentence understood without any AI: which tool to run with what.
 class VesperCommand {
   const VesperCommand(this.tool, [this.args = const {}]);
   final String tool;
@@ -10,20 +9,12 @@ class VesperCommand {
   String toString() => '$tool $args';
 }
 
-/// The built-in commands: everyday remote things said in English, French,
-/// Spanish, Italian, German or Greek ("play TSN 1", "mets RDS", "pause",
-/// "go back 30 seconds", "what's on", "open the movies", "put on the Habs
-/// game"). Free and offline; anything else goes to the viewer's own AI
-/// when one is set (Settings > Vesper AI). Null = not a built-in command.
-///
-/// Matching is done on [TitleSearch.fold]ed text (lowercase, no accents,
-/// punctuation as spaces), so the patterns below are written that way.
 VesperCommand? parseVesperCommand(String spoken) {
   final folded = TitleSearch.fold(spoken).trim();
-  // Before the fillers: "what can you do" holds one ("can you").
+
   if (_help.contains(folded)) return const VesperCommand('help');
   var s = ' $folded ';
-  // Politeness and the assistant's name never change the command.
+
   for (final filler in _fillers) {
     s = s.replaceAll(' $filler ', ' ');
   }
@@ -95,9 +86,6 @@ VesperCommand? parseVesperCommand(String spoken) {
   final tracks = _tracks(s);
   if (tracks != null) return tracks;
 
-  // "which channels have the Habs game", "quelle chaine passe le match du
-  // Canadien": the bubble lists that game's channels ("play it on RDS"
-  // then picks one, see VesperAi).
   for (final p in _feedQuestions) {
     final team = _gameTeam(p.firstMatch(s)?.group(1) ?? '');
     if (team.isNotEmpty) {
@@ -105,8 +93,6 @@ VesperCommand? parseVesperCommand(String spoken) {
     }
   }
 
-  // "find the English feed of the Habs game", "le match du Canadien en
-  // anglais": the game, on a channel in that language.
   final (language, withoutLanguage) = _language(s);
   if (language != null) {
     for (final p in _gamePatterns) {
@@ -118,13 +104,11 @@ VesperCommand? parseVesperCommand(String spoken) {
     }
   }
 
-  // "continue watching Spider-Man in Media Hub", "reprends Severance": Media
-  // Hub's Continue watching, from where it stopped (owner, 2026-11-09).
   final going = _continueTitle(s);
   if (going != null) {
     return VesperCommand('media_hub', {'action': 'continue', 'query': going});
   }
-  // "play Carrie in Media Hub": that title, not a channel named so.
+
   final hubbed = _hubSuffix.firstMatch(s)?.group(1);
   if (hubbed != null) {
     for (final verb in _playVerbs) {
@@ -135,14 +119,11 @@ VesperCommand? parseVesperCommand(String spoken) {
     }
   }
 
-  // "open Carrie in Media Hub", "find dune in movies": the search page
-  // (it has a Media Hub section) with just the title.
   final scoped = _scopedTitle(s);
   if (scoped != null) {
     return VesperCommand('open', {'section': scoped.$1, 'query': scoped.$2});
   }
 
-  // "open the movies", "ouvre le guide", "go to sports"...
   for (final verb in _openVerbs) {
     final rest = _after(s, verb);
     if (rest == null) continue;
@@ -154,15 +135,11 @@ VesperCommand? parseVesperCommand(String spoken) {
     return VesperCommand('open', {'section': bare});
   }
 
-  // "play it on RDS", "mets-le sur RDS": a channel of the game just listed
-  // (VesperAi remembers it), else that channel.
   for (final p in _playItOn) {
     final name = _strip(p.firstMatch(s)?.group(1)?.trim() ?? '');
     if (name.isNotEmpty) return VesperCommand('play_feed', {'name': name});
   }
 
-  // "show me all TSN", "every CBS channel", "toutes les chaines TSN": the
-  // search page lists every match to pick from (play picks just one).
   final many = _listAll(s);
   if (many != null) {
     final section = _section(many);
@@ -170,8 +147,6 @@ VesperCommand? parseVesperCommand(String spoken) {
     return VesperCommand('open', {'section': 'search', 'query': many});
   }
 
-  // "open PPV", "go to the Live Events category": that live group (the
-  // tool falls back to the search page when no group has that name).
   for (final verb in _openVerbs) {
     final rest = _after(s, verb);
     if (rest == null || rest.isEmpty) continue;
@@ -181,20 +156,16 @@ VesperCommand? parseVesperCommand(String spoken) {
     }
   }
 
-  // "search for dune", "cherche dune" (the search page, with the words).
   for (final verb in _searchVerbs) {
     final rest = _after(s, verb);
     if (rest != null && rest.isNotEmpty) {
-      // "search project x movie": every search word must be in a title, so
-      // "movie" hid the IPTV "EN - Project X - 2012" (owner, 2026-11-07).
-      // The kind word is dropped; a bare "search movie" stays as it is.
+
       final (_, title) = _kindOf(rest);
       return VesperCommand(
           'open', {'section': 'search', 'query': title.isEmpty ? rest : title});
     }
   }
 
-  // "when is the simpsons on", "quand joue le canadien".
   for (final p in _whenOn) {
     final title = _strip(p.firstMatch(s)?.group(1)?.trim() ?? '');
     if (title.isNotEmpty) {
@@ -202,7 +173,6 @@ VesperCommand? parseVesperCommand(String spoken) {
     }
   }
 
-  // "what's on tsn 1" = that channel's guide.
   for (final p in _whatsOnChannel) {
     final rest = _after(s, p);
     if (rest != null && rest.isNotEmpty) {
@@ -210,8 +180,6 @@ VesperCommand? parseVesperCommand(String spoken) {
     }
   }
 
-  // "put on the habs game", "le match du canadien". Never a question:
-  // "what are the habs feeds for tonight's game" is no team name.
   if (RegExp(r'^(?:what|which|where|who|when|how|is|are|do|does|quel|quelle|'
           r'quels|quelles|ou|est ce|que|cual|cuales|quale|quali|welche|wo) ')
       .hasMatch(s)) {
@@ -224,7 +192,6 @@ VesperCommand? parseVesperCommand(String spoken) {
     }
   }
 
-  // "play tsn 1", "mets rds", "watch dune".
   for (final verb in _playVerbs) {
     final rest = _after(s, verb);
     if (rest == null || rest.isEmpty) continue;
@@ -238,11 +205,6 @@ VesperCommand? parseVesperCommand(String spoken) {
 
 bool _isOneOf(String s, List<String> phrases) => phrases.contains(s);
 
-/// "subtitles off", "French subtitles", "sous-titres en anglais", "audio in
-/// Spanish", "Untertitel aus", "which audio tracks": the player tool's
-/// audio / subtitle actions. Every word has to be one of the words below
-/// (or one language), so a title or a game ("the English feed of the Habs
-/// game") never lands here.
 VesperCommand? _tracks(String s) {
   final words = s.split(' ');
   if (words.length > 9) return null;
@@ -276,18 +238,18 @@ VesperCommand? _tracks(String s) {
     }
     return VesperCommand('player', {'action': 'subtitle', 'language': pick});
   }
-  if (off) return null; // "turn off the sound" is mute, not a track.
+  if (off) return null;
   if (language != null) {
     return VesperCommand(
         'player', {'action': 'audio_track', 'language': language});
   }
-  // "turn the sound on" is volume; "change the audio" lists the tracks.
+
   if (soundOnly && on) return null;
   return const VesperCommand('player', {'action': 'audio_tracks'});
 }
 
 const _subtitleWords = {
-  'subtitle', 'subtitles', 'subs', 'captions', 'caption', //
+  'subtitle', 'subtitles', 'subs', 'captions', 'caption',
   'titre', 'titres', 'soustitre', 'soustitres',
   'subtitulo', 'subtitulos',
   'sottotitolo', 'sottotitoli',
@@ -295,22 +257,20 @@ const _subtitleWords = {
   'ypotitloi', 'ypotitlous', 'υποτιτλοι', 'υποτιτλουσ',
 };
 
-/// Closed captions: a live channel's CC track.
 const _ccWords = {'cc', 'closed'};
 
 const _audioWords = {
-  'audio', 'sound', 'dub', 'dubbed', 'dubbing', 'version', //
+  'audio', 'sound', 'dub', 'dubbed', 'dubbing', 'version',
   'son', 'doublage', 'voix',
   'doblaje', 'doppiaggio',
   'ton', 'tonspur', 'synchronisation',
   'ichos', 'ηχοσ',
 };
 
-/// [_audioWords] that can also mean the volume.
 const _soundWords = {'sound', 'son', 'ton', 'ichos', 'ηχοσ'};
 
 const _offWords = {
-  'off', 'no', 'none', 'without', 'disable', 'hide', 'remove', //
+  'off', 'no', 'none', 'without', 'disable', 'hide', 'remove',
   'pas', 'sans', 'enleve', 'enlever', 'retire', 'retirer', 'desactive',
   'desactiver', 'coupe', 'couper', 'ferme', 'fermer', 'cache', 'cacher',
   'sin', 'quita', 'quitar', 'desactiva', 'desactivar', 'apaga', 'apagar',
@@ -323,7 +283,7 @@ const _offWords = {
 };
 
 const _onWords = {
-  'on', 'turn', 'put', 'switch', 'change', 'set', 'enable', 'show', //
+  'on', 'turn', 'put', 'switch', 'change', 'set', 'enable', 'show',
   'activate', 'use', 'start', 'give', 'me',
   'mets', 'met', 'mettre', 'active', 'activer', 'affiche', 'afficher',
   'changer', 'passe', 'passer', 'donne', 'moi',
@@ -334,10 +294,8 @@ const _onWords = {
   'vale', 'anoixe', 'allaxe', 'βαλε', 'ανοιξε', 'αλλαξε',
 };
 
-/// Articles, prepositions, question words and "track": allowed, mean
-/// nothing here.
 const _trackFillers = {
-  'the', 'to', 'in', 'into', 'a', 'my', 'with', 'which', 'what', 'list', //
+  'the', 'to', 'in', 'into', 'a', 'my', 'with', 'which', 'what', 'list',
   'available', 'are', 'there', 'is', 'track', 'tracks', 'for', 'this',
   'en', 'au', 'aux', 'le', 'la', 'les', 'l', 'des', 'de', 'du', 'sur', 'dans',
   'avec', 'quels', 'quelles', 'quel', 'quelle', 'sont', 'disponibles',
@@ -352,15 +310,14 @@ const _trackFillers = {
   'ποιοι',
 };
 
-/// Language names as spoken in the app's languages, to a track code.
 const _spokenLanguages = {
-  // Feminine forms: "la version française", "la versión inglesa".
+
   'anglaise': 'en', 'inglesa': 'en', 'francaise': 'fr', 'francesa': 'fr',
   'espagnole': 'es', 'espanola': 'es', 'spagnola': 'es', 'italienne': 'it',
   'italiana': 'it', 'allemande': 'de', 'alemana': 'de', 'tedesca': 'de',
   'grecque': 'el', 'griega': 'el', 'greca': 'el', 'portugaise': 'pt',
   'portuguesa': 'pt',
-  'english': 'en', 'anglais': 'en', 'ingles': 'en', 'inglese': 'en', //
+  'english': 'en', 'anglais': 'en', 'ingles': 'en', 'inglese': 'en',
   'englisch': 'en', 'englische': 'en', 'englischen': 'en',
   'englischer': 'en', 'anglika': 'en', 'αγγλικα': 'en',
   'french': 'fr', 'francais': 'fr', 'frances': 'fr', 'francese': 'fr',
@@ -383,14 +340,12 @@ const _spokenLanguages = {
   'portoghese': 'pt', 'portugiesisch': 'pt', 'portugiesische': 'pt',
 };
 
-/// What follows [verb] at the start of [s], or null.
 String? _after(String s, String verb) {
   if (s == verb) return '';
   if (s.startsWith('$verb ')) return s.substring(verb.length + 1).trim();
   return null;
 }
 
-/// Drops a leading article / "channel" word: "the simpsons" -> "simpsons".
 String _strip(String s) {
   var out = ' $s ';
   for (final a in _articles) {
@@ -401,7 +356,7 @@ String _strip(String s) {
 
 (String?, String) _kindOf(String rest) {
   for (final e in _kindWords.entries) {
-    // Longest first: "project x the movie" drops "the movie", not "movie".
+
     for (final w in [...e.value]..sort((a, b) => b.length - a.length)) {
       if (rest.startsWith('$w ')) {
         return (e.key, _strip(rest.substring(w.length)));
@@ -422,15 +377,14 @@ String? _section(String rest) {
   return null;
 }
 
-/// The words after "all": null when [s] doesn't ask for every match.
 String? _listAll(String s) {
-  // "the all star game" is a game, not a list.
+
   if (RegExp(r' (?:game|games|match)$').hasMatch(s)) return null;
   for (final p in _listAllPatterns) {
     final m = p.firstMatch(s);
     if (m == null) continue;
     var words = _strip(m.group(1)!.trim());
-    // "CBS west and east": both feeds = every CBS.
+
     final parts = words.split(' ');
     if (parts.contains('east') && parts.contains('west')) {
       words = parts
@@ -461,7 +415,6 @@ final _listAllPatterns = [
       r'(?:sender |kanale )?(.+)$'),
 ];
 
-/// A team out of a feed question: "the habs", "tonight s habs" -> "habs".
 String _gameTeam(String raw) {
   var t = ' ${raw.trim()} ';
   for (final w in const [
@@ -488,29 +441,24 @@ String _gameTeam(String raw) {
 const _channelWords = r'(?:channels?|feeds?|stations?|networks?)';
 const _gameWords = r'(?:game|match|matchup)';
 
-/// Questions asking which channels carry a game (group 1 = the team).
 final _feedQuestions = [
-  // "which channels have the habs game", "what channel is the habs game on"
+
   RegExp('^(?:what|which) $_channelWords '
       r'(?:is|are|has|have|carry|carries|show|shows|air|airs|got)? ?'
       r'(?:showing |airing |carrying |playing )?(?:the )?(.+?) '
       '$_gameWords(?: on| tonight| today)*\$'),
-  // "what are the montreal canadiens feeds for tonight's game"
+
   RegExp(r'^(?:what|which) (?:are|is) (?:the )?(.+?) '
       '$_channelWords (?:for|of) (?:the |tonight s |tonights |today s )?'
       '$_gameWords(?: tonight| today)?\$'),
-  // "where can i watch the habs game", "where is the habs game on"
+
   RegExp(r'^where (?:can i watch|can i see|is|s) (?:the )?(.+?) '
       '$_gameWords(?: on| tonight| today)*\$'),
-  // No "game" word, a team playing (owner's phone, 2026-11-07): "what
-  // channel are the montreal canadiens playing tonight", "what channel do
-  // the habs play on", "on which channel are the habs playing today".
-  // Only with play/playing: "what channel is jeopardy on" is no team.
+
   RegExp('^(?:on )?(?:what|which) $_channelWords '
       r'(?:are|is|do|does|will) (?:the )?(.+?) (?:playing|play|plays|be playing)'
       r'(?: on)?(?: tonight| today)*$'),
-  // "sur quelle chaine jouent les canadiens ce soir", "a quel poste joue
-  // le canadien" (folded: no accents; "ce soir" is dropped by _gameTeam).
+
   RegExp(r'^(?:sur |a )?(?:quel|quelle|quels|quelles) (?:chaine|chaines|'
       r'poste|postes|canal|canaux) (?:jouent|joue) (?:les |le |la |l )?(.+)$'),
   RegExp(r'^(?:sur )?(?:quel|quelle|quels|quelles) (?:chaine|chaines|poste|'
@@ -527,7 +475,6 @@ final _feedQuestions = [
       r'ubertragt|ubertragen|bringt)? ?(?:das )?spiel (?:von |der |des )?(.+)$'),
 ];
 
-/// "play it on rds": group 1 = the channel.
 final _playItOn = [
   RegExp(r'^(?:play|put|watch|show|turn|switch|change) (?:it|that|this|'
       r'that one|the game|the match|this game|that game) (?:on|to|over to) '
@@ -540,9 +487,6 @@ final _playItOn = [
   RegExp(r'^(?:zeig es|spiel es|zeig das spiel|schalte das spiel) auf (.+)$'),
 ];
 
-/// "open carrie in media hub" -> (hub, carrie): the Media Hub searches it
-/// itself; any other place ("in movies") is the search page. Null without
-/// a place.
 (String, String)? _scopedTitle(String s) {
   final m = _scopeSuffix.firstMatch(s);
   if (m == null) return null;
@@ -554,19 +498,16 @@ final _playItOn = [
     final rest = _after(head, verb);
     if (rest == null) continue;
     final title = _strip(rest);
-    // "open the guide in the hub" etc. stay what they were.
+
     if (title.isEmpty || _section(title) != null) return null;
     return (section, title);
   }
   return null;
 }
 
-/// The title after a "continue watching" verb, "in Media Hub" or not; null
-/// when [s] isn't one ("continue" alone resumes the player, "resume
-/// playback" too).
 String? _continueTitle(String s) {
   final head = _hubSuffix.firstMatch(s)?.group(1) ?? s;
-  // Longest first: "continuer de regarder dune" isn't "continuer" + the rest.
+
   for (final verb in [..._continueVerbs]..sort((a, b) => b.length - a.length)) {
     final title = _strip(_after(head, verb) ?? '');
     if (title.isEmpty) continue;
@@ -608,7 +549,6 @@ const _continueVerbs = [
   'synecheia',
 ];
 
-/// What follows those verbs when they mean the player, not a title.
 const _notATitle = {
   'playback',
   'playing',
@@ -633,7 +573,6 @@ final _scopeSuffix = RegExp(
     r'(media hub|mediahub|hub|movies|movie|films|film|tv shows|shows|series|'
     r'live tv|peliculas|pelicula|serie|serien)$');
 
-/// Group words: "the PPV category" names a group.
 const _groupWords = [
   'category',
   'categories',
@@ -649,8 +588,6 @@ const _groupWords = [
   'gruppe',
 ];
 
-/// Verbs that open a group by name even without a group word ("open PPV");
-/// "go to" / "switch to" stay channel / section verbs.
 const _openGroupVerbs = {
   'open',
   'ouvre',
@@ -671,9 +608,9 @@ String? _groupName(String verb, String rest) {
       words = words.replaceAll(' $w ', ' ');
     }
   }
-  // "the category of PPV", "la categorie des sports".
+
   words = words.replaceAll(RegExp(r' (?:of|for|des|du|de|del|di|von) '), ' ');
-  // "open channel 5" is a channel ([_strip] drops the word "channel").
+
   if (!named &&
       RegExp(r'^(?:the |la |el |il )?'
               r'(?:channel|chaine|canal|canale|sender|kanali) ')
@@ -692,8 +629,6 @@ const _languageNames = {
   'es': ['spanish', 'espagnol', 'espanol', 'spagnolo', 'spanisch'],
 };
 
-/// A feed language in [s] ("the english feed of", "in french", "en
-/// anglais") and [s] without it.
 (String?, String) _language(String s) {
   for (final e in _languageNames.entries) {
     for (final w in e.value) {
@@ -761,9 +696,8 @@ const _words = {
   'an': 1,
 };
 
-/// "go back 30 seconds", "recule de 2 minutes", "skip 10 minutes".
 VesperCommand? _seek(String s) {
-  // Typed "2min" / "30sec": the unit is a word of its own below.
+
   s = s.replaceAllMapped(RegExp(r'(\d)([a-z])'), (m) => '${m[1]} ${m[2]}');
   int? sign;
   for (final w in _back) {
@@ -788,12 +722,6 @@ VesperCommand? _seek(String s) {
   return VesperCommand('player', {'action': 'seek', 'seconds': seconds});
 }
 
-// ------------------------------------------------------------- phrases
-
-// "rename the group Sports to My Sports" (owner, 2026-11-23: he tried it
-// by voice and nothing understood it). Group 1 = the group's name now,
-// group 2 = the new one. Own groups and the playlists' live groups alike
-// (`my_groups` rename).
 final _renameGroupPatterns = [
   RegExp(r'^(?:rename|re name) (?:the |my )?(?:group|category) (.+?) '
       r'(?:to|as|into) (.+)$'),
@@ -827,11 +755,6 @@ VesperCommand? _renameGroup(String s, String spoken) {
   return null;
 }
 
-/// [folded] (words of the sentence, after folding) as [spoken] wrote
-/// them, so a new name keeps its capitals and letters: "… to My Sports"
-/// stays "My Sports", German "… in Fußball um" stays "Fußball". The last
-/// run of words that folds to it (the new name comes after the old one).
-/// All lowercase (most speech recognizers) gets a capital per word.
 String _asSpoken(String spoken, String folded) {
   String fold(String t) =>
       TitleSearch.fold(t).replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -1313,7 +1236,6 @@ const _playVerbs = [
   'paixe',
 ];
 
-/// "when is X on", "quand joue X".
 final _whenOn = [
   RegExp(r'^when (?:is|does) (.+?) (?:on|play|playing|start|airing)$'),
   RegExp(r'^what time is (.+?) on$'),
@@ -1336,7 +1258,6 @@ const _whatsOnChannel = [
   'was lauft auf',
 ];
 
-/// "put on the habs game", "le match du canadien", "el partido del madrid".
 final _gamePatterns = [
   RegExp(r'^(?:put on|play|watch|show|turn on|find)? ?(?:the )?(.+?) game$'),
   RegExp(r'^(?:put on|play|watch|show|turn on|find)? ?(?:the )?(.+?) match$'),

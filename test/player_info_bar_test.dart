@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,9 +51,6 @@ class _Controller extends ZapController {
   bool isAudioTrackSupportAvailable() => false;
 }
 
-/// The live player's one bottom bar (owner's Discord poll, 2026-11-17):
-/// a zap shows it display only, OK adds ☆ / Play-Pause / Channel schedule
-/// without changing its height.
 void main() {
   late ZapStorage storage;
   late _Playlist playlist;
@@ -124,7 +120,7 @@ void main() {
     expect(find.text('Blcktv'), findsOneWidget);
     expect(find.text('Police Justice'), findsOneWidget);
     expect(find.text('24 min left'), findsOneWidget);
-    // One line, the guide's line breaks folded.
+
     expect(find.text('Faits divers, enquêtes et décisions de justice.'),
         findsOneWidget);
     expect(find.text('Channel schedule'), findsNothing);
@@ -148,7 +144,7 @@ void main() {
     expect(schedule.left, greaterThan(description.right));
     expect((schedule.center.dy - description.center.dy).abs(), lessThan(2));
     expect(find.byIcon(Icons.star_border), findsOneWidget);
-    // Play/Pause takes the remote; Right reaches Channel schedule.
+
     play.requestFocus();
     await tester.pump();
     expect(play.hasFocus, isTrue);
@@ -158,7 +154,7 @@ void main() {
         isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     expect(opened, 1);
-    // A late OK repeat (the Homatics remote) does nothing.
+
     await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
     await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.select);

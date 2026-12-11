@@ -24,9 +24,6 @@ import '../../widgets/tv_text_field_gate.dart';
 import '../vesper_ai/phone_mic_sheet.dart';
 import 'phone_link_screen.dart';
 
-/// Settings > Vesper AI: the voice button, the viewer's own AI (key, model)
-/// and AI apps linked over MCP. Non-lazy column: every row must be
-/// reachable with the remote (NOTES.md §10).
 class VesperAiSettingsScreen extends StatefulWidget {
   const VesperAiSettingsScreen({super.key});
 
@@ -70,13 +67,11 @@ class _VesperAiSettingsScreenState extends State<VesperAiSettingsScreen> {
     super.dispose();
   }
 
-  // ------------------------------------------------------------- voice
-
   void _learn() {
     setState(() => _learning = true);
     VoiceKey.learning = (event) {
       if (VoiceKey.isNavigation(event)) {
-        // Back / OK / arrows cancel; they keep their normal job.
+
         VoiceKey.learning = null;
         if (mounted) setState(() => _learning = false);
         return event.logicalKey == LogicalKeyboardKey.select ||
@@ -94,8 +89,6 @@ class _VesperAiSettingsScreenState extends State<VesperAiSettingsScreen> {
       return true;
     };
   }
-
-  // ------------------------------------------------------------ your AI
 
   String get _defaultModel => switch (_provider) {
         'gemini' => GeminiProvider.defaultModel,
@@ -230,7 +223,6 @@ class _VesperAiSettingsScreenState extends State<VesperAiSettingsScreen> {
                   context.read<AppPreferences>().setVesperShortcut(v),
             ),
 
-            // ------------------------------------------------- voice
             _heading(Icons.mic, tr('Voice')),
             if (android) ...[
               TvSwitchListTile(
@@ -301,7 +293,6 @@ class _VesperAiSettingsScreenState extends State<VesperAiSettingsScreen> {
                 ],
               ),
 
-            // ------------------------------------------------- AI apps
             _heading(Icons.hub_outlined, tr('AI apps')),
             _note(tr(
                 'Use Afterglow TV from an AI app you already have, on your phone or computer, by voice or text, with your own subscription. Plays and changes are confirmed on the TV.')),
@@ -391,7 +382,7 @@ class _VesperAiSettingsScreenState extends State<VesperAiSettingsScreen> {
                     : _note('${tr('Recent requests')}: ${lines.join(' · ')}'),
               ),
             ],
-            // ------------------------------------------------- your AI
+
             _heading(Icons.psychology_outlined, tr('Your AI')),
             _note(tr(
                 'Bring your own AI key: Afterglow TV sends what you say and what it finds in your playlists straight to that AI, never through us. You pay the AI service for what you use.')),
@@ -456,7 +447,6 @@ class _VesperAiSettingsScreenState extends State<VesperAiSettingsScreen> {
                 ),
             ]),
 
-            // ------------------------------------------------- examples
             _heading(Icons.lightbulb_outline, tr('Things to ask')),
             _note(tr('Without any AI (remote, typing or phone):')),
             _note(tr(

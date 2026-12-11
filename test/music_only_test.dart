@@ -14,9 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'warm_exit_helper.dart';
 
-/// V-Musik settings > App > Music only (owner, 2026-12-09): VesperTV opens as
-/// V-Musik alone, Back at V-Musik's tabs leaves the app, and VesperTV's own
-/// Settings keep only what still applies.
 void main() {
   late StorageService storage;
   late AppPreferences prefs;
@@ -43,7 +40,7 @@ void main() {
     expect(prefs.musicOnlyChosen, isFalse);
     await prefs.setMusicOnly(true);
     expect(storage.getMusicOnly(), isTrue);
-    // Only main.dart's launch sets the run's value (a change restarts).
+
     expect(AppPreferences.musicOnly, isFalse);
     expect(prefs.effectiveStartSection, 'tv');
 

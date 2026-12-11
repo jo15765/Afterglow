@@ -5,8 +5,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/stream_drm.dart';
 import 'package:nox_iptv/services/m3u_parser.dart';
 
-/// Two entries as m3upt.com writes them (2026-11-22): a ClearKey DASH
-/// channel with its headers, and a clear HLS one with headers only.
 const _playlist = '''
 #EXTM3U url-tvg="https://example.com/epg.xml.xz"
 

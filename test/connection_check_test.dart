@@ -12,7 +12,6 @@ Channel ch(String playlist, String name, {String raw = 'tsn1'}) => Channel(
       url: 'http://$playlist.example/live/u/p/1.ts',
     );
 
-/// A provider account answering [active] of [max] (asks counted).
 class _Account {
   _Account(this.key, this.name, {this.max = 2});
   final String key, name;
@@ -90,7 +89,7 @@ void main() {
   });
 
   test('full: the same channel from the account with room, id kept', () async {
-    accounts['a']!.active = 2; // two other TVs
+    accounts['a']!.active = 2;
     final picked = await check.pick(ch('a', 'TSN 1'));
     expect(picked, isNotNull);
     expect(picked!.id, 'a::tsn1');
@@ -101,14 +100,14 @@ void main() {
   });
 
   test('a channel change on a 1-connection account stays on it', () async {
-    accounts['b']!.active = 1; // this device's own stream
+    accounts['b']!.active = 1;
     mine = {'b': 1};
     expect(await check.pick(ch('b', 'TSN 2'), replacingPlaylist: 'b'), isNull);
   });
 
   test('another TV on the 1-connection account: moved, without cutting it',
       () async {
-    accounts['b']!.active = 1; // someone else
+    accounts['b']!.active = 1;
     accounts['a']!.active = 0;
     final picked = await check.pick(ch('b', 'TSN 2'));
     expect(picked?.url, startsWith('http://a.example/'));
@@ -116,9 +115,9 @@ void main() {
 
   test('the answer is kept 15 s; this device\'s own streams are counted',
       () async {
-    accounts['a']!.active = 1; // another TV
-    expect(await check.pick(ch('a', 'TSN 1')), isNull); // 1 of 2: room
-    // This device now plays it in Multiview: the second connection is used.
+    accounts['a']!.active = 1;
+    expect(await check.pick(ch('a', 'TSN 1')), isNull);
+
     mine = {'a': 1};
     clock = clock.add(const Duration(seconds: 10));
     final picked = await check.pick(ch('a', 'TSN 3', raw: 'tsn3'));
@@ -168,7 +167,7 @@ void main() {
     expect(await check.inUse('a'), (active: 2, max: 2));
     await check.pick(ch('a', 'TSN 1'));
     expect(accounts['a']!.asks, 1);
-    // B was asked for that pick too (kept 15 s); later it says no limit.
+
     clock = clock.add(const Duration(seconds: 16));
     accounts['b']!.unlimited = true;
     accounts['b']!.active = 3;
@@ -181,19 +180,19 @@ void main() {
       'in use: streams this device closed since the answer no longer count '
       '(Apple TV 1144: 3/3 after leaving Multiview)', () async {
     accounts['a']!.max = 3;
-    // Multiview: two screens on A, and another TV in the house.
+
     mine = {'a': 2};
     accounts['a']!.active = 3;
     expect(await check.inUse('a'), (active: 3, max: 3));
-    // Back to the guide: Multiview's screens closed, the preview plays.
+
     mine = {'a': 1};
     clock = clock.add(const Duration(seconds: 5));
     expect(await check.inUse('a'), (active: 2, max: 3));
     expect(accounts['a']!.asks, 1, reason: 'still the kept answer');
-    // Nothing of this device plays: the other TV alone.
+
     mine = {};
     expect(await check.inUse('a'), (active: 1, max: 3));
-    // A new answer: the provider's own count again.
+
     clock = clock.add(const Duration(seconds: 16));
     accounts['a']!.active = 1;
     expect(await check.inUse('a'), (active: 1, max: 3));

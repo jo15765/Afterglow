@@ -5,9 +5,6 @@ import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A provider gives one EPG id (`tsn4mel`) to 61 event channels (TSN+ 05-45,
-/// ESPN+ 49, Disney+ Events 49…, 2026-11-09): every TSN+ row showed that
-/// id's guide or another channel's game. Each event channel now has its own.
 void main() {
   Channel ch(String rawId, String name, int stream, {String? override}) =>
       Channel(
@@ -37,7 +34,7 @@ void main() {
         'ESPN HD',
         'CA| TSN 4 FHD',
         'Sky Sports 1 | HD',
-        'TSN+ 05: NBA on TSN: Wizards vs. Pistons', // no date: can't tell
+        'TSN+ 05: NBA on TSN: Wizards vs. Pistons',
         'US: Fox Sports 1',
       ]) {
         expect(isEventChannelName(n), isFalse, reason: n);
@@ -92,7 +89,7 @@ void main() {
     });
 
     test('each TSN+ row now gets the game in its own name', () {
-      // What PlaylistManager.channelNameEventsByEpgId builds.
+
       final now = DateTime.utc(2026, 11, 9, 23, 50);
       final events = <String, ChannelNameEvent>{};
       for (final c in list) {

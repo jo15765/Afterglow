@@ -16,23 +16,6 @@ import '../services/home_wallpaper.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/reveal_on_screen.dart';
 
-/// Every Settings-family screen's background used to be whatever flat,
-/// near-black surface `ThemeData.scaffoldBackgroundColor` happened to
-/// resolve to — reported directly as looking like a plain terminal,
-/// nothing like the rest of this app's own "cyberpunk" duo-tone identity
-/// (already named on [CyberpunkPalette] itself: `secondary`'s doc comment
-/// literally says "gradient partner", a use this was the first screen to
-/// actually act on). A reference screenshot of another player's Settings
-/// (bright saturated blue gradient, white pill for the focused row, no
-/// separate app-bar color break) is the direct inspiration here.
-///
-/// A `Stack` with the gradient painted behind a fully transparent
-/// `Scaffold` — rather than `Scaffold.backgroundColor` alone — so the
-/// *app bar* shares the exact same gradient instead of sitting in its own
-/// flat-colored strip above it, matching that reference's borderless
-/// look. Every Settings screen should use this instead of building its
-/// own `Scaffold` directly, the same "fix the look once, centrally"
-/// approach `SectionLabel`/`_SelectableRow` already use elsewhere.
 class SettingsScaffold extends StatelessWidget {
   const SettingsScaffold(
       {super.key,
@@ -49,33 +32,16 @@ class SettingsScaffold extends StatelessWidget {
   final FocusNode? backFocusNode;
   final List<Widget>? actions;
 
-  /// For screens that need a TabBar in the app bar (Group Management) —
-  /// kept optional since most Settings screens don't.
   final PreferredSizeWidget? bottom;
 
-  /// TV box / computer: the page floats on a [GlassPanel] over the
-  /// wallpaper (owner, 2026-11-10: Settings should look like the app's
-  /// glass menus, not full-width boxes). Off for a page that draws its own
-  /// panels (the Settings menu).
   final bool panel;
 
-  /// The panel spans the screen: multi-pane tools (Add Playlist, Playlist
-  /// Manager, guide matching). Otherwise it is at most [panelWidth] wide
-  /// and centred, so a short form doesn't stretch across the TV.
   final bool wide;
 
   static const panelWidth = 760.0;
 
-  /// Compact rows on this device (a TV box or a computer).
   static bool get compact => DeviceTypeService.television || isDesktopTarget;
 
-  /// Settings' focus look: no gold wash (the "pastel selector", owner
-  /// 2026-11-10) — a faint light sheen for stock widgets, the glass outline
-  /// for rows ([GlassRowScope]) — and rounded glass text fields, smaller
-  /// on a TV box / computer ([compact]) so a short form stays short.
-  /// [glassTheme] built once per theme: a new copy per build never
-  /// compared equal, and `Theme` then rebuilt every row under it
-  /// (NOTES.md §10 "Frame cost on weak boxes" (2)).
   static final _glassThemes = Expando<List<ThemeData?>>();
 
   static ThemeData _glassFor(ThemeData theme, bool compact) {
@@ -119,13 +85,7 @@ class SettingsScaffold extends StatelessWidget {
             appBar: AppBar(
               backgroundColor: Colors.transparent,
               elevation: 0,
-              // Replaces the implicit default back button — reported
-              // directly: "the back arrow, edit and delete is barely
-              // visible... that's the case for every page." Flutter's own
-              // default focus indicator for an AppBar's back button is a
-              // faint ripple/overlay, not the solid-fill-on-real-focus this
-              // app established everywhere else via ModeButton.
-              // TvAppBarButton is that same fix, sized for the app bar.
+
               leading: Builder(
                 builder: (context) => ModalRoute.of(context)?.canPop ?? false
                     ? Center(
@@ -142,14 +102,7 @@ class SettingsScaffold extends StatelessWidget {
               actions: actions,
               bottom: bottom,
             ),
-            // TV boxes and computers: compact rows (CompactMenus). Phones
-            // keep Material's touch sizes.
-            //
-            // SafeArea: Android 15 draws apps behind the navigation bar, and a
-            // ListView with its own padding doesn't add that space itself, so a
-            // page's last row stayed under the Back/Home buttons (user photo,
-            // Settings > Playback > Resume reminder, 2026-11-09). No inset on
-            // a TV box, so nothing changes there.
+
             body: SafeArea(
               top: false,
               child: GlassRowScope(
@@ -179,8 +132,6 @@ class SettingsScaffold extends StatelessWidget {
         ),
       );
 
-  /// [openSettingsPage] with `floating`: the page is a glass panel over the
-  /// one below (dimmed), sized to what it holds — title and Back inside it.
   Widget _buildFloating(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final canPop = ModalRoute.of(context)?.canPop ?? false;
@@ -225,8 +176,7 @@ class SettingsScaffold extends StatelessWidget {
                     Flexible(
                       child: GlassRowScope(
                         child: CompactMenus(
-                          // Text under the last control (a note) scrolls
-                          // into view when the remote reaches that control.
+
                           child: CompactMenus.listTheme(context,
                               child: RevealListEnd(child: body)),
                         ),
@@ -244,11 +194,9 @@ class SettingsScaffold extends StatelessWidget {
 
   static const floatingWidth = 680.0;
 
-  /// The dim over the page under a floating panel ([openSettingsPage]).
   static const floatingBarrier = Colors.black54;
 }
 
-/// Marks a Settings page opened by [openSettingsPage] as a floating panel.
 class SettingsFloating extends InheritedWidget {
   const SettingsFloating({super.key, required super.child});
 
@@ -259,20 +207,13 @@ class SettingsFloating extends InheritedWidget {
   bool updateShouldNotify(SettingsFloating oldWidget) => false;
 }
 
-/// Opens a Settings page. With [floating] on a TV box or computer it is a
-/// glass panel over the screen below instead of a page of its own (owner,
-/// 2026-11-10: a short form shouldn't take the whole TV); a phone always
-/// gets a normal page. Back, or a click outside, closes it.
 Future<T?> openSettingsPage<T>(BuildContext context, WidgetBuilder builder,
     {bool floating = false}) {
   final navigator = Navigator.of(context);
   if (!floating || !SettingsScaffold.compact) {
     return navigator.push<T>(MaterialPageRoute(builder: builder));
   }
-  // The page below, captured and blurred once for the panel's glass: a live
-  // blur redid it on every frame the panel drew (a text field's cursor
-  // blink, each focus step): 30-60 ms frames on the Homatics (Dispatcharr
-  // page, owner 2026-11-18; NOTES.md §10 rule 15).
+
   final frost = GlassFrost.capture(context);
   return frost.during(navigator.push<T>(PageRouteBuilder<T>(
     opaque: false,
@@ -295,20 +236,9 @@ Future<T?> openSettingsPage<T>(BuildContext context, WidgetBuilder builder,
   )));
 }
 
-/// Behind every Settings page: the viewer's Home wallpaper, blurred and
-/// dimmed, so the glass panels have something to show through; without
-/// one, a soft glow in the theme colours. The picture is decoded tiny,
-/// blurred once and kept for the session, so pages pushed on top don't read
-/// the file again. A live full-screen blur (ImageFiltered) was redone by
-/// the GPU on every frame: 24-36 ms per frame on the Homatics while
-/// scrolling Settings (2026-11-13).
 class SettingsBackdrop extends StatefulWidget {
   const SettingsBackdrop({super.key});
 
-  /// The wallpaper 160 px wide, blurred once (sigma 1 there is the old
-  /// sigma 6 on the screen-size picture); drawn scaled up, which smooths
-  /// it further. Who's watching's panel uses it too ([sigma] 3.3 = its old
-  /// live sigma 20 on a 960-wide screen).
   static Future<ui.Image> blurred(Uint8List bytes, {double sigma = 1}) async {
     final codec = await ui.instantiateImageCodec(bytes, targetWidth: 160);
     final source = (await codec.getNextFrame()).image;
@@ -371,8 +301,6 @@ class _SettingsBackdropState extends State<SettingsBackdrop> {
     if (mounted && image != _image) setState(() => _image = image);
   }
 
-  /// The 50 % dim painted into the small picture once, not as a
-  /// full-screen layer on every frame.
   static ui.Image _dimmed(ui.Image source) {
     final w = source.width, h = source.height;
     final recorder = ui.PictureRecorder();
@@ -387,11 +315,6 @@ class _SettingsBackdropState extends State<SettingsBackdrop> {
     return image;
   }
 
-  // One layer a frame, not three: the theme glow (a full-screen gradient,
-  // hidden anyway under a wallpaper), the wallpaper scaled up and a
-  // full-screen dim cost 12 ms of every Settings / Sports frame on the
-  // Homatics (2026-11-21, BakedBackdrop). Now the dimmed wallpaper alone,
-  // or the glow baked into a small image.
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -401,7 +324,7 @@ class _SettingsBackdropState extends State<SettingsBackdrop> {
         child: RawImage(
           image: image,
           fit: BoxFit.cover,
-          // Scaled up from 160 px: bilinear is what medium does there too.
+
           filterQuality: FilterQuality.low,
         ),
       );
@@ -426,9 +349,6 @@ class _SettingsBackdropState extends State<SettingsBackdrop> {
   }
 }
 
-/// Standalone so [GroupManagementScreen] (which needs its own `PopScope`
-/// wrapping the whole `Scaffold`, not just this background) can paint the
-/// identical gradient without going through [SettingsScaffold] itself.
 class SettingsGradientBackground extends StatelessWidget {
   const SettingsGradientBackground({super.key});
 
@@ -441,8 +361,7 @@ class _SettingsGradientBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Keep the original black backdrop when off. The opt-in finish adds
-    // palette light using opaque stops, keeping the page readable.
+
     if (!RefinedFinish.of(context)) {
       return const ColoredBox(color: Colors.black);
     }

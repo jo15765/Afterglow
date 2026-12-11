@@ -22,17 +22,6 @@ import '../services/epg_service.dart';
 import '../services/radio_detect.dart';
 import '../utils/time_format.dart';
 
-/// What shows instead of the picture while an audio-only (radio) channel
-/// plays (owner, 2026-12-02: "a *radio screen saver* for when people just
-/// listen to radio channels without image. Right now it's just the previous
-/// video that just freezes"): black, the channel's logo, name and guide
-/// (now / next), a few moving bars and the clock.
-///
-/// [full] (the full-screen players): the card drifts to a new place every
-/// [driftEvery] so nothing stays lit in one spot (OLED / plasma burn-in),
-/// and after [dimAfter] without a button, a tap or the mouse it dims to
-/// [dimmedOpacity]; any of them wakes it. The small previews (guide, Home,
-/// Sports Trak) get a still, compact card.
 class RadioScreen extends StatefulWidget {
   const RadioScreen({
     super.key,
@@ -44,8 +33,6 @@ class RadioScreen extends StatefulWidget {
   final Channel channel;
   final bool full;
 
-  /// Now / next from the guide (off for a catch-up replay: "now" isn't what
-  /// plays).
   final bool showGuide;
 
   static const driftEvery = Duration(seconds: 30);
@@ -68,7 +55,7 @@ class _RadioScreenState extends State<RadioScreen> {
   @override
   void initState() {
     super.initState();
-    // The clock and the guide every 15 s; a new place every other tick.
+
     _tick = Timer.periodic(const Duration(seconds: 15), (_) => _onTick());
     if (widget.full) {
       HardwareKeyboard.instance.addHandler(_onKey);
@@ -105,7 +92,6 @@ class _RadioScreenState extends State<RadioScreen> {
     });
   }
 
-  /// Only looks: the key goes on to the player.
   bool _onKey(KeyEvent event) {
     if (event is KeyDownEvent) _wake();
     return false;
@@ -258,9 +244,6 @@ class _RadioScreenState extends State<RadioScreen> {
       );
 }
 
-/// A few bars that move like a level meter, 4 times a second (not tied to
-/// the sound: neither player hands the app its audio). Cheap on purpose: a
-/// moving frame redraws the whole screen on weak boxes.
 class RadioBars extends StatefulWidget {
   const RadioBars(
       {super.key,
@@ -340,10 +323,6 @@ class _RadioBarsState extends State<RadioBars> {
       );
 }
 
-/// Android (ExoPlayer): over the picture in [VideoPlayerPane] (full screen,
-/// guide preview, Home's and Sports Trak's mini players). Reads the player's
-/// stats once a second; three audio-only readings in a row show the radio
-/// screen, a picture hides it at once.
 class RadioLayer extends StatefulWidget {
   const RadioLayer({
     super.key,
@@ -356,7 +335,6 @@ class RadioLayer extends StatefulWidget {
 
   final VideoPlayerHdrController controller;
 
-  /// What the screen names (the live channel during its catch-up).
   final Channel channel;
   final bool full;
   final bool showGuide;
@@ -419,7 +397,7 @@ class _RadioLayerState extends State<RadioLayer> {
         setState(() {});
       }
     } catch (_) {
-      // The player went away between the check and the call.
+
     } finally {
       _busy = false;
     }
@@ -434,12 +412,6 @@ class _RadioLayerState extends State<RadioLayer> {
       : const SizedBox.shrink();
 }
 
-/// Computers, iPhone, Apple TV (mpv): over [PlaneVideo] (full screen,
-/// guide preview, Home's and Sports Trak's mini players). Asks mpv once a
-/// second whether the stream has a video track; the channel is the one
-/// `openDesktopStream` last opened on [player]. AetherEngine's full screen
-/// (iOS / tvOS 18+) has it over `AetherVideo`, read from the engine's own
-/// facts ([RadioDetect.aetherAudioOnly]).
 class DesktopRadioLayer extends StatefulWidget {
   const DesktopRadioLayer({super.key, required this.player, this.full = false});
 
@@ -485,7 +457,7 @@ class _DesktopRadioLayerState extends State<DesktopRadioLayer> {
     try {
       return (await native.getProperty(name)).trim();
     } catch (_) {
-      return ''; // not there (no such track)
+      return '';
     }
   }
 
@@ -515,8 +487,7 @@ class _DesktopRadioLayerState extends State<DesktopRadioLayer> {
     if (native is! NativePlayer) return;
     _busy = true;
     try {
-      // Apple TV turns the picture off (`vid=no`) while the TV switches
-      // its mode: no track then, but not a radio channel.
+
       if (await _read(native, 'vid') == 'no') return;
       final video = await _read(native, 'current-tracks/video/id');
       final audio = await _read(native, 'audio-params/channel-count');

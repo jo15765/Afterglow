@@ -22,12 +22,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Apple TV (and any device that neither records nor downloads): "Record on
-/// the server" was offered but the Recordings page, with its "On the
-/// Tuliprox server" list, was hidden. The tabs column now shows Recordings
-/// once a playlist's Tuliprox says its DVR is on for this account, and the
-/// page lists only the server's part. The suite runs with downloads off
-/// (test/flutter_test_config.dart), i.e. as such a device.
 const _base = 'https://tv.example.com/admin';
 
 Channel _ch(String id, String url, {String playlist = 'p1'}) => Channel(
@@ -117,8 +111,7 @@ void main() {
         _ch('1', 'https://plain.example.com/1.ts', playlist: 'other'),
         _ch('2', 'https://tv.example.com/live/u/p/2.ts', playlist: 'other'),
       ]);
-      // "other"'s first channel isn't on the Tuliprox: that playlist is
-      // not one (its first channel decides, like the Recordings page).
+
       expect(list, [tpx]);
     });
 
@@ -197,8 +190,6 @@ void main() {
       });
     }
 
-    // Recordings is in More (owner, 2026-12-08: On Demand): the
-    // column's More row and the pill's More slot open the same menu.
     final item = find.byIcon(Icons.fiber_smart_record_outlined);
 
     Future<void> openMore(WidgetTester tester, {required bool pill}) async {
@@ -230,8 +221,7 @@ void main() {
         await tester.tap(item);
         await tester.pumpAndSettle();
         expect(find.text('Recordings'), findsWidgets);
-        // No Tuliprox playlist here: the server-only words, not the Android
-        // ones about games and downloads.
+
         expect(
             find.text(
                 'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.'),

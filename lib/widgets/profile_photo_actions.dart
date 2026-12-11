@@ -25,19 +25,14 @@ class ProfilePhotoActions extends StatefulWidget {
   final bool hasPhoto;
   final FocusNode? skipNode;
 
-  /// [PairingKind.wallpaper] for Home's wallpaper (16:9 from the phone).
   final PairingKind kind;
 
-  /// Largest file "Choose a photo" accepts (computers).
   final int maxBytes;
 
-  /// Translated error, else the profile photo's ("under 2 MB").
   final String? errorText;
 
-  /// Focus the first button (in a dialog the remote needs a target).
   final bool autofocus;
 
-  /// The first button's node (focus goes back to it after Remove).
   final FocusNode? firstFocusNode;
 
   String get _error =>

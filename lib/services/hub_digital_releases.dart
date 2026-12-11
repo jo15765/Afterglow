@@ -8,59 +8,21 @@ import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import 'tracker_api.dart';
 
-/// What the spotlight says about a title beside its genre and year: a new
-/// season, the network, the day it came out ([HubDigitalReleases.noteOf]).
 class HubReleaseNote {
   const HubReleaseNote({this.date, this.season, this.network});
 
-  /// Movies: the day it came out on digital. Shows: the season's first day.
   final String? date;
 
-  /// Shows: the season that premiered (1 = a new series).
   final int? season;
 
-  /// Shows: where it airs ("Netflix", "Prime Video").
   final String? network;
 }
 
-/// Media Hub > Movies / TV Shows > **What's New** (and its spotlight
-/// slideshow): films that came out on DIGITAL (rent, buy or a streaming
-/// service) in the last 30 days, never ones only in theatres, and shows
-/// whose new season (or first one) started in the last 30 days; most watched
-/// first (owner, 2026-11-29: "a what's new to media hub but we'd need to
-/// target the digital releases not what's in theater", "Build it for tv
-/// show also").
-///
-/// Trakt's public calendars (`calendars/all/streaming/…` for films,
-/// `calendars/all/shows/premieres/…` for shows) list exactly those with no
-/// key from the viewer: they only need the app's own Trakt client id, which
-/// ships for Trakt sign-in (owner: "can't this be used instead of having a
-/// user adding a TMDB API key?"; Cinemeta's `dvdRelease` is empty for every
-/// recent film). Each title is an IMDb-id title like a Trakt list's, so its
-/// page comes from Cinemeta and Play asks every stream add-on
-/// ([ArchiveService] treats [source] as a list-only source).
-///
-/// **First digital release only** (owner, 2026-11-30: "spiderman brand new
-/// day is many months old ... Im trying to find a more accurate way"): the
-/// streaming calendar also lists a film reaching another service or country
-/// months later (Spider-Man: Brand New Day on 2026-11-13, out on digital in
-/// the US on 2026-10-06; The Housemaid on 2026-11-05, digital since
-/// February). Its most watched films (+ the DVD calendar's) are checked
-/// against their own release dates (`movies/{id}/releases`): a film counts
-/// when its FIRST digital release in the viewer's country (else the US, else
-/// anywhere) is in the window; the best known first (owner, same night:
-/// newest first put "titles nobody knows" on the slideshow). With the
-/// viewer's TMDB key the
-/// films come from TMDB instead (`discover/movie`, digital release type in
-/// the viewer's region, the same first-digital rule on each title's
-/// release dates); Trakt again if TMDB fails. Shows stay on Trakt's
-/// premieres (their date is the season's first day already).
 class HubDigitalReleases {
   HubDigitalReleases({http.Client? client}) : _client = client ?? http.Client();
 
   final http.Client _client;
 
-  /// The rows' source: never saved, never in the Media Hub sources list.
   static const url = 'vesper:digital-releases';
   static const movieCatalogId = 'trakt.digital';
   static const showCatalogId = 'trakt.premieres';
@@ -84,39 +46,24 @@ class HubDigitalReleases {
 
   static bool isSource(ArchiveSource s) => s.manifestUrl == url;
 
-  /// Whether the rows can be offered: the app's Trakt client id is set.
   static bool get available => TrackerApi.isConfigured(TrackerKind.trakt);
 
-  /// How far back a release counts as new (Trakt allows 33 days).
   static const days = 30;
 
-  /// Titles in a row.
   static const maxTitles = 40;
 
-  /// Films whose release dates are checked (the most watched candidates).
-  /// Measured 2026-11-30: 40 kept 6 (old hits filled the top), 60 after
-  /// [theatresBefore] kept 20.
   static const checkTitles = 60;
 
-  /// A film in theatres longer ago than this before the window can't be a
-  /// first digital release now: skipped without asking (The Housemaid,
-  /// KPop Demon Hunters...). Straight-to-streaming films have no earlier date.
   static const theatresBefore = Duration(days: 180);
 
-  /// Release-date lookups at once.
   static const _parallel = 6;
 
   final _memo = <ArchiveType, ({String day, List<ArchiveMeta> items})>{};
 
   static final _notes = <String, HubReleaseNote>{};
 
-  /// The spotlight's extra line for [id] (an IMDb id), once its list loaded
-  /// this run.
   static HubReleaseNote? noteOf(String id) => _notes[id];
 
-  /// The [type] row, asked once a day (the row cache keeps it across
-  /// starts). [tmdbKey]: the viewer's TMDB key (films from TMDB);
-  /// [country]: the viewer's (the device's by default).
   Future<List<ArchiveMeta>> fetch(ArchiveType type,
       {DateTime? now, String? tmdbKey, String? country}) async {
     final today = now ?? DateTime.now();
@@ -167,8 +114,6 @@ class HubDigitalReleases {
     return items;
   }
 
-  /// The streaming + DVD calendars' most watched films, each checked for its
-  /// first digital release.
   Future<List<ArchiveMeta>> _traktFilms(DateTime today, String region) async {
     final start = _date(today.subtract(const Duration(days: days)));
     final window = '$start/${days + 1}?extended=full';
@@ -177,7 +122,7 @@ class HubDigitalReleases {
     try {
       dvd = await _trakt('calendars/all/dvd/$window');
     } catch (_) {
-      // The streaming calendar alone still names most of them.
+
     }
     final entries = <Object?>[
       if (streaming is List) ...streaming,
@@ -196,7 +141,7 @@ class HubDigitalReleases {
       }
     });
     if (candidates.isNotEmpty && failed == candidates.length) {
-      // No release dates at all (Trakt busy): the calendar as it is.
+
       debugPrint('HubDigital: movie release dates unavailable, calendar dates');
       return pick(entries, today);
     }
@@ -216,9 +161,6 @@ class HubDigitalReleases {
     return picked;
   }
 
-  /// TMDB with the viewer's key: films with a digital release in [region]
-  /// in the window, then each title's own first digital date.
-  /// TMDB votes a film needs to be listed.
   static const minTmdbVotes = 20;
 
   Future<List<ArchiveMeta>> _tmdbFilms(
@@ -234,8 +176,7 @@ class HubDigitalReleases {
             'release_date.gte': start,
             'release_date.lte': _date(today),
             'sort_by': 'popularity.desc',
-            // Leaves out films almost nobody has rated (owner: "titles
-            // nobody knows").
+
             'vote_count.gte': '$minTmdbVotes',
             'include_adult': 'false',
             'language': L10n.code,
@@ -274,11 +215,10 @@ class HubDigitalReleases {
         if (first == null) return;
         final meta = tmdbMetaOf(Map<String, dynamic>.from(d), first);
         if (meta == null) return;
-        // TMDB's popularity: what people look at now (vote counts favour
-        // older films).
+
         items.add((first, ((d['popularity'] as num?) ?? 0).toDouble(), meta));
       } catch (_) {
-        // One title missing; the others still make the row.
+
       }
     });
     final picked = bestKnownFirst(items, today);
@@ -287,7 +227,6 @@ class HubDigitalReleases {
     return picked;
   }
 
-  /// [run] for every item, [_parallel] at a time.
   static Future<void> _each<T>(
       List<T> list, Future<void> Function(T item) run) async {
     var next = 0;
@@ -302,9 +241,6 @@ class HubDigitalReleases {
     ]);
   }
 
-  /// The calendars' films worth checking: this year's and last year's, not in
-  /// theatres before [theatresBefore] ahead of the window, an IMDb id, once
-  /// each, the [checkTitles] most watched.
   @visibleForTesting
   static List<
       ({
@@ -347,8 +283,6 @@ class HubDigitalReleases {
     return out.take(checkTitles).toList();
   }
 
-  /// A film's first digital release (Trakt `movies/{id}/releases`): in
-  /// [country], else the US, else the earliest anywhere; null = none.
   @visibleForTesting
   static String? firstDigital(List<Object?> releases, String country) {
     String? earliest(bool Function(String c) where) {
@@ -370,7 +304,6 @@ class HubDigitalReleases {
         earliest((_) => true);
   }
 
-  /// The same from TMDB's `release_dates` (type 4 = digital).
   @visibleForTesting
   static String? firstTmdbDigital(List<Object?> results, String country) {
     String? earliest(bool Function(String c) where) {
@@ -397,9 +330,6 @@ class HubDigitalReleases {
         earliest((_) => true);
   }
 
-  /// Films whose first digital day is in the window, the best known first
-  /// (Trakt watchers / TMDB popularity; the newer first on a tie),
-  /// [maxTitles] at most; their note and NEW tag count from that day.
   @visibleForTesting
   static List<ArchiveMeta> bestKnownFirst(
       List<(String, double, ArchiveMeta)> items, DateTime today) {
@@ -421,8 +351,6 @@ class HubDigitalReleases {
     ];
   }
 
-  /// A TMDB film (`movie/{id}` with external ids) as a Media Hub title;
-  /// null without an IMDb id.
   @visibleForTesting
   static ArchiveMeta? tmdbMetaOf(Map<String, dynamic> d, String digital) {
     final ids = d['external_ids'];
@@ -455,9 +383,6 @@ class HubDigitalReleases {
     );
   }
 
-  /// The calendar's films as the row: this year's and last year's only (a
-  /// streaming service adding an old film is not a new release), IMDb id
-  /// needed (the stream add-ons look titles up by it), most watched first.
   @visibleForTesting
   static List<ArchiveMeta> pick(List<Object?> entries, DateTime today) {
     final seen = <String>{};
@@ -477,8 +402,6 @@ class HubDigitalReleases {
     return [for (final (_, m) in films.take(maxTitles)) m];
   }
 
-  /// The season premieres as the row: one card per show (its first premiere
-  /// in the window), most watched first. New series and new seasons alike.
   @visibleForTesting
   static List<ArchiveMeta> pickShows(List<Object?> entries) {
     final seen = <String>{};
@@ -503,9 +426,6 @@ class HubDigitalReleases {
     return [for (final (_, m) in shows.take(maxTitles)) m];
   }
 
-  /// One calendar film or show (`extended=full`) as a Media Hub title; null
-  /// without an IMDb id. [released] is the day it came out on digital / the
-  /// season began: the NEW tag counts from it.
   @visibleForTesting
   static ArchiveMeta? metaOf(Map<String, dynamic> item, ArchiveType type,
       {String? released}) {
@@ -521,7 +441,7 @@ class HubDigitalReleases {
       imdbId: imdb,
       type: type,
       name: name,
-      // Keyless pictures by IMDb id, as the Trakt rows use.
+
       posterUrl: 'https://images.metahub.space/poster/medium/$imdb/img',
       backgroundUrl: 'https://images.metahub.space/background/medium/$imdb/img',
       logoUrl: 'https://images.metahub.space/logo/medium/$imdb/img',
@@ -539,7 +459,6 @@ class HubDigitalReleases {
     );
   }
 
-  /// Trakt's genre slug as a name: "science-fiction" -> "Science Fiction".
   static String genreName(String slug) => slug
       .split('-')
       .where((w) => w.isNotEmpty)

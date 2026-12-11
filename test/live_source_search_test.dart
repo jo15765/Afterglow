@@ -20,11 +20,9 @@ final _pool = [
   for (var i = 0; i < 400; i++) _c('p', i, 'Channel $i'),
   _c('q', 1, 'CA: TSN 1 HD'),
   _c('q', 2, 'TSN1 FHD'),
-  _c('q', 3, 'CA: TSN 1 4K'), // already a source: skipped
+  _c('q', 3, 'CA: TSN 1 4K'),
 ];
 
-/// Player > Sources > Add another source (owner, 2026-11-16: Sports Trak's
-/// picker felt slow, and keys pressed while it opened changed the channel).
 void main() {
   late AppPreferences prefs;
   setUp(() async {
@@ -85,7 +83,7 @@ void main() {
     expect(find.text('Type a channel name.'), findsOneWidget);
     expect(
         FocusManager.instance.primaryFocus?.debugLabel, 'live-source-search');
-    await tester.sendKeyEvent(LogicalKeyboardKey.select); // opens typing
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'channel');
     await tester.pump(const Duration(milliseconds: 300));
@@ -95,8 +93,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('Showing the first'), findsNothing);
     expect(find.text('Channel 39'), findsOneWidget);
-    // The keyboard's Search key goes to the list, Up back, Down again,
-    // Back closes.
+
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
     expect(

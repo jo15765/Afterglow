@@ -15,9 +15,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/youtube_streams.dart' show MusicAudioStream;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// V-Musik server (owner, 2026-12-06: "use this box as a V-Musik server.
-/// That gives them a login?"): the box answers an iPhone's V-Musik as a
-/// Jellyfin-style server; dev-notes/vmusik-server.md.
 const _song = MusicTrack(
   videoId: 'abcdefghijk',
   title: 'First Song',
@@ -172,7 +169,7 @@ void main() {
   ];
 
   setUp(() async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     SharedPreferences.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -182,7 +179,7 @@ void main() {
     forgotten = [];
     upstreamHits = [];
     segmentStatus = 200;
-    // The music's own server: one media playlist, its pieces.
+
     upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     upstream.listen((r) async {
       upstreamHits.add(r.uri.path);
@@ -258,13 +255,13 @@ void main() {
         Uri.parse('${base()}/Users/AuthenticateByName'),
         body: jsonEncode({'Username': 'Main', 'Pw': 'nope'}));
     expect(wrong.statusCode, 401);
-    final token = await signIn('main', pw); // any case
+    final token = await signIn('main', pw);
     final views = jsonDecode((await http.get(Uri.parse('${base()}/UserViews'),
             headers: {'x-emby-token': token}))
         .body) as Map;
     expect((views['Items'] as List).single['CollectionType'], 'music');
     expect(server.devicesOf('main'), ['iPhone']);
-    // A new password signs the old devices out.
+
     await server.newPassword('main');
     expect(
         (await http.get(Uri.parse('${base()}/UserViews'),
@@ -286,16 +283,15 @@ void main() {
   });
 
   test('a sign-in with a huge body is refused before it is read', () async {
-    // The box stops reading and closes: the client sees a 413 or, still
-    // sending, a closed connection. Never a sign-in.
+
     try {
       final r = await http.post(Uri.parse('${base()}/Users/AuthenticateByName'),
           body: 'x' * (200 * 1024));
       expect(r.statusCode, 413);
     } on http.ClientException {
-      // Closed before the answer: refused all the same.
+
     }
-    // The box still answers the next one.
+
     final info = await http.get(Uri.parse('${base()}/System/Info/Public'));
     expect(info.statusCode, 200);
   });
@@ -388,8 +384,7 @@ void main() {
     expect(music.signedIn, isFalse);
     final info = (await music.info())!;
     expect(info['kids'], isTrue);
-    // Where else the box answers (home network, Tailscale), with its port:
-    // the iPhone keeps them as its second address.
+
     expect(info['addrs'], isA<List>());
     for (final a in info['addrs'] as List) {
       expect(a, startsWith('http://'));
@@ -397,8 +392,6 @@ void main() {
     }
   });
 
-  // Julius / The Spartan's review (2026-12-07): the iPhone uses another
-  // address only once it proves to be this box, never sending the sign-in.
   test('the box proves it issued a sign-in, without being sent it', () async {
     final token = await signIn('Main', server.passwordFor('main'));
     Future<http.Response> prove(String n, String t) =>
@@ -410,20 +403,20 @@ void main() {
     final json = jsonDecode(ok.body) as Map;
     expect(json['id'], server.serverId);
     expect(json['p'], MusicProof.answer(token, nonce, server.serverId));
-    // A sign-in it never gave: nothing.
+
     expect((await prove(nonce, MusicProof.lookup('other', nonce))).statusCode,
         403);
-    // A lookup made for another nonce finds nothing either.
+
     expect(
         (await prove(nonce, MusicProof.lookup(token, MusicProof.newNonce())))
             .statusCode,
         403);
     expect((await prove('short', MusicProof.lookup(token, 'short'))).statusCode,
         400);
-    // The new info says so (v2).
+
     final music = ServerMusicCatalog(base: base(), token: token);
     expect((await music.info())!['v'], 2);
-    // 20 asks a minute from one address.
+
     var limited = false;
     for (var i = 0; i < 25 && !limited; i++) {
       limited =
@@ -450,21 +443,20 @@ void main() {
         .toList();
     expect(lines, hasLength(2));
     expect(lines.every((l) => l.startsWith('/Audio/abcdefghijk/seg?')), isTrue);
-    // Both pieces (relative and absolute) come through the box.
+
     final first = await http.get(Uri.parse('${base()}${lines[0]}'));
     expect(first.body, 'piece /hls/abcdefghijk/seg-0.ts');
     final second = await http.get(Uri.parse('${base()}${lines[1]}'));
     expect(second.body, 'piece /abs/seg-1.ts');
     expect(upstreamHits, contains('/abs/seg-1.ts'));
 
-    // The box fetches only the pieces it handed out.
     final forged = Uri.parse('${base()}${lines[0]}');
     final tampered = forged.replace(queryParameters: {
       ...forged.queryParameters,
       'u': base64Url.encode(utf8.encode('http://example.com/secret')),
     });
     expect((await http.get(tampered)).statusCode, 403);
-    // A piece whose link ran out: the song's address is asked for again.
+
     segmentStatus = 403;
     expect((await http.get(Uri.parse('${base()}${lines[0]}'))).statusCode, 410);
     expect(forgotten, ['abcdefghijk']);

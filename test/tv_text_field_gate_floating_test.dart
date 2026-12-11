@@ -7,11 +7,6 @@ import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A floating TV keyboard (Google TV's Gboard) reports no size, and Back
-/// closes it without a word to the app: the field stayed "typing" and Down
-/// only moved its cursor, so V-Musik's suggestions were out of reach (onn
-/// box, 2026-12-05; reproduced on the Android TV emulator). An arrow then
-/// asks Android whether a keyboard is up.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -51,7 +46,7 @@ void main() {
         text: 'old number sev', selection: TextSelection.collapsed(offset: 14));
     field.requestFocus();
     await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.select); // opens typing
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(TvTextFieldGate.isEditing(field), isTrue);
   }

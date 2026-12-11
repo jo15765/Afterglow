@@ -9,9 +9,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// A big `get.php` list can take minutes to arrive. The download only gives
-/// up when no data comes for a while, never on its total time: a 5-minute
-/// cap cut a ~350k-entry list that was still arriving (LOG-HKVWLU).
 void main() {
   String entry(int i) =>
       '#EXTINF:-1 tvg-id="c$i" group-title="Live",Channel $i\n'
@@ -24,13 +21,12 @@ void main() {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     base = 'http://127.0.0.1:${server.port}';
     server.listen((req) async {
-      // Sent as written, not held back until the response closes.
+
       final res = req.response..bufferOutput = false;
       res.write('#EXTM3U\n');
       switch (req.uri.path) {
         case '/slow':
-          // 16 entries over ~1.6 s, more than the test's stall limit in
-          // total but never silent for that long.
+
           for (var i = 0; i < 16; i++) {
             res.write(entry(i));
             await res.flush();
@@ -38,7 +34,7 @@ void main() {
           }
           await res.close();
         case '/silent':
-          // Two entries, then nothing (the connection stays open).
+
           res.write(entry(0) + entry(1));
           await res.flush();
       }
@@ -130,13 +126,12 @@ void main() {
     expect(s.channels, hasLength(16));
     expect(phases.first, 'Connecting to server...');
     expect(phases, contains('Downloading playlist... 0 MB'));
-    // The download's line comes before the counts, never after them.
+
     expect(phases.indexOf('Downloading playlist... 0 MB'),
         lessThan(phases.indexWhere((p) => p.startsWith('Finding'))));
   });
 }
 
-/// Cache files in a temp folder instead of path_provider's.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;

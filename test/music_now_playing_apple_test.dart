@@ -9,8 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'music_player_test.dart' show FakeEngine, FakeYtm;
 
-/// iPhone / Apple TV: V-Musik's song on the lock screen, AirPods and a
-/// car's buttons (`vespertv/now_playing`; Swift VesperNowPlaying).
 const _song = MusicTrack(
   videoId: 'abcdefghijk',
   title: 'First Song',
@@ -92,13 +90,13 @@ void main() {
         at: 0, id: _song.videoId, position: const Duration(seconds: 10));
     await pumpEventQueue();
     final before = sent.length;
-    // Ten seconds later, ten seconds further: nothing new to say.
+
     now = now.add(const Duration(seconds: 10));
     engine.emit('state',
         at: 0, id: _song.videoId, position: const Duration(seconds: 20));
     await pumpEventQueue();
     expect(sent.length, before);
-    // A jump to 2:00.
+
     engine.emit('state',
         at: 0, id: _song.videoId, position: const Duration(seconds: 120));
     await pumpEventQueue();
@@ -131,7 +129,7 @@ void main() {
     await player.pauseForVideo();
     await pumpEventQueue();
     expect(sent.last.method, 'clear');
-    // Playing again brings it back.
+
     await player.play();
     await pumpEventQueue();
     expect(sent.last.method, 'update');

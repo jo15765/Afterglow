@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/stream_resolver.dart';
 
-/// Media Hub links are resolved once before playing (debrid redirect
-/// chains made a 4K episode take 6.5 s to start on a Shield, 2026-10-21).
 void main() {
   late HttpServer server;
   late String base;

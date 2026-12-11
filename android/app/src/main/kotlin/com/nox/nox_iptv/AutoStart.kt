@@ -18,54 +18,30 @@ import android.view.WindowManager
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
-/** The decisions of [AutoStart], without Android (AutoStartPolicyTest). */
 object AutoStartPolicy {
     const val OFF = "off"
     const val BOOT = "boot"
     const val WAKE = "wake"
 
-    /** Unknown or missing = off. */
     fun normalize(mode: String?): String = when (mode) {
         BOOT, WAKE -> mode
         else -> OFF
     }
 
-    /**
-     * VesperTV's own boot receiver opens it after a restart: the viewer asked for it (waking up
-     * includes a restart) and Android lets an app open itself from the background only with
-     * "Display over other apps" allowed. The remote buttons add-on opens it too when it is on
-     * (it may: an accessibility service); the second open just finds VesperTV already there.
-     */
     fun openOnBoot(mode: String?, overlayAllowed: Boolean): Boolean =
         normalize(mode) != OFF && overlayAllowed
 }
 
-/**
- * Settings > Profiles & startup > Startup > Open by itself (Discord, 2026-11-27: "auto start on
- * return out of sleep mode and reboot ... on live tv"). After a restart, [BootReceiver] calls
- * [onBoot]. Waking from sleep is the remote buttons add-on's job (android/remotebuttons,
- * AutoStartWatch): Android doesn't tell a stopped (and, since Android 14, frozen) app that the
- * screen came on, while the add-on's accessibility service runs all the time and may open apps.
- * The add-on learns the choice over [RemoteKeysLink] (STATE's "autoStart").
- *
- * The choice is the Flutter preference `vesper_auto_start` (AppConstants.keyAutoStart): off /
- * boot / wake, this device only. VesperTV opens as from the launcher, so Open on and Resume last
- * channel decide where it lands.
- */
 object AutoStart {
     private const val TAG = "VesperAutoStart"
     private const val PREF = "flutter.vesper_auto_start"
 
-    /** Marks a start made by this (logged by MainActivity; the add-on sets it too). */
     const val EXTRA = "vesper_auto_start"
 
-    /** After BOOT_COMPLETED: lets the launcher come up first, so VesperTV ends on top. */
     private const val BOOT_DELAY_MS = 3000L
 
-    /** The 1 px overlay shows this long before the start (Android must see it). */
     private const val OVERLAY_LEAD_MS = 400L
 
-    /** ...and stays this long after it. */
     private const val OVERLAY_KEEP_MS = 2500L
 
     fun mode(context: Context): String = try {
@@ -80,7 +56,6 @@ object AutoStart {
     private fun overlayAllowed(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
 
-    /** The launcher's own intent: a VesperTV already running just comes to the front. */
     private fun launchIntent(context: Context, reason: String): Intent? {
         val pm = context.packageManager
         val intent = pm.getLeanbackLaunchIntentForPackage(context.packageName)
@@ -91,7 +66,6 @@ object AutoStart {
         ).putExtra(EXTRA, reason)
     }
 
-    /** [BootReceiver]: opens VesperTV a few seconds after a restart, when asked to. */
     fun onBoot(context: Context, pending: BroadcastReceiver.PendingResult?) {
         val app = context.applicationContext
         val mode = mode(app)
@@ -109,11 +83,6 @@ object AutoStart {
         }, BOOT_DELAY_MS)
     }
 
-    /**
-     * Opens VesperTV from the background. Since Android 15, "Display over other apps" lets an app
-     * do that only while one of its overlay windows shows: a 1 px clear one shows from just
-     * before the start until a moment after.
-     */
     private fun open(context: Context, reason: String, done: () -> Unit) {
         val intent = launchIntent(context, reason)
         if (intent == null) {
@@ -163,7 +132,6 @@ object AutoStart {
         }
     }
 
-    /** MainActivity: Send log says when a start was this one's. */
     fun noteStart(intent: Intent?) {
         val reason = intent?.getStringExtra(EXTRA) ?: return
         Log.i(TAG, "opened by itself ($reason)")
@@ -178,7 +146,6 @@ object AutoStart {
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
     )
 
-    /** Whether this box has Android's Display over other apps page (some TV boxes hide it). */
     private fun hasOverlaySettings(context: Context): Boolean = overlayIntents(context).any {
         try {
             context.packageManager.resolveActivity(it, PackageManager.MATCH_DEFAULT_ONLY)
@@ -188,7 +155,6 @@ object AutoStart {
         }
     }
 
-    /** `vespertv/auto_start` (AutoStart in Dart). */
     fun handle(activity: Activity, call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "status" -> result.success(
@@ -209,7 +175,7 @@ object AutoStart {
                 }
                 result.success(opened)
             }
-            // The choice changed: tell the add-on now (it opens VesperTV on wake).
+
             "changed" -> {
                 RemoteKeysLink.refresh()
                 result.success(null)

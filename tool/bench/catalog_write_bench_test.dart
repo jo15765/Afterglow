@@ -1,20 +1,3 @@
-// Catalog write benchmark for Windows / Linux (sqflite_common_ffi), not part
-// of the normal test run. uzumaki (Discord, 2026-11-22, Linux): playlist
-// loading very slow; his log had `SlowDb: upsertVod n=1610 541ms` (about
-// 0.35 ms per movie) with 163,760 movies and 43,771 shows.
-//
-// Saves a catalog that size the way the Xtream warm-up does (one batch per
-// category: delete its rows, insert each one) while a reader asks one small
-// count every 25 ms, as the TV / guide / Movies pages do, and reports how
-// long the writes took and how long the reads waited.
-//
-//   BENCH_MODE=shared  - today: every database on the one sqflite FFI worker
-//   BENCH_MODE=direct  - no worker: SQLite on this isolate (the raw cost)
-//   BENCH_MODE=split   - writes on their own isolate + connection (WAL),
-//                        reads on the shared worker
-//   BENCH_SCALE=0.25   - a quarter of the catalog (quick runs)
-//
-//   flutter test tool/bench/catalog_write_bench_test.dart
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -28,8 +11,6 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const _playlist = 'p1';
 
-/// Category sizes like a big Xtream panel: a few huge categories (uzumaki's
-/// slow batches were 1,396-2,102 movies), the rest a few hundred.
 List<int> _sizes(int total, int categories,
     {int big = 30, int bigSize = 2000}) {
   final rest = total - big * bigSize;
@@ -75,7 +56,6 @@ List<XtreamSeries> _shows(int category, int count, int start) => [
         ),
     ];
 
-/// Writes the whole catalog through [db]; per-batch ms back.
 Future<List<int>> _writeAll(CatalogDatabase db, double scale) async {
   final batches = <int>[];
   final movieSizes = _sizes((163760 * scale).round(), (512 * scale).ceil(),
@@ -101,7 +81,6 @@ Future<List<int>> _writeAll(CatalogDatabase db, double scale) async {
   return batches;
 }
 
-/// The split writer: its own isolate, its own connection, no FFI worker.
 Future<List<int>> _writeInIsolate(String path, double scale) =>
     Isolate.run(() async {
       sqfliteFfiInit();
@@ -135,11 +114,10 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('vesper_bench_');
     final path = '${dir.path}/catalog.db';
     final db = CatalogDatabase(databasePath: path);
-    // Open + create the tables before timing anything.
+
     await db.getVodCategoryCount(_playlist, 'Category 0');
     await db.upsertVodCategory(_playlist, 'Category 0', _movies(0, 1, 0));
 
-    // Dart's share: building the rows (search key, maps) without SQLite.
     final build = Stopwatch()..start();
     var built = 0;
     for (var c = 0; c < (64 * scale).ceil(); c++) {

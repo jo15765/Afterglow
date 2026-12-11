@@ -6,10 +6,6 @@ import 'package:nox_iptv/services/audio_track_preferences.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Owner, 2026-12-04 (from Nuvio One's list: "remembered audio track for
-/// each channel"): the audio track picked on a live channel comes back on
-/// it; other channels keep the preferred language; movies and series keep
-/// their own memory.
 void main() {
   late StorageService storage;
 
@@ -75,7 +71,7 @@ void main() {
     expect(all.length, AudioTrackPreferences.maxLiveChoices);
     expect(all.containsKey('live:p::c0'), isFalse, reason: 'the oldest went');
     expect(all.containsKey('live:p::c304'), isTrue);
-    // Picking again on an old one keeps it (it becomes the newest).
+
     await AudioTrackPreferences.rememberChoice(storage, live('c5'),
         language: 'en', label: null);
     await AudioTrackPreferences.rememberChoice(storage, live('new'),

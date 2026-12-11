@@ -20,11 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'native_live_zap_test.dart' show ZapStorage;
 import 'wide_guide_back_test.dart' show GuidePlaylist, GuideEpg;
 
-/// Main tabs = Top pill: Home (a page over the TV home) shows the TV home's
-/// pill. A profile switch on Home remounts the TV home under it (main.dart
-/// keys it by viewer): Home's pill came from the disposed one and Home's
-/// next build called it (an error box in release builds). Home asks the TV
-/// home that is mounted (HomeScreen.rootPill) instead.
 void main() {
   testWidgets(
       'top pill: Home survives the TV home remounting under it and its pill '
@@ -70,7 +65,6 @@ void main() {
                     TvHomeScreen(key: ValueKey('viewer$n'))))));
     await tester.pumpAndSettle();
 
-    // The TV home's pill > Home.
     await tester.tap(find.byKey(const ValueKey('top-pill-Home')));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
@@ -78,14 +72,12 @@ void main() {
         of: find.byType(HomeScreen), matching: find.byType(TvTopPill));
     expect(homePill(), findsOneWidget);
 
-    // A profile switch: the TV home under Home is a new one.
     viewerKey.value++;
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(homePill(), findsOneWidget);
-    // Home builds again (as the profile switch's own setState does): still
-    // the pill, no error.
+
     prefs.setMainTabs('pill');
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -93,16 +85,13 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(homePill(), findsOneWidget);
 
-    // Home's pill has On Demand but never its sub-pill (Home isn't one of
-    // its choices).
     expect(
         find.descendant(
             of: find.byType(HomeScreen),
             matching: find.byKey(const ValueKey('top-pill-ondemand'))),
         findsOneWidget);
     expect(find.byKey(const ValueKey('top-sub-pill-ondemand:Movies')), findsNothing);
-    // Its On Demand slot (Movies by default) leaves Home through the new
-    // TV home.
+
     await tester.tap(find.descendant(
         of: find.byType(HomeScreen),
         matching: find.byKey(const ValueKey('top-pill-ondemand'))));

@@ -64,10 +64,8 @@ class _Storage extends StorageService {
 class _Playlist extends PlaylistManager {
   _Playlist(StorageService storage) : super(storage, CatalogDatabase());
 
-  /// Live TV panel fixture: one provider group with these channels.
   List<Channel> live = const [];
 
-  /// More playlists' groups after it, and the playlists' names.
   List<M3uGroup> more = const [];
   Map<String, String> names = const {};
   @override
@@ -124,8 +122,6 @@ class _Playback extends PlaybackService {
   }
 }
 
-/// Record the real full-screen destination without mounting its native video
-/// surface in a widget test. The preview and navigation paths still run.
 class _PlayerRoutes extends NavigatorObserver {
   final List<Channel> channels = [];
   @override
@@ -250,8 +246,7 @@ void main() {
         .setMockMessageHandler(
             'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
             (_) async => const StandardMessageCodec().encodeMessage([null]));
-    // Sports logos are decorative. Give the cache a real temporary location
-    // while Flutter's test HTTP client supplies its normal failed-image reply.
+
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('plugins.flutter.io/path_provider'),
@@ -325,7 +320,6 @@ void main() {
 
   String? getFocus() => FocusManager.instance.primaryFocus?.debugLabel;
 
-  /// [platform]: the key map to send with (Windows' has no Select key).
   Future<void> press(WidgetTester tester, LogicalKeyboardKey key,
       {String? platform}) async {
     await tester.sendKeyEvent(key, platform: platform);
@@ -365,8 +359,7 @@ void main() {
         'notification opens the requested game without starting playback (mode=$mode)',
         (tester) async {
       await prefs.setSportsMode(mode);
-      // Started now, not now + 101 min: late in the evening that lands on
-      // tomorrow, and _Feed only serves today's games.
+
       final game = _game(101, GameState.live, start: DateTime.now());
       await open(tester,
           games: [_game(100, GameState.live), game],
@@ -390,7 +383,7 @@ void main() {
           w is InkWell && w.focusNode?.debugLabel == 'sports-card-nhl:game100');
       tester.widget<InkWell>(card).focusNode!.requestFocus();
       await tester.pump();
-      expect(playback.plays, isEmpty); // focus only changes the matchup
+      expect(playback.plays, isEmpty);
       await press(tester, LogicalKeyboardKey.select);
       expect(playback.plays.map((c) => c.id), ['p1::0']);
       expect(routes.channels, isEmpty);
@@ -446,7 +439,7 @@ void main() {
     expect(find.byKey(const ValueKey('sports-mode-rail')), findsNothing);
     expect(find.byKey(const ValueKey('sports-mode-rail-tab')), findsOneWidget);
     expect(playback.plays, hasLength(1));
-    // A second OK reaches that same game, not a league in the sidebar.
+
     await press(tester, LogicalKeyboardKey.select);
     expect(routes.channels.map((c) => c.id), ['p1::0']);
     expect(playback.plays, hasLength(1));
@@ -465,7 +458,7 @@ void main() {
     playback.opening!.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    // Exercise every rail league: returning should always reach the feed.
+
     for (var i = 0; i < 5; i++) {
       if (getFocus() == 'sports-mode-feed') {
         await press(tester, LogicalKeyboardKey.arrowLeft);
@@ -479,7 +472,7 @@ void main() {
       expect(tester.element(find.byKey(const ValueKey('sports-mode-feed'))),
           same(feedElement));
     }
-    // A remembered header zone must not send Right to an absent game card.
+
     await press(tester, LogicalKeyboardKey.arrowUp);
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(getFocus(), 'sports-chip-league:all');
@@ -499,9 +492,9 @@ void main() {
     final routes = _PlayerRoutes();
     await open(tester, games: games, observer: routes);
     await press(tester, LogicalKeyboardKey.arrowRight);
-    await press(tester, LogicalKeyboardKey.select); // first game: big player
+    await press(tester, LogicalKeyboardKey.select);
     expect(getFocus(), 'sports-mode-feed');
-    // Down past the feed's games: the cards under the small player.
+
     await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(find.byKey(const ValueKey('sports-mode-feed')), findsNothing);
@@ -510,12 +503,12 @@ void main() {
     tester.widget<InkWell>(second).focusNode!.requestFocus();
     await tester.pump();
     await press(tester, LogicalKeyboardKey.select);
-    // Plays in the small player; the cards stay.
+
     expect(playback.plays.map((c) => c.id), ['p1::0', 'p1::1']);
     expect(routes.channels, isEmpty);
     expect(getFocus(), 'sports-card-nhl:game101');
     expect(find.byKey(const ValueKey('sports-mode-feed')), findsNothing);
-    // Up from the first row: the big player with the feed again.
+
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(getFocus(), 'sports-mode-feed');
     expect(playback.plays, hasLength(2));
@@ -523,13 +516,6 @@ void main() {
     await disposePage(tester);
   });
 
-  // LOG-HH6T7J (onn 4K box, alpha 1198 and stable): after the big player,
-  // Later today could not be reached any more. Its remembered card was far
-  // along the row, the rows were built again from their start, and the
-  // card's node still held the context of the card it had before (Flutter's
-  // FocusAttachment.detach leaves FocusNode.context set): it looked built,
-  // so the row never jumped to it and focus stayed put while the zone moved
-  // on. The next Down / Up then skipped the row.
   testWidgets(
       'a remembered card far along a row is reached after the big player',
       (tester) async {
@@ -540,34 +526,34 @@ void main() {
     final routes = _PlayerRoutes();
     await open(tester, games: games, observer: routes);
     await press(tester, LogicalKeyboardKey.arrowRight);
-    await press(tester, LogicalKeyboardKey.select); // first game: big player
+    await press(tester, LogicalKeyboardKey.select);
     expect(getFocus(), 'sports-mode-feed');
-    // Down past the feed's games: the cards under the small player.
+
     await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(getFocus(), 'sports-card-nhl:game100');
-    // Later today, then along it to a card far from its start.
+
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(getFocus(), 'sports-card-nhl:game0');
     for (var i = 0; i < 12; i++) {
       await press(tester, LogicalKeyboardKey.arrowRight);
     }
     expect(getFocus(), 'sports-card-nhl:game12');
-    // Up to the big player: Later today's See all, Live now, the feed.
+
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(getFocus(), 'sports-chip-seeall-pre');
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(getFocus(), 'sports-card-nhl:game100');
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(getFocus(), 'sports-mode-feed');
-    // Down again: the rows are built anew, each from its start.
+
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(getFocus(), 'sports-card-nhl:game100');
     expect(find.byKey(const ValueKey('card-nhl:game12')), findsNothing);
-    // One Down = Later today, on the card it was left on.
+
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(getFocus(), 'sports-card-nhl:game12');
-    // Up walks back one stop at a time.
+
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(getFocus(), 'sports-chip-seeall-pre');
     await press(tester, LogicalKeyboardKey.arrowUp);
@@ -582,7 +568,7 @@ void main() {
       (tester) async {
     await prefs.setSportsMode(false);
     await open(tester);
-    await press(tester, LogicalKeyboardKey.arrowRight); // the tools row
+    await press(tester, LogicalKeyboardKey.arrowRight);
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(getFocus(), 'sports-card-nhl:game100');
     await press(tester, LogicalKeyboardKey.arrowDown);
@@ -593,8 +579,7 @@ void main() {
     expect(getFocus(), 'sports-card-nhl:game12');
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(getFocus(), 'sports-card-nhl:game200');
-    // The row scrolled back to its start (a mouse arrow, a rebuild): the
-    // remembered card is gone from it, its node keeps the old context.
+
     final row = find
         .ancestor(
             of: find.byKey(const ValueKey('card-nhl:game12')),
@@ -773,8 +758,7 @@ void main() {
     final games = await matchedGames();
     final routes = _PlayerRoutes();
     await open(tester, games: games, observer: routes);
-    // Afterglow TV fork: 12-hour Eastern labels are wider than the old
-    // 24-hour ones, so bring the rail item into view before tapping.
+
     await tester.ensureVisible(find.text('My Teams'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('My Teams'));
@@ -819,15 +803,13 @@ void main() {
     await tester.tap(find.text('See all'));
     await tester.pumpAndSettle();
     expect(find.text('Later today · 18'), findsOneWidget);
-    // The test font is far wider than a real one: the focused card's hold
-    // hint overflows the grid card here (clipped on a device).
+
     final opened = tester.takeException();
     expect(opened == null || '$opened'.contains('overflowed'), isTrue);
     final gameDialog = find
         .byWidgetPredicate((w) => w.runtimeType.toString() == '_GameDialog');
     expect(gameDialog, findsNothing);
-    // Hold on a game of the grid: its menu, the grid stays (it went back to
-    // the row, the way OK does).
+
     await tester.longPress(find.text('H2').hitTestable().first);
     await tester.pumpAndSettle();
     expect(gameDialog, findsOneWidget);
@@ -966,8 +948,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// A league / tool control: a chip, or a row of regular Sports Trak's
-  /// league rail ('All' = its All leagues row).
   ({FocusNode focusNode, String label, bool selected}) chip(
       WidgetTester tester, String label) {
     for (final c in tester.widgetList<SportsChip>(find.byType(SportsChip))) {
@@ -1098,8 +1078,7 @@ void main() {
             .hitTestable(),
         findsOneWidget);
     expect(getFocus(), 'sports-chip-league:$college');
-    // Finish with Back, leave the rail, then return with Back: parent focus
-    // state and the remembered rail entry must match the reparented node.
+
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Stay'), findsNothing);
@@ -1149,8 +1128,7 @@ void main() {
     expect(chip(tester, sportsLeagueById(college)!.shortName).selected, isTrue);
     expect(getFocus(), 'sports-chip-league:all');
     expect(storage.getSportsLeagues(), containsAll(['mlb', college]));
-    // Hold remains an alternate way to open the same menu; cancellation
-    // must not clear the selected league or strand focus in the dialog.
+
     await holdSelect(tester);
     expect(find.text('Your leagues'), findsOneWidget);
     await tester.binding.handlePopRoute();
@@ -1210,9 +1188,6 @@ void main() {
     await disposePage(tester);
   });
 
-  // No clip above a row's focused first card cuts its zoomed frame: the
-  // regular page's scroll view cut the left side off (owner photo,
-  // 2026-11-16, after deb5e86 fixed Sports Mode only).
   for (final mode in [false, true]) {
     for (final scale in [1.0, 1.4]) {
       testWidgets(
@@ -1225,7 +1200,7 @@ void main() {
             w.focusNode?.debugLabel == 'sports-card-nhl:game100');
         tester.widget<InkWell>(card).focusNode!.requestFocus();
         await tester.pump();
-        // The zoom's ticker starts on the frame after the focus one.
+
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pump(const Duration(milliseconds: 300));
         final zoom =
@@ -1234,9 +1209,8 @@ void main() {
             find.descendant(of: zoom, matching: find.byType(Container)).first);
         final unzoomed = tester.getRect(zoom);
         final reach = unzoomed.left - frame.left;
-        expect(reach, greaterThan(0)); // it is zoomed
-        // Where a row's first card's frame reaches. (The test font's hold
-        // hint is wider than the card and centres it; on a box it isn't.)
+        expect(reach, greaterThan(0));
+
         final row = find.ancestor(of: card, matching: find.byType(ListView));
         final edge = tester.getRect(row.first).left +
             (tester.widget<ListView>(row.first).padding?.horizontal ?? 0) / 2 -
@@ -1245,7 +1219,7 @@ void main() {
             o != null;
             o = o.parent) {
           Rect? clip;
-          // (Overscroll's stretch clip is off while nothing stretches.)
+
           if (o is RenderClipRect && o.clipBehavior != Clip.none) {
             clip = o.clipper?.getClip(o.size) ?? Offset.zero & o.size;
           } else if (o is RenderAbstractViewport &&
@@ -1297,7 +1271,7 @@ void main() {
     prefs.isTelevision = false;
     await open(tester, feed: _Feed([]), size: const Size(390, 844));
     expect(find.byTooltip('Move left'), findsNothing);
-    // The chip row scrolls sideways on a phone.
+
     await tester.ensureVisible(find.text('NFL'));
     await tester.pumpAndSettle();
     await tester.longPress(find.text('NFL'));
@@ -1318,9 +1292,7 @@ void main() {
 
   testWidgets('phone: the short wordmark leads the league chips',
       (tester) async {
-    // Owner's iPhone photo (2026-11-19): beside the big title only All and
-    // NHL fit. The TV tab's "Sports" + small gold "Trak" instead, in the
-    // chips' own scrolling row.
+
     await prefs.setSportsMode(false);
     prefs.isTelevision = false;
     await open(tester, feed: _Feed([]), size: const Size(390, 844));
@@ -1331,7 +1303,7 @@ void main() {
     expect((all.center.dy - mark.center.dy).abs(), lessThan(8),
         reason: 'one row');
     expect(nhl.right, lessThanOrEqualTo(390), reason: 'NHL fits beside it');
-    // A tablet keeps the title and the chips on one row.
+
     await disposePage(tester);
     await open(tester, feed: _Feed([]), size: const Size(1000, 700));
     final tvTitle = tester.getRect(find.text(AppConstants.sportsTabName).first);
@@ -1365,8 +1337,7 @@ void main() {
       expect(find.text('Prefer highest quality'), findsNothing);
       chip(tester, 'Edit leagues').focusNode.requestFocus();
       await tester.pumpAndSettle();
-      // Removing the quality chip must not leave a dead remote-focus slot.
-      // Regular Sports Trak: the league rail runs top to bottom.
+
       await press(tester,
           mode ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowDown);
       expect(getFocus(), 'sports-chip-league:scores');
@@ -1473,7 +1444,7 @@ void main() {
     final games = await matchedGames();
     await open(tester, games: games);
     await press(tester, LogicalKeyboardKey.arrowRight);
-    await press(tester, LogicalKeyboardKey.select); // game in the big player
+    await press(tester, LogicalKeyboardKey.select);
     expect(playback.plays.map((c) => c.id), ['p1::0']);
     final stops = playback.stops;
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
@@ -1526,19 +1497,19 @@ void main() {
     for (var i = 0; i < 3; i++) {
       await press(tester, LogicalKeyboardKey.arrowDown);
     }
-    await press(tester, LogicalKeyboardKey.select); // the group's guide
+    await press(tester, LogicalKeyboardKey.select);
     expect(getFocus(), 'sports-live-guide');
     await press(tester, LogicalKeyboardKey.select);
     expect(playback.plays.map((c) => c.id), ['p1::c0']);
     expect(routes.channels, isEmpty);
-    // The Sports Mode player (no games today: the same player alone).
+
     expect(find.byKey(const ValueKey('sports-mode-player')), findsOneWidget);
     expect(getFocus(), 'sports-live-guide');
     await press(tester, LogicalKeyboardKey.select);
     expect(routes.channels.map((c) => c.id), ['p1::c0']);
-    expect(playback.plays, hasLength(1)); // same session, no reconnect
+    expect(playback.plays, hasLength(1));
     final stops = playback.stops;
-    // Back: guide, then the panel close; the stream stays in its player.
+
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.binding.handlePopRoute();
@@ -1547,7 +1518,7 @@ void main() {
     expect(find.byKey(const ValueKey('sports-live-panel')), findsNothing);
     expect(find.byKey(const ValueKey('sports-mode-player')), findsOneWidget);
     expect(playback.stops, stops);
-    // Back on the page opens the rail, still playing; Back there stops it.
+
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -1558,7 +1529,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(playback.stops, greaterThan(stops));
     expect(find.byKey(const ValueKey('sports-mode-player')), findsNothing);
-    // Back again quits (a warm exit; Who's watching when that's on).
+
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -1571,26 +1542,25 @@ void main() {
   testWidgets(
       'Live TV guide keeps focus when a channel starts beside game cards',
       (tester) async {
-    // User report (Shield, 1.0.48): games today, none previewing; OK on a
-    // guide channel left the selector on the page under the guide.
+
     final routes = _PlayerRoutes();
     await openLivePanel(tester, games: await matchedGames(), observer: routes);
     for (var i = 0; i < 3; i++) {
       await press(tester, LogicalKeyboardKey.arrowDown);
     }
-    await press(tester, LogicalKeyboardKey.select); // the group's guide
+    await press(tester, LogicalKeyboardKey.select);
     expect(getFocus(), 'sports-live-guide');
-    await press(tester, LogicalKeyboardKey.select); // plays beside the cards
+    await press(tester, LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 500));
     expect(getFocus(), 'sports-live-guide');
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(getFocus(), 'sports-live-guide');
-    await press(tester, LogicalKeyboardKey.select); // another channel
+    await press(tester, LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 500));
     expect(getFocus(), 'sports-live-guide');
-    await press(tester, LogicalKeyboardKey.select); // full screen
+    await press(tester, LogicalKeyboardKey.select);
     expect(routes.channels, hasLength(1));
-    // The observer closes full screen at once: back beside the guide.
+
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('sports-live-guide')), findsOneWidget);
@@ -1604,7 +1574,7 @@ void main() {
     final games = await matchedGames();
     await open(tester, games: games);
     await press(tester, LogicalKeyboardKey.arrowRight);
-    await press(tester, LogicalKeyboardKey.select); // game: big player
+    await press(tester, LogicalKeyboardKey.select);
     expect(find.byKey(const ValueKey('sports-mode-feed')), findsOneWidget);
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     expect(
@@ -1619,9 +1589,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(getFocus(), 'sports-live-guide');
     await press(tester, LogicalKeyboardKey.arrowDown);
-    await press(tester, LogicalKeyboardKey.select); // the other channel
+    await press(tester, LogicalKeyboardKey.select);
     expect(playback.plays.map((c) => c.id), ['p1::0', 'p1::1']);
-    // Still the feed layout's big player, now with the guide channel.
+
     expect(find.byKey(const ValueKey('sports-mode-feed')), findsOneWidget);
     expect(getFocus(), 'sports-live-guide');
     expect(tester.takeException(), isNull);
@@ -1643,7 +1613,7 @@ void main() {
   testWidgets('Live TV groups: Left from the page returns to them',
       (tester) async {
     await openLivePanel(tester);
-    await press(tester, LogicalKeyboardKey.arrowRight); // into the page
+    await press(tester, LogicalKeyboardKey.arrowRight);
     expect(getFocus(), isNot(startsWith('sports-live')));
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(getFocus(), 'sports-live-groups');
@@ -1657,14 +1627,14 @@ void main() {
     expect(find.byType(TvHomeScreen), findsNothing);
     expect(getFocus(), 'sports-live-groups');
     expect(find.byKey(const ValueKey('sports-live-guide')), findsNothing);
-    // Open full Live TV, Favourites, then the provider group (the last row).
+
     for (var i = 0; i < 3; i++) {
       await press(tester, LogicalKeyboardKey.arrowDown);
     }
     await press(tester, LogicalKeyboardKey.select);
     expect(getFocus(), 'sports-live-guide');
     expect(find.text('Channel 0'), findsOneWidget);
-    // Lazy, fixed-extent rows: the last channel is not built yet.
+
     expect(find.text('Channel 39'), findsNothing);
     for (var i = 0; i < 39; i++) {
       await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
@@ -1672,13 +1642,13 @@ void main() {
     }
     await tester.pump();
     expect(find.text('Channel 39'), findsOneWidget);
-    // Left = groups, the guide stays; Right = back into it.
+
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(getFocus(), 'sports-live-groups');
     expect(find.byKey(const ValueKey('sports-live-guide')), findsOneWidget);
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(getFocus(), 'sports-live-guide');
-    // Back: guide closes, then groups close, then the page (no exit prompt).
+
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(find.byKey(const ValueKey('sports-live-guide')), findsNothing);
@@ -1727,7 +1697,7 @@ void main() {
   testWidgets('Open full Live TV returns to sports instead of asking to exit',
       (tester) async {
     await openLivePanel(tester);
-    // The panel reopens on the last group: go up to its first row.
+
     for (var i = 0; i < 3; i++) {
       await press(tester, LogicalKeyboardKey.arrowUp);
     }
@@ -1781,9 +1751,9 @@ void main() {
     }
     expect(find.text('Stay'), findsNothing);
     expect(exits, isEmpty);
-    await tester.binding.handlePopRoute(); // closes the menu
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.binding.handlePopRoute(); // then leaves (warm exit)
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Stay'), findsNothing);
     expect(exits, ['warm']);
@@ -1804,16 +1774,16 @@ void main() {
         findsNothing);
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(getFocus(), 'sports-card-nhl:game100');
-    // The rail hides while the content has focus; a tab marks the edge.
+
     expect(find.byKey(const ValueKey('sports-mode-rail')), findsNothing);
     expect(find.byKey(const ValueKey('sports-mode-rail-tab')), findsOneWidget);
-    await press(tester, LogicalKeyboardKey.arrowUp); // tools, day menu first
+    await press(tester, LogicalKeyboardKey.arrowUp);
     expect(getFocus(), 'sports-chip-day:menu');
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(getFocus(), 'sports-chip-standings');
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(getFocus(), 'sports-chip-myteams');
-    await press(tester, LogicalKeyboardKey.arrowUp); // no day strip
+    await press(tester, LogicalKeyboardKey.arrowUp);
     expect(getFocus(), 'sports-chip-league:all');
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(getFocus(), 'sports-chip-league:uefa.champions');
@@ -1837,7 +1807,7 @@ void main() {
       (tester) async {
     await open(tester);
     await press(tester, LogicalKeyboardKey.arrowRight);
-    await press(tester, LogicalKeyboardKey.arrowDown); // first card in next row
+    await press(tester, LogicalKeyboardKey.arrowDown);
     expect(getFocus(), 'sports-card-nhl:game0');
     for (var i = 0; i < 17; i++) {
       await press(tester, LogicalKeyboardKey.arrowRight);
@@ -1896,7 +1866,7 @@ void main() {
       await open(tester);
       expect(find.byKey(const ValueKey('sports-guide')), findsNothing);
       expect(find.byKey(const ValueKey('card-nhl:game100')), findsOneWidget);
-      // One tools row led by the day menu, as in Guide (owner, 2026-11-13).
+
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(getFocus(), 'sports-chip-day:menu');
       await disposePage(tester);
@@ -1914,17 +1884,17 @@ void main() {
       expect(getFocus(), 'sports-chip-standings');
       await press(tester, LogicalKeyboardKey.arrowLeft);
       expect(getFocus(), 'sports-chip-day:menu');
-      // Left of the day menu: the league rail.
+
       await press(tester, LogicalKeyboardKey.arrowLeft);
       expect(getFocus(), startsWith('sports-chip-league:'));
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(getFocus(), 'sports-chip-day:menu');
-      // Down: the list; Up from its first row: back on the row.
+
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(getFocus(), 'sports-guide');
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(getFocus(), 'sports-chip-day:menu');
-      // OK on the day menu opens the days, as in Sports Mode.
+
       await press(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
       expect(find.text('Tomorrow'), findsWidgets);
@@ -1936,8 +1906,7 @@ void main() {
 
     testWidgets('phone: a league line where the league changes',
         (tester) async {
-      // Owner's iPhone photo (2026-11-19): Stars (NHL) then Colts (NFL)
-      // with nothing between; phone rows have no league tag.
+
       await prefs.setSportsMode(false);
       prefs.isTelevision = false;
       await storage.setSportsLayout('guide');
@@ -1986,7 +1955,7 @@ void main() {
         await open(tester);
         expect(find.byKey(const ValueKey('card-nhl:game100')), findsNothing);
         await intoGuide(tester);
-        expectSelected('nhl:game100'); // Live now comes first
+        expectSelected('nhl:game100');
         final order = [
           for (var i = 0; i < 18; i++) 'nhl:game$i',
           'nhl:game200',
@@ -1999,7 +1968,7 @@ void main() {
           expect(rect.bottom, lessThanOrEqualTo(541), reason: key);
           expect(rect.top, greaterThanOrEqualTo(0), reason: key);
         }
-        // Down at the end stays on the last row.
+
         await press(tester, LogicalKeyboardKey.arrowDown);
         expectSelected('nhl:game200');
         for (var i = 0; i < order.length; i++) {
@@ -2009,7 +1978,7 @@ void main() {
         await press(tester, LogicalKeyboardKey.arrowUp);
         expect(getFocus(), isNot('sports-guide'));
         expect(getFocus(), startsWith('sports-chip-'));
-        // Back down: the row it was on.
+
         await press(tester, LogicalKeyboardKey.arrowDown);
         if (getFocus() != 'sports-guide') {
           await press(tester, LogicalKeyboardKey.arrowDown);
@@ -2043,7 +2012,7 @@ void main() {
           final r = tester.getRect(row);
           if (r.top >= 0 && r.bottom <= 540) onScreen++;
         }
-        // Owner photo, 2026-11-07: the first Guide showed two.
+
         expect(onScreen, greaterThanOrEqualTo(6));
         expect(tester.takeException(), isNull);
         await disposePage(tester);
@@ -2058,7 +2027,7 @@ void main() {
       await open(tester, games: games);
       await intoGuide(tester);
       expectSelected('nhl:game100');
-      // Hold OK (the remote's own repeats): the game menu, nothing plays.
+
       await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -2071,7 +2040,7 @@ void main() {
       expect(playback.plays, isEmpty);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      // Back on the list: OK previews in the hero.
+
       expect(getFocus(), 'sports-guide');
       await press(tester, LogicalKeyboardKey.select);
       await tester.pump(const Duration(milliseconds: 500));
@@ -2101,7 +2070,7 @@ void main() {
       expect(getFocus(), 'sports-chip-league:all');
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(getFocus(), 'sports-chip-league:nhl');
-      // Passing over a league quickly loads nothing.
+
       await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.arrowUp);
       await tester.pump(const Duration(milliseconds: 600));
@@ -2172,7 +2141,7 @@ void main() {
         expect(getFocus(), 'sports-card-nhl:game0');
         final first =
             tester.getRect(find.byKey(const ValueKey('card-nhl:game0')));
-        // The item is the card plus its 12 px gap.
+
         expect(first.width, closeTo(268 * scale + 12, 0.5));
         for (var i = 0; i < 17; i++) {
           await press(tester, LogicalKeyboardKey.arrowRight);
@@ -2180,7 +2149,7 @@ void main() {
           expect(getFocus(), 'sports-card-$key');
           final rect = tester.getRect(find.byKey(ValueKey('card-$key')));
           expect(rect.right, lessThanOrEqualTo(970), reason: key);
-          // Never under the league rail / left edge.
+
           expect(rect.left, greaterThan(mode ? 60 : 0), reason: key);
         }
         await press(tester, LogicalKeyboardKey.arrowDown);
@@ -2239,7 +2208,7 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await press(tester, LogicalKeyboardKey.arrowDown);
     }
-    // Exit is the last row, the Sports Mode switch just above it.
+
     expect(getFocus(), 'sports-chip-mode:exit');
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(getFocus(), 'sports-chip-mode:toggle');
@@ -2275,14 +2244,14 @@ void main() {
   testWidgets('day menu replaces the day strip and changes the day',
       (tester) async {
     await open(tester, games: []);
-    await press(tester, LogicalKeyboardKey.arrowRight); // league:all
+    await press(tester, LogicalKeyboardKey.arrowRight);
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(getFocus(), 'sports-chip-day:menu');
     expect(find.text('Yesterday'), findsNothing);
     await press(tester, LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(find.text('Yesterday'), findsOneWidget);
-    await press(tester, LogicalKeyboardKey.arrowDown); // Today -> Tomorrow
+    await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(find.text('Yesterday'), findsNothing);
@@ -2307,8 +2276,7 @@ void main() {
 
     _Feed feed() => _Feed([], days: {
           0: [_game(100, GameState.live), _game(1, GameState.pre)],
-          // The same game listed again the next day (a game past midnight,
-          // a golf week): one card, on its first day.
+
           1: [later(1, 301), _game(1, GameState.pre)],
           2: [later(2, 302)],
           3: [later(3, 303)],
@@ -2356,7 +2324,7 @@ void main() {
       await tester.pump();
       await press(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
-      await press(tester, LogicalKeyboardKey.arrowDown); // Today -> Tomorrow
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
       expect(card(301), findsOneWidget);
@@ -2397,7 +2365,7 @@ void main() {
       L10n.code = locale;
       await open(tester, games: [], size: const Size(390, 844), scale: 1.4);
       await press(tester, LogicalKeyboardKey.arrowRight);
-      await press(tester, LogicalKeyboardKey.arrowDown); // day menu
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.arrowRight);
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(getFocus(), 'sports-chip-myteams');
@@ -2502,13 +2470,13 @@ void main() {
     final before = feed.requests.length;
     await press(tester, LogicalKeyboardKey.select);
     expect(chip(tester, 'NHL').selected, true);
-    // Today's load (the next days' rows load after it).
+
     expect(feed.requests[before], storage.getSportsLeagues());
     chip(tester, 'Today').focusNode.requestFocus();
     await tester.pumpAndSettle();
     await press(tester, LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
-    await press(tester, LogicalKeyboardKey.arrowDown); // Today -> Tomorrow
+    await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(leagueControl('nhl'), findsNothing);
@@ -2556,8 +2524,7 @@ void main() {
     await storage.setSportsHideEmptyLeagues(false);
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
-    // The rail collapses when the focused league moves into the floating
-    // bar; all league destinations must still be present in its entries.
+
     expect(
         tester
             .widget<SportsModeShell>(find.byType(SportsModeShell))
@@ -2610,7 +2577,7 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
     expect(
-        leagueControl('nhl'), findsOneWidget); // finish the move before hiding
+        leagueControl('nhl'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(leagueControl('nhl'), findsNothing);
@@ -2685,10 +2652,6 @@ void main() {
     await disposePage(tester);
   });
 
-  // media_kit (computers, iPhone, Apple TV) offers it too, into its own
-  // Multiview (DesktopMultiviewScreen), the checked games in order. A remote
-  // on both (Apple TV on media_kit); its keys go with Android's key map, as
-  // Windows' has no Select key.
   for (final (platform, screen) in [
     (TargetPlatform.android, MultiviewScreen),
     (TargetPlatform.windows, DesktopMultiviewScreen),
@@ -2783,7 +2746,7 @@ void main() {
     expect(find.text('Channel 2'), findsNothing);
     expect(find.text('Channel 3'), findsOneWidget);
     expect(find.textContaining('2 sources'), findsOneWidget);
-    // Hold OK on the first game: its sources.
+
     await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
     await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
@@ -2791,7 +2754,7 @@ void main() {
     expect(played, isEmpty);
     expect(find.text('Channel 2'), findsOneWidget);
     expect(find.text('Channel 3'), findsNothing);
-    // Back: the games again; a short OK plays the best channel.
+
     expect(panel.currentState!.back(), isTrue);
     await tester.pumpAndSettle();
     expect(find.text('Channel 3'), findsOneWidget);
@@ -2925,11 +2888,11 @@ void main() {
     expect(find.text('2 groups'), findsOneWidget);
     expect(find.text('2/3'), findsOneWidget);
     expect(find.text('1/2'), findsOneWidget);
-    // The menu's row (the column also names the playlist beside its groups).
+
     await tester.tap(find.text('Dom').last);
     await tester.pumpAndSettle();
     expect(find.text('Jump to playlist'), findsNothing);
-    // OK opens the group the cursor landed on: Dom's first group.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(find.text('Channel 7'), findsOneWidget);
@@ -2965,8 +2928,6 @@ void main() {
   });
 }
 
-/// Records Multiview pushes (Android's or the media_kit one) and removes
-/// them (no video in a widget test).
 class _MultiviewRoutes extends NavigatorObserver {
   final List<Channel> channels = [];
   final List<Type> screens = [];

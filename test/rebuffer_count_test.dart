@@ -7,8 +7,6 @@ import 'package:nox_iptv/widgets/data_pool_card.dart';
 import 'package:nox_iptv/widgets/data_pool_overlay.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 
-/// GitHub #32: the Data pool's Rebuffers, the times the picture stopped to
-/// buffer on this channel / file and for how long.
 void main() {
   group('mpv count (RebufferCount)', () {
     late int t;
@@ -25,7 +23,7 @@ void main() {
     }
 
     test('the first fill is not one; a stall mid-stream is, with its time', () {
-      // Live buffer: mpv waits for the cache before the first picture.
+
       r.cacheWait(true);
       t = 3000;
       r.cacheWait(false);
@@ -86,7 +84,7 @@ void main() {
       t = 2000;
       r.cacheWait(false);
       expect(r.count, 1);
-      // The old channel was still playing when the new one opened.
+
       r.reset();
       expect(r.count, 0);
       expect(r.stallMs, 0);
@@ -156,7 +154,7 @@ void main() {
                   transparency: 50))));
       expect(find.text('Rebuffers'), findsOneWidget);
       expect(find.text('2 · 3.4 s'), findsOneWidget);
-      // Right under Buffered.
+
       final buffered = tester.getTopLeft(find.text('Buffered')).dy;
       final rebuffers = tester.getTopLeft(find.text('Rebuffers')).dy;
       expect(rebuffers, greaterThan(buffered));

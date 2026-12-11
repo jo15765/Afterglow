@@ -15,28 +15,15 @@ import '../services/youtube_streams.dart';
 import '../utils/desktop_platform.dart' show isAppleTv, isIosTarget;
 import 'detail_trailer.dart';
 
-/// Media Hub's focused card playing the title's trailer (Settings >
-/// Playback > Trailers on Media Hub cards; owner, 2026-11-26,
-/// after ARVIO's rows): the card's backdrop stays until the first picture,
-/// then the video fades in over it; at the end it fades back out. The
-/// Media Hub tab's rows, a collection's page (the wide card) and Expand
-/// collection / Expand catalog with Wide cards on (the focused 16:9 card);
-/// [CardTrailerSlot] runs it for a page.
 class CardTrailer extends StatefulWidget {
   const CardTrailer({super.key, required this.uri, this.onDone});
   final Uri uri;
 
-  /// Played to the end or failed: don't start it again on this card.
   final VoidCallback? onDone;
 
-  /// Settings > Playback > Trailers on Media Hub cards.
   static bool enabledIn(BuildContext context) =>
       context.read<AppPreferences?>()?.cardTrailers ?? false;
 
-  /// [find] with the viewer's add-ons and TMDB key.
-  /// Whether [findIn] can ever find one here: never on Apple TV / App Store
-  /// builds (YouTube's own files are off there), so the slideshow leaves
-  /// Play / Pause to its Play button.
   static bool get canFind => YouTubeStreams.supported;
 
   static Future<Uri?> findIn(
@@ -47,10 +34,6 @@ class CardTrailer extends StatefulWidget {
     return find(meta, source, addons: addons, tmdbKey: tmdbKey, large: large);
   }
 
-  /// The trailer file for [meta], or null: the title page's lookup in its
-  /// quick form ([TrailerService.resolve] `quick`), and only files our player opens
-  /// (a YouTube trailer's own file, or an add-on's direct link). YouTube's
-  /// web player in a card is too heavy for a TV box.
   static Future<Uri?> find(ArchiveMeta meta, ArchiveSource source,
       {required List<ArchiveSource> addons,
       required String tmdbKey,
@@ -67,10 +50,6 @@ class CardTrailer extends StatefulWidget {
     return file;
   }
 
-  /// A YouTube trailer's own file: [large] = the HD playlist, for a player as
-  /// wide as the screen (the What's New slideshow; owner, 2026-12-01 on the
-  /// Homatics: "quality is bad" with the 360p file), else the small file that
-  /// starts at once (cards).
   @visibleForTesting
   static Future<Uri?> fileFor(String youtubeId, {bool large = false}) async {
     if (debugStream case final fake?) {
@@ -81,20 +60,11 @@ class CardTrailer extends StatefulWidget {
     return YouTubeStreams.instance.resolveSmall(youtubeId);
   }
 
-  /// Tests: YouTube's answer for a trailer id.
   @visibleForTesting
   static Future<YouTubeTrailerStream?> Function(String id)? debugStream;
 
-  /// The What's New slideshow's trailers ([HubSpotlight.findTrailer]),
-  /// everywhere now (owner, 2026-12-01): Android and computers as [findIn];
-  /// Apple TV = Apple's own preview of a film ([AppleTrailers]: tvOS has no
-  /// web view for YouTube); iPhone / iPad = the trailer's YouTube link, which
-  /// [TrailerVideo] plays in YouTube's embedded player (YouTube's own files
-  /// are off on every Apple build, the embedded player is allowed).
   static bool get canFindForSlides => canFind || isAppleTv || isIosTarget;
 
-  /// Whether a slide of [meta] can have one here: Apple TV's previews are
-  /// films only, so a show's Play / Pause keeps pressing its Play button.
   static bool slideCanHave(ArchiveMeta meta) =>
       !isAppleTv || meta.type != ArchiveType.series;
 
@@ -110,7 +80,7 @@ class CardTrailer extends StatefulWidget {
             .previewFor(title: meta.name, year: int.tryParse(meta.year ?? ''));
         if (preview != null) return preview;
       }
-      // An add-on's own direct trailer file plays too; a YouTube link can't.
+
       final found =
           await _resolve(meta, source, addons: addons, tmdbKey: tmdbKey);
       return found == null || TrailerLinks.videoId(found.toString()) != null
@@ -137,7 +107,6 @@ class CardTrailer extends StatefulWidget {
         quick: true);
   }
 
-  /// Tests: answers [find] instead of the trailer lookup.
   @visibleForTesting
   static Future<Uri?> Function(ArchiveMeta meta)? debugFind;
 
@@ -158,7 +127,7 @@ class _CardTrailerState extends State<CardTrailer> {
       }
     }
     setState(() => _done = true);
-    // After the fade back to the backdrop.
+
     Timer(const Duration(milliseconds: 450), () => widget.onDone?.call());
   }
 
@@ -168,7 +137,7 @@ class _CardTrailerState extends State<CardTrailer> {
           child: AnimatedOpacity(
             opacity: _playing && !_done ? 1 : 0,
             duration: const Duration(milliseconds: 400),
-            // Kept through the fade out; the card drops it after [onDone].
+
             child: TrailerVideo(
               uri: widget.uri,
               onPlaying: () {
@@ -185,26 +154,16 @@ class _CardTrailerState extends State<CardTrailer> {
       );
 }
 
-/// One page's card trailer: [arm] when a card takes the focus. The trailer
-/// is looked up after [lookupAfter] on the card (fast scrolling asks
-/// nothing) and plays from [startAfter] when found by then (at 0.5 s,
-/// stepping along a row opened and closed a player per card). [video] is
-/// a card's slot. A notifier: only that slot redraws (a Media Hub setState
-/// costs ~450 ms on the Homatics). `done`: played out on this card, not
-/// again until the remote leaves it.
 class CardTrailerSlot {
   static const lookupAfter = Duration(milliseconds: 300);
   static const startAfter = Duration(seconds: 1);
 
-  /// The card whose trailer is found ([place]: its row, or a grid cell).
   final current =
       ValueNotifier<({String place, String id, Uri uri, bool done})?>(null);
   Timer? _lookup, _due;
   int _generation = 0;
   bool _disposed = false;
 
-  /// Card [id] in [place] took the focus; [stillHere] turns false once the
-  /// remote left it.
   void arm({
     required String place,
     required String id,
@@ -236,7 +195,6 @@ class CardTrailerSlot {
     });
   }
 
-  /// The timers only (a trailer already playing plays on).
   void cancel() {
     _lookup?.cancel();
     _due?.cancel();
@@ -245,13 +203,11 @@ class CardTrailerSlot {
     _generation++;
   }
 
-  /// The timers and the trailer (the remote left the cards, a page opened).
   void stop() {
     cancel();
     if (!_disposed) current.value = null;
   }
 
-  /// Card [id]'s video in [place]: nothing until its trailer is found.
   Widget video(String place, String id) => ValueListenableBuilder(
       valueListenable: current,
       builder: (context, trailer, _) {

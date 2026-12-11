@@ -51,7 +51,6 @@ ArchiveStreamOption _stream(ArchiveSource source, String name, String title,
             name: name,
             title: title));
 
-/// Media Hub with one movie and one show, recording what it was asked.
 class _Hub implements VesperHub {
   final movie = HubTitle(
       _addon.manifestUrl,
@@ -100,7 +99,6 @@ class _Hub implements VesperHub {
           ...odysseys,
       ];
 
-  // Three titles sharing a name and a year (owner, 2026-11-15).
   final odysseys = [
     HubTitle(
         _addon.manifestUrl,
@@ -224,7 +222,7 @@ void main() {
     expect(list[1]['ready'], isTrue);
     expect(list[2]['audio'], 'E-AC-3 5.1 Atmos');
     expect(list[2]['source'], 'Jellyfin');
-    // Best: the highest quality that can play now (the 4K download can't).
+
     expect(r['best'], list[2]['ref']);
     final json = jsonEncode(r);
     expect(json, isNot(contains('http')));
@@ -248,7 +246,6 @@ void main() {
     r = await box.call('media_hub', {'action': 'play', 'ref': second});
     expect(hub.played.last.$3, same(hub.options[1]));
 
-    // Without best, the app picks as usual (saved pick, Auto-play, list).
     await box.call('media_hub', {'action': 'play', 'query': 'carrie'});
     expect(hub.played.last.$3, isNull);
   });
@@ -325,8 +322,7 @@ void main() {
 
   test('best is listed even past the first 25, with how it was picked',
       () async {
-    // The Batman (owner, 2026-11-09): best was the 57th stream, and the
-    // largest one with English beside other languages lost to English-only.
+
     await storage.setArchiveAutoLargest(true);
     await storage.setPreferredAudioLanguage('en');
     hub.options

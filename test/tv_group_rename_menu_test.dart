@@ -16,9 +16,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Hold OK on a live group > Rename… (owner, 2026-11-23): the dialog
-/// starts on the group's name, Save renames it through PlaylistManager,
-/// and a renamed group offers Use the provider's name.
 class _Groups extends PlaylistManager {
   _Groups(StorageService storage) : super(storage, CatalogDatabase());
 
@@ -152,7 +149,7 @@ void main() {
     expect(find.text('Rename group'), findsOneWidget);
     final field = find.byType(TextField);
     expect(tester.widget<TextField>(field).controller!.text, 'Liga');
-    // The TV gate keeps the field read-only until OK: type into it.
+
     tester.widget<TextField>(field).controller!.text = 'Spain';
     await tester.tap(find.text('Save'));
     await settle(tester);

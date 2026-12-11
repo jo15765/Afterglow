@@ -20,8 +20,6 @@ import 'wide_guide_back_test.dart' show GuidePlaylist;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // +772: Down from the profiles moved the focus to a card but left the
-  // strip big (the card's onFocus saw _inProfiles already false).
   testWidgets('profile strip shrinks again after Up then Down', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final storage = ZapStorage();

@@ -1,12 +1,5 @@
 part of 'vesper_tools.dart';
 
-// Matching Sports Trak games to channels from an AI app: `groups` action
-// channels lists a group's channels with their guide (every "NBA League
-// Pass" feed at once), and `game_channel` saves the channel a game card
-// plays, exactly like the viewer's hold OK > channel pick on the card
-// (SportsChannelPicks.pickForGame, per viewer, kept 7 days).
-
-/// The live channels of the group best named by [name], with now / next.
 Future<Map<String, Object?>> _groupChannels(
     VesperToolbox box, String name) async {
   if (name.isEmpty) throw VesperToolError('Say which group.');
@@ -99,7 +92,7 @@ final _gameChannelTool = VesperTool(
     if (raw.length > 40) throw VesperToolError('At most 40 games per call.');
     await box.playlist.ensureLiveChannelsLoaded();
     final visible = {for (final c in box.playlist.sportsChannels()) c.id};
-    // By game: the last pick for a game given twice wins.
+
     final todo = <String, (SportsGame, Channel)>{};
     final problems = <Map<String, Object?>>[];
     for (final entry in raw) {

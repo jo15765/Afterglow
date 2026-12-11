@@ -14,10 +14,6 @@ import 'real_4k_channels.dart';
 import 'sports_channel_countries.dart';
 import '../l10n/l10n.dart';
 
-/// Why a channel was suggested for a game — shown next to it so the user
-/// can judge a match at a glance.
-/// [teamChannel] and [network] are suggestions the guide didn't confirm
-/// (a team's own channel, the broadcaster the schedule lists), and say so.
 enum MatchReason { pick, name, guide, teamChannel, network }
 
 extension MatchReasonLabel on MatchReason {
@@ -32,18 +28,12 @@ extension MatchReasonLabel on MatchReason {
 
 enum NoMatchCause { hiddenChannel, guideNotReaching, notFound }
 
-/// Why a game has no channel — Discord's top Sports Trak complaint was an
-/// unexplained "No channel found" (matching audit, 2026-10-21: of 63 empty
-/// results, 45 had no guide programme at game time and 25 matched only a
-/// channel the viewer had hidden).
 class NoMatch {
   const NoMatch(this.cause, [this.channelName]);
   final NoMatchCause cause;
 
-  /// The hidden channel that names the game ([NoMatchCause.hiddenChannel]).
   final String? channelName;
 
-  /// One line under a game card.
   String get short => switch (cause) {
         NoMatchCause.hiddenChannel =>
           tr('On a hidden channel — OK to pick one'),
@@ -52,16 +42,12 @@ class NoMatch {
         NoMatchCause.notFound => tr('No channel found — OK to pick one'),
       };
 
-  /// The channel line of a small game card, where "Pick a channel" goes;
-  /// null when nothing more specific than that can be said.
   String? get card => switch (cause) {
         NoMatchCause.hiddenChannel => tr('Only on a hidden channel'),
         NoMatchCause.guideNotReaching => tr('Not in your guide yet'),
         NoMatchCause.notFound => null,
       };
 
-  /// The reason in full (game menu, live games list, player side panel);
-  /// each screen adds how to pick a channel there.
   String get reason => switch (cause) {
         NoMatchCause.hiddenChannel => tr(
             'Only found on {channel}, which is hidden in your lists.',
@@ -73,12 +59,6 @@ class NoMatch {
       };
 }
 
-/// [sorted] (best first) cut to [limit] distinct channels: each one's best
-/// copy in order, then the other quality copies of those same channels
-/// (`TSN 1 4K` / `FHD` / `HD`, [channelCopyKey]) after them. Copies used to
-/// fill the 8 slots and push real matches out (audit item 5: 39 of 73
-/// over-full games lost a guide-matched channel at the cut), and the live
-/// list shows only the first 3. The copies stay pickable further down.
 List<ChannelMatch> distinctCopiesFirst(List<ChannelMatch> sorted, int limit) {
   final leaders = <ChannelMatch>[];
   final copies = <String, List<ChannelMatch>>{};
@@ -98,14 +78,6 @@ List<ChannelMatch> distinctCopiesFirst(List<ChannelMatch> sorted, int limit) {
   ];
 }
 
-/// The game [channel] is showing right now, among [games] (live, or about
-/// to start) and their [matches] (keyed by [SportsChannelPicks.eventKey],
-/// added sources merged): the full-screen player's left drawer lists that
-/// game's other sources. An exact listing beats a quality copy (`TSN 1 SD`
-/// while `TSN 1 4K` is listed, [channelCopyKey]), then the user's pick,
-/// guide/name evidence, a live game over one about to start, the score.
-/// A copy is put in the list after the listed one, so the playing source
-/// shows. Null when no game lists the channel.
 ({SportsGame game, List<ChannelMatch> sources})? gameOnChannel(Channel channel,
     Iterable<SportsGame> games, Map<String, List<ChannelMatch>> matches) {
   final copyKey = channelCopyKey(channel.sourceName);
@@ -126,7 +98,7 @@ List<ChannelMatch> distinctCopiesFirst(List<ChannelMatch> sorted, int limit) {
         (m.reason == MatchReason.pick ? 4 : 0) +
         (m.gameEvidence ? 2 : 0) +
         (g.state == GameState.live ? 1 : 0);
-    // The flags always outrank the score.
+
     final total = flags * 100000 + m.score.clamp(0, 99999);
     if (total <= bestRank) continue;
     bestRank = total;
@@ -152,18 +124,11 @@ class ChannelMatch {
   final MatchReason reason;
   final int score;
 
-  /// Both-team/event-name or time-aligned guide evidence; generic series,
-  /// team-channel and broadcaster fallbacks remain unconfirmed suggestions.
   final bool gameEvidence;
 
-  /// Guide programme title / network name that produced the match.
   final String? detail;
 }
 
-/// The user's own game -> channel choices, per viewer. A pick for one game
-/// (`events`) wins over a pick for a team (`teams`, "always use TSN 1 for
-/// the Canadiens"). Event-named channels are renumbered by providers every
-/// day, so those are only ever remembered for the one game.
 class SportsChannelPicks {
   SportsChannelPicks._(this._storage, this._events, this.teams);
 
@@ -185,7 +150,7 @@ class SportsChannelPicks {
         (m['teams'] as Map<String, dynamic>? ?? {})
             .forEach((k, v) => teams[k] = v as String);
       } catch (_) {
-        // Corrupt prefs read back as "no picks", like the other JSON prefs.
+
       }
     }
     return SportsChannelPicks._(storage, events, teams);
@@ -198,12 +163,8 @@ class SportsChannelPicks {
   static String eventKey(SportsGame g) => '${g.league.id}:${g.id}';
   static String teamKey(SportsGame g, SportsTeam t) => '${g.league.id}:${t.id}';
 
-  /// Event sports' "always for this series" pick (Sky Sports F1 for every
-  /// F1 session). Stored with the team picks, under an empty team id.
   static String seriesKey(SportsGame g) => '${g.league.id}:*';
 
-  /// Channel id the user chose for [g], game pick first, then either team
-  /// (event sports: the series).
   String? channelIdFor(SportsGame g) =>
       _events[eventKey(g)]?.channelId ??
       (g.league.kind != SportsKind.team
@@ -227,7 +188,7 @@ class SportsChannelPicks {
   Future<void> pickForTeam(SportsGame g, SportsTeam t, String channelId) {
     _reload();
     teams[teamKey(g, t)] = channelId;
-    // A fresh team pick should win over an older pick for this game.
+
     _events.remove(eventKey(g));
     return _save();
   }
@@ -235,9 +196,6 @@ class SportsChannelPicks {
   String? preferredChannel(String leagueId, String teamId) =>
       teams['$leagueId:$teamId'];
 
-  /// The My Teams editor does not require a current/upcoming game. A
-  /// separately chosen channel for one match continues to override this
-  /// team default. Reload first so other open pickers cannot be overwritten.
   Future<void> setPreferredChannel(
       String leagueId, String teamId, String? channelId) {
     _reload();
@@ -250,8 +208,6 @@ class SportsChannelPicks {
     return _save();
   }
 
-  /// The NFL RedZone pill's chosen channel (hold the pill). Stored with the
-  /// team picks under a key no league/team id can produce; null = automatic.
   static const _redZoneKey = 'redzone';
   String? get redZoneChannelId => teams[_redZoneKey];
 
@@ -315,7 +271,7 @@ class SportsChannelPicks {
         if (tier(a) != 0 && preferred[a] != preferred[b]) {
           return preferred[a]! ? -1 : 1;
         }
-        // Retain quality/copy ordering within each playlist/country group.
+
         return indices[a]!.compareTo(indices[b]!);
       });
   }
@@ -343,16 +299,12 @@ class _EventPick {
   final int savedAtMs;
 }
 
-/// Lower-case, accent-free, punctuation as spaces, single-spaced and padded
-/// with a space each side — so `' red wings '` matches a whole phrase and
-/// never the inside of another word.
 String sportsNormalize(String s) {
-  // Greek guides and channel names compare in Latin (greek_sports_names).
+
   if (hasGreek(s)) s = greekToLatin(s);
   final buffer = StringBuffer(' ');
   var lastSpace = true;
-  // Code-unit checks, not a RegExp per character: this runs over every
-  // channel name (tens of thousands) when the tab opens.
+
   for (final rune in s.toLowerCase().runes) {
     final isAscii = (rune >= 0x61 && rune <= 0x7a) ||
         (rune >= 0x30 && rune <= 0x39) ||
@@ -400,8 +352,7 @@ const Map<String, String> _foldAccents = {
   'ü': 'u',
   'ý': 'y',
   'ß': 'ss',
-  // Balkan, Turkish and Central European guides (Sport Klub, Arena:
-  // "Beşiktaş", "Žalgiris", "Crvena zvezda") — unfolded they split words.
+
   'č': 'c',
   'ć': 'c',
   'š': 's',
@@ -427,7 +378,6 @@ const Map<String, String> _foldAccents = {
   'ă': 'a',
 };
 
-/// Streaming-only services ESPN lists that have no linear channel to find.
 const Set<String> _streamingOnly = {
   'ESPN+',
   'PEACOCK',
@@ -447,12 +397,6 @@ const Set<String> _streamingOnly = {
   'ESPN UNLMTD',
 };
 
-/// Regional sports networks as ESPN writes them in `broadcasts` (an
-/// abbreviation) -> phrases their channels go by in playlists (normalized,
-/// lower case). The exact-name check in matchDay finds none of these:
-/// "MNMT" is "US - Monumental Sports Network HD" (NBA user report,
-/// 2026-10-21: most regional games had no channel). FanDuel's networks keep
-/// their old Bally Sports names on many providers, so both are listed.
 const Map<String, List<String>> _networkAliases = {
   'MNMT': ['monumental'],
   'MONUMENTAL': ['monumental'],
@@ -570,13 +514,6 @@ const Map<String, List<String>> _networkAliases = {
   ],
 };
 
-/// Schedule labels for US national networks that no exact channel name
-/// matches ("CBSSN", "NFL Net"). Stricter than [_networkAliases]: the
-/// channel must be tagged US and be exactly that network once the tag and
-/// quality are stripped — no Canadian USA Network, no West feed, no Plus
-/// service, no dated event channel named after the network. Measured on
-/// three providers' guides (dev-notes/sports-matcher-audit): 14 empty
-/// results got a channel, no wrong ones.
 const Map<String, List<String>> _usNetworkNames = {
   'CBSSN': ['cbs sports network'],
   'NFL NET': ['nfl network'],
@@ -585,15 +522,11 @@ const Map<String, List<String>> _usNetworkNames = {
   'USA NET': ['usa network', 'usa network east'],
 };
 
-/// A US/Canadian TV station's call sign ("KJZZ-TV", "KUNP 16", "WGN"):
-/// its channel names carry it ("US - KJZZ 14 SALT LAKE CITY").
 final RegExp _callSign =
     RegExp(r'^([KW][A-Z]{2,3})(?:-(?:TV|DT|CD|LD))?(?: \d+)?$');
 
 const Set<String> _englishTags = {'us', 'usa', 'ca', 'uk', 'en', 'english'};
 
-/// Country/language tags providers put in channel names. Two-letter tags
-/// only count as whole words (names are normalized and split on spaces).
 const Set<String> _foreignTags = {
   'es',
   'se',
@@ -643,9 +576,6 @@ const _months = {
   'dec': 12,
 };
 
-/// Team codes that providers and ESPN spell differently ("WAS" vs ESPN's
-/// "WSH"). Each group is one team per league; leagues share the groups
-/// because a game's two codes are always checked together.
 const List<List<String>> _abbrGroups = [
   ['WSH', 'WAS'],
   ['GS', 'GSW'],
@@ -682,9 +612,6 @@ final Map<String, String> _abbrCanonical = {
 
 String _canonicalAbbr(String code) => _abbrCanonical[code] ?? code;
 
-/// The ways a guide writes [g] in team codes: "TOR @ BOS", "TOR at BOS",
-/// "TOR vs BOS" (either order for vs), "TOR-BOS". Empty for event sports
-/// or a missing code.
 List<String> _codePairTerms(SportsGame g) {
   if (g.league.kind != SportsKind.team) return const [];
   final a = g.away.abbreviation.trim();
@@ -697,9 +624,6 @@ List<String> _codePairTerms(SportsGame g) {
   ];
 }
 
-/// A channel named after one game in team codes: "B01: 7pm CHA @ DET",
-/// "FB01 : 8:15 DAL @ PHI". [minutes] is the 12-hour clock time written in
-/// the name (minutes past 12), [zone] its US zone tag (et/ct/mt/pt) if any.
 typedef _AbbrEvent = ({
   int index,
   String first,
@@ -710,8 +634,6 @@ typedef _AbbrEvent = ({
   Set<String> sports,
 });
 
-/// Words in a provider group that name a sport (ESPN path's first part).
-/// "Football" alone may be soccer outside North America.
 const Map<String, List<String>> _groupSports = {
   'basketball': ['basketball'],
   'nba': ['basketball'],
@@ -734,8 +656,6 @@ const Map<String, List<String>> _groupSports = {
   'futbol': ['soccer'],
 };
 
-/// The sports a channel's group names ("Baseball Playoffs" -> baseball);
-/// empty when it names none.
 Set<String> _sportsOfGroup(String group) => {
       for (final w in sportsNormalize(group).trim().split(' '))
         ...?_groupSports[w],
@@ -748,8 +668,6 @@ final _clock = RegExp(
     caseSensitive: false);
 final _zoneTag = RegExp(r'\b(E|C|M|P)(?:S|D)?T\b');
 
-/// [name] as an abbreviated event channel, or null. Needs both codes and a
-/// clock time ("7pm", "7:30pm", "8:15"); a bare "01" is a channel number.
 _AbbrEvent? _parseAbbrEvent(int index, String name, String group) {
   if (!name.contains('@') && !name.contains(RegExp(r'\b(vs|VS|v|V|at|AT)\b'))) {
     return null;
@@ -778,8 +696,6 @@ _AbbrEvent? _parseAbbrEvent(int index, String name, String group) {
   );
 }
 
-/// US Eastern offset from UTC at [utc] (DST: second Sunday of March to the
-/// first Sunday of November, 2 a.m. local). Event channel times are Eastern.
 Duration _easternOffset(DateTime utc) {
   DateTime nthSunday(int month, int n) {
     final first = DateTime.utc(utc.year, month, 1);
@@ -793,31 +709,13 @@ Duration _easternOffset(DateTime utc) {
   return Duration(hours: dst ? -4 : -5);
 }
 
-/// App language -> the channel-name country tag that viewer watches. Only
-/// Greek so far: French/Spanish/Italian viewers of this app mostly watch
-/// North American feeds, which rank first by default.
 const Map<String, String> _languageTags = {'el': 'gr'};
 
-/// Finds IPTV channels for games, best signal first (measured on a real
-/// provider, see dev-notes/sports-tab.md "Channel-matching test"):
-/// 1. the user's own pick,
-/// 2. **event channels named after the game** ("NHL | 01 - 7pm Kraken @ Red
-///    Wings") — the strongest automatic signal,
-/// 3. a guide programme around the start time naming both teams,
-/// 4. the national network the provider lists (ESPN, TNT, ...), exact
-///    channel-name match only — fuzzy network matching ("Fox" -> 500+
-///    channels) was useless in testing.
-///
-/// Build once per channel list ([prepare]), then [matchDay] per day shown.
 class SportsChannelMatcher {
   SportsChannelMatcher(this._epg);
 
   static SportsChannelMatcher? _shared;
 
-  /// One matcher for the whole app (Sports hub, live list, player side
-  /// panel): its channel index and guide-scan cache then survive leaving
-  /// Sports — a new one per visit re-indexed every channel and re-ran the
-  /// guide scan each time the hub was reopened (owner, 2026-10-17).
   static SportsChannelMatcher shared(EpgService epg) {
     final m = _shared;
     if (m != null && identical(m._epg, epg)) return m;
@@ -835,21 +733,12 @@ class SportsChannelMatcher {
   List<_AbbrEvent> _abbrEvents = const [];
   int? _preparedFor;
 
-  /// Channels the viewer hid (groups or one by one), never suggested — only
-  /// used to say a game's channel is one of them ([whyNoMatch]).
   List<Channel> _hidden = const [];
   List<String>? _hiddenNames;
   Map<String, String> _hiddenByEpgId = {};
 
-  /// Per game ([SportsChannelPicks.eventKey]): the hidden channel whose
-  /// name carries it ('' = none), found once per [prepare]. The scan reads
-  /// every hidden name, and hidden groups can hold most of a provider:
-  /// it ran for each game without a channel on every match (2026-11-25).
   Map<String, String> _hiddenHits = {};
 
-  /// [_hidden]'s names normalized, on first need: hidden groups can hold
-  /// most of a provider (every foreign country), and most days every game
-  /// has a channel.
   Future<List<String>> _hiddenNormalized() async {
     final done = _hiddenNames;
     if (done != null) return done;
@@ -865,12 +754,8 @@ class SportsChannelMatcher {
 
   final Map<String, NoMatch> _noMatch = {};
 
-  /// Why [g] got no channel at its last [matchDay]; null when it has one or
-  /// hasn't been matched.
   NoMatch? whyNoMatch(SportsGame g) => _noMatch[SportsChannelPicks.eventKey(g)];
 
-  /// [whyNoMatch] on the app's shared matcher; null before Sports Trak
-  /// has matched anything.
   static NoMatch? sharedWhyNoMatch(SportsGame g) => _shared?.whyNoMatch(g);
 
   Channel? channelById(String id) {
@@ -880,13 +765,6 @@ class SportsChannelMatcher {
 
   List<Channel> get channels => _channels;
 
-  /// Indexes [channels] (tens of thousands on big providers). Yields to the
-  /// event loop every few thousand rows so a weak box keeps drawing.
-  /// [hidden]: the viewer's hidden live channels, see [whyNoMatch].
-  ///
-  /// One at a time: Home's two loads at launch each built the same index side
-  /// by side (LOG-63BD76, `active=[matcherPrepare, matcherPrepare]`). The
-  /// second now waits and finds it ready.
   Future<void> prepare(List<Channel> channels,
       {List<Channel> hidden = const []}) async {
     while (_preparing != null) {
@@ -907,14 +785,7 @@ class SportsChannelMatcher {
 
   Future<void> _prepare(List<Channel> channels,
       {List<Channel> hidden = const []}) async {
-    // visibleChannels() builds a new list per call, so compare a signature
-    // rather than identity. Every id, name and guide id goes into it: the
-    // old count + first/last id missed a renamed channel or a changed EPG
-    // override in the middle, and kept matching against the stale index
-    // (matching audit, 2026-10-21).
-    // Small slices with a yield between them: a 26,718-channel list in
-    // slices of 3,000 held the remote for half a second at a time right
-    // after launch (owner's Formuler, LOG-5BW3NJ, `matcherPrepare`).
+
     var signature = Object.hash(channels.length, hidden.length);
     var n = 0;
     for (final list in [channels, hidden]) {
@@ -966,19 +837,15 @@ class SportsChannelMatcher {
     _preparedFor = signature;
   }
 
-  /// Name phrases a channel or programme title may use for [t] — nickname
-  /// and full name. City names alone are skipped (two New York teams).
   static List<String> _teamPhrases(SportsTeam t, [SportsLeague? league]) {
     final out = <String>{};
     for (final s in [t.shortName, t.name]) {
       final n = sportsNormalize(s);
       if (n.trim().length >= 4) out.add(n);
-      // A Greek club: how a transliterated Greek title spells it (short
-      // ones like "aek" included — they're whole words).
+
       if (greekTeamFor(n) case final greek?) out.addAll(greek.phrases);
     }
-    // One team per city (QMJHL): the city alone too — "Quebec Remparts"
-    // minus "Remparts". Only when the short name is the name's last words.
+
     if (league != null && league.cityNames) {
       final name = sportsNormalize(t.name);
       final nick = sportsNormalize(t.shortName);
@@ -990,16 +857,10 @@ class SportsChannelMatcher {
     return out.toList();
   }
 
-  /// The name groups a channel name or guide title must all contain (one
-  /// phrase from each). Team sports: the two teams. Fights: the two
-  /// fighters (tennis: players), by full or last name — event channels say
-  /// "Allen vs Duncan".
-  /// Golf/racing: the event alone ("singapore grand prix").
   static List<List<String>> _nameGroups(SportsGame g) {
     if (g.isEventOnly && g.league.kind == SportsKind.fight) {
       var title = (g.event?.title ?? '').replaceAll(RegExp(r'#\d+'), '').trim();
-      // "Players Championship 33", "Bahrain Darts Masters Day 1": guides
-      // name the event, not its number or day.
+
       if (g.league.isDarts) {
         title = title
             .replaceAll(RegExp(r'\bday\s*\d+\b', caseSensitive: false), '')
@@ -1007,9 +868,7 @@ class SportsChannelMatcher {
             .trim();
       }
       final normalized = sportsNormalize(title);
-      // "Canelo Alvarez vs Terence Crawford": each fighter, not the whole
-      // title word for word (channels say "Canelo vs Crawford", a user
-      // found no match, 1.0.51).
+
       final sides = _fightTitleSides(normalized);
       if (sides != null) return sides;
       final names = <String>{if (title.isNotEmpty) normalized};
@@ -1037,8 +896,7 @@ class SportsChannelMatcher {
       case SportsKind.racing:
         final title = sportsNormalize(g.event?.title ?? g.home.name);
         final out = <String>{if (title.trim().length >= 6) title};
-        // Sponsors pad the names ("Singapore Airlines Singapore Grand
-        // Prix", "Butterfield Bermuda Championship"); guides use the core.
+
         final words = title.trim().split(' ');
         final gp = title.indexOf(' grand prix ');
         if (gp > 0) {
@@ -1053,8 +911,6 @@ class SportsChannelMatcher {
 
   static const _nameSuffixes = {'jr', 'sr', 'ii', 'iii', 'iv'};
 
-  /// Fighters known by a ring name, which channel names use instead of the
-  /// legal name the schedule feeds give: full name -> ring name.
   static const _fighterAliases = {
     ' saul alvarez ': ' canelo ',
     ' santos saul alvarez ': ' canelo ',
@@ -1070,15 +926,11 @@ class SportsChannelMatcher {
       if (last != null && last.length >= 4) ' $last ',
       for (final e in _fighterAliases.entries)
         if (full.contains(e.key)) e.value,
-      // "Canelo Alvarez" as a listed name: the ring name alone too.
+
       if (full.contains(' canelo ')) ' canelo ',
     }.toList();
   }
 
-  /// An event-only fight title split at "vs": each fighter is the two
-  /// words next to it ("ufc 300 alex pereira", "terence crawford main
-  /// card"), plus each side whole and known ring names.
-  /// Null when the title is not "A vs B" (shows, cards without a bout).
   static List<List<String>>? _fightTitleSides(String normalized) {
     final parts = normalized.split(RegExp(r' (?:vs|v|x) '));
     if (parts.length != 2) return null;
@@ -1089,7 +941,7 @@ class SportsChannelMatcher {
           .where((w) => w.isNotEmpty && !_nameSuffixes.contains(w))
           .toList();
       if (words.isEmpty) return const [];
-      // The two words next to "vs" (first and last name), minus filler.
+
       final near = (left ? words.reversed : words)
           .where((w) => !_fightFiller.contains(w))
           .take(2);
@@ -1130,16 +982,9 @@ class SportsChannelMatcher {
     'prelims',
   };
 
-  /// A channel name that carries fights ("DAZN PPV 1", "Boxing: ...",
-  /// "... vs ..."): one fighter's name is enough there.
   static final _fightChannelCue = RegExp(
       r' (?:ppv|boxing|box|fight|fights|fight night|dazn|vs|v|ufc|bkfc|bare knuckle|mma|pbc|main event|undercard|ring) ');
 
-  /// When a guide programme for [g] may start: around a game's start; a
-  /// fight card's main event comes hours after the prelims; a golf round
-  /// runs all day, so its day (today's, while it's on).
-  /// How long before kickoff a guide block that names both teams and is
-  /// still on at kickoff may start (the build-up listed with the game).
   static const _coverBefore = Duration(hours: 3);
 
   static (DateTime, DateTime) _guideWindow(SportsGame g) {
@@ -1151,9 +996,7 @@ class SportsChannelMatcher {
           : g.start;
       return (from, from.add(const Duration(hours: 24)));
     }
-    // Tennis times are "not before": a match often starts hours late.
-    // Darts: TheSportsDB times the tournament day/session, not each match,
-    // and a PDC day runs from the afternoon into the evening session.
+
     final after = g.league.isDarts
         ? const Duration(hours: 12)
         : switch (g.league.kind) {
@@ -1164,13 +1007,12 @@ class SportsChannelMatcher {
     return (g.start.subtract(const Duration(minutes: 60)), g.start.add(after));
   }
 
-  /// Channel indexes whose name contains one of [phrases] as whole words.
   Set<int> _channelsNaming(List<String> phrases) {
     final hits = <int>{};
     for (final phrase in phrases) {
       final words = phrase.trim().split(' ').where((w) => w.length >= 3);
       if (words.isEmpty) continue;
-      // Walk the rarest word's postings, verify the full phrase.
+
       List<int>? best;
       for (final w in words) {
         final list = _tokenIndex[w];
@@ -1188,13 +1030,8 @@ class SportsChannelMatcher {
     return hits;
   }
 
-  /// A date written in an event channel's name ("Oct 13", "13 Oct",
-  /// "2026-10-13", or a weekday + day without a month: "Fri 7th"), or
-  /// null. Lets yesterday's leftover event channels — and the
-  /// next meeting of the same two teams — be told apart from today's.
   static ({int? month, int day})? _dateInName(String norm) {
-    // "Sat 8th Nov 3:00 PM" first: "Nov 3" would read the hour as the day
-    // (the owner's provider names CFL games that way). An ordinal is a day.
+
     final ordinal = RegExp(
             r' (\d{1,2})(?:st|nd|rd|th) (jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]* ')
         .firstMatch(norm);
@@ -1216,7 +1053,7 @@ class SportsChannelMatcher {
     if (m2 != null) {
       return (month: _months[m2.group(2)]!, day: int.parse(m2.group(1)!));
     }
-    // ISO "2026-10-13" (normalized to " 2026 10 13 ").
+
     final m3 = RegExp(r' 20\d\d (\d{1,2}) (\d{1,2}) ').firstMatch(norm);
     if (m3 != null) {
       final month = int.parse(m3.group(1)!);
@@ -1225,9 +1062,7 @@ class SportsChannelMatcher {
         return (month: month, day: day);
       }
     }
-    // "| Fri 7th 12:00AM" (QMJHL event channels, owner's provider,
-    // 2026-11-09): the day of the month only. The weekday isn't checked —
-    // the provider's can be off by one from the calendar.
+
     final m4 = RegExp(
             r' (?:mon|tue|wed|thu|fri|sat|sun)[a-z]* (\d{1,2})(?:st|nd|rd|th) ')
         .firstMatch(norm);
@@ -1239,8 +1074,7 @@ class SportsChannelMatcher {
   }
 
   static bool _dateFits(({int? month, int day}) d, DateTime startUtc) {
-    // The name's date may be the provider's local date, Eastern time, or
-    // Europe's next day for an evening game — any of start-1d..start+1d.
+
     for (final offset in const [-1, 0, 1]) {
       final day = startUtc.add(Duration(days: offset));
       if ((d.month == null || day.month == d.month) && day.day == d.day) {
@@ -1250,16 +1084,6 @@ class SportsChannelMatcher {
     return false;
   }
 
-  /// Providers carry the same game in many languages; the app's audience
-  /// watches North American / English feeds, so those rank first and
-  /// obviously foreign ones (country tags in the name) sink. Only reorders —
-  /// nothing is dropped except for network matches.
-  ///
-  /// A league's own country ([SportsLeague.homeTags]: "gr" for the Greek
-  /// leagues) ranks its channels first instead (+20, above English), and so
-  /// does the viewer's own when the app is in Greek ([_languageTags]: a Greek
-  /// viewer's EuroLeague game listed the Croatian feeds above Nova, owner,
-  /// 2026-10-20).
   int _regionBias(int index, [SportsLeague? league]) {
     final tokens = _names[index].trim().split(' ');
     final home = league?.homeTags ?? const <String>[];
@@ -1275,15 +1099,8 @@ class SportsChannelMatcher {
     return bias;
   }
 
-  /// The last [_fewestTerms] answer, by its terms: the 30 s poll asks for
-  /// the same day again, and the drop compares every pair of terms (3,876
-  /// on LOG-X7Z2W2).
   static (String, Set<String>)? _lastTerms;
 
-  /// [raw] without the terms that contain a shorter one ("georgia bulldogs"
-  /// ⊃ "georgia"): each term is a LIKE over every guide row of the day.
-  /// Synchronous unless it has to breathe: two matches started together
-  /// must reach [_guideHits] at once to share its scan.
   static FutureOr<Set<String>> _fewestTerms(
       Set<String> raw, _Breather breather) {
     final byLength = raw.toList()
@@ -1317,7 +1134,6 @@ class SportsChannelMatcher {
     return done();
   }
 
-  /// The first index of [sorted] at or after [t] ([sorted.length] if none).
   static int _firstAtOrAfter(List<DateTime> sorted, DateTime t) {
     var lo = 0, hi = sorted.length;
     while (lo < hi) {
@@ -1331,17 +1147,11 @@ class SportsChannelMatcher {
     return lo;
   }
 
-  /// The guide title scan, by its window + terms. It's one SQL `LIKE` per
-  /// term over the whole guide — on a busy Saturday (dozens of college
-  /// games, hundreds of terms) the Formuler took long enough that the Sports
-  /// hub stayed on "Looking…", and every 30 s score refresh ran it again.
-  /// The guide barely changes, so a hit is reused for 15 minutes, and a
-  /// scan already running is shared instead of started twice.
   Map<String, (Future<List<EpgProgram>>, DateTime)> _guideCache = {};
 
   Future<List<EpgProgram>> _guideHits(
       DateTime from, DateTime to, Set<String> terms) {
-    // Stable outward-rounded hours preserve candidates and cache reuse.
+
     const hour = Duration.millisecondsPerHour;
     from = DateTime.fromMillisecondsSinceEpoch(
         from.millisecondsSinceEpoch ~/ hour * hour,
@@ -1349,7 +1159,7 @@ class SportsChannelMatcher {
     to = DateTime.fromMillisecondsSinceEpoch(
         (to.millisecondsSinceEpoch + hour - 1) ~/ hour * hour,
         isUtc: true);
-    // A guide refresh changes lastUpdated: rescan at once, not after 15 min.
+
     final key = '${_epg.lastUpdated?.millisecondsSinceEpoch}|'
         '${from.millisecondsSinceEpoch}|${to.millisecondsSinceEpoch}|'
         '${(terms.toList()..sort()).join('\u0001')}';
@@ -1364,13 +1174,10 @@ class SportsChannelMatcher {
     return future;
   }
 
-  /// Suggestions for every game in [games], keyed by
-  /// [SportsChannelPicks.eventKey], best first, at most [limit] each.
   Future<Map<String, List<ChannelMatch>>> matchDay(
       List<SportsGame> games, SportsChannelPicks picks,
       {int limit = 8}) async {
-    // prepare() can replace the shared index during a guide query or hidden
-    // name normalization. One match uses an immutable snapshot throughout.
+
     final snapshot = SportsChannelMatcher(_epg)
       .._channels = _channels
       .._names = _names
@@ -1386,10 +1193,7 @@ class SportsChannelMatcher {
       .._guideCache = _guideCache;
     final result =
         await snapshot._matchDay(List.of(games), picks, limit: limit);
-    // The hidden names the snapshot normalized (to say a game is only on a
-    // hidden channel) stay for the next match while the index is the same:
-    // they were redone on every match, ~190 ms per 60,000 hidden channels
-    // on a PC (2026-11-25).
+
     if (identical(_hidden, snapshot._hidden) && _hiddenNames == null) {
       _hiddenNames = snapshot._hiddenNames;
     }
@@ -1412,16 +1216,11 @@ class SportsChannelMatcher {
       {int limit = 8}) async {
     final out = <String, List<ChannelMatch>>{};
     if (games.isEmpty) return out;
-    // A whole day is matched on the UI isolate: hand the remote a turn every
-    // few ms. LOG-X7Z2W2 (SHIELD, 32,010 channels, EuroLeague / EuroCup /
-    // BCL / boxing / WWE / AEW added): each 30 s poll held it 3.2-3.5 s in
-    // one piece, twice in a row = Android's "not responding".
+
     final breather = _Breather();
     final countries = picks.countryPreferences;
     final preferredPlaylist = picks.preferredPlaylist;
-    // Keep the existing capped series/network suggestions, but let a valid
-    // preferred-playlist candidate reach the cap before other playlists.
-    // With no preference this returns the exact original iteration order.
+
     Iterable<int> playlistFirst(Iterable<int> hits) {
       if (preferredPlaylist == null) return hits;
       final list = hits.toList();
@@ -1431,19 +1230,10 @@ class SportsChannelMatcher {
       ];
     }
 
-    // One guide query for the whole day. A title must name every group
-    // (both teams), and the loop below checks that — so SQL only needs one
-    // group per game to find every candidate. Terms containing a shorter
-    // term are dropped too ("georgia bulldogs" ⊃ "georgia"). Each term is a
-    // LIKE over every guide row of the day: fewer terms, faster hub.
     final now = DateTime.now().toUtc();
-    // A selected future day still works; mixed My Teams dates may not expand
-    // a scan across weeks. Only nearby games contribute SQL candidate terms.
+
     final ordered = [...games]..sort((a, b) => a.start.compareTo(b.start));
-    // A game still on counts too: 30 min after kickoff its window had
-    // passed, the anchor moved to a later game and the live game left the
-    // guide scan, so only the viewer's pick stayed in its menu (Man City v
-    // Fulham at 45', owner 2026-11-21).
+
     bool current(SportsGame g) =>
         _guideWindow(g).$2.isAfter(now) || g.state == GameState.live;
     final anchor = ordered.where(current).firstOrNull ?? ordered.last;
@@ -1465,12 +1255,9 @@ class SportsChannelMatcher {
       for (final p in g.league.seriesPhrases) {
         if (p.trim().isNotEmpty) raw.add(p.trim());
       }
-      // Guides that write only the team codes ("TOR @ BOS"; GiladG2,
-      // 2026-11-18): the usual ways a pair is written, never a bare code
-      // ("tor" is in "Doctor").
+
       raw.addAll(_codePairTerms(g));
-      // Greek clubs: the guide may write them in Greek. Both teams, since
-      // a Latin term can't find a Greek title for the other one.
+
       for (final t in [g.home, g.away]) {
         final greek = greekTeamFor(sportsNormalize(t.name)) ??
             greekTeamFor(sportsNormalize(t.shortName));
@@ -1479,7 +1266,7 @@ class SportsChannelMatcher {
     }
     final fewest = _fewestTerms(raw, breather);
     final terms = fewest is Set<String> ? fewest : await fewest;
-    // Back far enough for a block already on at kickoff (see [_coverBefore]).
+
     final earliest = lower.subtract(_coverBefore - const Duration(hours: 1));
     var latest = _guideWindow(anchor).$2;
     for (final g in scanGames) {
@@ -1490,10 +1277,6 @@ class SportsChannelMatcher {
     final List<EpgProgram> programmes =
         _byEpgId.isEmpty ? const [] : await _guideHits(earliest, latest, terms);
 
-    // Team leagues with series phrases (EuroLeague): a title naming the
-    // series but not this game's teams still counts — Greek guides write
-    // foreign clubs in Greek ("Euroleague: Χάποελ Τελ Αβίβ - Βίρτους
-    // Μπολόνια", user report 2026-10-20) — unless it names another game.
     final groupsByGame = <SportsGame, List<List<String>>>{};
     final gamesByLeague = <String, List<SportsGame>>{};
     for (final g in games) {
@@ -1506,9 +1289,6 @@ class SportsChannelMatcher {
             o != g &&
             groupsByGame[o]!.every((group) => group.any(title.contains)));
 
-    // The guide hits by start time: a game reads only those of its own
-    // window, and each title is normalized once (it was every hit for every
-    // game, the title normalized again each time).
     final byStart = List<int>.generate(programmes.length, (i) => i)
       ..sort((a, b) {
         final c = programmes[a].start.compareTo(programmes[b].start);
@@ -1519,7 +1299,7 @@ class SportsChannelMatcher {
 
     for (final g in games) {
       if (breather.due) await breather.pause();
-      // A guide programme naming the game on a channel the viewer hid.
+
       String? hiddenInGuide;
       final found = <String, ChannelMatch>{};
       void add(int index, MatchReason reason, int score,
@@ -1542,7 +1322,6 @@ class SportsChannelMatcher {
         if (i != null) add(i, MatchReason.pick, 1000);
       }
 
-      // 2. Event channels naming both teams (event sports: the event).
       final groups = groupsByGame[g]!;
       Set<int>? named;
       for (final group in groups) {
@@ -1557,10 +1336,6 @@ class SportsChannelMatcher {
             (d != null ? 120 : 100) + _regionBias(i, g.league), null, true);
       }
 
-      // 2a. Fights: one fighter's name on a fight channel ("DAZN PPV:
-      // Canelo") counts too, below both names (user report, 1.0.51: no
-      // stream found though several named Canelo). Names of 5+ letters
-      // only, so a short surname can't hit unrelated channels.
       if (g.league.kind == SportsKind.fight && groups.length == 2) {
         for (final group in groups) {
           final distinctive = [
@@ -1577,11 +1352,6 @@ class SportsChannelMatcher {
         }
       }
 
-      // 2b. A team's own channel: one team's full name plus the league
-      // ("US - NBA TEAMS - ATLANTA HAWKS FHD"). Providers carry every
-      // team's local broadcast that way, without a guide (NBA user report,
-      // 2026-10-21: Hawks-Magic and Jazz-Grizzlies had nothing else). The
-      // full name only — "heat" or "magic" alone would hit other channels.
       if (g.league.kind == SportsKind.team) {
         final league = sportsNormalize(g.league.shortName).trim();
         if (league.length >= 2) {
@@ -1590,8 +1360,7 @@ class SportsChannelMatcher {
             if (full.split(' ').length < 2) continue;
             for (final i in _channelsNaming([full])) {
               if (!_names[i].trim().split(' ').contains(league)) continue;
-              // A dated event feed is not a permanent team channel. Apply
-              // the same stale-date guard as the both-team event path above.
+
               final date = _dateInName(_names[i]);
               if (date != null && !_dateFits(date, g.start)) continue;
               final bias = _regionBias(i, g.league);
@@ -1602,13 +1371,6 @@ class SportsChannelMatcher {
         }
       }
 
-      // 2c. Event channels in team codes, without a guide ("B01: 7pm CHA @
-      // DET", "FB01 : 8:15 DAL @ PHI", user report 2026-10-28). Codes are
-      // short and shared across sports (DAL, PHI), so both codes AND the
-      // written time must fit: away @ home (either order for "vs"), the
-      // start in Eastern time (or the zone the name gives, or the device's).
-      // A group naming a sport ("Basketball", "Baseball Playoffs") must be
-      // this game's: an NHL and an NBA DET @ TOR can share a 7pm start.
       if (g.league.kind == SportsKind.team &&
           _abbrEvents.isNotEmpty &&
           g.home.abbreviation.isNotEmpty &&
@@ -1648,9 +1410,6 @@ class SportsChannelMatcher {
         }
       }
 
-      // 3. Guide programmes naming both teams near the start time — or,
-      // for event sports, the event or its series ("Formula 1: Qualifying",
-      // "PGA Tour Golf").
       final (from, to) = _guideWindow(g);
       final awayCode = g.away.abbreviation.trim().toLowerCase();
       final homeCode = g.home.abbreviation.trim().toLowerCase();
@@ -1663,9 +1422,7 @@ class SportsChannelMatcher {
       final series = [
         for (final p in g.league.seriesPhrases) sportsNormalize(p)
       ];
-      // Starting from the window (or [_coverBefore] before kickoff) until
-      // its end, read in the order the guide gave them (ties keep the
-      // first, as before).
+
       final cover = g.start.subtract(_coverBefore);
       final window = <int>[
         for (var k =
@@ -1678,10 +1435,7 @@ class SportsChannelMatcher {
         if (n % 64 == 63 && breather.due) await breather.pause();
         final p = programmes[window[n]];
         final start = p.start.toUtc();
-        // A block that began before the window but is on at kickoff (UK
-        // guides list the build-up: TNT Sports' "Premier League : Manchester
-        // City v Fulham" 06:00-10:00 for a 07:30 kickoff, owner 2026-11-21):
-        // it counts when it names the teams, checked below.
+
         final covers = g.end == null &&
             start.isBefore(from) &&
             !start.isBefore(g.start.subtract(_coverBefore)) &&
@@ -1691,15 +1445,13 @@ class SportsChannelMatcher {
         }
         final title = titles[window[n]] ??= sportsNormalize(p.title);
         final byName = groups.every((group) => group.any(title.contains));
-        // Both team codes as words ("TOR @ BOS", GiladG2 on Discord,
-        // 2026-11-18): some guides write only those.
+
         final byCode = !byName &&
             codes != null &&
             title.contains(codes.$1) &&
             title.contains(codes.$2);
         if (!byName && !byCode && !series.any(title.contains)) continue;
-        // A series title alone ("Premier League") doesn't make a long block
-        // this game's: only the teams do.
+
         if (covers && !byName && !byCode) continue;
         if (!byName &&
             g.league.kind == SportsKind.team &&
@@ -1707,7 +1459,7 @@ class SportsChannelMatcher {
           continue;
         }
         final diff = g.end != null || covers
-            ? 0 // golf: all day; a block on at kickoff: right on time
+            ? 0
             : start.difference(g.start).inMinutes;
         if ((byName || byCode) && !_byEpgId.containsKey(p.channelId)) {
           hiddenInGuide ??= _hiddenByEpgId[p.channelId];
@@ -1724,9 +1476,6 @@ class SportsChannelMatcher {
         }
       }
 
-      // 3b. Event sports: channels named after the series ("Sky Sports F1",
-      // "NASCAR"), a few at most — they carry it, if not always live. Not
-      // team leagues: "EuroLeague 03 | ..." channels are one game each.
       if (series.isNotEmpty && g.league.kind != SportsKind.team) {
         var taken = 0;
         for (final i in playlistFirst(_channelsNaming(series))) {
@@ -1737,9 +1486,6 @@ class SportsChannelMatcher {
         }
       }
 
-      // 4. National networks, exact channel name only — or, for regional
-      // networks and local stations, the names they go by
-      // ([_networkAliases], [_callSign]).
       for (final network in g.broadcasts) {
         final upper = network.toUpperCase().trim();
         if (_streamingOnly.contains(upper)) continue;
@@ -1755,7 +1501,7 @@ class SportsChannelMatcher {
                 n.contains(' alternate ')) {
               return false;
             }
-            // "(D)" is one provider's decoration on its channel names.
+
             final name = _channels[i]
                 .name
                 .replaceAll(RegExp(r'\s*\(D\)\s*', caseSensitive: false), ' ');
@@ -1783,7 +1529,7 @@ class SportsChannelMatcher {
         var taken = 0;
         for (final i in playlistFirst(hits)) {
           if (taken >= 3) break;
-          // Same name, different country's channel ("RU: TNT" is not TNT).
+
           final bias = _regionBias(i, g.league);
           if (bias < 0) continue;
           add(i, MatchReason.network, 50 + bias, network);
@@ -1829,10 +1575,7 @@ class SportsChannelMatcher {
         _noMatch[key] = NoMatch(NoMatchCause.hiddenChannel, hiddenChannel);
         continue;
       }
-      // Under half the channels listed at kickoff: the guide hasn't
-      // reached the game yet, whatever a few week-long listings say. Only
-      // for games still to come: ended programmes are deleted, so every
-      // past kickoff would look uncovered.
+
       final coverage = g.start.isAfter(DateTime.now())
           ? await _epg.guideCoverageAt(g.start)
           : null;
@@ -1844,12 +1587,6 @@ class SportsChannelMatcher {
     return out;
   }
 
-  /// Games at the same time must not all point to one station: a channel
-  /// the guide confirms is showing game A is dropped from an overlapping
-  /// game B where it is only a guess (network/series/team fallback), with
-  /// all its quality copies. Saved picks and B's own confirmed matches stay
-  /// (user report 2026-11-05: simultaneous games all sent to one 4K
-  /// station).
   void _dropStationsShowingOtherGames(
       List<SportsGame> games, Map<String, List<ChannelMatch>> out) {
     String station(Channel c) {
@@ -1892,8 +1629,6 @@ class SportsChannelMatcher {
     }
   }
 
-  /// Channels whose name contains every word of [query] — the manual
-  /// "Pick channel" search. Empty query = nothing.
   List<Channel> search(String query, {int limit = 200}) {
     final words = sportsNormalize(query)
         .trim()
@@ -1910,16 +1645,11 @@ class SportsChannelMatcher {
   }
 }
 
-/// The guide (or an event channel naming the game) says this channel is
-/// showing the game, or the viewer chose it - not just a network, series or
-/// team guess.
 bool isConfirmedMatch(ChannelMatch m) =>
     m.gameEvidence ||
     m.reason == MatchReason.guide ||
     m.reason == MatchReason.pick;
 
-/// Whether two games are on at the same time (kickoff to end, or a
-/// three-hour estimate when the feed gives no end).
 bool gamesOverlap(SportsGame a, SportsGame b) {
   DateTime end(SportsGame g) => g.end ?? g.start.add(const Duration(hours: 3));
   return a.start.isBefore(end(b)) && b.start.isBefore(end(a));
@@ -1935,11 +1665,6 @@ int _sportsQuality(Channel c) {
   return 1;
 }
 
-/// Saved choices first, then 4K sources confirmed to show the game, across
-/// all broadcasters. A 4K channel that is only a network/series guess no
-/// longer jumps ahead of the channel the guide says is showing the game.
-/// Among the other confirmed sources the higher quality goes first; the
-/// remaining fallbacks keep the existing copy/score ordering.
 List<ChannelMatch> preferSportsSources(List<ChannelMatch> matches) {
   final groups = <String, List<ChannelMatch>>{};
   for (final m in matches) {
@@ -1981,8 +1706,7 @@ List<ChannelMatch> preferSportsSources(List<ChannelMatch> matches) {
     }
     return previousOrder[a]!.compareTo(previousOrder[b]!);
   });
-  // The other confirmed sources: best quality first, in the slots they
-  // already hold (guesses keep their places around them).
+
   final slots = [
     for (final (i, m) in ordered.indexed)
       if (priority(m) == 0 && isConfirmedMatch(m)) i
@@ -1999,8 +1723,6 @@ List<ChannelMatch> preferSportsSources(List<ChannelMatch> matches) {
   return ordered;
 }
 
-/// Hands the event loop a turn once [slice] of work went by, so a long match
-/// never holds the remote ([SportsChannelMatcher.matchDay]).
 class _Breather {
   _Breather();
 

@@ -17,10 +17,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Owner, 2026-11-26: "Can we add it to collections and expand
-/// collection": a collection's page plays the trailer in its wide card;
-/// Expand collection in the focused 16:9 card with Wide cards on (owner's
-/// pick: "Inside the focused card"), a poster grid plays none.
 const _source = ArchiveSource(
   manifestUrl: 'https://aio.example/manifest.json',
   name: 'AIOMetadata',
@@ -132,7 +128,6 @@ Future<_Folder> _open(WidgetTester tester, Widget page,
   return service;
 }
 
-/// The focused card (a grid's cards have no focus node of their own).
 PosterCard? _focusedCard(WidgetTester tester) =>
     FocusManager.instance.primaryFocus?.context
         ?.findAncestorWidgetOfExactType<PosterCard>();
@@ -156,7 +151,7 @@ Future<void> _close(WidgetTester tester, _Video video, _Folder service) async {
   await tester.pumpWidget(const SizedBox());
   await tester
       .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-  // The backdrops' cache tidies up after 10 s.
+
   await tester.pump(const Duration(seconds: 11));
   await video.events.close();
   service.dispose();
@@ -209,7 +204,6 @@ void main() {
       await _initialize(tester, video);
       expect(video.calls, containsAllInOrder(['volume:1.0', 'play']));
 
-      // Moving on stops it and shrinks the card.
       await _key(tester, LogicalKeyboardKey.arrowRight);
       expect(find.byType(CardTrailer), findsNothing);
       expect(
@@ -284,7 +278,6 @@ void main() {
       await _initialize(tester, video);
       expect(video.calls, containsAllInOrder(['volume:1.0', 'play']));
 
-      // The next card: this one stops, that one starts after its 1 s.
       await _key(tester, LogicalKeyboardKey.arrowRight);
       expect(find.byType(CardTrailer), findsNothing);
       await tester.pump(const Duration(milliseconds: 1100));
@@ -292,7 +285,6 @@ void main() {
       expect(tester.widget<CardTrailer>(find.byType(CardTrailer)).uri,
           _file('tt202'));
 
-      // Up to the buttons: it stops.
       for (var i = 0; i < 2; i++) {
         await _key(tester, LogicalKeyboardKey.arrowUp);
       }

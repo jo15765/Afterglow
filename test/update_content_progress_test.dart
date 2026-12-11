@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/screens/catalog_sync_screen.dart';
 
-/// LOG-5L9ZYS (Mac 1.0.73, 2026-11-27): Back closed Update Content's
-/// progress page while the update ran on; when it ended, `pop()` took the
-/// home off instead and left a black window until a restart.
 void main() {
   final navKey = GlobalKey<NavigatorState>();
 
@@ -27,7 +24,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('updating'), findsOneWidget);
 
-    navKey.currentState!.pop(); // Back / Esc / back swipe
+    navKey.currentState!.pop();
     await tester.pumpAndSettle();
     expect(find.text('home'), findsOneWidget);
 

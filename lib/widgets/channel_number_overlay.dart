@@ -5,9 +5,6 @@ import '../services/channel_numbers.dart';
 import '../utils/refined_finish.dart';
 import 'popup_surface.dart';
 
-/// The number being typed with the remote's number keys, at the top right
-/// of the screen, with the channel it names so far ([ChannelNumberKeys]).
-/// App-wide like [TopNoticeOverlay]: never takes focus or touches.
 class ChannelNumberOverlay extends StatelessWidget {
   const ChannelNumberOverlay({super.key});
 

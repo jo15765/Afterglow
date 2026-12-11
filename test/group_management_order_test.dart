@@ -3,8 +3,6 @@ import 'package:nox_iptv/models/m3u_group.dart';
 import 'package:nox_iptv/screens/settings/group_management_screen.dart';
 import 'package:nox_iptv/utils/title_search.dart';
 
-/// Group management lists shown groups first and can list only the shown
-/// or only the hidden ones (Discord, 2026-11-18).
 void main() {
   final groups = [
     for (final (t, h) in [

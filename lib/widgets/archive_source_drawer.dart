@@ -179,10 +179,6 @@ class _ArchiveSourceDrawerState extends State<_ArchiveSourceDrawer> {
     }
   }
 
-  /// Some source failed or found nothing: Search again asks those once more
-  /// (the stream list's Search again). With nothing listed it's the only
-  /// thing on the drawer ([_canSearchAgain]); otherwise a row after the
-  /// streams ([_searchRow]).
   bool get _searchable => !_loading && (_session?.canSearchAgain ?? false);
   bool get _canSearchAgain => _options.isEmpty && _searchable;
   bool get _searchRow => _options.isNotEmpty && _searchable;
@@ -216,11 +212,10 @@ class _ArchiveSourceDrawerState extends State<_ArchiveSourceDrawer> {
         _onSearchRow ? _searchAgain() : _select(_index);
       }
     }
-    // Keep arrows inside this drawer; never search the underlying poster grid.
+
     return KeyEventResult.handled;
   }
 
-  /// Search again as the drawer draws a row: [focused] = where Up / Down is.
   Widget _searchAgainBox(ColorScheme scheme, {required bool focused}) =>
       GestureDetector(
         key: const ValueKey('archive-drawer-search-again'),
@@ -316,8 +311,7 @@ class _ArchiveSourceDrawerState extends State<_ArchiveSourceDrawer> {
                                         textAlign: TextAlign.center),
                                     if (_canSearchAgain) ...[
                                       const SizedBox(height: 16),
-                                      // Drawn focused: the drawer keeps the
-                                      // remote itself, OK presses it.
+
                                       _searchAgainBox(scheme, focused: true),
                                     ],
                                   ])))

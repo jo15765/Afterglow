@@ -6,11 +6,6 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/tracker_api.dart';
 
-/// Trakt since 2026-07-03 (trakt-api discussion #775): `/sync/watched/*`
-/// answer page 1 of up to 100 items unless a page is asked for, and shows
-/// list their seasons only with `extended=progress`. VesperTV asked for
-/// neither, so no episode was ever marked watched from Trakt and an account
-/// with 100+ films lost the rest (cillfog, Discord, 2026-11-30).
 void main() {
   const login = TrackerLogin(kind: TrackerKind.trakt, accessToken: 'TA');
 
@@ -28,8 +23,6 @@ void main() {
         }
       };
 
-  /// Trakt as it is now: [movies] films, served [applied] per page (Trakt
-  /// may apply less than the 250 asked), page count in the header.
   http.Client trakt(List<Uri> asked,
       {int movies = 250, int applied = 100, bool countHeader = true}) {
     return MockClient((req) async {
@@ -44,8 +37,7 @@ void main() {
             for (var n = 1; n <= 3; n++)
               {
                 ...show(n),
-                // Seasons only with extended=progress (the new default
-                // leaves them out).
+
                 if (q['extended'] == 'progress')
                   'seasons': [
                     {
@@ -58,7 +50,7 @@ void main() {
                   ]
               }
           ];
-          // Two shows per page here: the progress mode pages smaller.
+
           pages = 2;
           body = all.skip((page - 1) * 2).take(2).toList();
         case '/sync/watched/movies':
@@ -129,7 +121,7 @@ void main() {
   });
 
   test('a page that repeats one already read ends the list', () async {
-    // Trakt has answered an out-of-range page with old data (June 2026).
+
     final asked = <Uri>[];
     final client = MockClient((req) async {
       asked.add(req.url);

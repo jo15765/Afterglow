@@ -6,22 +6,6 @@ import 'package:http/http.dart' as http;
 import '../models/sports.dart';
 import 'sports_channel_matcher.dart' show sportsNormalize;
 
-/// TheSportsDB (thesportsdb.com) — the second scores source, for leagues
-/// ESPN doesn't cover ([SportsLeague.sportsDbId]). [SportsService] routes
-/// those leagues here; the screens never know.
-///
-/// Uses TheSportsDB's public free key (`123`, shared by every free user —
-/// not a secret, so no BYOK). The free tier is enough for the Sports tab:
-/// a league's games with final scores, the next game, and the top 5 of the
-/// table (that's all it returns). No live minute, box score or full table —
-/// those need a paid key. A day is capped at [dayCap] games; a whole round
-/// isn't, so a capped day is completed from its rounds ([roundUrls]), or for
-/// boxing from the neighbouring card numbers ([cardRounds]).
-///
-/// Rate limit (measured 2026-10-20): ~10 quick requests, then HTTP 429 with
-/// a `Retry-After` that grows on repeat (35 s, then 120 s). So every request
-/// goes through [get]'s bucket, a day is only the UTC dates it spans (not
-/// ESPN's three days), and live days refresh every 2 minutes.
 class SportsDbSource {
   static const _base = 'https://www.thesportsdb.com/api/v1/json/123';
 
@@ -32,8 +16,6 @@ class SportsDbSource {
   static DateTime? _blockedUntil;
   static Future<void> _queue = Future.value();
 
-  /// GET through the rate-limit bucket. While TheSportsDB says to wait
-  /// (`Retry-After`), fails at once so callers keep their cached data.
   static Future<http.Response> get(http.Client client, Uri url) {
     final turn = _queue.then((_) => _takeToken());
     _queue = turn.catchError((_) {});
@@ -72,13 +54,8 @@ class SportsDbSource {
       Uri.parse('$_base/eventsday.php?d=${_date(utcDate)}'
           '&l=${league.sportsDbId}');
 
-  /// The free key's per-league day limit: Super League 2 had 5 games on
-  /// 2026-10-18 and `eventsday` returned 3 (user report: games missing).
   static const dayCap = 3;
 
-  /// When a day came back at [dayCap], the rounds its games belong to —
-  /// `eventsround` returns a whole round (10 EuroLeague, 8 Super League 2
-  /// games, checked 2026-10-20); the caller keeps that day's games.
   static List<Uri> roundUrls(SportsLeague league, String dayBody) {
     final json = jsonDecode(dayBody);
     final list = json is Map ? json['events'] : null;
@@ -96,12 +73,6 @@ class SportsDbSource {
     return [for (final u in urls) Uri.parse(u)];
   }
 
-  /// A full day of a league that numbers every card as its own round
-  /// (boxing: round 1 = the season's first card, 2 the next; checked
-  /// 2026-11-07). Asking for the same day again returns the same [dayCap]
-  /// cards, and those rounds hold only themselves, so the missing cards are
-  /// found from the neighbouring round numbers instead. Null when the day
-  /// isn't full or its rounds are shared (team leagues: [roundUrls]).
   static ({List<int> rounds, String season})? cardRounds(
       SportsLeague league, String dayBody) {
     if (league.kind != SportsKind.fight) return null;
@@ -115,7 +86,7 @@ class SportsDbSource {
       final round = int.tryParse(e['intRound']?.toString() ?? '');
       final s = e['strSeason']?.toString() ?? '';
       if (round == null || round <= 0 || s.isEmpty) return null;
-      if (!rounds.add(round)) return null; // shared round: not one per card
+      if (!rounds.add(round)) return null;
       season ??= s;
       if (s != season) return null;
     }
@@ -126,8 +97,6 @@ class SportsDbSource {
       Uri.parse('$_base/eventsround.php?id=${league.sportsDbId}'
           '&r=$round&s=${Uri.encodeQueryComponent(season)}');
 
-  /// The fields [parseSportsDbEvents] reads, so a saved round stays small
-  /// (an event is ~60 fields, ~3 KB, in the feed).
   static String slimEvents(String body) {
     final json = jsonDecode(body);
     final list = json is Map ? json['events'] : null;
@@ -145,7 +114,7 @@ class SportsDbSource {
   }
 
   static const _keptFields = [
-    'idEvent', 'strEvent', 'strTimestamp', 'dateEvent', 'strTime', //
+    'idEvent', 'strEvent', 'strTimestamp', 'dateEvent', 'strTime',
     'strStatus', 'strPostponed', 'intRound', 'strSeason',
     'strHomeTeam', 'strAwayTeam', 'idHomeTeam', 'idAwayTeam',
     'strHomeTeamBadge', 'strAwayTeamBadge', 'intHomeScore', 'intAwayScore',
@@ -158,8 +127,6 @@ class SportsDbSource {
   static Uri tableUrl(SportsLeague league) =>
       Uri.parse('$_base/lookuptable.php?l=${league.sportsDbId}');
 
-  /// A team's last and next game (My Teams) — one each on the free key,
-  /// from any competition the team plays in.
   static List<Uri> teamUrls(String teamId) => [
         Uri.parse('$_base/eventslast.php?id=$teamId'),
         Uri.parse('$_base/eventsnext.php?id=$teamId'),
@@ -170,8 +137,6 @@ class SportsDbSource {
       '${d.day.toString().padLeft(2, '0')}';
 }
 
-/// Top-level so [compute] can run it on a background isolate. Reads the
-/// `events` (day / next) or `results` (team's last) list.
 List<SportsGame> parseSportsDbEvents((String, SportsLeague) args) {
   final (body, league) = args;
   final json = jsonDecode(body);
@@ -194,7 +159,7 @@ SportsGame? _parseEvent(Map<String, dynamic> e, SportsLeague league) {
   final hockey = league.espnPath.startsWith('hockey/');
   final (state, text) = switch (status) {
     _ when postponed => (GameState.post, 'Postponed'),
-    // Hockey (AHL/ECHL): AP = won in the shootout; periods P1-P3.
+
     'FT' when hockey => (GameState.post, 'Final'),
     'AP' when hockey => (GameState.post, 'Final/SO'),
     'P1' => (GameState.live, '1st Period'),
@@ -250,8 +215,6 @@ SportsGame? _parseEvent(Map<String, dynamic> e, SportsLeague league) {
   );
 }
 
-/// Fighting feeds use strEvent instead of team fields. Preserve show/card
-/// names when a genuine two-fighter matchup is unavailable; never invent scores.
 SportsGame? _combatEvent(Map<String, dynamic> e, SportsLeague league, String id,
     DateTime start, GameState state, String status) {
   String value(String key) => (e[key] ?? '').toString().trim();
@@ -266,8 +229,7 @@ SportsGame? _combatEvent(Map<String, dynamic> e, SportsLeague league, String id,
   if (first.isEmpty || second.isEmpty) {
     first = '';
     second = '';
-    // Wrestling titles are shows, not head-to-head competitors. For boxing,
-    // split only clearly named bouts; promotional titles remain whole cards.
+
     if (league.id == 'boxing') {
       final billed = title.split(': ').last;
       final sides =
@@ -279,8 +241,7 @@ SportsGame? _combatEvent(Map<String, dynamic> e, SportsLeague league, String id,
         second = sides[1].trim();
       }
     } else if (league.id == 'boxing.bkfc') {
-      // "BKFC 70 Hollywood FL Palomino vs Davis", "BKFC Fight Night Hershey
-      // Pague vs Richman": the headliners' surnames close the title.
+
       final m = RegExp(r"(\p{L}[\p{L}'.-]*)\s+vs\.?\s+(\p{L}[\p{L}'.-]*)\s*$",
               unicode: true, caseSensitive: false)
           .firstMatch(title);
@@ -310,9 +271,7 @@ SportsGame? _combatEvent(Map<String, dynamic> e, SportsLeague league, String id,
       .where((s) => s.isNotEmpty)
       .toSet()
       .join(', ');
-  // PDC days come at 00:00 UTC, i.e. no session time: a date-only card
-  // like golf (US-Eastern midnight, "Nov 4"), and the channel search looks
-  // at that whole day instead of the evening before.
+
   DateTime? end;
   if (league.dateOnlyAtMidnight && start.hour == 0 && start.minute == 0) {
     start = DateTime.utc(start.year, start.month, start.day, 4);
@@ -333,11 +292,6 @@ SportsGame? _combatEvent(Map<String, dynamic> e, SportsLeague league, String id,
           venue: venue.isEmpty ? null : venue));
 }
 
-/// TheSportsDB uses registered club names ("Hapoel Tel Aviv BC", "Virtus
-/// Pallacanestro Bologna", "Real Madrid Baloncesto"); guides and event
-/// channels say "Hapoel Tel Aviv", "Virtus Bologna", "Real Madrid". The short
-/// name drops the club-type words so the channel matcher has a phrase they
-/// actually use (it tries both names). Too short once stripped: the name.
 String sportsDbShortName(String name) {
   final short = name
       .split(' ')
@@ -346,11 +300,6 @@ String sportsDbShortName(String name) {
   return short.length >= 4 ? short : name;
 }
 
-/// [sportsDbShortName], except QMJHL teams go by their nickname
-/// ("Remparts", "Sea Dogs"), like ESPN's NHL cards: the feed's names are
-/// English ("Quebec Remparts") while French guides put the city after
-/// ("Remparts de Québec"), and the nickname is in both. A team not in
-/// the list keeps its full name.
 String sportsDbTeamShortName(String name, SportsLeague league) {
   if (league.id == 'hockey.qmjhl') {
     final folded = sportsNormalize(name);
@@ -365,20 +314,18 @@ String sportsDbTeamShortName(String name, SportsLeague league) {
 }
 
 const _qmjhlNicknames = [
-  'Armada', 'Cataractes', 'Drakkar', 'Eagles', 'Foreurs', 'Huskies', //
+  'Armada', 'Cataractes', 'Drakkar', 'Eagles', 'Foreurs', 'Huskies',
   'Islanders', 'Mooseheads', 'Océanic', 'Olympiques', 'Phoenix',
   'Regiment', 'Remparts', 'Saguenéens', 'Sea Dogs', 'Tigres', 'Titan',
   'Voltigeurs', 'Wildcats',
 ];
 
 const _clubWords = {
-  'ac', 'as', 'bc', 'bk', 'cf', 'fc', 'kb', 'kk', 'sc', 'sk', //
-  'rlfc', 'arlfc', // English rugby league: "Doncaster RLFC" = Doncaster
+  'ac', 'as', 'bc', 'bk', 'cf', 'fc', 'kb', 'kk', 'sc', 'sk',
+  'rlfc', 'arlfc',
   'basket', 'basketball', 'basketbol', 'baloncesto', 'pallacanestro',
 };
 
-/// `strTimestamp` is UTC without a zone ("2026-10-18T13:00:00"); older
-/// rows only have `dateEvent` + `strTime` (also UTC).
 DateTime? _start(Map<String, dynamic> e) {
   var raw = e['strTimestamp']?.toString();
   if (raw == null || raw.isEmpty) {
@@ -391,9 +338,6 @@ DateTime? _start(Map<String, dynamic> e) {
   return DateTime.tryParse('${raw}Z')?.toUtc();
 }
 
-/// Top-level so [compute] can run it on a background isolate. Rows carry
-/// the same stat names as ESPN's soccer tables, so the Standings screen's
-/// soccer columns read them unchanged.
 SportsStandings parseSportsDbTable((String, SportsLeague) args) {
   final (body, league) = args;
   final json = jsonDecode(body);
@@ -406,7 +350,7 @@ SportsStandings parseSportsDbTable((String, SportsLeague) args) {
     if (name.isEmpty) continue;
     season ??= r['strSeason']?.toString().replaceFirstMapped(
         RegExp(r'^(\d{4})-\d\d(\d\d)$'), (m) => '${m[1]}-${m[2]}');
-    // "/tiny" is already on the table's badges; [sportsLogoUrl] adds it.
+
     final badge = r['strBadge']?.toString().replaceFirst(RegExp(r'/tiny$'), '');
     final gd = int.tryParse(r['intGoalDifference']?.toString() ?? '');
     final note = r['strDescription']?.toString();
@@ -440,7 +384,7 @@ SportsStandings parseSportsDbTable((String, SportsLeague) args) {
     groups: [
       for (final MapEntry(:key, :value) in byGroup.entries)
         SportsStandingGroup(
-          // One table: the league's own name, not TheSportsDB's "HNL".
+
           name: single || key.isEmpty ? league.name : key,
           rows: value..sort((a, b) => a.position.compareTo(b.position)),
         ),

@@ -5,14 +5,6 @@ import 'package:crypto/crypto.dart';
 
 import 'storage_service.dart';
 
-/// Hashes/verifies the single PIN that gates leaving a restricted viewer
-/// profile (and opening Settings from one) — see `ViewerProfile.isRestricted`'s
-/// doc comment for the feature this protects.
-///
-/// A 4-digit PIN has only 10,000 possible values — hashing it doesn't change
-/// that; what it buys is keeping the PIN out of plain sight in prefs or an
-/// adb backup. The actual protection against guessing is the rate limiting
-/// here (escalating lockouts), not the hash's own strength.
 class ParentalPin {
   ParentalPin(this._storage);
 
@@ -37,15 +29,13 @@ class ParentalPin {
       'salt': salt,
       'hash': hash,
     });
-    // A newly-set PIN clears any lockout from a previous one — the old
-    // PIN's failures shouldn't lock someone out of a PIN they just changed.
+
     await _storage.setPinFailCount(0);
     await _storage.setPinLockedUntil(null);
   }
 
   Future<void> clearPin() => _storage.clearParentalPin();
 
-  /// Null when nothing's locked; otherwise how much longer to wait.
   Duration? get lockedForRemaining {
     final until = _storage.getPinLockedUntil();
     if (until == null) return null;
@@ -53,14 +43,10 @@ class ParentalPin {
     return remaining.isNegative ? null : remaining;
   }
 
-  /// Verifies [pin] against the stored record, tracking failures/lockouts.
-  /// Returns true only on a correct PIN while not currently locked out.
   Future<bool> verify(String pin) async {
     if (lockedForRemaining != null) return false;
     final record = _storage.getParentalPin();
-    // No PIN ever set — nothing to gate against, so treat as unlocked
-    // rather than permanently refusing (shouldn't actually be reachable:
-    // a restricted profile can't exist without a PIN having been set first).
+
     if (record == null) return true;
     final salt = record['salt'] as String;
     final expected = record['hash'] as String;

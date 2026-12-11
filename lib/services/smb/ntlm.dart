@@ -6,11 +6,6 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
-/// NTLMv2 sign-in for an SMB share (MS-NLMP), wrapped in SPNEGO the way
-/// Windows and Samba expect it in SMB2 SESSION_SETUP. Only what a client
-/// needs: NEGOTIATE out, CHALLENGE in, AUTHENTICATE out, and the session
-/// key that signs the messages after it. No key exchange and no MIC: both
-/// are optional, and Windows / Samba take a sign-in without them.
 class Ntlm {
   Ntlm._();
 
@@ -23,7 +18,7 @@ class Ntlm {
     0x53,
     0x50,
     0
-  ]; // NTLMSSP\0
+  ];
 
   static const flagUnicode = 0x00000001;
   static const flagRequestTarget = 0x00000004;
@@ -46,18 +41,15 @@ class Ntlm {
       flag128 |
       flag56;
 
-  /// NEGOTIATE_MESSAGE (type 1), no domain / workstation / version.
   static Uint8List negotiate() {
     final b = BytesBuilder();
     b.add(_signature);
     b.add(_u32(1));
     b.add(_u32(negotiateFlags));
-    b.add(Uint8List(16)); // domain + workstation fields, empty
+    b.add(Uint8List(16));
     return b.toBytes();
   }
 
-  /// Reads a CHALLENGE_MESSAGE (type 2) found anywhere in [blob] (raw or
-  /// inside SPNEGO). Null when there is none.
   static NtlmChallenge? readChallenge(Uint8List blob) {
     final at = _indexOf(blob, _signature);
     if (at < 0 || blob.length < at + 48) return null;
@@ -76,9 +68,6 @@ class Ntlm {
         flags: flags, serverChallenge: challenge, targetInfo: info);
   }
 
-  /// AUTHENTICATE_MESSAGE (type 3) for [user] / [password] in [domain],
-  /// and the session key that signs what follows. An empty [user] = an
-  /// anonymous sign-in (no key: nothing is signed).
   static ({Uint8List message, Uint8List? sessionKey}) authenticate(
     NtlmChallenge c, {
     required String user,
@@ -105,8 +94,7 @@ class Ntlm {
         clientChallenge: clientChallenge ?? _random(8),
         timestamp: timestamp ?? _avTimestamp(c.targetInfo) ?? _fileTimeNow(),
       );
-      // With the server's own timestamp in the target info, LMv2 is
-      // zeros (MS-NLMP 3.1.5.1.2).
+
       lm = _avTimestamp(c.targetInfo) != null ? Uint8List(24) : r.lm;
       nt = r.nt;
       sessionKey = r.sessionBaseKey;
@@ -150,8 +138,6 @@ class Ntlm {
     return (message: b.toBytes(), sessionKey: sessionKey);
   }
 
-  /// NTLMv2 (MS-NLMP 3.3.2): the NT and LM responses and the session base
-  /// key.
   static ({Uint8List nt, Uint8List lm, Uint8List sessionBaseKey}) v2Response({
     required String user,
     required String password,
@@ -182,15 +168,13 @@ class Ntlm {
     );
   }
 
-  /// NTOWFv2 = HMAC_MD5(MD4(UTF-16LE(password)), UTF-16LE(UPPER(user) + domain)).
   static Uint8List ntowfv2(String password, String user, String domain) =>
       _hmacMd5(md4(_utf16(password)), _utf16(user.toUpperCase() + domain));
 
-  /// SPNEGO NegTokenInit offering NTLMSSP, with [token] as its mechToken.
   static Uint8List spnegoInit(Uint8List token) {
     const spnegoOid = [0x06, 0x06, 0x2b, 0x06, 0x01, 0x05, 0x05, 0x02];
     const ntlmOid = [
-      0x06, 0x0a, 0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x02, 0x0a //
+      0x06, 0x0a, 0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x02, 0x0a
     ];
     final mechTypes = _der(0xa0, _der(0x30, ntlmOid));
     final mechToken = _der(0xa2, _der(0x04, token));
@@ -198,7 +182,6 @@ class Ntlm {
     return Uint8List.fromList(_der(0x60, [...spnegoOid, ...init]));
   }
 
-  /// SPNEGO NegTokenResp carrying [token] (the AUTHENTICATE message).
   static Uint8List spnegoResponse(Uint8List token) =>
       Uint8List.fromList(_der(0xa1, _der(0x30, _der(0xa2, _der(0x04, token)))));
 
@@ -264,10 +247,8 @@ class Ntlm {
     return -1;
   }
 
-  /// UTF-16LE, as SMB writes names and paths.
   static Uint8List utf16(String s) => _utf16(s);
 
-  /// UTF-16LE bytes back to text.
   static String fromUtf16(List<int> b) {
     final units = <int>[];
     for (var i = 0; i + 1 < b.length; i += 2) {
@@ -276,12 +257,10 @@ class Ntlm {
     return String.fromCharCodes(units);
   }
 
-  /// For tests: a hex string of [b].
   static String hex(List<int> b) =>
       b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 }
 
-/// What the server's CHALLENGE message says.
 class NtlmChallenge {
   const NtlmChallenge({
     required this.flags,
@@ -294,7 +273,6 @@ class NtlmChallenge {
   final Uint8List targetInfo;
 }
 
-/// MD4 (RFC 1320): only for NTLM's password hash; `package:crypto` has none.
 Uint8List md4(List<int> message) {
   final ml = message.length;
   final padLen = ((ml + 8) ~/ 64 + 1) * 64;

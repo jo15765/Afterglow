@@ -18,16 +18,6 @@ import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 
-/**
- * The covers in Android Auto's V-Musik lists. Android Auto loads a list item's picture only from an
- * address on the phone (content://), never from the web: each cover gets one here
- * (`content://<package>.vmusikart/<key>`, [uriFor]), and the first time the car opens it the picture
- * is downloaded into the app's cache, kept for the next drives (the oldest go past [MusicCarArt.KEEP]).
- *
- * Read only, and only covers V-Musik listed for the car ([MusicCarArt.remember]) or already cached:
- * another app on the phone can't make it download anything else. Now playing's cover doesn't need it
- * (media3 sends that one to the car as a picture).
- */
 class MusicArtProvider : ContentProvider() {
     override fun onCreate() = true
 
@@ -69,7 +59,7 @@ class MusicArtProvider : ContentProvider() {
     ) = 0
 
     companion object {
-        /** [url]'s address for the car, null for a cover not from YouTube Music / YouTube. */
+
         fun uriFor(context: Context, url: String): Uri? {
             val key = MusicCarArt.remember(url) ?: return null
             return Uri.Builder()
@@ -81,19 +71,15 @@ class MusicArtProvider : ContentProvider() {
     }
 }
 
-/** [MusicArtProvider]'s rules: which covers, their keys, the cache. */
 object MusicCarArt {
-    /** Covers kept in the cache. */
+
     const val KEEP = 400
 
-    /** A cover is a small picture; anything bigger isn't one. */
     private const val MAX_BYTES = 3 * 1024 * 1024
 
-    /** Where YouTube Music's and YouTube's pictures come from. */
     private val HOSTS = listOf("googleusercontent.com", "ggpht.com", "ytimg.com")
     private val KEY = Regex("^[0-9a-f]{32}$")
 
-    /** Covers listed for the car this run, by key (the app's process: a cached one needs none). */
     private val listed = object : LinkedHashMap<String, String>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > 2000
     }
@@ -102,7 +88,6 @@ object MusicCarArt {
 
     fun isKey(name: String) = KEY.matches(name)
 
-    /** An https picture from YouTube Music / YouTube. */
     fun allowed(url: String): Boolean {
         val uri = try {
             URI(url)
@@ -118,7 +103,6 @@ object MusicCarArt {
             .joinToString("") { "%02x".format(it) }
             .take(32)
 
-    /** [url] may be served from now on: its key, null when it isn't a cover. */
     fun remember(url: String): String? {
         if (!allowed(url)) return null
         val key = keyOf(url)
@@ -157,7 +141,6 @@ object MusicCarArt {
         }
     }
 
-    /** The newest [KEEP] covers stay. */
     fun trim(dir: File) {
         val covers = dir.listFiles { f -> f.isFile && isKey(f.name) } ?: return
         if (covers.size <= KEEP) return

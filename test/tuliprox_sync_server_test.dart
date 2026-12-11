@@ -11,11 +11,6 @@ import 'package:nox_iptv/services/cloud_sync_service.dart'
 import 'package:nox_iptv/services/device_transfer.dart';
 import 'package:nox_iptv/services/tuliprox.dart';
 
-/// uzumaki (Tuliprox), via the owner 2026-12-01: Tuliprox users' sync could
-/// live on their own server, "that way they could sync as many devices as
-/// they wish". Tuliprox 3.3.215 (PR #1018) keeps it under the Player API
-/// (`/api/v1/me/vesper-sync`, Bearer sign-in, no device limit), announced in
-/// `GET /api/v1/me/capabilities` (`vesper_sync`, `vesper_sync_path`).
 void main() {
   const tpx = SyncServer('https://tpx.example.com/admin/api/v1/me/vesper-sync',
       tuliprox: true,
@@ -77,7 +72,6 @@ void main() {
     final auth = <String?>[];
     var signIns = 0;
 
-    /// What the fake Tuliprox answers to the next sync GET.
     late ({int status, String body}) Function(HttpRequest req) answer;
 
     setUp(() async {

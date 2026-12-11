@@ -9,25 +9,12 @@ import 'package:flutter/services.dart';
 import '../models/archive_models.dart';
 import 'stream_resolver.dart' show LinkOpenFailed;
 
-/// Usenet streams: a Stremio add-on's `nzbUrl` + `servers` (AIOStreams'
-/// "Stremio NNTP", the Stremio NZB add-on...) played through the Nuvio usenet
-/// engine (GPL-3.0, github.com/NuvioMedia/nuvio-usenet-engine). Android ships
-/// it as an executable in the APK (android/usenet, `UsenetEngine.kt`); it
-/// fetches the NZB, reads the articles from the viewer's usenet servers (RAR
-/// sets included) and serves the file on a 127.0.0.1 link the player opens
-/// like any other, seeking with byte ranges. Provider logins come from the
-/// add-on's `servers` and stay in memory.
-///
-/// Android only for now: Apple doesn't let an app start another program, and
-/// computers would need the engine's desktop builds. Elsewhere the streams
-/// are left out and the picker says "Usenet only" ([supported]).
 class UsenetStreams {
   UsenetStreams._();
   static final instance = UsenetStreams._();
 
   static const _channel = MethodChannel('vespertv/usenet');
 
-  /// Test hooks: whether this device plays usenet, and the engine.
   @visibleForTesting
   bool? debugSupported;
   @visibleForTesting
@@ -37,12 +24,9 @@ class UsenetStreams {
 
   bool? _engineFound;
 
-  /// Whether usenet streams are listed and played here: Android with the
-  /// engine in the APK (an x86 box has none: the APK carries the ARM ones).
   bool get supported =>
       debugSupported ?? (Platform.isAndroid && (_engineFound ?? true));
 
-  /// Asks Android whether the engine is installed (once, at startup).
   Future<void> init() async {
     if (!Platform.isAndroid) return;
     try {
@@ -55,11 +39,8 @@ class UsenetStreams {
     }
   }
 
-  /// Played sessions by their local link, so [leave] can end one.
   final Map<String, String> _sessions = {};
 
-  /// Opens [stream] on the engine and gives the local link to play. A
-  /// series' [episode] helps it pick the file in a season pack.
   Future<UsenetSession> open(ArchiveStream stream,
       {ArchiveVideo? episode}) async {
     final request = UsenetRequest(
@@ -97,8 +78,6 @@ class UsenetStreams {
     return session;
   }
 
-  /// The player left [url] (another title, a channel, stop): its session
-  /// closes and the engine frees its connections and memory.
   void leave(String? url) {
     final id = url == null ? null : _sessions.remove(url);
     if (id == null) return;
@@ -110,11 +89,9 @@ class UsenetStreams {
         .invokeMethod<void>('close', {'id': id}).catchError((Object _) {}));
   }
 
-  /// Whether [url] is a link this service handed to the player.
   bool isSessionUrl(String url) => _sessions.containsKey(url);
 }
 
-/// What the engine needs to open one stream.
 class UsenetRequest {
   const UsenetRequest({
     required this.nzbUrl,
@@ -144,7 +121,6 @@ class UsenetRequest {
       };
 }
 
-/// An open engine session: [url] is the local link the player opens.
 class UsenetSession {
   const UsenetSession(
       {required this.id, required this.url, this.fileName, this.size = 0});
@@ -160,9 +136,6 @@ class UsenetSession {
       size: (m['size'] as num?)?.toInt() ?? 0);
 }
 
-/// The engine couldn't open a stream: [scope] is `source` (this release:
-/// articles gone, damaged, compressed archive...), `provider` (the usenet
-/// server refused: login, quota) or `engine`.
 class UsenetOpenFailed implements LinkOpenFailed {
   const UsenetOpenFailed(this.message, {this.scope = 'source'});
   final String message;

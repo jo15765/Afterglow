@@ -31,11 +31,9 @@ final _episode1 = _ch('xt_ep_11', group: 'The Show');
 final _episode2 = _ch('xt_ep_12', group: 'The Show');
 final _live = _ch('espn');
 
-/// Subtitle sync (Discord suggestion, owner 2026-12-05): kept per title,
-/// 10 s either way, every player.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  // PlaybackService.dispose releases the screen wake lock.
+
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMessageHandler(
           'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
@@ -61,7 +59,7 @@ void main() {
       expect(SubtitleDelay.label(10000), '+10.0 s · subtitles later');
       expect(SubtitleDelay.detail(0), isNull);
       expect(SubtitleDelay.detail(-2300), '-2.3 s');
-      // Not a whole tenth (another way of setting it): two decimals.
+
       expect(SubtitleDelay.detail(1050), '+1.05 s');
     });
 
@@ -102,7 +100,7 @@ void main() {
               _ch('arc_ep_tor_tt1:1:2', playlist: 'archive', group: 'Show')),
           SubtitleDelay.keyOf(
               _ch('arc_ep_tor_tt1:1:3', playlist: 'archive', group: 'Show')));
-      // An M3U movie (no prefix, a movie by its group).
+
       expect(SubtitleDelay.keyOf(_ch('m3u7', onDemand: true)), 'title:p::m3u7');
       expect(SubtitleDelay.keyOf(null), isNull);
     });
@@ -110,7 +108,7 @@ void main() {
     test('a live channel has its own, and its catch-up goes with it', () {
       expect(SubtitleDelay.keyOf(_live), 'live:p::espn');
       expect(SubtitleDelay.keyOf(_ch('cu_espn_1733400000')), 'live:p::espn');
-      // A copy's own id (Channel.withUniqueIds).
+
       expect(SubtitleDelay.keyOf(_ch('cu_espn#77_1733400000')),
           SubtitleDelay.keyOf(_ch('espn#77')));
     });
@@ -160,7 +158,7 @@ void main() {
       expect(delays.of(storage, _ch('xt_vod_m0')), 0,
           reason: 'the one changed longest ago went');
       expect(delays.of(storage, _ch('xt_vod_m1')), 100);
-      // Changing one again makes it the newest.
+
       delays.set(storage, _ch('xt_vod_m1'), 200);
       delays.set(storage, _ch('xt_vod_new'), 100);
       expect(delays.of(storage, _ch('xt_vod_m1')), 200);
@@ -172,7 +170,7 @@ void main() {
         () async {
       delays.set(storage, _movie, 1500);
       await storage.setActiveViewerId('kid');
-      // Not flushed yet: reading for the kid saves Main's first.
+
       expect(delays.of(storage, _movie), 0);
       expect(storage.getSubtitleDelaysJson(viewerId: AppConstants.mainViewerId),
           contains('1500'));
@@ -190,7 +188,7 @@ void main() {
       delays.addListener(listener);
       addTearDown(() => delays.removeListener(listener));
       delays.set(storage, _episode1, 400);
-      delays.set(storage, _episode2, 400); // same show, same delay: nothing
+      delays.set(storage, _episode2, 400);
       delays.set(storage, _live, -100);
       expect(heard, [
         (key: SubtitleDelay.keyOf(_episode1)!, ms: 400),
@@ -240,11 +238,11 @@ void main() {
       expect(SubtitleTracks.showsSubtitles(8), isFalse);
       await SubtitleTracks.select(7, null);
       expect(SubtitleTracks.showsSubtitles(7), isFalse);
-      // The player is gone: nothing changes.
+
       fail = true;
       await expectLater(SubtitleTracks.select(9, french), throwsException);
       expect(SubtitleTracks.showsSubtitles(9), isFalse);
-      // A downloaded file.
+
       SubtitleTracks.externalFor.value = 8;
       expect(SubtitleTracks.showsSubtitles(8), isTrue);
     });
@@ -257,23 +255,22 @@ void main() {
       await controller.setClosedCaptionFile(Future.value(
           SubRipCaptionFile('1\n00:00:07,000 --> 00:00:09,000\nA\n\n'
               '2\n00:00:10,000 --> 00:00:11,000\nB\n')));
-      // Paused at 10 s (nothing moves the position here).
+
       controller.value =
           controller.value.copyWith(position: const Duration(seconds: 10));
       SubtitleDelay.applyToCaptions(controller, 0);
       expect(controller.value.caption.text, 'B');
-      // Later: at 10 s the line of 8 s still shows.
+
       SubtitleDelay.applyToCaptions(controller, 2000);
       expect(
           controller.value.captionOffset, const Duration(milliseconds: -2000));
       expect(controller.value.caption.text, 'A');
-      // Earlier: at 9.5 s the line of 10.5 s already shows.
+
       controller.value = controller.value
           .copyWith(position: const Duration(milliseconds: 9500));
       SubtitleDelay.applyToCaptions(controller, -1000);
       expect(controller.value.caption.text, 'B');
-      // Why twice: one setCaptionOffset still shows the line of the
-      // offset before (video_player_hdr reads it before storing the new).
+
       SubtitleDelay.applyToCaptions(controller, 0);
       controller.setCaptionOffset(SubtitleDelay.captionOffset(-1000));
       expect(controller.value.caption.text, '',
@@ -319,14 +316,11 @@ void main() {
       expect(
           controller.value.captionOffset, const Duration(milliseconds: -1500));
 
-      // The dialog: this title.
       delays.set(storage, _movie, -400);
       await pumpEventQueue();
       expect(calls, [1500, -400]);
       expect(controller.value.captionOffset, const Duration(milliseconds: 400));
 
-      // Another title without one starts at none; a change for the movie
-      // no longer reaches this player.
       playback.currentChannel = _otherMovie;
       // ignore: invalid_use_of_protected_member
       playback.notifyListeners();
@@ -372,14 +366,13 @@ void main() {
       expect(find.text('+0.1 s · subtitles later'), findsOneWidget);
       expect(delays.of(storage, _movie), 100, reason: 'applied at once');
 
-      // A hold: the press and 7 repeats move 0.1 s, the next ones 0.2 s.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
       for (var i = 0; i < 10; i++) {
         await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowLeft);
       }
       await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pump();
-      // 100 - 100 (press) - 7 x 100 - 3 x 200 = -1300.
+
       expect(find.text('-1.3 s · subtitles earlier'), findsOneWidget);
 
       await tester.tap(find.text('Reset'));
@@ -390,7 +383,6 @@ void main() {
       await tester.pump();
       expect(find.text('+0.2 s · subtitles later'), findsOneWidget);
 
-      // OK closes; the delay is saved then.
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);

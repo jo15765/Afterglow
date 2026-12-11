@@ -18,7 +18,7 @@ class DisplayModePickerTest {
         DisplayModePicker.pick(modes, tv4k, fps, w, h, rate, false, resolution)
 
     @Test fun a720pChannelStaysAt1080pNot720p() {
-        // LOG-RJQ6N6 (onn 4K Pro): 720p output scaled the interface and video differently.
+
         assertEquals(3, pick(59.94, 1280, 720))
         assertEquals(4, pick(50.0, 1280, 720))
         assertEquals(3, pick(29.97, 720, 480))

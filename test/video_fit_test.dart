@@ -6,8 +6,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/video_fit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The player's picture button (owner, 2026-11-11, like Nuvio): one press
-/// = the next way to size the picture.
 void main() {
   const tv = Size(1920, 1080);
 
@@ -24,7 +22,7 @@ void main() {
     near(VideoFit.fitHeight.sizeIn(tv, r), const Size(2581, 1080));
     near(VideoFit.fitWidth.sizeIn(tv, r), const Size(1920, 803));
     near(VideoFit.zoom.sizeIn(tv, r), const Size(2150, 900));
-    // The band fills the height, like Crop.
+
     near(VideoFit.cinema.sizeIn(tv, r), const Size(2581, 1080));
   });
 

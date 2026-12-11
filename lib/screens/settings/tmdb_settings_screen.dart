@@ -14,12 +14,6 @@ import '../../widgets/tv_text_field_gate.dart';
 import '../../l10n/l10n.dart';
 import 'phone_link_screen.dart';
 
-/// Where a user supplies their own free TMDB (The Movie Database) API
-/// key — see `TmdbEnrichmentService`'s doc comment for why this can't
-/// just be a key baked into the app itself. Off by default: nothing here
-/// is required for the app to work, it only unlocks the "TMDB" sort
-/// option on a group's "Expand catalog" screen, and sharpens "What's New"
-/// (see `PlaylistManager.refreshWhatsNewTmdbIfDue`) once one's been set.
 class TmdbSettingsScreen extends StatefulWidget {
   const TmdbSettingsScreen({super.key});
 
@@ -52,35 +46,18 @@ class _TmdbSettingsScreenState extends State<TmdbSettingsScreen> {
     super.dispose();
   }
 
-  /// Same root cause/fix as `_AddProfileScreenState
-  /// ._handleNameFieldEscapeKey` (see that method's own, fuller doc
-  /// comment): `EditableText` claims arrow keys for itself whenever a
-  /// text field has focus, regardless of direction, so plain default
-  /// Down traversal never actually escapes this screen's API key field
-  /// at all — reported directly as "can't reach [Refresh/Save] with
-  /// D-pad", the same symptom that fix already covered elsewhere. This
-  /// explicit `HardwareKeyboard` handler is the only reliable way out of
-  /// a focused text field on real remote hardware.
   bool _handleApiKeyFieldEscapeKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
     if (event.logicalKey != LogicalKeyboardKey.arrowDown) return false;
     if (FocusManager.instance.primaryFocus != _apiKeyFocus) return false;
     _saveFocus.requestFocus();
-    // A plain requestFocus scrolls nothing: Save was focused out of sight
-    // below a TV's floating panel (same as Debrid accounts, 2026-12-05).
+
     final save = _saveFocus.context;
     if (save != null) revealOnScreenSoon(save, whileFocused: _saveFocus);
     return true;
   }
 
-  /// Saves immediately (so a key is never lost just because the
-  /// validation check below fails/times out), then separately checks it
-  /// against TMDB's own `/authentication` endpoint — the one endpoint
-  /// TMDB provides specifically to answer "is this key good", at zero
-  /// cost toward anything else. "Saved" alone said nothing about whether
-  /// the key actually works, which is the thing someone pasting in a long
-  /// string actually wants to know.
   Future<void> _save() async {
     final key = _controller.text.trim();
     await context.read<StorageService>().setTmdbApiKey(key);
@@ -103,13 +80,6 @@ class _TmdbSettingsScreenState extends State<TmdbSettingsScreen> {
     ));
   }
 
-  /// Bypasses the normal once-a-week gate — see
-  /// `PlaylistManager.refreshWhatsNewTmdbIfDue`'s own doc comment for why
-  /// that gate exists and why a manual override is needed at all: its
-  /// persisted "last run" timestamp survives an app *update*, not just a
-  /// restart, so anyone whose weekly window already started under an
-  /// older, narrower version of that lookup would otherwise see no
-  /// change for up to another 7 days with nothing to explain why.
   Future<void> _refreshWhatsNew() async {
     setState(() => _refreshing = true);
     await context.read<PlaylistManager>().refreshWhatsNewTmdbIfDue(force: true);
@@ -119,8 +89,6 @@ class _TmdbSettingsScreenState extends State<TmdbSettingsScreen> {
         SnackBar(content: Text(tr('What\'s New refreshed from TMDB'))));
   }
 
-  /// "From phone": the key is pasted on the phone and lands in the field,
-  /// Save focused (typing a 32-character key with a remote is painful).
   Future<void> _fromPhone() async {
     final key = await PhoneLinkScreen.open(context,
         title: tr('TMDB (Release Dates)'), kind: PairingKind.apiKey);
@@ -147,7 +115,7 @@ class _TmdbSettingsScreenState extends State<TmdbSettingsScreen> {
     return SettingsScaffold(
       title: tr('TMDB (Release Dates)'),
       body: ListView(
-          // Sized to its rows: a floating panel hugs them.
+
           shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
@@ -165,25 +133,14 @@ class _TmdbSettingsScreenState extends State<TmdbSettingsScreen> {
             style: const TextStyle(fontSize: 12, color: Colors.white60),
           ),
           const SizedBox(height: 20),
-          // Keyboard only on OK (TvTextFieldGate): it opened as soon as the
-          // D-pad reached the field, so "Refresh What's New Now" below was
-          // unreachable on a Fire TV (user report, 2026-10-19).
+
           TvTextFieldGate(
             focusNode: _apiKeyFocus,
             builder: (context, readOnly) => TextField(
               controller: _controller,
               focusNode: _apiKeyFocus,
               readOnly: readOnly,
-              // Submitting straight from the on-screen keyboard's own
-              // Done/Enter key — reachable without ever leaving the
-              // keyboard — rather than requiring a D-pad trip down to the
-              // Save button below. On Fire TV that trip is genuinely hard:
-              // the on-screen keyboard overlay owns D-pad input while a
-              // text field has focus (see NOTES.md's "Fire OS's on-screen
-              // keyboard swallows the physical Back button" note — same
-              // overlay, same root cause), so reported directly as "very
-              // hard to reach" on Fire Stick but not Formuler, which has no
-              // such overlay.
+
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _save(),
               decoration: InputDecoration(
@@ -193,15 +150,7 @@ class _TmdbSettingsScreenState extends State<TmdbSettingsScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          // OutlinedButton, not FilledButton: `_tvButtonStyle` only sets a
-          // background on focus and leaves it `null` (falls back to the
-          // button type's own default) otherwise. FilledButton's own
-          // Material3 default background already IS `scheme.primary` —
-          // identical to the focused fill — so focus was reported
-          // directly as "barely visible on a white button": nothing
-          // actually changes when focus arrives. OutlinedButton's default
-          // is transparent, so the same focused fill reads as the obvious
-          // solid highlight every other button in this app already has.
+
           Wrap(spacing: 12, runSpacing: 12, children: [
             OutlinedButton(
               focusNode: _saveFocus,
@@ -238,8 +187,7 @@ class _TmdbSettingsScreenState extends State<TmdbSettingsScreen> {
             ),
           ],
           const SizedBox(height: 24),
-          // TMDB's own terms require this attribution wherever their API
-          // is actually used — not optional/cosmetic.
+
           Text(
             tr('This product uses the TMDB API but is not endorsed or certified by TMDB.'),
             style: const TextStyle(fontSize: 11, color: Colors.white38),

@@ -1,13 +1,5 @@
 part of 'tuliprox.dart';
 
-// Tuliprox's Player API beyond Sources / stop / joinable (3.3.206+, merged
-// into develop 2026-11-24; docs/src/player-api.md there): split a shared
-// stream, members before playback, channels + EPG, bouquet, watch progress,
-// the DVR (one-off requests, weekly rules, the recordings snapshot over the
-// binary `/ws` socket, media), MCP player tools and the personal event
-// WebSocket. Owner, 2026-11-24: "Add them all for future proofing".
-
-/// A live channel of the playlist user's target (`GET /me/channels`).
 class TuliproxServerChannel {
   const TuliproxServerChannel(
       {required this.virtualId,
@@ -20,11 +12,9 @@ class TuliproxServerChannel {
   final String group;
   final String epgChannelId;
 
-  /// A failover group (several sources behind one channel).
   final bool isGroup;
 }
 
-/// One programme of `GET /me/epg` (times unshifted, Unix seconds).
 class TuliproxProgramme {
   const TuliproxProgramme(
       {required this.start,
@@ -43,8 +33,6 @@ class TuliproxProgramme {
   final bool isNew;
 }
 
-/// A stored playback position (`/me/progress`): `kind` is `movie`,
-/// `episode` or `recording`, [itemId] the Xtream stream id played.
 class TuliproxProgress {
   const TuliproxProgress(
       {required this.kind,
@@ -61,7 +49,6 @@ class TuliproxProgress {
   final bool watched;
   final int? seriesId;
 
-  /// Unix seconds.
   final int updatedAt;
 
   static TuliproxProgress? fromJson(Object? j) {
@@ -81,10 +68,6 @@ class TuliproxProgress {
   }
 }
 
-/// The categories a playlist user may pick, and the ones picked
-/// (`/api/v1/user/playlist/categories|bouquet`): per output (`xtream`,
-/// `m3u`) and cluster (`live`, `vod`, `series`). A null cluster in a
-/// bouquet = unrestricted.
 typedef TuliproxBouquet = Map<String, Map<String, List<String>?>?>;
 
 TuliproxBouquet _bouquetOf(Object? j) {
@@ -105,7 +88,6 @@ TuliproxBouquet _bouquetOf(Object? j) {
   return out;
 }
 
-/// A server recording (the snapshot's `tasks[]`).
 class TuliproxRecording {
   const TuliproxRecording(
       {required this.id,
@@ -125,8 +107,6 @@ class TuliproxRecording {
   final String id;
   final String title;
 
-  /// `scheduled`, `queued`, `waiting_for_capacity`, `retry_waiting`,
-  /// `running`, `paused`, `cancelling`, `completed`, `failed`, `cancelled`.
   final String status;
   final String kind;
   final String channelName;
@@ -137,11 +117,8 @@ class TuliproxRecording {
   final int transferredBytes;
   final String visibility;
 
-  /// This user's own entry (`owner_id` is only sent for those).
   final bool own;
 
-  /// What the server allows now (`allowed_actions`): `cancel`, `remove`,
-  /// `edit`, … Render exactly these.
   final Set<String> actions;
   final String filename;
 
@@ -189,7 +166,6 @@ class TuliproxRecording {
   }
 }
 
-/// The DVR state of one playlist user (`RecordingSnapshotResponse`).
 class TuliproxRecordingSnapshot {
   const TuliproxRecordingSnapshot(
       {required this.tasks,
@@ -200,11 +176,9 @@ class TuliproxRecordingSnapshot {
   final List<TuliproxRecording> tasks;
   final int revision;
 
-  /// The DVR can accept work now.
   final bool available;
   final int privateUsedBytes;
 
-  /// Null = unlimited.
   final int? privateLimitBytes;
 
   static TuliproxRecordingSnapshot fromJson(Map j) {
@@ -224,7 +198,6 @@ class TuliproxRecordingSnapshot {
   }
 }
 
-/// A weekly server recording rule (`/api/v1/recording/rules`).
 class TuliproxRecordingRule {
   const TuliproxRecordingRule(
       {required this.id,
@@ -245,10 +218,8 @@ class TuliproxRecordingRule {
   final bool enabled;
   final String visibility;
 
-  /// ISO 8601: 1 = Monday .. 7 = Sunday.
   final int weekday;
 
-  /// `HH:MM`, 24 h, in [timezone].
   final String localStartTime;
   final int durationSecs;
   final String timezone;
@@ -277,14 +248,11 @@ class TuliproxRecordingRule {
   }
 }
 
-/// The DVR refused a command: [code] is the server's `{"error": code}`
-/// (`recording_quota_exceeded`, `recording_duplicate`, …).
 class TuliproxRecordingError extends TuliproxException {
   TuliproxRecordingError(this.code, {super.status}) : super(code);
   final String code;
 }
 
-/// What a DVR refusal means for the viewer.
 String tuliproxRecordingErrorText(Object error) {
   final code = error is TuliproxRecordingError ? error.code : '';
   return switch (code) {
@@ -308,11 +276,9 @@ String tuliproxRecordingErrorText(Object error) {
   };
 }
 
-/// [base] (`https://host/ui`) as a WebSocket address + [path].
 String _wsUrl(String base, String path) =>
     '${base.replaceFirst(RegExp(r'^http'), 'ws')}$path';
 
-/// A WebSocket frame as text (the server sends binary or text frames).
 String? _frameText(Object? frame) => switch (frame) {
       String s => s,
       List<int> b => utf8.decode(b, allowMalformed: true),
@@ -331,8 +297,6 @@ extension TuliproxPlayerApi on TuliproxApi {
         .timeout(TuliproxApi._timeout);
   }
 
-  /// A DVR / rule answer: 2xx is fine, anything else a
-  /// [TuliproxRecordingError] with the server's code.
   dynamic _dvr(http.Response r) {
     if (r.statusCode == 401) throw TuliproxLoginException(status: 401);
     if (r.statusCode >= 200 && r.statusCode < 300) {
@@ -354,13 +318,6 @@ extension TuliproxPlayerApi on TuliproxApi {
     throw TuliproxRecordingError(code, status: r.statusCode);
   }
 
-  // --- 4.13 Split ---
-
-  /// Splits [l]'s own shared stream [uid] off onto its own provider
-  /// connection: the server-relative address to open instead
-  /// (`/live/u/p/vid.ts?dedicated=1`, contains the playlist password:
-  /// never log it). Refusals: [TuliproxSwitchRefused] with the code
-  /// (`stream_not_shared`, `split_unsupported_protocol`, `switch_cooldown`).
   Future<String> split(TuliproxLogin l, int uid) async {
     final r = await _send('POST', l, '/api/v1/me/streams/$uid/split');
     if (r.statusCode == 401) throw TuliproxLoginException(status: 401);
@@ -381,10 +338,6 @@ extension TuliproxPlayerApi on TuliproxApi {
     return url;
   }
 
-  // --- 4.2 Members before playback ---
-
-  /// The sources of failover channel [vid] before anything plays (no
-  /// current one); null when it isn't a group (404).
   Future<TuliproxGroup?> channelMembers(TuliproxLogin l, int vid) async {
     try {
       final j = await _get(l, '/api/v1/me/channels/$vid/failover-members');
@@ -396,8 +349,6 @@ extension TuliproxPlayerApi on TuliproxApi {
       rethrow;
     }
   }
-
-  // --- 4.4 Channels and EPG ---
 
   Future<List<TuliproxServerChannel>> searchChannels(TuliproxLogin l,
       {String? query, String? group, int limit = 50}) async {
@@ -420,8 +371,6 @@ extension TuliproxPlayerApi on TuliproxApi {
     ];
   }
 
-  /// Channel [vid]'s programmes from [from] (default now) to [to] (default
-  /// 24 h later; the server allows 48 h at most).
   Future<List<TuliproxProgramme>> epg(TuliproxLogin l, int vid,
       {DateTime? from, DateTime? to}) async {
     final q = Uri(queryParameters: {
@@ -449,8 +398,6 @@ extension TuliproxPlayerApi on TuliproxApi {
     ];
   }
 
-  // --- 4.5 Bouquet (needs Web UI access for the user) ---
-
   Future<TuliproxBouquet> categories(TuliproxLogin l) async =>
       _bouquetOf(await _get(l, '/api/v1/user/playlist/categories'));
 
@@ -463,9 +410,6 @@ extension TuliproxPlayerApi on TuliproxApi {
               body: bouquet),
           empty: true);
 
-  // --- 4.11 Watch progress ---
-
-  /// [kind] / [itemId]'s stored position; null when none (404).
   Future<TuliproxProgress?> progress(
       TuliproxLogin l, String kind, int itemId) async {
     try {
@@ -477,7 +421,6 @@ extension TuliproxPlayerApi on TuliproxApi {
     }
   }
 
-  /// Stored positions, newest first ([limit] 1..200).
   Future<List<TuliproxProgress>> progressList(TuliproxLogin l,
       {String? kind, bool? watched, int limit = 200}) async {
     final q = Uri(queryParameters: {
@@ -518,20 +461,12 @@ extension TuliproxPlayerApi on TuliproxApi {
                   : '/api/v1/me/progress/$kind/$itemId'),
           empty: true);
 
-  // --- 4.6 / 4.10 DVR ---
-
-  /// Whether [l] may use the server's DVR: true (204), false when it may
-  /// not or it is off (403 / 501).
   Future<bool> recordingAvailable(TuliproxLogin l) async {
     final r = await _send('GET', l, '/api/v1/recording/availability');
     if (r.statusCode == 401) throw TuliproxLoginException(status: 401);
     return r.statusCode >= 200 && r.statusCode < 300;
   }
 
-  /// Records live channel [vid] of target [targetId] from [start] to [end]
-  /// ([preRoll] / [postRoll] padding). An empty [targetId] = the caller's
-  /// own (Tuliprox after 3.3.207; 3.3.207 answers `recording_invalid_source`). 204 = accepted; the id comes with
-  /// the next snapshot. [idempotencyKey]: the same request twice records once.
   Future<void> createRecording(TuliproxLogin l,
       {required String targetId,
       required int vid,
@@ -590,8 +525,6 @@ extension TuliproxPlayerApi on TuliproxApi {
       _dvr(await _send('DELETE', l,
           '/api/v1/recording/requests/${Uri.encodeComponent(id)}'));
 
-  /// `no_known_conflict`, `possible_capacity_wait` or `likely_missed_window`.
-  /// An empty [targetName] = the caller's own (Tuliprox after 3.3.207).
   Future<String> recordingConflicts(TuliproxLogin l,
       {String targetName = '',
       required int vid,
@@ -627,9 +560,6 @@ extension TuliproxPlayerApi on TuliproxApi {
     ];
   }
 
-  /// Records channel [vid] every week at [weekday] (1 = Monday) [start]
-  /// (`HH:MM`) in [timezone] (IANA) for [duration]. The target defaults
-  /// to the caller's.
   Future<TuliproxRecordingRule?> createRecordingRule(TuliproxLogin l,
       {required int vid,
       required int weekday,
@@ -657,13 +587,11 @@ extension TuliproxPlayerApi on TuliproxApi {
     return TuliproxRecordingRule.fromJson(j);
   }
 
-  /// [cancelFuture]: also cancels the upcoming recordings it scheduled.
   Future<void> deleteRecordingRule(TuliproxLogin l, String id,
           {bool cancelFuture = false}) async =>
       _dvr(await _send('DELETE', l,
           '/api/v1/recording/rules/${Uri.encodeComponent(id)}?future=${cancelFuture ? 'cancel' : 'retain'}'));
 
-  /// Where recording [id] plays (HTTP Range; needs [recordingHeaders]).
   String recordingPlaybackUrl(TuliproxLogin l, String id) =>
       '${l.base}/api/v1/library/recording/playback/${Uri.encodeComponent(id)}';
 
@@ -673,8 +601,6 @@ extension TuliproxPlayerApi on TuliproxApi {
   Map<String, String> recordingHeaders(TuliproxLogin l) =>
       {'Authorization': 'Bearer ${l.token}'};
 
-  /// [l]'s recordings: the snapshot over the binary `/ws` socket (version
-  /// byte 4, `{"Auth": token}`, `"RecordingSnapshotRequest"`).
   Future<TuliproxRecordingSnapshot> recordingSnapshot(TuliproxLogin l,
       {Duration timeout = const Duration(seconds: 12)}) async {
     final ws = await WebSocket.connect(_wsUrl(l.base, '/ws'),
@@ -703,7 +629,7 @@ extension TuliproxPlayerApi on TuliproxApi {
           final snap = j is Map ? j['RecordingSnapshotResponse'] : null;
           if (snap is Map) return TuliproxRecordingSnapshot.fromJson(snap);
         } catch (_) {
-          // Not JSON (or another message): keep reading.
+
         }
       }
       throw TuliproxException('no recordings snapshot');
@@ -727,11 +653,6 @@ extension TuliproxPlayerApi on TuliproxApi {
     throw TuliproxRecordingError('recording_error');
   }
 
-  // --- 4.9 MCP player tools ---
-
-  /// Calls player tool [name] (`POST {base}/mcp`, JSON-RPC `tools/call`):
-  /// its text result. Null when the server has no MCP endpoint (404/405);
-  /// a tool error throws [TuliproxRecordingError] with its text.
   Future<String?> mcpTool(
       TuliproxLogin l, String name, Map<String, Object?> arguments) async {
     final r = await _send('POST', l, '/mcp', body: {
@@ -744,7 +665,7 @@ extension TuliproxPlayerApi on TuliproxApi {
     final j = _decode(r);
     if (j is! Map) throw TuliproxException('not Tuliprox');
     if (j['error'] is Map) {
-      // Unknown / hidden tool (player tools off): like no endpoint.
+
       return null;
     }
     final result = j['result'];
@@ -761,11 +682,6 @@ extension TuliproxPlayerApi on TuliproxApi {
   }
 }
 
-/// The personal event stream (`GET {base}/api/v1/me/events`, a JSON
-/// WebSocket): `stream_ended`, `failover_member_switched`,
-/// `recording_finished`, `connection_denied`, `resync_required`. Opened
-/// while a channel of that server plays; reconnects with a growing pause,
-/// stops for good on a policy close (1008: feature off, signed out).
 class TuliproxEventSocket {
   TuliproxEventSocket(this.login, this.onEvent);
 
@@ -779,7 +695,6 @@ class TuliproxEventSocket {
   bool _closed = false;
   bool _everConnected = false;
 
-  /// Connected and authorised (the server's `connected` frame came).
   bool connected = false;
 
   Future<void> open() async {
@@ -818,7 +733,7 @@ class TuliproxEventSocket {
       }
       onEvent(j);
     } catch (_) {
-      // Not JSON: ignored.
+
     }
   }
 
@@ -837,15 +752,12 @@ class TuliproxEventSocket {
     _again();
   }
 
-  /// Gave up: closed by the server (policy) or never reached (a reverse
-  /// proxy without WebSocket upgrades for this path).
   bool get finished => _closed;
 
   void _again() {
     if (_closed) return;
     _failures++;
-    // Never connected after 4 tries: the address doesn't take WebSockets
-    // (nginx without Upgrade headers for /me/events). Not again this run.
+
     if (_failures >= 4 && !_everConnected) {
       debugPrint('Tuliprox: event stream unreachable, given up');
       _closed = true;

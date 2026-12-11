@@ -4,8 +4,7 @@ import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
-// Flutter 3.47 marks this library deprecated in favor of package:material_ui.
-// That package is a separate widget set and does not compile with this app.
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -153,14 +152,10 @@ import 'screens/play_on_tv/play_on_tv_host.dart';
 import 'services/hub_remote.dart';
 import 'services/vesper_ai/vesper_ai.dart';
 import 'services/vesper_ai/vesper_tools.dart';
-import 'services/vesper_ai/voice_input.dart';
 import 'services/vesper_ai/watch_list.dart';
-import 'services/vesper_ai/voice_key.dart';
 import 'services/usenet_streams.dart';
-import 'screens/vesper_ai/vesper_bubble.dart';
 import 'screens/vesper_ai/vesper_host.dart';
 import 'screens/vesper_ai/vesper_hub.dart';
-import 'screens/vesper_ai/vesper_panel.dart';
 import 'utils/desktop_platform.dart';
 import 'utils/eastern_time.dart';
 import 'services/connection_check.dart';
@@ -172,13 +167,9 @@ import 'widgets/wireguard_down_dialog.dart';
 @pragma('vm:entry-point')
 void sportsPhoneGoalMain() => sportsGoalBackgroundMain();
 
-// AppLog keeps print/errors for Settings > Send log; the binding must be
-// initialized inside its zone (same zone as runApp).
 Future<void> main() =>
     AppLog.capture(_main, setup: isAppleTv ? _appleTvSetup : null);
 
-/// Apple TV: writable folders and settings storage before anything opens a
-/// file (`services/apple_tv_storage.dart`).
 Future<void> _appleTvSetup() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppleTvStorage.install();
@@ -187,16 +178,9 @@ Future<void> _appleTvSetup() async {
 Future<void> _main() async {
   PerfDiagnostics.markLaunch();
   WidgetsFlutterBinding.ensureInitialized();
-  // Afterglow TV: load the IANA zone rules up front so every clock can
-  // read in US Eastern Time from the first frame (utils/eastern_time.dart).
+
   EasternTime.ensureInitialized();
-  // sqflite on Android runs EVERY database (guide, catalog, Media Hub cache and
-  // the image cache's metadata) on ONE worker thread. A long query on a big
-  // guide (Sports Trak's channel search) then froze all of them: blank logos,
-  // posters and Home cards, 1,000+ "database locked for 10 s" warnings (Shield
-  // user, LOG-K2RDQM). With several workers different databases run side by
-  // side; one database's own queries stay in order (plugin contract). Must run
-  // before the first database opens.
+
   if (Platform.isAndroid) {
     try {
       await const MethodChannel('com.tekartik.sqflite')
@@ -205,28 +189,20 @@ Future<void> _main() async {
     } catch (e) {
       debugPrint('Sqflite: thread count not set: $e');
     }
-    // Android 7.0 lacks Let's Encrypt's roots: blank logos / posters there.
+
     await ExtraRootCerts.installIfNeeded();
-    // Whether this APK carries the usenet engine (Media Hub usenet streams;
-    // never in an App Store build).
+
     if (!kAppStoreBinary) unawaited(UsenetStreams.instance.init());
   }
-  // Plain `sqflite` has no Windows/Linux implementation at all — confirmed
-  // via .flutter-plugins-dependencies: sqflite_android/sqflite_darwin exist
-  // for the platforms this app already shipped on, nothing for
-  // windows/linux. sqflite_common_ffi's FFI-based factory is the standard
-  // swap for those two desktop platforms; Android/iOS/macOS keep using
-  // plain sqflite's own already-proven native implementation untouched.
+
   if (Platform.isWindows || Platform.isLinux) {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   }
   if (isAppleTv) {
-    // The Siri Remote's click never repeats: without this no hold OK opens.
+
     HeldOkRepeat.install();
-    // media_kit picks libmpv's file by Platform.operatingSystem and has no
-    // 'tvos' entry: give it the iOS framework path. If libmpv is missing,
-    // Apple TV keeps Apple's player (usesMediaKit stays false).
+
     try {
       MediaKit.ensureInitialized(libmpv: 'Mpv.framework/Mpv');
       appleTvMediaKitReady = true;
@@ -235,31 +211,21 @@ Future<void> _main() async {
       debugPrint('MediaKit: no libmpv on Apple TV, Apple player instead: $e');
     }
   } else if (usesMediaKit) {
-    // Only ever used by DesktopPlayerScreen — see its own doc comment and
-    // pubspec.yaml's media_kit comment. Every other platform keeps using
-    // video_player_hdr exclusively and never touches this at all. macOS
-    // keeps plain sqflite (native there) but plays through media_kit too.
+
     MediaKit.ensureInitialized();
   }
   if (isDesktop) {
-    // See pubspec.yaml's window_manager comment — maximizing a plain
-    // window left the title bar and taskbar visible ("only like 98%"), so
-    // the default is real full screen with no title bar, TV-style. Users
-    // asked for a resizable window too (half screen): the sidebar's
-    // Windowed row, remembered — DesktopWindow creates the window directly
-    // in the saved mode, so there's no windowed-then-fullscreen flash.
+
     await DesktopWindow.init(await SharedPreferences.getInstance());
   }
-  // Before runApp so the splash text is already in the right language.
-  // Read straight from SharedPreferences: StorageService isn't up yet.
+
   try {
     final prefs = await SharedPreferences.getInstance();
-    // Apple TV: the Siri Remote's touch surface (a no-op elsewhere).
+
     AppleTvRemote.apply(prefs.getString(AppConstants.keyAppleTvTouch));
     AppleTvMenu.listen();
     AppleTvRenderSize.miniPlayer = () => DesktopMiniPlayer.instance.player;
-    // Apple TV only (dev-notes/apple-tv.md): computers / iPhone keep their
-    // menus' frost while the preview plays.
+
     GlassBlur.movingVideo = () {
       if (!isAppleTv) return false;
       final p = DesktopMiniPlayer.instance.player;
@@ -271,67 +237,33 @@ Future<void> _main() async {
     await L10n.apply('auto');
   }
   await _configureImageCache();
-  // See persistent_image_cache.dart's doc comment — the package default
-  // stores cached poster/logo *files* in OS-reclaimable storage while its
-  // own cache index lives somewhere persistent, so they can (and on a
-  // real box, confirmed do) drift out of sync: every poster re-fetches
-  // from scratch on a cold start, not just the first one ever.
+
   CachedNetworkImageProvider.defaultCacheManager = persistentImageCacheManager;
-  // Apple TV: drawn on an Android TV box's 960x540 canvas (TvCanvas).
+
   runApp(isAppleTv ? const TvCanvas(child: NoxIptvApp()) : const NoxIptvApp());
-  // tvOS workflow only (a build constant): walks the app for screenshots.
+
   if (CiTour.enabled) unawaited(CiTour.run());
 }
 
-/// Flutter's default ImageCache holds up to 1000 decoded images / ~100MB —
-/// fine on a phone, but on a memory-constrained box (some Firesticks have
-/// as little as ~1.7GB total RAM) that alone can be enough to trigger a
-/// device-wide low-memory kill cascade while browsing a large catalog, even
-/// with cacheWidth/cacheHeight shrinking each individual decoded image (see
-/// PosterCard/channel_list_tile).
-///
-/// This used to be one fixed number for every device — confirmed as the
-/// wrong model: a Firestick with almost no memory headroom and a Formuler
-/// box with plenty both got the exact same ceiling, when what they can
-/// each actually spare is very different. Native Android image loaders
-/// (Glide, the de facto standard) size their own cache off
-/// `ActivityManager.isLowRamDevice()`/`getMemoryInfo()` for exactly this
-/// reason — this queries the same real device info (via MainActivity.kt,
-/// since Flutter has no built-in way to ask this) and scales the ceiling
-/// to what *this* device can actually spare, instead of guessing one
-/// number for all of them. Falls back to the old conservative constant
-/// (100MB) if the query fails for any reason (non-Android platform,
-/// unexpected native exception) — never guesses generous under
-/// uncertainty.
 Future<void> _configureImageCache() async {
   final info = await DeviceMemoryService.getMemoryInfo();
   final int maxBytes;
   if (info == null || info.isLowRamDevice || info.totalMemGB < 2.0) {
     maxBytes =
-        100 << 20; // 100MB — the tier this session already validated as stable
+        100 << 20;
   } else if (info.totalMemGB < 3.0) {
     maxBytes = 175 << 20;
   } else if (info.totalMemGB < 4.0) {
     maxBytes = 250 << 20;
   } else {
-    // Was 350MB — bumped after confirming on real hardware that the
-    // adaptive ceiling (introduced this same version) was noticeably
-    // faster than the old fixed 100MB but still not quite instant on a
-    // device with real headroom to spare.
+
     maxBytes = 500 << 20;
   }
-  // The image *count* isn't the real lever — at ~300KB per decoded poster
-  // (see PosterCard's cacheWidth/cacheHeight), maxBytes above is reached
-  // long before any sane count limit would matter. Set high enough that
-  // it's never the actual constraint, so maxBytes is the one true ceiling.
+
   PaintingBinding.instance.imageCache.maximumSize = 2000;
   PaintingBinding.instance.imageCache.maximumSizeBytes = maxBytes;
 }
 
-/// Root widget. Bootstraps [StorageService], [PlaylistManager], and
-/// [EpgService] before building the [MaterialApp] so every provider handed
-/// down the tree already has its persisted settings/cache loaded — no
-/// "waiting for provider" states inside the UI.
 class NoxIptvApp extends StatefulWidget {
   const NoxIptvApp({super.key});
 
@@ -360,19 +292,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   AppLifecycleListener? _comebackLifecycle;
   bool _ready = false;
 
-  /// Black over the app while the launch / a warm return opens the last
-  /// channel full screen: the TV home showed for a moment first, TiviMate
-  /// goes straight to the channel (owner, 2026-11-19). Dropped once the
-  /// player is pushed ([_dropResumeCover]), or after 8 s whatever happens.
   final _resumeCover = ValueNotifier<bool>(false);
 
-  /// The Startup choice will open the last channel full screen: Android (the
-  /// launch and a warm return), and the media_kit player (Apple TV,
-  /// computers, iPhone) at [launch] only: it has no warm exit, and a computer
-  /// quits after AppExit.beforeWarm.
   bool _fullscreenResumePlanned({bool launch = false}) =>
-      // media_kit: Apple TV only for now (box test 2026-11-28); computers
-      // and iPhone keep the resume after the live lists until tried there.
+
       (Platform.isAndroid || (launch && isAppleTv)) &&
       !_preferences.launchWithProfiles &&
       _profileSelection == null &&
@@ -381,18 +304,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _preferences.effectiveStartSection == 'tv' &&
       _storage.getResumeLastChannelAtStartup() &&
       _storage.getLastChannelId() != null &&
-      // Live TV plays in another app: no early play, no cover (the resume
-      // below shows its pill instead).
+
       !ExternalPlayer.takesLiveTv(_storage);
 
-  /// Read at launch for the early resume (then not again after the UI).
   bool _historyReadEarly = false;
 
-  /// The launch's last channel, started before the TV home's first build.
   ({Channel channel, Future<void> started})? _earlyResume;
 
-  /// A notification or a launcher card (Apple TV: a Top Shelf item) opened
-  /// the app: it opens that, not the last channel.
   Future<bool> _openedFromOutside() async =>
       (Platform.isAndroid &&
           (await _episodeBackground?.pendingTap == true ||
@@ -401,20 +319,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       await LauncherChannels.instance.hasPendingLink ||
       LauncherChannels.instance.openedRecently;
 
-  /// V-Musik plays already: Android Auto kept it going while the app was
-  /// closed. Nothing starts a channel over it (a channel pauses the music).
   Future<bool> _musicPlaying() async =>
       !kAppStoreBinary &&
       Platform.isAndroid &&
       MusicPlayer.supported &&
       await MusicCar.musicPlaying();
 
-  /// Send log: the launch's resume, step by step, with the time since
-  /// launch (`StartupResume: +1234ms ...`). Channel ids only, never links.
   static void _startupLog(String what) =>
       debugPrint('StartupResume: +${PerfDiagnostics.sinceLaunchMs}ms $what');
 
-  /// Why [_fullscreenResumePlanned] is false at launch (first reason).
   String _whyNoFullscreenPlan() {
     if (!(Platform.isAndroid || isAppleTv)) {
       return usesMediaKit
@@ -442,7 +355,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     Future<void>.delayed(const Duration(seconds: 8), _dropResumeCover);
   }
 
-  /// After the frame that builds the player, so the home never shows.
   void _dropResumeCover() {
     if (!_resumeCover.value) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -453,23 +365,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   Completer<void>? _profileSelection;
 
-  /// A warm return landed on Who's watching (with the startup selector on,
-  /// Back at the root goes there before leaving): the Startup resume
-  /// choice runs once a viewer is picked, like a cold start. Nothing ran it
-  /// before (owner, LOG-4HACGG).
   bool _resumeAfterSelection = false;
 
-  /// Back at the root opened Who's watching from this viewer
-  /// ([_returnToProfiles]): picking them again resumes their channel.
   String? _resumeIfViewer;
 
   Future<void> _finishProfileSelection() async {
     final selection = _profileSelection;
-    // The app is built again from its first route: Startup > Open on
-    // applies to this pick too (a no-op before the first one).
+
     _startupRoutes.reopen(_storage);
     setState(() => _profileSelection = null);
-    // The application Navigator must exist before startup playback can push.
+
     await WidgetsBinding.instance.endOfFrame;
     if (selection != null && !selection.isCompleted) selection.complete();
     final sameViewer = _resumeIfViewer != null &&
@@ -488,36 +393,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     unawaited(YtmLinks.instance.openPending());
   }
 
-  /// Vesper AI (Settings > Vesper AI): the remote's voice button when it is
-  /// on, and Settings' "teach the button" listener first ([VoiceKey]).
-  bool _onVoiceKey(KeyEvent event) {
-    if (event is! KeyDownEvent) return false;
-    // A learned remote button (Remote buttons) wins, and Settings' learn
-    // mode there takes every key.
-    if (RemoteButtons.instance.learning != null ||
-        RemoteButtons.instance.owns(event)) {
-      return false;
-    }
-    final learn = VoiceKey.learning;
-    if (learn != null && learn(event)) return true;
-    if (!_ready || _profileSelection != null) return false;
-    if (!_storage.getAiVoiceButton()) return false;
-    if (!VoiceKey.isVoice(event, learned: _storage.getAiLearnedKey())) {
-      return false;
-    }
-    _openVesper();
-    return true;
-  }
+  bool _onVoiceKey(KeyEvent _) => false;
 
-  void _openVesper({bool listen = true, String? text}) {
-    final nav = _navigatorKey.currentState;
-    if (nav == null || !_ready || _profileSelection != null) return;
-    unawaited(showVesperPanel(nav, listen: listen, text: text));
-  }
-
-  /// The remote's Guide button, anywhere in the app ([GuideKey]).
   bool _onGuideKey(KeyEvent event) {
-    // Music only: no live guide to open.
+
     if (AppPreferences.musicOnly) return false;
     final buttons = RemoteButtons.instance;
     if (buttons.learning != null || buttons.owns(event)) return false;
@@ -527,15 +406,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             : null);
   }
 
-  /// Back at the root with the startup selector on (see [ProfileGate]):
-  /// the current viewer's playback stops and Who's watching replaces the
-  /// app; picking a viewer rebuilds it on the TV root.
   Future<void> _returnToProfiles() async {
     if (!_ready || _profileSelection != null) return;
-    // Picking the same viewer again resumes their channel (Startup choice);
-    // another viewer starts fresh (owner, 2026-11-08).
+
     _resumeIfViewer = _storage.getActiveViewerId();
-    // A locked profile asks its PIN again from Who's watching.
+
     _viewerProfileService.lockActive();
     if (usesMediaKit) {
       DesktopMiniPlayer.instance.clear();
@@ -546,24 +421,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     setState(() => _profileSelection = Completer<void>());
   }
 
-  /// When VesperTV went off screen (Home button, another app, minimised):
-  /// a locked profile asks its PIN again once it was away long enough
-  /// ([profileRelockDue], Settings > Profiles & startup).
   DateTime? _leftAt;
   AppLifecycleListener? _lockLifecycle;
 
-  /// Back on screen: a locked profile in use away past the chosen time
-  /// goes behind Who's watching. Runs before the warm-return resume
-  /// (registered first), which then waits for the pick.
-  /// Apple: V-Musik plays from this profile's V-Musik server in Media Hub
-  /// (a box or computer sharing its V-Musik), or has none.
-  /// Search's catalog indexes (seconds on a big catalog on a stick): not
-  /// while the launch's work (PerfDiagnostics' jobs) or a guide update runs,
-  /// a minute later instead. The owner's first search 40 s after a launch
-  /// built them on top of that work: an 8.5 s search (LOG-XDMFCK).
   void _buildCatalogIndexesWhenIdle([int waited = 0, int held = 0]) {
-    // Ten minutes at most: a job that never ends must not leave Search
-    // without its indexes.
+
     if ((PerfDiagnostics.activeJobs.isNotEmpty ||
             StartupJobs.launching ||
             _epgService.isLoading) &&
@@ -572,8 +434,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           () => _buildCatalogIndexesWhenIdle(waited + 1, held)));
       return;
     }
-    // The remote in use (Search, the guide): when it rests, half an hour at
-    // most. A build in the viewer's hands is what stutters.
+
     if (UserActivity.holdBuild(held)) {
       unawaited(Future<void>.delayed(const Duration(seconds: 30),
           () => _buildCatalogIndexesWhenIdle(waited, held + 1)));
@@ -586,8 +447,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     final source = _archiveService.musicServer;
     final login = source?.server;
     final before = ServerMusicCatalog.active;
-    // Turned off or removed in Media Hub: its music stops with it (its tab
-    // is gone, nothing would show what plays).
+
     if (before != null && (source == null || login == null)) {
       unawaited(MusicPlayer.instance.stop());
     }
@@ -597,11 +457,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             base: source.manifestUrl.split('#').first,
             token: login.token,
             others: login.addresses,
-            // The box named another address (Tailscale): kept with the
-            // source for the next launch.
+
             onAddresses: (others) => unawaited(_archiveService
                 .setMusicServerAddresses(source.manifestUrl, others)),
-            // Its other addresses are only used once they prove to be it.
+
             serverId: login.serverId,
             proves: login.proves,
             onIdentity: (id, proves) => unawaited(
@@ -612,33 +471,28 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           ));
   }
 
-  /// A locked profile has been away long enough to ask its PIN again, and
-  /// [_relockIfDue] hasn't run yet.
   bool get _relockPending {
     final left = _leftAt;
     final active = _viewerProfileService.active;
     return left != null &&
         active.isLocked &&
-        // As lockActive: a restricted profile never asks again.
+
         !active.isRestricted &&
         profileRelockDue(
             DateTime.now().difference(left), _preferences.profileRelockMinutes);
   }
 
   void _relockIfDue() {
-    // A link held for [_relockPending] opens now unless Who's watching came
-    // up (its pick opens it): every early return below would keep it.
+
     if (!_relockNow()) unawaited(LauncherChannels.instance.openPending());
   }
 
-  /// True when Who's watching was brought up.
   bool _relockNow() {
     final left = _leftAt;
     _leftAt = null;
     if (left == null || !_ready || _profileSelection != null) return false;
     final away = DateTime.now().difference(left);
-    // Groups the PIN opened lock again on the same clock as profiles
-    // (Settings > Profiles & startup > Lock profiles again).
+
     if (_playlistManager.hasOpenedGroupLocks &&
         profileRelockDue(away, _preferences.profileRelockMinutes)) {
       _playlistManager.closeGroupLocks();
@@ -651,7 +505,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     if (!_viewerProfileService.lockActive()) return false;
     debugPrint("ProfileLock: back after ${away.inSeconds} s, Who's watching");
     _resumeIfViewer = _storage.getActiveViewerId();
-    // Set at once: the warm return (AppExit.afterWarm) reads it next.
+
     final selection = Completer<void>();
     _profileSelection = selection;
     unawaited(() async {
@@ -665,27 +519,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     return true;
   }
 
-  /// Apple TV: when the app went off screen, and whether Menu took it there
-  /// (the viewer left it), for [_relaunchIfDue].
   DateTime? _hiddenAt;
   DateTime? _menuLeftAt;
   AppLifecycleListener? _relaunchLifecycle;
 
-  /// One frame without the application (its Navigator and every page go),
-  /// then built again from its first route like a launch.
   bool _relaunching = false;
 
-  /// Menu took the viewer out and the app was built again from its first
-  /// route at once ([_relaunchOnLeave]): back on screen, only the Startup
-  /// resume choice is left.
   bool _relaunchedOnLeave = false;
 
-  /// Apple TV, Menu leaves the app: the start page (Startup > Open on) is
-  /// built now, while the app is still on screen, so the picture tvOS keeps
-  /// of it and shows on the way back is that page. Built on the way back
-  /// (1064), the guide showed first and Home replaced it (owner, 1069: "It
-  /// shows the main tab then switch to home"). The guide's preview stops
-  /// now; the Startup resume choice waits for the return.
   void _relaunchOnLeave() {
     _menuLeftAt = DateTime.now();
     if (!_ready ||
@@ -706,11 +547,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     });
   }
 
-  /// Apple TV, back on screen: after Menu took the viewer out of the app,
-  /// or after [appleTvRelaunchAfter] away, it opens like a launch: Startup >
-  /// Open on (or Who's watching first when Launch with profiles selector
-  /// is on) and the Startup resume choice. A short trip out (the TV button,
-  /// Control Center) comes back where it was.
   void _relaunchIfDue() {
     final at = _hiddenAt;
     final menuAt = _menuLeftAt;
@@ -760,15 +596,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   SportsPhoneNotifications? _sportsNotifications;
   bool _episodeNotificationOpened = false;
 
-  /// True while a manual Update Content is on screen. A launch never sets
-  /// this: the local catalogs open first, and [BackgroundRefresh] updates
-  /// them after the UI is up.
   final bool _syncing = false;
 
   final _contentRefresh = BackgroundRefresh();
   final _liveListRefresh = BackgroundRefresh();
 
-  /// Completed by Back on [CatalogSyncScreen]: stop waiting for the sync.
   Completer<void>? _syncSkip;
 
   void _skipSync() {
@@ -779,10 +611,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     }
   }
 
-  /// True while waiting on [CatalogSyncPromptScreen]'s Yes/No answer — a
-  /// full sync is a multi-minute, server-round-trip-per-category action
-  /// triggered automatically (a stale timestamp), not a direct user tap,
-  /// so it asks first rather than just barging into it.
   bool _syncPromptPending = false;
   Completer<bool>? _syncPromptCompleter;
 
@@ -792,20 +620,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _syncPromptCompleter = null;
   }
 
-  /// True while waiting on [WelcomeAddPlaylistScreen]'s answer — shown once,
-  /// right after [PlaylistManager.init] confirms a brand-new install has
-  /// zero playlists configured, since nothing else in the app hints that
-  /// content lives behind Settings > Playlist Manager rather than just
-  /// showing up on its own.
   bool _newUserPromptPending = false;
   Completer<WelcomeChoice>? _newUserPromptCompleter;
 
-  /// Set from [WelcomeAddPlaylistScreen]'s answer, consumed once `_ready`
-  /// flips true (see `_buildReadyContent`'s `build` doc comment below) —
-  /// can't just push [AddPlaylistScreen] / [FromAnotherDeviceScreen]
-  /// directly from the prompt itself, since the real `MaterialApp`/
-  /// `Navigator` this screen's bootstrap gate runs ahead of doesn't exist
-  /// yet at that point.
   WelcomeChoice _welcomeChoice = WelcomeChoice.skip;
 
   void _respondToNewUserPrompt(WelcomeChoice choice) {
@@ -814,29 +631,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _newUserPromptCompleter = null;
   }
 
-  /// Lets background work (the initial playlist load finishing, "Update
-  /// content" finishing) show a brief toast without needing a BuildContext
-  /// tied to whatever screen happens to be on top — same trick other IPTV
-  /// players use for their "refresh complete" notification.
   final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
 
-  /// Lets [LiveResumeHint] push the fullscreen player back on top from
-  /// its own position in the tree — it sits as a *sibling* of the
-  /// Navigator (see `builder` below), deliberately, so its hold-Right
-  /// gesture and reminder text work from any screen; `Navigator.of
-  /// (context)` from there would find nothing, since siblings aren't
-  /// ancestors.
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
   final String _splashStatus = tr('Starting...');
   String? _bootstrapError;
 
-  /// Drives the cold-start splash's "firing up" pulse (logo breathing
-  /// scale + glow) — purely cosmetic, tied to however long [_bootstrap]
-  /// actually takes rather than padding out a fixed extra delay. Most
-  /// launches only see this for a moment; it just looks intentional
-  /// instead of a bare spinner for however long that moment is.
   late final AnimationController _splashController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1400),
@@ -847,31 +649,20 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     super.initState();
     HardwareKeyboard.instance.addHandler(_onGuideKey);
     HardwareKeyboard.instance.addHandler(_onVoiceKey);
-    // Remote buttons: the viewer's own button actions (Settings > Backup &
-    // devices > Remote buttons), only once the app is up.
+
     RemoteButtons.instance
       ..isActive = (() => _ready && _profileSelection == null)
       ..install();
-    // The remote's number keys change channel (when the setting is on).
+
     ChannelNumberKeys.instance
       ..isActive = (() => _ready && _profileSelection == null)
       ..install();
     _bootstrap();
-    // Windows only — a window can't be minimized while it's *in*
-    // `fullScreen` mode at all (confirmed directly: the sidebar's
-    // Minimize row did nothing with the single `windowManager.minimize()`
-    // call this used to be), so the real sequence is exit fullscreen,
-    // then minimize (see the sidebar's own onTap in tv_home_screen.dart),
-    // then re-enter fullscreen here once the window actually comes back —
-    // onWindowRestore is `window_manager`'s event for exactly that
-    // (clicking the taskbar icon), not something tied to any specific
-    // screen, so this lives at the app root rather than wherever the
-    // Minimize button happens to be.
+
     if (isDesktop) windowManager.addListener(this);
-    // Esc / Backspace = Back on a computer keyboard.
+
     if (isDesktop) DesktopBackKey.install(_navigatorKey);
-    // The player's Sleep timer: its last minute asks "Still watching?",
-    // its end stops playback ([_sleepNow]).
+
     SleepTimer.instance.onExpire = _sleepNow;
     SleepTimer.instance.warning.addListener(_onSleepWarning);
   }
@@ -883,11 +674,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     unawaited(SleepTimerPrompt.show(nav));
   }
 
-  /// Groups locked again while one of their channels plays: playback ends
-  /// and the screens close, as for the sleep timer.
   Future<void> _stopLockedChannel() async {
-    // mpv: full screen, else the guide's preview (full screen takes the
-    // preview's player and empties DesktopMiniPlayer.channel).
+
     final playing = usesMediaKit
         ? DesktopPlayerControl.current?.channel
         : _playbackService.currentChannel;
@@ -896,15 +684,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     await _sleepNow();
   }
 
-  /// The Sleep timer ran out (nobody answered "Still watching?"): full
-  /// screen and any page over the guide close, then playback stops on
-  /// both players. The TV's own screen saver and standby take it from
-  /// there; nothing starts again by itself.
   Future<void> _sleepNow() async {
     if (!_ready) return;
     _navigatorKey.currentState?.popUntil((route) => route.isFirst);
-    // The full-screen player hands its channel to the guide's preview as
-    // it closes: stop after that.
+
     await Future<void>.delayed(const Duration(milliseconds: 700));
     if (usesMediaKit) {
       DesktopMiniPlayer.instance.clear();
@@ -959,8 +742,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   @override
   void onWindowMoved() => DesktopWindow.onBoundsChanged();
 
-  /// PlaybackService.confirmOpen: a running recording holds [channel]'s
-  /// playlist's only connection — Stop recording / Cancel.
   Future<bool> _confirmOverRecording(Channel channel) async {
     final rec = RecordingService.instance
         .conflictFor(channel, _playlistManager.profiles);
@@ -969,17 +750,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     final stop = await showRecordingConflictDialog(context, rec);
     if (!stop) return false;
     await RecordingService.instance.stop(rec);
-    // The provider needs a moment to free the connection.
+
     await Future<void>.delayed(const Duration(seconds: 2));
     return true;
   }
 
-  /// A playlist's WireGuard tunnel (PlaylistWireGuard) that doesn't answer:
-  /// play without it? (owner, 2026-12-04: ask). No tunnel = yes.
   Future<bool> _confirmTunnel(Channel channel, int play) async {
     if (!Platform.isAndroid) return true;
-    // [play]: this play's number (PlaybackService.play counts them before
-    // asking): a newer zap meanwhile = no question for this channel.
+
     return PlaylistWireGuard.instance
         .prepareToPlay(channel.playlistId, Uri.tryParse(channel.url),
             wanted: () => _playbackService.playGeneration == play,
@@ -990,7 +768,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             });
   }
 
-  /// A download using this account's last connection lets go first.
   Future<bool> _confirmOpen(Channel channel) async {
     final play = _playbackService.playGeneration;
     if (!await _confirmOverRecording(channel)) return false;
@@ -1002,8 +779,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   Future<String?> _recordingTapUrl(Channel channel) =>
       RecordingService.instance.playbackUrl(channel);
 
-  /// Downloads slow down while something plays from the network, and give
-  /// the player its account's connection (RecordingService.playerChanged).
   void _reportPlayback() {
     final c = _playbackService.currentChannel;
     final rs = RecordingService.instance;
@@ -1041,11 +816,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                 AppLifecycleState.resumed);
   }
 
-  /// Settings > Sports Trak > Watch game button: a reminded game is about
-  /// to start, so the player shows a Watch game pill (Up from the player
-  /// bar, OK switches; never by itself, owner 1.0.51) for the channel Sports
-  /// Trak would pick first (saved pick / added source / best match). No
-  /// match = no pill.
   Future<void> _offerStartingGame(GameReminder reminder) async {
     final split = reminder.key.indexOf(':');
     if (split <= 0) return;
@@ -1111,9 +881,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     );
   }
 
-  /// Series recordings: new airings from the guide, the scheduled ones kept
-  /// in step with it. At startup, then after each guide update (the
-  /// guide only reaches a few days ahead, so a series fills in as it goes).
   Future<void> _refreshSeriesRecordings() async {
     final service = RecordingService.instance;
     await service.init();
@@ -1148,14 +915,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     unawaited(_refreshSeriesRecordings());
   }
 
-  /// The splash is meant to be *seen*, not just theoretically present —
-  /// a boot animation that only flashes for a fraction of a second reads
-  /// as broken, not polished. On a normal day (no full sync due),
-  /// bootstrap itself now finishes in well under a second, which isn't
-  /// enough time to register the pulse at all. This is a deliberate,
-  /// fixed minimum floor the splash stays up for regardless of how fast
-  /// the real work finishes — same idea as a game console's boot
-  /// animation playing out fully even though the actual boot is quick.
   static const _minSplashDuration = Duration(milliseconds: 2600);
 
   Future<void> _bootstrap() async {
@@ -1164,33 +923,21 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     try {
       _storage = StorageService();
       await _storage.init();
-      // A playlist's DNS (Settings > Playlist Manager > DNS, PlaylistDns):
-      // its loads, guides and streams; every other connection unchanged.
-      // Android, Apple TV and iPhone (mpv / AetherEngine through
-      // PlaylistDnsRelay).
+
       if (PlaylistDns.supported) installPlaylistDns(_storage);
-      // A playlist's WireGuard tunnel (Settings > Playlists & sources >
-      // WireGuard, PlaylistWireGuard): Android, this device only, its file
-      // outside Android's own backup (StorageService.loadWireGuard).
+
       if (Platform.isAndroid) {
         await _storage.loadWireGuard();
         PlaylistWireGuard.instance.attach(_storage);
       }
       if (CiTour.enabled) await CiTour.seed(_storage);
-      // An update that ran with the app closed stops once the app is on
-      // screen; it shares the databases and saves sync times (Settings >
-      // Startup > Update while VesperTV is closed).
-      await ContentUpdates.waitForBackgroundRun(_storage);
+
+      await ContentUpdates.waitForBackgroundRun(_storage,
+          max: const Duration(milliseconds: 400));
       PerfDiagnostics.mark('prefs');
-      // Cloud sync first: the services below read storage once, so other
-      // devices' changes are written before they load (dev-notes/
-      // cloud-sync.md). Never holds the splash more than a few seconds and
-      // never fails the launch.
+
       _cloudSync = CloudSyncService(_storage);
-      // What earlier syncs held for a launch is written from the device's
-      // own sync file (no network, nothing to do on most launches). Fast
-      // startup: the pull runs once the services are up (below,
-      // initAndPullAfterLaunch), not before them.
+
       try {
         await _cloudSync.applyHeldBeforeLoad();
       } catch (e) {
@@ -1213,37 +960,30 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           sampleFreshness: const Duration(minutes: 3));
       LiveResumeHint.pillEnabled.value = _storage.getShowResumePill();
       ArchivePosters.pattern = _storage.getArchivePosterPattern();
-      // Loads its pack the first time a source list needs it.
+
       StreamBadges.instance.attach(_storage);
-      // The viewer's own live styles (a small setting; usually none).
+
       MyLiveStyles.instance.attach(_storage);
       Dispatcharr.instance.attach(_storage);
       Tuliprox.instance.attach(_storage);
 
       Real4kChannels.init(_storage);
-      // Where catch-up programmes were left (per viewer).
+
       CatchupResume.init(_storage);
       ArchiveReadyWatch.instance.init(_storage);
       _preferences = AppPreferences(_storage);
       await _preferences.init();
-      // V-Musik settings > App > Music only: VesperTV is V-Musik alone this
-      // run; the live TV / catalog / guide work below never starts (owner,
-      // 2026-12-09: "as long as the V-Musik as a server keeps working":
-      // MusicServer and everything V-Musik needs are set up as usual).
+
       AppPreferences.musicOnly =
           !kAppStoreBinary && MusicPlayer.supported && _storage.getMusicOnly();
       if (AppPreferences.musicOnly) {
         debugPrint('MusicOnly: on: V-Musik alone, no live TV / catalog / '
             'guide work');
       }
-      // Asked once per launch, before anything decides a layout — see
-      // DeviceTypeService for why screen width couldn't answer this.
+
       _preferences.isTelevision = await DeviceTypeService.isTelevision();
       if (_preferences.isTelevision) SiloApi.formFactor = 'tv';
-      // A TV has no touch screen, so the focus highlight always shows.
-      // Flutter's automatic mode hides it until it sees a "keyboard" event,
-      // and a TV's own remote forwarded over HDMI-CEC (owner's Sony on the
-      // Formuler, 2026-10-21) moved the selector without ever showing it.
+
       if (_preferences.isTelevision) {
         FocusManager.instance.highlightStrategy =
             FocusHighlightStrategy.alwaysTraditional;
@@ -1253,7 +993,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         await PlayerUserAgent.init();
       }
       await DeviceDefaults.load(_storage.getDeviceDefaults());
-      // Network + a prefs write: after the quiet period (StartupQuiet).
+
       unawaited(StartupQuiet.after(const Duration(seconds: 6))
           .then((_) => _preferences.refreshDeviceDefaults()));
       PlaybackService.textureVideo = _preferences.compatVideo;
@@ -1285,12 +1025,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           await DesktopAudio.applyRemembered(_storage, channel, player,
               isCurrent: () => desktopChannelOf(player)?.id == channel.id);
         } catch (_) {
-          // A player closed meanwhile.
+
         }
       };
-      // Subtitle sync per title on mpv (Apple TV, iPhone, computers): each
-      // open takes its title's delay, a change reaches the players showing
-      // it. Android: PlaybackService.
+
       desktopSubtitleDelayOf =
           (channel) => SubtitleDelay.instance.of(_storage, channel);
       if (usesMediaKit) {
@@ -1307,24 +1045,17 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         ..nameEventsProvider = _playlistManager.channelNameEventsByEpgId
         ..idleEventIdsProvider = _playlistManager.idleEventChannelEpgIds
         ..beforeRefresh = _playlistManager.ensureLiveChannelsLoaded
-        // Each guide's channel filter, read after the lists loaded.
+
         ..guideFilters = _playlistManager.guideFilters
         ..streamGuideListings = _playlistManager.streamGuideListings
         ..showGuideChannels = _playlistManager.showGuideChannels
         ..applyShowGuideLinks = _playlistManager.applyShowGuideLinks;
-      // An M3U's own guides (`#EXTM3U url-tvg`), found at a download or the
-      // first launch after an update: loaded at once.
+
       _playlistManager.onGuidesFound =
           (sources) => unawaited(_epgService.loadAdded(sources));
-      // Started during the splash, not after it: it only opens the EPG
-      // database and preloads now/next for every channel (a few thousand
-      // rows, SQLite on its own thread), so it doesn't compete with the
-      // catalog for the CPU the way the old full JSON decode would have.
-      // Not awaited — the splash never waits on it; the post-splash chain
-      // below awaits the same future.
+
       if (!AppPreferences.musicOnly) unawaited(_epgService.init());
-      // Connection check (Settings > Playback > Live TV, off): a full
-      // provider account = the channel from another playlist.
+
       ConnectionCheck.instance
         ..enabled = _storage.getConnectionCheck
         ..accountOf = _playlistManager.connectionAccountOf
@@ -1336,12 +1067,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         ..serverInMiddle = ((c) =>
             Tuliprox.instance.refOf(c) != null ||
             Dispatcharr.instance.refOf(c) != null);
-      // Send-log probes for very large playlists (stalls, database queue).
-      // Windows live recovery: a channel's other copies (Settings'
-      // automatic failover, same as Android's PlaybackService).
+
       desktopSoftwareVideo = _storage.getDesktopSoftwareVideo();
-      // iPhone / iPad / Apple TV on 18+: AetherEngine for full screen
-      // (Settings > Playback > Video player, dev-notes/aether-engine.md).
+
       if (isAppleTv || isIosTarget) {
         PlayerEngine.choice =
             PlayerEngineChoice.parse(_storage.getPlayerEngine());
@@ -1352,13 +1080,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       DesktopLiveRecovery.copiesOf = (channel) => _storage.getCopyFallback()
           ? _playlistManager.failoverCandidatesFor(channel)
           : const [];
-      // ...and the playlist's backup servers (Android: PlaybackService
-      // _retryOnBackupServers), the one that plays tried first next time.
+
       DesktopLiveRecovery.playlistOf = (id) =>
           _playlistManager.profiles.where((p) => p.id == id).firstOrNull;
       DesktopLiveRecovery.rememberServer = (id, server) =>
           unawaited(_playlistManager.rememberWorkingServer(id, server));
-      // What a live channel really played at: Stream sources' quality tags.
+
       DesktopLiveRecovery.recordMeasured = (channel, measured) =>
           unawaited(_playlistManager.recordMeasured(channel, measured));
       PerfDiagnostics.start({
@@ -1368,14 +1095,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       if (!AppPreferences.musicOnly) {
         unawaited(Future<void>.delayed(const Duration(seconds: 90)).then((_) =>
             StartupJobs.run('catalogSize', _playlistManager.logCatalogSize)));
-        // Search's catalog indexes, well after the launch's own work (cold
-        // start never waits for them; never during it either: LOG-XDMFCK).
+
         unawaited(Future<void>.delayed(
             const Duration(minutes: 3), _buildCatalogIndexesWhenIdle));
       }
-      // Automatic subtitles were tried in test +740 and scrapped (owner,
-      // 2026-11-12): free the speech models that build downloaded (~140 MB
-      // in the app's private folder, out of adb's reach on a release build).
+
       unawaited(Future<void>.delayed(const Duration(seconds: 60), () async {
         final dir = Directory(
             '${(await getApplicationSupportDirectory()).path}/auto_subtitles');
@@ -1386,7 +1110,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }).catchError((Object _) {}));
       _playbackService = PlaybackService(_storage, _playlistManager)
         ..catchupGuide = ((live) => _epgService.getPrograms(live.epgId));
-      // Settings > Playback > external player (Android).
+
       ExternalPlayer.instance.attach(_storage, _playbackService);
       if (RecordingService.supported) {
         PlaybackService.confirmOpen = _confirmOpen;
@@ -1397,11 +1121,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _parentalPin = ParentalPin(_storage);
       _archiveService = ArchiveService(_storage)
         ..iptvStreams = HubIptvSources(_playlistManager).streams;
-      // Trakt/Simkl scrobbling reads the connected accounts from here.
+
       WatchTracker.instance
           .attach(_archiveService, tmdbKey: _storage.getTmdbApiKey);
       TrackerSync.instance.attach(_archiveService);
-      // "Notify me" on TV shows: checked at launch and every few hours.
+
       _episodeAlerts = EpisodeAlerts(_storage);
       EpisodeAlertLookup(_storage, _playlistManager, _archiveService)
           .attach(_episodeAlerts!);
@@ -1419,8 +1143,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             .push(MaterialPageRoute<void>(builder: (_) => const HomeScreen())));
         return true;
       });
-      await _episodeBackground!.start();
-      // Music only: no TV show checks or game alerts while the app runs.
+      unawaited(_episodeBackground!.start());
+
       if (!AppPreferences.musicOnly) _episodeAlerts!.start();
       _sportsNotifications = SportsPhoneNotifications(
           _storage, _gameReminders!, _goalsAlerts!, onOpen: (target) {
@@ -1442,27 +1166,22 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _viewerProfileService = ViewerProfileService(
           _storage, _playlistManager, _playbackService, onViewerChanged: () {
         _preferences.reloadPaletteForViewer();
-        // Trakt / Simkl: this profile's paused movies in Continue Watching.
+
         unawaited(
             TrackerSync.instance.viewerChanged(_storage, _playlistManager));
-        // V-Musik: the new profile's own queue and settings, and its own
-        // YouTube Music sign-in (V-Musik settings).
+
         if (!kAppStoreBinary && MusicPlayer.supported) {
           unawaited(MusicPlayer.instance.switchViewer());
           YtmAccounts.instance.viewerChanged();
         } else if (MusicPlayer.serverOnly) {
-          // Apple: the new profile's own V-Musik server and queue.
+
           _useMusicServer();
           unawaited(MusicPlayer.instance.switchViewer());
         }
       });
       _lockLifecycle = AppLifecycleListener(
           onHide: () => _leftAt ??= DateTime.now(), onResume: _relockIfDue);
-      // Apple TV: tvOS keeps the app alive, so it never launched again and
-      // Startup > Open on never applied (owner, 2026-11-28: "Because the
-      // app never fully closed, we can never launch on home screen").
-      // After the relock above (which may show Who's watching first) and
-      // before the preview's own comeback (registered when it first plays).
+
       if (isAppleTv) {
         AppleTvMenu.onLeftApp = _relaunchOnLeave;
         _relaunchLifecycle = AppLifecycleListener(
@@ -1470,10 +1189,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             onResume: _relaunchIfDue);
       }
 
-      // From here sync only writes what these services re-read (the same
-      // reload as a profile switch, no network); the rest waits for the
-      // next launch. Their notifications mean the user may have changed
-      // something worth sending.
       _cloudSync.onApplied = (keys) {
         _playlistManager.applyActiveViewer();
         unawaited(_playbackService.reloadForViewer());
@@ -1486,8 +1201,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             .initAndPullAfterLaunch()
             .catchError((Object e) => debugPrint('Sync: startup failed: $e')));
       }
-      // The cold sync above only pulled: this device's own changes go up
-      // after the launch quiet period (StartupQuiet).
+
       unawaited(StartupQuiet.after(const Duration(seconds: 8))
           .then((_) => _cloudSync.pushPending()));
       _playlistManager.addListener(_cloudSync.noteLocalChange);
@@ -1498,28 +1212,20 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         Tuliprox.instance.onResumed();
         AppExit.resumed();
       });
-      // Back > Exit is a warm exit (AppExit): nothing keeps playing in the
-      // background, and coming back runs the Startup resume choice again
-      // (after Who's watching when that shows first).
+
       AppExit.beforeWarm = () async {
-        // "A notification opened the app" covers that one launch only. The
-        // process outlives a warm exit, and this stayed set: after one
-        // notification tap, no warm return resumed the channel again
-        // until a cold start (owner, 2026-11-08).
+
         _episodeNotificationOpened = false;
         await _playbackService.stop();
         if (!kAppStoreBinary &&
             (MusicPlayer.supported || MusicPlayer.serverOnly)) {
           await MusicPlayer.instance.stopBecauseAppLeft();
         }
-        // The frame Android shows when the app comes back is the last one
-        // drawn: black, not the TV home, when the channel reopens full
-        // screen.
+
         _coverForResume();
         if (_resumeCover.value) await WidgetsBinding.instance.endOfFrame;
       };
-      // A computer: every media_kit player closes before the window does
-      // (libmpv crashed on close with players still open, Linux).
+
       AppExit.beforeQuit = () async {
         if (!kAppStoreBinary &&
             (MusicPlayer.supported || MusicPlayer.serverOnly)) {
@@ -1527,19 +1233,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         }
         await disposeAllDesktopPlayers();
       };
-      // V-Musik: music and video never play together (owner: music stops
-      // the live channel; a channel starting pauses the music).
+
       if (!kAppStoreBinary && MusicPlayer.supported) {
-        // Startup > Open on can be V-Musik.
+
         AppPreferences.musicSupported = true;
-        // Each profile's optional YouTube Music sign-in (V-Musik settings):
-        // its own sealed file, a like / a counted play sent to the account.
+
         wireYouTubeMusicAccount(_storage.getActiveViewerId);
-        // Kids profiles: YouTube's Restricted Mode, no music videos.
+
         YtmClient.kidsProfile = () => _viewerProfileService.isActiveRestricted;
-        // V-Musik settings > V-Musik server: this device shares its V-Musik
-        // with VesperTV on an iPhone / Apple TV (dev-notes/vmusik-server.md),
-        // each login as its own profile.
+
         MusicServer.instance = MusicServer(
           storage: _storage,
           profiles: _storage.getViewerProfiles,
@@ -1554,10 +1256,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           deviceName: () async => (await describeSyncDevice()).name,
         );
         unawaited(MusicServer.instance!.load());
-        // Windows: Keep running when VesperTV is closed (the server in the
-        // notification area, Start with Windows, the PC awake while it
-        // plays). Closing stops the videos and V-Musik's own song; the
-        // server stays up for an iPhone or Apple TV.
+
         DesktopTray.attach(
           storage: _storage,
           server: MusicServer.instance!,
@@ -1567,18 +1266,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           },
           stopMusic: () => MusicPlayer.instance.stopBecauseAppLeft(),
         );
-        // Android 12+ starts its keep-awake service only while VesperTV is
-        // on screen: back on screen, the server asks again.
+
         _musicServerLifecycle = AppLifecycleListener(
             onResume: () => unawaited(MusicServer.instance?.resumed()));
       }
-      // V-Musik's player: Android and computers play YouTube Music
-      // themselves, Apple plays from Media Hub's V-Musik server.
+
       if (MusicPlayer.supported || MusicPlayer.serverOnly) {
         MusicLibrary.instance = MusicLibrary(_storage);
         MusicPlayer.storageHook = _storage;
-        // This device's equalizer, output and audio quality, to the player
-        // before any song (V-Musik settings > Sound).
+
         MusicSound.instance.load();
         MusicPlayer.stopVideo = () async {
           if (usesMediaKit) {
@@ -1592,35 +1288,29 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           final nav = _navigatorKey.currentState;
           if (nav != null) unawaited(openNowPlayingOn(nav));
         };
-        // Android Auto: the car's V-Musik lists and requests (MusicCar.kt)
-        // are answered here while the app runs; first this takes over the
-        // queue the car played with the app closed (V-Musik's own Dart).
+
         if (Platform.isAndroid) {
           MusicPlayer.carKeepsMusic = MusicCar.carConnected;
           unawaited(MusicCar.attach());
         }
-        // Home, or another app in front: the song stops. A computer's
-        // minimize is not a close (the window's close goes through
-        // AppExit). Android Auto keeps the song ([MusicPlayer.carKeepsMusic]).
+
         _musicLeaveLifecycle = AppLifecycleListener(onHide: () {
           if (isDesktop) return;
           unawaited(MusicPlayer.instance.stopBecauseAppLeft());
         });
       }
-      // Apple: V-Musik follows Media Hub's V-Musik server (added as a
-      // Jellyfin server); its tab shows while there is one.
+
       if (MusicPlayer.serverOnly) {
-        // Startup > Open on can be V-Musik while a V-Musik server is added.
+
         AppPreferences.musicFromServer = true;
-        // The lock screen, Control Center, AirPods and a car's buttons.
+
         AppleNowPlaying.attach(MusicPlayer.instance);
-        // Likes and counted plays to the box's account when it has one.
+
         ServerMusicCatalog.wireAccount();
         _archiveService.addListener(_useMusicServer);
         ServerMusicCatalog.changes.addListener(_preferences.musicSourceChanged);
         _useMusicServer();
-        // Back on screen: the box's address that answers now (left the
-        // home Wi-Fi, or came back to it).
+
         _musicServerLifecycle = AppLifecycleListener(
             onResume: () => unawaited(
                 ServerMusicCatalog.active?.recheck() ?? Future.value()));
@@ -1639,8 +1329,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         unawaited(_autoResumeLastChannel());
       };
 
-      // Vesper AI: one toolbox for the voice / typed commands, the viewer's
-      // own AI and linked AI apps (lib/services/vesper_ai/).
       VesperAi.instance.attach(VesperToolbox(
         playlist: _playlistManager,
         playback: _playbackService,
@@ -1674,26 +1362,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           prefs: _preferences,
           epg: _epgService,
           toolbox: () => VesperAi.instance.toolbox,
-          openVesper: _openVesper,
           toast: _showToast,
         ).run;
-      VesperAi.instance.openPanelHandler = (
-              {bool listen = true, String? text}) =>
-          _openVesper(listen: listen, text: text);
-      VoiceInput.instance
-        ..speakReplies = _storage.getAiSpeakReplies
-        ..onAssist = _openVesper
-        ..start();
-      McpBridge.instance.attach(_storage);
-      // Manage from phone (Media Hub sources) answers through the same link.
-      HubRemote.instance.attach(_archiveService, _storage);
-      _vesperLifecycle = AppLifecycleListener(
-        onHide: McpBridge.instance.pause,
-        onShow: McpBridge.instance.resume,
-      );
 
-      // Play on TV (services/play_on_tv/): a TV / computer listens for
-      // phones while VesperTV is in front; a phone sends from its menus.
+      HubRemote.instance.attach(_archiveService, _storage);
+
       final playOnTvHost = PlayOnTvHost(
         navigatorKey: _navigatorKey,
         playlist: _playlistManager,
@@ -1711,8 +1384,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       PlayOnTv.instance
         ..handler = playOnTvHost.handle
         ..askAllow = playOnTvHost.askAllow
-        // The splash, Who's watching? and a locked profile's PIN: no
-        // question and nothing played until a profile is in.
+
         ..ready = (() =>
             _ready &&
             _profileSelection == null &&
@@ -1729,8 +1401,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         onShow: PlayOnTv.instance.resume,
       );
 
-      // Sync > Link a device's QR scanned with this phone's camera: Sync
-      // with the join screen, the code filled in (it asks before joining).
       SyncLinks.instance
         ..arrived = (() {
           if (_newUserPromptPending) {
@@ -1748,8 +1418,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         }
         ..attach();
 
-      // V-Musik > Use your phone on a TV: its page opened VesperTV here, to
-      // sign in to Google and send the sign-in to that TV over the Wi-Fi.
       if (!kAppStoreBinary && MusicPlayer.supported) {
         YtmLinks.instance
           ..canOpen = (() =>
@@ -1764,8 +1432,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           ..attach();
       }
 
-      // TV launcher rows (Settings > Interface > TV home screen): sent each
-      // time the app goes away, since that's when the launcher shows them.
       LauncherChannels.instance
         ..attach(
             storage: _storage,
@@ -1779,23 +1445,20 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             mounted &&
             _ready &&
             _profileSelection == null &&
-            // A link can arrive before the app hears it is back: a locked
-            // profile asks its PIN first (_relockIfDue).
+
             !_relockPending &&
             _navigatorKey.currentState != null)
         ..open = ((card) async {
           final nav = _navigatorKey.currentState;
           if (nav != null) await openLauncherCard(nav, card);
         });
-      // Android: back after a long sleep with a live channel open = reload it
-      // at live (LiveComeback; the paused stream stayed frozen, LOG-8WJJ7Q).
+
       if (Platform.isAndroid) {
         _comebackLifecycle = AppLifecycleListener(
             onHide: _playbackService.noteHidden,
             onResume: () => unawaited(_playbackService.comeBack()));
       }
-      // The TV launcher's search (Settings > Interface > Search from the TV
-      // home screen): its index is brought up to date when the app goes away.
+
       LauncherSearch.instance.attach(
           storage: _storage,
           playlist: _playlistManager,
@@ -1810,15 +1473,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           },
           onShow: LauncherChannels.instance.appShown);
 
-      // Restores category lists (small, fast regardless of catalog size —
-      // see that method's doc comment for why live channels/category
-      // *items* are no longer touched here). Awaited, unlike before: the
-      // freshness check right below needs isXtream/category state to
-      // already be correct, so there's no way to let the UI go up first
-      // this time.
-      // Android Studio's Run is a debug build: each start asks for the
-      // playlist again. A release APK keeps the saved login. Cloud sync
-      // has already written the playlist back by this point.
       if (kDebugMode && !AppPreferences.musicOnly) {
         await _storage.forgetPlaylistsForLaunch();
       }
@@ -1832,8 +1486,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         }
       }
       if (PlaylistDns.supported) {
-        // A playlist added or edited: its servers' DNS (Android, Apple TV,
-        // iPhone); a playlist removed leaves its WireGuard tunnel.
+
         _playlistManager.addListener(() {
           PlaylistDns.instance.notePlaylists(_playlistManager.profiles);
           if (!PlaylistWireGuard.supported) return;
@@ -1843,84 +1496,21 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }
       PerfDiagnostics.mark('playlistInit');
 
-      // Brand-new install, nothing configured yet — ask once up front
-      // rather than leaving a new user to land on an empty TV/Movies/TV
-      // Shows screen with no indication content has to be added via
-      // Settings first. `needsFullSync()` below is always false with zero
-      // playlists (nothing enabled to be stale), so this can't race or
-      // double up with that prompt.
-      // Not when the app was opened by a scanned Link a device QR: that
-      // phone is about to get its playlists from sync (SyncLinks).
-      // Music only: V-Musik needs no playlist.
       if (kDebugMode && !AppPreferences.musicOnly) {
-        // Studio testing: the playlist form every launch.
+
         _welcomeChoice = WelcomeChoice.addPlaylist;
       } else if (!AppPreferences.musicOnly &&
           _playlistManager.profiles.isEmpty &&
           !await SyncLinks.instance.hasPending) {
-        // A set-top with nothing saved opens the playlist login itself.
+
         _welcomeChoice = WelcomeChoice.addPlaylist;
       }
 
-      // TiviMate/MyTVOnline3-style: a full catalog sync (every non-hidden
-      // category's items, not just category lists) happens a few times a
-      // week, not on every launch — an ordinary day skips straight to the
-      // main UI with an already-populated local catalog. Blocking behind
-      // CatalogSyncScreen here (rather than showing the main UI and
-      // syncing behind it, the old approach) is the actual point: the
-      // user shouldn't reach a real, usable Movies/TV Shows screen until
-      // the catalog is genuinely ready, matching how those apps behave on
-      // a sync day. Hidden groups are unaffected either way — see
-      // runFullCatalogSync's doc comment.
-      //
-      // This is triggered by a stale timestamp, not a direct tap, so it
-      // asks first (CatalogSyncPromptScreen) rather than just barging into
-      // a multi-minute blocking sync — declining leaves the timestamp
-      // untouched, so it asks again next launch instead of postponing
-      // forever.
-      // The catalogs already saved in SQLite are what this launch shows.
-      // Live groups are checked after the UI is up ([_startBackgroundRefresh]).
-      // Nothing here waits on a playlist server.
-      // Only relevant on the plain "no sync due today" path — if a sync
-      // ran, [runFullCatalogSync] already populated every category via
-      // its own warm-up, so there's nothing left to pre-load here.
-      //
-      // This is the actual point of showing a splash at all: an ordinary
-      // cold restart starts with every category's *items* wiped from
-      // memory (by design — see _restoreXtreamCache's doc comment), even
-      // though they're already sitting in the local database from a
-      // previous session. Without this, that repopulation only starts
-      // once the user taps into Movies/TV Shows, and they'd watch it
-      // happen live, category by category. Driving it here instead means
-      // the splash — which the user is already expecting to sit through
-      // for a moment, the same as a game console's boot animation —
-      // is what "pays for" that, so Movies/TV Shows are already fully
-      // populated by the time the main UI appears. Uses the same
-      // self-sustaining worker pool "Update Content" already relies on,
-      // so this is a fast local-database read in the common case, not a
-      // network fetch — no artificial delay, this is genuinely the same
-      // work that would otherwise happen the moment you opened either tab.
-      // Fast startup (on by default, Settings > General > Startup): the
-      // UI opens after the splash floor and Movies/TV Shows load behind
-      // it. Until +632 the pre-load ran under the splash and kept going
-      // behind the UI at full concurrency: every category's rows crossed
-      // the platform channel and became Channel objects on the main
-      // thread, with a TV home rebuild every 400 ms, for as long as the
-      // catalog took (owner, 2026-11-05: 10-15 s of a laggy, skipping
-      // remote after the splash). Dart shares Android's main thread, so
-      // that work and the key presses queue on the same thread. Now the
-      // pre-load waits for the quiet period and runs one category at a
-      // time (StartupQuiet, PlaylistSession.ensureCategoriesLoaded
-      // gentle). Opening Movies/TV Shows earlier loads what the screen
-      // shows, as it always did.
-      // Music only: no catalog to load, no splash floor.
       final fast = _preferences.fastStartup || AppPreferences.musicOnly;
-      // Every playlist whose movies/shows are in the catalog database:
-      // Xtream, and an M3U stored by M3uImport (it was skipped, so its
-      // TV Shows groups filled in one by one after each cold launch).
+
       final catalogDb = _playlistManager.hasCatalogDb;
       if (AppPreferences.musicOnly) {
-        // Nothing: Movies / TV Shows never show.
+
       } else if (catalogDb && fast) {
         StartupJobs.preloadBehindUi(
             guide: _epgService.init,
@@ -1930,30 +1520,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }
       PerfDiagnostics.mark('preload');
 
-      // Anything the pre-load above kicked off but didn't itself await
-      // (a warm-up someone else started, a category still in flight)
-      // finishes behind the splash rather than behind the real UI.
-      // Reported directly, and the reason this is worth waiting for: the
-      // app's crashes clustered in the first ~20 seconds of a cold start,
-      // which is exactly when the catalog fetches, a video decoder
-      // opening for the resumed channel, and the EPG parse all used to
-      // run at once. The splash is time the user already expects to
-      // spend; a half-populated UI that then falls over is not.
-      // Not for a sync running behind the app: its categories load for
-      // minutes, and the point was not to wait for them.
-      // Fast startup opens the UI as soon as the work above is done, like
-      // TiviMate (owner, 2026-11-19): no category wait, no splash floor.
-      // Both came from before the SQLite guide (the ~25 s guide decode was
-      // what crashed weak boxes); the catalog already loads behind the UI
-      // (StartupQuiet + gentle pre-load), and a cold launch after the box
-      // killed the app cost ~3-6 s of splash for nothing.
       if (!fast) await _waitForCategoriesToSettle();
 
-      // A fixed floor on top of the real work above — on a very small
-      // catalog (or M3U mode, which skips the pre-load entirely) that
-      // work alone might finish in well under a second, too fast for the
-      // splash's pulse animation to actually register at all. Not with
-      // Fast startup (above).
       final floor = fast ? Duration.zero : _minSplashDuration;
       final elapsed = DateTime.now().difference(started);
       if (elapsed < floor) {
@@ -1961,7 +1529,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }
       if (!mounted) return;
       PerfDiagnostics.mark('splashEnd');
-      // A locked profile in use: Who's watching, its PIN to go back in.
+
       final locked = _viewerProfileService.lockActive();
       if (locked) debugPrint("ProfileLock: locked profile, Who's watching");
       if (_preferences.launchWithProfiles || locked) {
@@ -1972,15 +1540,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           show: _returnToProfiles);
       final selection = _profileSelection;
       _coverForResume(launch: true);
-      // The last channel starts connecting now, from the history's copy,
-      // while the TV home builds under the cover (it was pushed only after
-      // that first build: ~0.8 s + the stream's own ~2 s, owner's
-      // stopwatch 2026-11-19). The resume below opens the player on it.
-      // media_kit: its player is a page that opens its own stream, so it
-      // can't start before the UI; [_resumeLastChannel] pushes it from the
-      // same copy as soon as the navigator is there. No copy (the channel
-      // only played in the guide's preview, say), or a Top Shelf item opened
-      // the app: no cover, the TV home shows while the live lists load.
+      if (!mounted) return;
+      setState(() => _ready = true);
+
       final player = usesMediaKit ? 'media_kit' : 'Android';
       if (_resumeCover.value && await _musicPlaying()) {
         _resumeCover.value = false;
@@ -2018,16 +1580,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             'app${usesMediaKit ? ', cover dropped' : ''}');
         if (usesMediaKit) _resumeCover.value = false;
       }
-      // Apple, Open on V-Musik: Media Hub's V-Musik server was read above
-      // (_useMusicServer, from the sources on disk) before the start route
-      // is decided here; without one it opens on the fallback.
+
       if (MusicPlayer.serverOnly && _preferences.startSection == 'music') {
         _startupLog('StartupRoute: Open on V-Musik, V-Musik server '
             '${ServerMusicCatalog.active == null ? 'none: opens on ${_preferences.effectiveStartSection}' : 'ready'}');
       }
-      setState(() => _ready = true);
-      // Never mount a previous viewer's home, consume startup routes, or resume
-      // playback until the selected viewer and their appearance are applied.
       if (selection != null) {
         await selection.future;
         PerfDiagnostics.mark('profilePicked');
@@ -2037,20 +1594,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       StartupQuiet.uiShown();
       StartupJobs.begin();
       UserActivity.begin();
-      // Started as the device's assistant (VoiceBridge.onIntent).
-      unawaited(VoiceInput.instance.takeAssist().then((assist) {
-        if (assist && mounted) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => _openVesper());
-        }
-      }));
       final welcome = switch (_welcomeChoice) {
         WelcomeChoice.addPlaylist => const AddPlaylistScreen(),
         WelcomeChoice.fromAnotherDevice => const FromAnotherDeviceScreen(),
         WelcomeChoice.skip => null,
       };
       if (welcome != null) {
-        // Same reasoning as the toast above — the real Navigator this
-        // pushes onto doesn't exist until this build lands.
+
         _welcomeChoice = WelcomeChoice.skip;
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           for (var i = 0; i < 30 && mounted; i++) {
@@ -2063,8 +1613,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           }
         });
       }
-      // Profile selection waits for the application's first frame above. Any
-      // callbacks just queued still need a new frame, even on an idle screen.
+
       if (selection != null) WidgetsBinding.instance.ensureVisualUpdate();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(_episodeBackground?.openPending());
@@ -2074,12 +1623,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         unawaited(YtmLinks.instance.openPending());
       });
       WidgetsBinding.instance.scheduleFrame();
-      // `_epgService.init()` was started during the splash (see above);
-      // awaiting it here only makes sure startAutoRefresh sees whether the
-      // database has data — which decides if a refresh is due right away.
-      // Trakt/Simkl: movies watched or paused elsewhere get their mark /
-      // resume point (a no-op without an account). Late, off the busy
-      // first seconds after the splash.
+
       if (!AppPreferences.musicOnly) {
         unawaited(Future<void>.delayed(const Duration(seconds: 20)).then((_) =>
             StartupJobs.run(
@@ -2087,15 +1631,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                 () => TrackerSync.instance
                     .syncCatalog(_storage, _playlistManager))));
       }
-      // Weekly automatic backup when switched on (Settings > Backup &
-      // restore); a no-op otherwise.
+
       unawaited(Future<void>.delayed(const Duration(seconds: 40)).then((_) =>
           StartupJobs.run(
               'backup', () => BackupService(_storage).maybeAutoBackup())));
-      // Recordings: states of anything that ran while the app was closed,
-      // then the auto-recorded team's next games (needs the guide).
-      // Windows: downloads only (DesktopRecorder), resumed here. Apple TV /
-      // iPhone: the network folder's login (its Recordings tab).
+
       if (RecordingService.downloadsSupported ||
           RecordingService.networkBrowseOnly) {
         unawaited(StartupQuiet.after(const Duration(seconds: 4))
@@ -2116,20 +1656,18 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         if (!_historyReadEarly) await _playbackService.init();
         PerfDiagnostics.mark('playbackInit');
         if (AppPreferences.musicOnly) {
-          // No guide updates, no catalog updates (closed-app job off too),
-          // no launcher rows / search (its index is removed), no channel.
+
           await ContentUpdates.cancelForMusicOnly();
           await StartupQuiet.after(const Duration(seconds: 20));
           await StartupJobs.run(
               'launcherSearch', () => LauncherSearch.instance.refresh());
           return;
         }
-        // The launcher's rows as of now (the last session may have ended
-        // before it could send them), after the launch's busy seconds.
+
         unawaited(StartupQuiet.after(const Duration(seconds: 20)).then((_) =>
             StartupJobs.run(
                 'launcherRows', () => LauncherChannels.instance.publish())));
-        // The launcher search's index, once the lists have settled.
+
         unawaited(StartupQuiet.after(const Duration(seconds: 45)).then((_) =>
             StartupJobs.run(
                 'launcherSearch', () => LauncherSearch.instance.refresh())));
@@ -2140,7 +1678,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         PerfDiagnostics.mark('epgInit');
         _epgService.startAutoRefresh(
             _storage.getRefreshInterval(), _epgSources);
-        // With the app hidden, the closed-app update runs here.
+
         ContentUpdates.attachApp(
           storage: _storage,
           refreshGuide: () =>
@@ -2149,36 +1687,23 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               _playlistManager.runDueCatalogSync(stop: stop, early: true),
         );
         _startBackgroundRefresh();
-        // No-op for most launches (no key set, or already refreshed this
-        // week) — see PlaylistManager.refreshWhatsNewTmdbIfDue's doc
-        // comment for why this is a launch-time due-check rather than an
-        // in-process weekly timer.
+
         await StartupQuiet.after(const Duration(seconds: 10));
         await StartupJobs.run(
             'whatsNewTmdb', _playlistManager.refreshWhatsNewTmdbIfDue);
-        // Event channels ("NBA 01: ... @ 7 Nov 04:58 PM ET") are renamed
-        // daily: their live list is fetched again when it's over an hour
-        // old, now and every 10 minutes while the app is on screen.
+
         await StartupQuiet.after(const Duration(seconds: 14));
         await StartupJobs.run(
             'liveRefresh', _playlistManager.startEventChannelRefresh);
       }());
     } catch (e) {
-      // Surfaces any unexpected startup failure as a retryable screen
-      // instead of leaving the app stuck on the splash spinner forever.
+
       if (mounted) setState(() => _bootstrapError = e.toString());
     }
   }
 
-  /// One pre-load pass per enabled Xtream playlist — group names alone
-  /// aren't enough to route to the right playlist's session once more
-  /// than one can exist (two playlists could share a category name), so
-  /// this groups the merged vod/seriesGroups lists by their own
-  /// `playlistId` first. [gentle]: one category at a time with a pause
-  /// between them (behind the UI, see _bootstrap).
   Future<void> _preloadCatalogs({bool gentle = false}) async {
-    // Gentle: one load at a time (Movies, then TV Shows, playlist by
-    // playlist); the splash pre-load runs them all together.
+
     final loads = <Future<void> Function()>[];
     for (final profile in _playlistManager.profiles
         .where((p) => p.enabled && _playlistManager.catalogInDbFor(p.id))) {
@@ -2212,13 +1737,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     if (gentle) PerfDiagnostics.mark('preload');
   }
 
-  /// Upper bound on how long the splash will hold for the catalog. A
-  /// provider slow or broken enough to still be fetching after this has
-  /// to be allowed to finish behind the UI instead — a splash that never
-  /// ends is worse than a catalog that fills in late.
   static const _categorySettleTimeout = Duration(seconds: 30);
 
-  /// [until] (Fast startup) cuts the wait short; the load carries on.
   Future<void> _waitForCategoriesToSettle([DateTime? until]) async {
     final deadline = until ?? DateTime.now().add(_categorySettleTimeout);
     while (_playlistManager.isLoadingCategories &&
@@ -2227,49 +1747,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     }
   }
 
-  /// Starts playing straight into whatever live channel was last playing —
-  /// the same "turn it on and it's on the last channel" behavior MyTvOnline
-  /// has. On Android this was once scaled back to a pill only
-  /// ([PlaybackService.setPendingResumeChannel] + `LiveResumeHint`, hold
-  /// Right to start) because opening a decoder concurrently with the
-  /// catalog/EPG load made the first 10-20 s of a cold start sluggish; with
-  /// the EPG now in SQLite it's back, behind Settings > General > "Resume
-  /// last channel at startup" (on by default). Off = the pill again. A
-  /// second switch there, "...with the guide open", plays it in the guide's
-  /// preview box (Windows: the mini player) instead; both off = nothing
-  /// plays (Android still offers the pill).
-  ///
-  /// Windows, restored to the original direct-open behavior —
-  /// requested directly: a PC doesn't pay the same cold-launch cost a weak
-  /// Android TV box does opening a decoder concurrently with the catalog/
-  /// EPG load, so there's no reason to hold it back there. Pushes straight
-  /// into [DesktopPlayerScreen] (not [PlaybackService]/[PlayerScreen] at
-  /// all — Windows' own, wholly separate player, see that screen's own doc
-  /// comment) via [_navigatorKey] directly, not through a postFrame-
-  /// callback the way [_welcomeChoice] needs to: unlike that
-  /// flag (checked synchronously in the same frame `_ready` flips true),
-  /// this runs after a real awaited disk read below, well after the real
-  /// Navigator already exists — same reasoning [DesktopLiveResumeHint]
-  /// .resume] already pushes through [_navigatorKey] directly with no such
-  /// wrapping.
-  ///
-  /// No-ops if something's already playing (a real user action on this
-  /// launch beat the background load) or there's nothing to resume into.
-  /// Scoped to live channels only (not movies/episodes): those are
-  /// deliberate choices to open, a live channel is just "what's on".
-  ///
-  /// Awaits [ensureLiveChannelsLoaded] directly (unlike every other caller,
-  /// which just kicks it off and lets the UI show a brief loading state) —
-  /// this one has to actually search the list, so it can't run until the
-  /// list exists. Live channels are no longer loaded eagerly during
-  /// PlaylistManager.init() (see that method's doc comment), so without
-  /// this, resume-last-channel would silently find an empty list and do
-  /// nothing on every Xtream launch.
-  /// The launch's / a warm return's full-screen resume: already full
-  /// screen (no page animation), and Back shrinks it into the guide's
-  /// preview like a channel opened from the guide (the plain page's
-  /// zoom-out read as a flash, owner 2026-11-19). The glide needs the
-  /// native surface; otherwise the plain page, still without animation.
   Route<void> _resumeRoute(NavigatorState navigator, Channel channel) {
     Widget player(BuildContext _) => PlayerScreen(channel: channel);
     final size = MediaQuery.maybeSizeOf(navigator.context);
@@ -2282,11 +1759,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     return PlayerPageRoute(instant: true, builder: player);
   }
 
-  /// After a resume from the history's copy: once the live lists are in,
-  /// a channel this viewer can no longer see (its group hidden since)
-  /// stops. [mediaKit]: the media_kit player plays it (its page, or the
-  /// guide's preview after Back), not [PlaybackService]; a viewer who
-  /// already moved on to another channel keeps it.
   Future<void> _checkResumedStillVisible(String id,
       {bool mediaKit = false}) async {
     await PerfDiagnostics.task(
@@ -2309,8 +1781,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     } else {
       await _playbackService.stop();
     }
-    // A player page closes without its Back (the media_kit one disposes
-    // its stream instead of handing it to the preview).
+
     _navigatorKey.currentState?.popUntil((route) => route.isFirst);
   }
 
@@ -2323,7 +1794,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   }
 
   Future<void> _resumeLastChannel() async {
-    // Send log: why a launch or warm return did or didn't resume.
+
     void skipped(String why) {
       debugPrint('Resume: skipped ($why)');
       _startupLog('skipped ($why)');
@@ -2331,7 +1802,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
     _startupLog('resume asked (${usesMediaKit ? 'media_kit' : 'Android'}, '
         'cover ${_resumeCover.value ? 'up' : 'down'})');
-    // Started before the UI (_bootstrap): open the player on it.
+
     final early = _earlyResume;
     _earlyResume = null;
     if (early != null) {
@@ -2341,9 +1812,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         debugPrint('Resume: early start failed: $e');
       }
       var navigator = _navigatorKey.currentState;
-      // The app's first frame (its navigator) can still be ahead: the
-      // early play can return before it, and the player was silently never
-      // opened (owner's phone +893: the home on Favourites instead).
+
       for (var i = 0; navigator == null && mounted && i < 30; i++) {
         await WidgetsBinding.instance.endOfFrame;
         navigator = _navigatorKey.currentState;
@@ -2363,17 +1832,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }
       return;
     }
-    // Started from a card on the TV launcher: it opens that title.
+
     if (await _openedFromOutside()) {
       return skipped('a notification or launcher card opened the app');
     }
     if (await _musicPlaying()) return skipped('V-Musik is playing');
-    // The sports home starts with its dashboard, never an unrelated stream.
+
     if (_preferences.sportsMode || _preferences.hideLiveTv) {
       return skipped('sports mode or Live TV hidden');
     }
-    // Open on V-Musik: the app opened for the music, and music and live TV
-    // never play together (owner, 2026-12-05).
+
     if (_preferences.effectiveStartSection == 'music') {
       return skipped('Open on V-Musik');
     }
@@ -2382,24 +1850,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     }
     final lastId = _storage.getLastChannelId();
     if (lastId == null) return skipped('no last channel');
-    // Settings > General > Startup (both platforms): full screen (default),
-    // or playing in the guide's preview box, or neither.
-    // Another start section (Startup > Open on) wins over full screen: the
-    // channel then resumes in the background, like "with the guide open".
+
     final elsewhere = _preferences.effectiveStartSection != 'tv';
-    // Settings > Playback > external player takes live TV: never open
-    // another app by itself at launch; the Hold > to resume pill does it.
+
     final external = ExternalPlayer.takesLiveTv(_storage);
     final fullscreen =
         _storage.getResumeLastChannelAtStartup() && !elsewhere && !external;
     final inGuide = !fullscreen &&
         (_storage.getResumeLastChannelInGuide() ||
             (elsewhere && _storage.getResumeLastChannelAtStartup()));
-    // Full screen at once from the history's copy of the channel, like
-    // TiviMate (owner, 2026-11-19): waiting for every live list (tens of
-    // thousands of channels) put the TV home on screen for 3-4 s first.
-    // The list still loads behind the player; a channel the viewer can no
-    // longer see (its group hidden since) is stopped once it's known.
+
     if (fullscreen && !usesMediaKit && !_playbackService.isPlayingSomething) {
       final early = _playbackService.recentlyPlayed
           .where((c) => c.id == lastId && c.isLive)
@@ -2426,11 +1886,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _startupLog('media_kit: the preview already plays '
           '${DesktopMiniPlayer.instance.channel.value?.id}: no early resume');
     }
-    // Apple TV (media_kit; computers / iPhone wait for the lists below until
-    // tried there): the same, with its own player page, from the history's
-    // copy before the lists are in. No page animation: the
-    // launch's cover ([_coverForResume]) drops on the player, not on the TV
-    // home sliding away under it.
+
     if (fullscreen &&
         isAppleTv &&
         DesktopMiniPlayer.instance.channel.value == null) {
@@ -2438,7 +1894,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           .where((c) => c.id == lastId && c.isLive)
           .firstOrNull;
       var navigator = _navigatorKey.currentState;
-      // The application's first frame (its navigator) can still be ahead.
+
       var frames = 0;
       for (;
           early != null && navigator == null && mounted && frames < 30;
@@ -2459,7 +1915,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         _startupLog('media_kit: full screen on ${early.id} from the history '
             '(early, ${frames == 0 ? 'navigator ready' : 'after $frames frame(s)'})');
         PerfDiagnostics.mark('playerPushed');
-        // No forced landscape on a phone (see below).
+
         final route = PlayerPageRoute<void>(
             instant: true,
             builder: (_) =>
@@ -2478,11 +1934,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         LauncherChannels.instance.openedRecently) {
       return skipped('a notification or launcher card opened the app');
     }
-    // visibleChannels, not the raw `channels` getter — a restricted
-    // viewer's last-played channel may have had its group hidden since
-    // they last watched (by whoever set up their profile), and silently
-    // offering it to resume into would bypass that the same way an
-    // unfiltered search result would.
+
     for (final channel in _playlistManager.visibleChannels(category: 'tv')) {
       if (channel.id == lastId) {
         debugPrint(
@@ -2492,8 +1944,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             'on ${channel.id} after the live lists');
         if (usesMediaKit) {
           if (fullscreen) {
-            // No forced landscape on a phone: nobody asked for this one
-            // (owner's iPhone, 2026-11-19: it turned sideways by itself).
+
             _navigatorKey.currentState?.push(MaterialPageRoute(
                 builder: (_) => DesktopPlayerScreen(
                     channel: channel, turnSideways: false)));
@@ -2508,12 +1959,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           await _playbackService.play(channel);
           if (!elsewhere) GuideKey.focusPlayingOnHome();
         } else if (fullscreen) {
-          // Back on by default since 1.0.x: the heavy part of the old
-          // cold-start load (decoding the whole EPG, ~25 s) is gone — the
-          // guide now opens from SQLite in ~0.3 s during the splash, and the
-          // first EPG refresh waits >= 30 s. Settings > General turns it off
-          // (then only the pill below). Same push the pill's own resume
-          // does; PlayerScreen.initState starts playback.
+
           if (_playbackService.isPlayingSomething) return;
           PerfDiagnostics.mark('playerPushed');
           GuideKey.guideLayoutBehindPlayer();
@@ -2530,11 +1976,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     skipped('last channel not in the live list');
   }
 
-  /// The oldest last-full-sync timestamp among enabled Xtream playlists —
-  /// the most stale one is what actually drove [needsFullSync] to true,
-  /// so it's the most representative "how out of date is this" answer to
-  /// show on the confirm-before-syncing prompt. Null if none has ever
-  /// synced at all.
   DateTime? _oldestLastFullSyncAt() {
     DateTime? oldest;
     for (final profile
@@ -2546,16 +1987,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     return oldest;
   }
 
-  /// Every enabled playlist's EPG source, evaluated fresh on each
-  /// `EpgService.startAutoRefresh` tick — see `EpgService.refresh`'s doc
-  /// comment for why each playlist's own channel ids matter here.
-  /// A playlist's extra guides (playlist editor) come after its own.
   List<EpgSource> _epgSources() => _playlistManager.epgSources();
 
-  /// Live groups are checked soon after the screen is up, then every 5
-  /// minutes. An unchanged list does not rebuild the screen. Movie and
-  /// show catalogs stay on each playlist's own interval
-  /// ([BackgroundRefresh.every]).
   void _startBackgroundRefresh() {
     unawaited(StartupQuiet.after(const Duration(seconds: 45)).then((_) {
       if (!mounted || AppPreferences.musicOnly) return;
@@ -2583,10 +2016,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     );
   }
 
-  /// The splash pulse runs only while the splash shows. Left repeating, its
-  /// ticker asked for a frame at every vsync for as long as the app ran, so
-  /// every screen was redrawn ~60 times a second with nothing changing: the
-  /// Homatics' GPU stayed busy and the guide scrolled choppily (2026-11-12).
   void _syncSplashPulse(bool splash) {
     if (splash == _splashController.isAnimating) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2636,25 +2065,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       );
     }
 
-    // Reported directly, live, on *two* devices after the fix below was
-    // first written: a solid white screen for several real seconds on
-    // every cold launch — this fix's own regression, not the native-
-    // launch-screen bug fixed separately (drawable/launch_background.xml).
-    // `_ready`/`_syncPromptPending`/`_syncing` all start false, which is
-    // exactly the state this method is in for Flutter's very *first*
-    // build — called synchronously as part of the same initState() call
-    // stack, before `_bootstrap()` (started, not awaited, from initState)
-    // has run past its own first `await` and actually assigned
-    // `_preferences`/`_catalogDb`/`_playlistManager`/`_epgService`/
-    // `_playbackService`. The previous version of this method wrapped
-    // *every* non-error branch in the MultiProvider below unconditionally
-    // — including this exact "nothing has happened yet" initial state —
-    // so that very first build referenced five still-uninitialized `late
-    // final` fields and threw, repeatedly, on every rebuild attempt until
-    // `_bootstrap()` finally caught up. This splash branch never actually
-    // needed Provider access at all (pure local widget state throughout)
-    // — kept outside the wrap below, same as the original structure
-    // before that fix, for exactly the reason that structure had it there.
     if (!_ready && !_newUserPromptPending && !_syncPromptPending && !_syncing) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -2668,12 +2078,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                 child: AnimatedBuilder(
                   animation: _splashController,
                   builder: (context, child) {
-                    // 0..1..0 over the controller's duration — eased so the
-                    // pulse breathes rather than bouncing linearly.
+
                     final t =
                         Curves.easeInOut.transform(_splashController.value);
-                    final scale = 0.94 + (t * 0.12); // 0.94 .. 1.06
-                    final glow = 0.25 + (t * 0.45); // 0.25 .. 0.70
+                    final scale = 0.94 + (t * 0.12);
+                    final glow = 0.25 + (t * 0.45);
                     return Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -2716,8 +2125,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                           ),
                         ),
                         const SizedBox(height: 10),
-                        // A small kind word on every cold start (owner's
-                        // wish), a different one each launch.
+
                         Text(SplashGreeting.text,
                             style: const TextStyle(
                                 color: Color(0xFFF0C75E),
@@ -2742,13 +2150,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       );
     }
 
-    // Everything below only ever becomes reachable after
-    // `_playlistManager.init()` (which itself runs after every `late
-    // final` service field above is assigned) has already completed —
-    // `_newUserPromptPending`/`_syncPromptPending`/`_syncing` are only ever
-    // set true later in `_bootstrap()`, well past that point — so
-    // referencing all of them in this MultiProvider is genuinely safe here,
-    // unlike in the splash branch above.
     return MultiProvider(
       providers: [
         Provider<StorageService>.value(value: _storage),
@@ -2800,7 +2201,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             // ignore: deprecated_member_use
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
             theme: _appTheme(prefs.palette, prefs.isTelevision),
-            // Play on TV's "pick a profile first" shows here too.
+
             builder: (context, child) => Stack(
               children: [
                 if (child != null) child,
@@ -2810,8 +2211,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             home: StartupProfileScreen(onSelected: _finishProfileSelection),
           );
         }
-        // Apple TV relaunch ([_relaunchIfDue]): one frame without the
-        // application, so its Navigator is built again from the first route.
+
         if (_relaunching) return const ColoredBox(color: Colors.black);
         return MaterialApp(
           key: const ValueKey('application'),
@@ -2824,9 +2224,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             AppleTvMenu.observer,
             AppleTvRenderSize.coverObserver,
           ],
-          // macOS: Esc (Flutter's DismissIntent) is Back when nothing
-          // closer handles it. Dialogs, menus and screens with their own
-          // Esc key handling still win; maybePop honours every PopScope.
+
           actions: Platform.isMacOS
               ? {
                   ...WidgetsApp.defaultActions,
@@ -2843,24 +2241,18 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               'home': (_) => const HomeScreen(),
               'hub': (_) => const ArchiveScreen(),
               'sports': (_) => const SportsScreen(),
-              // Startup > Open on: V-Musik (owner, 2026-12-05).
-              // Apple: from Media Hub's V-Musik server.
+
               if ((!kAppStoreBinary && MusicPlayer.supported) ||
                   MusicPlayer.serverOnly)
                 'music': (_) => const MusicScreen(),
             },
           ),
-          // Flutter's own widget strings (text-selection menu, tooltips)
-          // follow the app language, not the device's (see L10n).
+
           locale: L10n.locale,
           supportedLocales: L10n.supportedLocales,
           // ignore: deprecated_member_use
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          // Renders above the Navigator's own output rather than inside
-          // it, so the hold-Right-to-resume gesture and reminder text
-          // work from any screen instead of only the one route they
-          // happened to be built into (see LiveResumeHint's doc
-          // comment).
+
           builder: (context, child) => Stack(
             children: [
               if (child != null) child,
@@ -2875,12 +2267,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                   ),
                 ),
               ),
-              // Music only: none of live TV's / Sports Trak's reminders.
+
               if (!AppPreferences.musicOnly) ...[
                 LiveResumeHint(navigatorKey: _navigatorKey),
-                // Windows-only equivalent — see DesktopPlayerScreen's own
-                // doc comment for why it's a separate widget/holder rather
-                // than reusing LiveResumeHint/PlaybackService.
+
                 if (usesMediaKit)
                   DesktopLiveResumeHint(navigatorKey: _navigatorKey),
                 GameReminderOverlay(onGameStarting: _offerStartingGame),
@@ -2890,14 +2280,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               ],
               const TopNoticeOverlay(),
               if (!AppPreferences.musicOnly) const ChannelNumberOverlay(),
-              const VesperBubbleOverlay(),
             ],
           ),
-          // Always dark, regardless of the OS/system light-dark setting —
-          // a deliberate streaming-app convention (Netflix/YouTube/Plex
-          // all do this too), confirmed directly: "keep it always dark and
-          // remove the toggle". No `darkTheme`/`themeMode` at all, so
-          // there's nothing for a system-level light-mode change to flip.
+
           theme: RefinedFinish.apply(
               _appTheme(prefs.palette, prefs.isTelevision), prefs.refinedFinish,
               quiet: prefs.quietFocus),
@@ -2907,11 +2292,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     );
   }
 
-  /// The app's theme. On a TV box its filled buttons take the TV look
-  /// (`tvFilledButtonStyle`): screens outside `withTvThemeIfNeeded` kept a
-  /// solid pastel fill that looked focused when it wasn't. Cached per
-  /// palette: a theme built in `build` must come back equal (NOTES.md §10
-  /// "Frame cost on weak boxes" (2)).
   static ThemeData _appTheme(CyberpunkPalette palette, bool tv) {
     final key = (palette, tv);
     final cached = _appThemes[key];
@@ -2924,45 +2304,26 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       useMaterial3: true,
       filledButtonTheme:
           tv ? FilledButtonThemeData(style: tvFilledButtonStyle(scheme)) : null,
-      // TVs: titles on the left (Apple TV centred them, iPhone style).
+
       appBarTheme: tv ? const AppBarTheme(centerTitle: false) : null,
     );
   }
 
   static final _appThemes = <(CyberpunkPalette, bool), ThemeData>{};
 
-  /// Same rule as TvHomeScreen's one-column phone layout (`_compact`).
   static bool _isPortraitPhone(BuildContext context) {
     final size = MediaQueryData.fromView(View.of(context)).size;
     return size.width < 600 && size.height > size.width;
   }
 
   Widget _buildTvRoot(BuildContext context) {
-    // TvHomeScreen is the regular home; Sports Mode selects the sports root.
-    // The regular layout adapts to phones itself
-    // (one column at a time in portrait, bottom tab bar). The old
-    // phone HomeScreen was removed (owner, 2026-10-18).
-    // `Consumer<ViewerProfileService>` plus a `ValueKey` on the
-    // active viewer's id is what actually makes a profile switch
-    // take effect on screen — nothing else in this ancestor
-    // chain (just `Consumer<AppPreferences>` above) listens to
-    // that service at all, so without this, `switchTo` would
-    // update every service's own state correctly but the UI
-    // would silently keep showing the OLD viewer's screen,
-    // confirmed as a real gap during this feature's own review.
-    // A full remount (not just a rebuild) is deliberate too —
-    // see `ViewerProfileService.switchTo`'s doc comment: it's
-    // what tears down `TvHomeScreen`'s own pending-hide timers
-    // and resets its focus/selection state via a clean `dispose`
-    // instead of needing dozens of fields manually reset.
+
     return Consumer2<ViewerProfileService, AppPreferences>(
       builder: (context, viewerService, prefs, _) {
-        // The language is part of the key for the same reason:
-        // a language change remounts home so every tr() string
-        // is rebuilt (General settings pops back here first).
+
         final key = ValueKey('${viewerService.active.id}|${L10n.code}');
         final section = _startupRoutes.takeRootSection();
-        // V-Musik settings > App > Music only: V-Musik is the root.
+
         if (AppPreferences.musicOnly) {
           return MusicScreen(key: key, home: true);
         }

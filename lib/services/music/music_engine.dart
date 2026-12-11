@@ -16,7 +16,6 @@ import 'music_sound.dart';
 
 enum MusicRepeat { off, all, one }
 
-/// What the player did: a song change, playing / paused, an error, a tick.
 @immutable
 class MusicEngineEvent {
   const MusicEngineEvent({
@@ -32,17 +31,14 @@ class MusicEngineEvent {
     this.error,
   });
 
-  /// "song", "playing", "state", "tick", "error", "stopped", "open"...
   final String kind;
   final int index;
   final String? id;
   final bool playing;
 
-  /// Playing or waiting to (buffering): the viewer pressed Play.
   final bool playWhenReady;
   final bool buffering;
 
-  /// The queue ran out (repeat off).
   final bool ended;
   final Duration position;
   final Duration? duration;
@@ -69,9 +65,6 @@ class MusicEngineEvent {
   }
 }
 
-/// Plays V-Musik's queue: Android's media session (MusicService.kt) or mpv
-/// on computers. [MusicPlayer] owns the queue; the engine mirrors it with
-/// the same operations, so both keep the same indexes.
 abstract class MusicEngine {
   Stream<MusicEngineEvent> get events;
 
@@ -79,7 +72,6 @@ abstract class MusicEngine {
       {Duration position = Duration.zero, bool play = true});
   Future<void> insert(int index, List<MusicTrack> songs);
 
-  /// Removes [from] (inclusive) to [to] (exclusive); never the playing song.
   Future<void> remove(int from, int to);
   Future<void> move(int from, int to);
   Future<void> skipTo(int index, {Duration position = Duration.zero});
@@ -87,22 +79,16 @@ abstract class MusicEngine {
   Future<void> pause();
   Future<void> seek(Duration position);
 
-  /// Opens the playing song again (its address asked again) after an error.
   Future<void> retry();
   Future<void> setRepeat(MusicRepeat mode);
   Future<void> setLevelling(bool on);
 
-  /// Pause when the playing song ends (sleep timer: "End of this song").
   Future<void> setPauseAtEnd(bool on);
   Future<void> stop();
 }
 
-/// A song's sound for an engine: YouTube's audio-only HLS (all platforms).
 typedef MusicResolver = Future<MusicAudioStream?> Function(String videoId);
 
-/// What the platform's player holds and does now: a Dart taking V-Musik
-/// over while it plays (Android Auto started it from V-Musik's own Dart,
-/// or the app opened / closed meanwhile: MusicCar.kt).
 @immutable
 class MusicNativeState {
   const MusicNativeState({
@@ -116,8 +102,6 @@ class MusicNativeState {
     this.repeat = MusicRepeat.off,
   });
 
-  /// Its queue (what the player keeps of each song: id, title, artist,
-  /// album, cover).
   final List<MusicTrack> songs;
   final int index;
   final Duration position;
@@ -127,7 +111,6 @@ class MusicNativeState {
   final bool buffering;
   final MusicRepeat repeat;
 
-  /// MusicService.queueState (MusicLink `queue`); null without a queue.
   static MusicNativeState? fromAndroid(Object? raw) {
     if (raw is! Map) return null;
     final songs = <MusicTrack>[];
@@ -163,18 +146,11 @@ class MusicNativeState {
   }
 }
 
-/// An engine whose player can be playing before this Dart started.
 abstract class MusicNativeQueue {
-  /// What the player holds and does now; null when it holds nothing.
+
   Future<MusicNativeState?> nativeQueue();
 }
 
-/// Android: MusicService (a media session with its own ExoPlayer) through
-/// `vespertv/music`. The service asks for each song's address when it opens
-/// it ([MusicResolver]), on its loading thread. The sound settings
-/// ([MusicSoundTarget]) go to MusicLink.kt, which keeps them for a service
-/// started later: the equalizer is an audio processor in the service's
-/// player (MusicEqualizer.kt), the output its preferred audio device.
 class AndroidMusicEngine
     implements MusicEngine, MusicSoundTarget, MusicNativeQueue {
   AndroidMusicEngine(
@@ -188,7 +164,6 @@ class AndroidMusicEngine
   final MusicResolver _resolve;
   final MethodChannel _channel;
 
-  /// Audio quality > Data saver: read when each song opens.
   final bool Function() _saver;
   final _events = StreamController<MusicEngineEvent>.broadcast();
   final _outputs = StreamController<List<MusicOutput>>.broadcast();
@@ -212,7 +187,7 @@ class AndroidMusicEngine
         }
         return null;
       case 'outputs':
-        // Not an engine event: the queue never hears of devices.
+
         _outputs.add(MusicOutput.listFrom(call.arguments));
         return null;
     }
@@ -253,7 +228,7 @@ class AndroidMusicEngine
     } on PlatformException catch (e) {
       debugPrint('Music: queue failed: ${e.message}');
     } on MissingPluginException {
-      // No player on this device.
+
     }
     return null;
   }
@@ -334,17 +309,6 @@ class AndroidMusicEngine
   Future<void> stop() => _call('stop');
 }
 
-/// Computers: one mpv player (media_kit) for the songs, apart from the video
-/// players. mpv plays one song at a time: this engine keeps the list and
-/// opens the next one when a song ends (looked up ahead while it plays).
-///
-/// The sound settings ([MusicSoundTarget]): the equalizer is mpv's `af`, a
-/// chain of FFmpeg's peaking `equalizer` (the filters Android uses; media_kit's
-/// Windows libmpv has that one, but no `volume` or limiter filter), so the
-/// preamp goes into mpv's volume, lowered by the curve's highest boost: the
-/// equalizer alone never pushes a song past full scale. The output is mpv's
-/// `audio-device`, used only while that device is in mpv's list (a device
-/// that isn't there leaves mpv without sound).
 class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
   MpvMusicEngine({MusicResolver? resolve, bool Function()? saver})
       : _resolve = resolve ?? resolveMusicAudio,
@@ -352,12 +316,10 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
 
   final MusicResolver _resolve;
 
-  /// Audio quality > Data saver: read when each song opens.
   final bool Function() _saver;
   final _events = StreamController<MusicEngineEvent>.broadcast();
   Player? _player;
 
-  /// The new player's sound settings are on (before its first song).
   Future<void> _ready = Future.value();
   final _subs = <StreamSubscription<Object?>>[];
   var _songs = <MusicTrack>[];
@@ -371,14 +333,11 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
   int _opening = 0;
   DateTime _lastTick = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// The equalizer's `af` ([eqFilter]), the one the player has, and the
-  /// preamp + headroom as a gain on mpv's volume.
   String _af = '';
   String? _afOn;
   Timer? _afTimer;
   double _eqGain = 1;
 
-  /// Output > the picked device's mpv name; null = mpv's auto.
   String? _device;
   final _outputs = StreamController<List<MusicOutput>>.broadcast();
 
@@ -403,8 +362,7 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
         _emit('tick');
       }))
       ..add(p.stream.error.listen((e) => _emit('error', error: e)))
-      // Devices coming and going: the list for V-Musik settings, and the
-      // picked one used again when it's back.
+
       ..add(p.stream.audioDevices.listen((devices) {
         _outputs.add(outputsFrom(devices, _device));
         unawaited(_applyDevice(p));
@@ -414,14 +372,11 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
     return p;
   }
 
-  /// A new player: room above mpv's volume 130 for the preamp, the
-  /// equalizer, the picked output.
   Future<void> _prepare(Player p) async {
     final native = p.platform;
     if (native is NativePlayer) {
       try {
-        // Apple: the music owns the sound (Apple TV's mpv mixes with other
-        // apps by default, and a mixing app never becomes Now Playing).
+
         if (Platform.isIOS) await native.setProperty('audio-exclusive', 'yes');
         await native.setProperty('volume-max', '200');
         _afOn = _af;
@@ -433,8 +388,6 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
     await _applyDevice(p);
   }
 
-  /// mpv cubes its volume (gain = (volume / 100)³), so a gain of g is
-  /// 100 × ∛g: the song's levelling times the equalizer's [_eqGain].
   double _volume() {
     final gain = (_levelling ? _gain : 1.0) * _eqGain;
     return 100 * math.pow(gain, 1 / 3).toDouble();
@@ -465,9 +418,6 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
     }
   }
 
-  /// mpv's `af` for the equalizer: FFmpeg's peaking `equalizer` for each band
-  /// that isn't flat (one octave wide, like Android's), '' when it's off or
-  /// flat (no filter at all).
   @visibleForTesting
   static String eqFilter({required bool on, required List<double> bands}) {
     if (!on) return '';
@@ -480,9 +430,6 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
     return parts.isEmpty ? '' : 'lavfi=[${parts.join(',')}]';
   }
 
-  /// The outputs of mpv's list a viewer picks between: mpv lists each device
-  /// once per audio driver it has (wasapi, openal, sdl...), so only the
-  /// system's own driver's are kept; "auto" is Automatic.
   @visibleForTesting
   static List<MusicOutput> outputsFrom(
       List<AudioDevice> devices, String? chosen) {
@@ -521,8 +468,7 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
             .clamp(0.05, 4.0)
         : 1.0;
     await _player?.setVolume(_volume());
-    // A new `af` rebuilds mpv's filters: while a band is dragged, at most a
-    // few times a second, the newest curve last.
+
     if (_afTimer?.isActive ?? false) return;
     _afTimer = Timer(const Duration(milliseconds: 150), () {
       unawaited(_applyAf());
@@ -542,7 +488,7 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
     await _ready;
     var devices = p.state.audioDevices;
     if (devices.length <= 1) {
-      // mpv fills its list a moment after the player starts.
+
       try {
         devices = await p.stream.audioDevices.first
             .timeout(const Duration(seconds: 2));
@@ -551,7 +497,6 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
     return outputsFrom(devices, _device);
   }
 
-  /// mpv reports its list on its own ([outputsChanged]).
   @override
   Future<void> watchOutputs(bool on) async {}
 
@@ -595,15 +540,14 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
     final mpv = _mpv;
     await _ready;
     if (ticket != _opening) return;
-    // The cubic volume (was 100 × gain: levelling turned songs down three
-    // times as many dB as YouTube asks).
+
     await mpv.setVolume(_volume());
     await mpv.open(
         Media(audio.playlistFor(saver: _saver()).toString(),
             start: position > Duration.zero ? position : null),
         play: play);
     _emit('state');
-    // The next song's address while this one plays.
+
     if (index + 1 < _songs.length) {
       unawaited(_resolve(_songs[index + 1].videoId));
     }
@@ -611,7 +555,7 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
 
   Future<void> _songEnded() async {
     if (_pauseAtEnd) {
-      // The next song waits, paused at its start (as ExoPlayer does).
+
       _pauseAtEnd = false;
       final next = _repeat == MusicRepeat.one
           ? _index
@@ -659,7 +603,7 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
     if (_index >= end) {
       _index -= end - from;
     } else if (_index >= from) {
-      // The playing song itself: MusicPlayer never asks for that.
+
       _index = from.clamp(0, math.max(0, _songs.length - 1));
     }
   }
@@ -722,7 +666,7 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
     _playWhenReady = false;
     final p = _player;
     _player = null;
-    // The next player gets the equalizer when it's made (_prepare).
+
     _afOn = null;
     _afTimer?.cancel();
     for (final s in _subs) {

@@ -25,8 +25,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Owner, 2026-11-27: "import custom live groups so if users want to build
-/// their own they could import it into Vesper".
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -151,7 +149,7 @@ void main() {
       expect([for (final s in LiveGroupStyles.instance.styles.value) s.id],
           ['my-a', 'my-b', 'my-rain', 'snowfall']);
       expect(LiveGroupStyles.instance.styleOf('style:my-rain')?.isMine, isTrue);
-      // A restart reads them back.
+
       expect(storage.getMyLiveStyles(), isNotEmpty);
       MyLiveStyles.instance.attach(storage);
       expect(mineIds(), ['my-a', 'my-b', 'my-rain']);
@@ -235,14 +233,12 @@ void main() {
       expect(MyLiveStyles.instance.linkOf('my-fog'), link);
       expect(MyLiveStyles.instance.countFrom(link), 2);
 
-      // The maker changed the file.
       served = jsonEncode(style('fog', name: 'Thick fog'));
-      MyLiveStyles.instance.attach(storage); // a new run
+      MyLiveStyles.instance.attach(storage);
       await MyLiveStyles.instance.refreshLinks();
       expect(mineIds(), ['my-fog']);
       expect(MyLiveStyles.instance.styles.single.name, 'Thick fog');
 
-      // A failed refresh keeps what was there.
       status = 500;
       MyLiveStyles.instance.attach(storage);
       await MyLiveStyles.instance.refreshLinks();
@@ -322,7 +318,6 @@ void main() {
         tester.getTopLeft(find.text('Your own styles…')).dy, lessThan(yours));
   });
 
-  // Owner: a small QR code to the how-to page, TV only.
   for (final tv in [true, false]) {
     testWidgets(
         'Your live styles page: how-to QR on ${tv ? 'a TV' : 'a phone'}',

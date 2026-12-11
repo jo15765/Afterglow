@@ -11,17 +11,17 @@ String _date(DateTime utc) => _ts(utc).substring(0, 10);
 
 void main() {
   test('UTC dates of a local day: two away from UTC, one at UTC', () {
-    // Eastern (UTC-5): local Nov 9 = 05:00Z Nov 9 .. 05:00Z Nov 10.
+
     expect(
         SportsService.utcDatesBetween(
             DateTime.utc(2026, 11, 9, 5), DateTime.utc(2026, 11, 10, 5)),
         [DateTime(2026, 11, 9), DateTime(2026, 11, 10)]);
-    // Athens (UTC+2): local Nov 9 = 22:00Z Nov 8 .. 22:00Z Nov 9.
+
     expect(
         SportsService.utcDatesBetween(
             DateTime.utc(2026, 11, 8, 22), DateTime.utc(2026, 11, 9, 22)),
         [DateTime(2026, 11, 8), DateTime(2026, 11, 9)]);
-    // UTC itself: one date, one request.
+
     expect(
         SportsService.utcDatesBetween(
             DateTime.utc(2026, 11, 9), DateTime.utc(2026, 11, 10)),
@@ -32,7 +32,7 @@ void main() {
       () async {
     final wwe = sportsLeagueById('wrestling.wwe')!;
     final day = DateTime(2026, 11, 9);
-    // In the viewer's own zone, whatever the test machine's zone is.
+
     final events = {
       'raw': DateTime(2026, 11, 9, 19).toUtc(),
       'noon': DateTime(2026, 11, 9, 12).toUtc(),

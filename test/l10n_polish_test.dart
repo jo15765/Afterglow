@@ -12,8 +12,7 @@ void main() {
 
   test('Polish keeps every {placeholder} of its English key', () {
     final re = RegExp(r'\{[a-zA-Z0-9_]+\}');
-    // `{s}` after a letter is English's plural "s" ("day{s}"); Polish
-    // rephrases those strings without it.
+
     final pluralS = RegExp(r'(?<=[a-z])\{s\}');
     for (final e in kPl.entries) {
       final key = e.key.replaceAll(RegExp(r'#few$'), '');
@@ -28,7 +27,7 @@ void main() {
   });
 
   test('picking Polish keeps the fork in US English', () async {
-    // Afterglow TV fork: US English only (FORK.md).
+
     await L10n.apply('pl');
     expect(L10n.code, 'en');
     expect(tr('Settings'), 'Settings');

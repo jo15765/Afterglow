@@ -14,10 +14,6 @@ import 'package:nox_iptv/services/xtream_switch.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// An M3U playlist that is an Xtream panel's get.php export goes through the
-/// panel's Xtream login (GitHub #38: a synced playlist whose get.php sent the
-/// TV a one-entry list while TiviMate's Xtream login had everything).
-
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -37,8 +33,6 @@ class _DirStorage extends StorageService {
   }
 }
 
-/// A panel: get.php answers a one-entry placeholder list; player_api.php
-/// answers the Xtream login while [apiOn].
 class _Panel {
   late HttpServer server;
   var apiOn = true;
@@ -58,7 +52,7 @@ class _Panel {
         res.statusCode = HttpStatus.found;
         res.headers.set(HttpHeaders.locationHeader, exportLink);
       } else if (request.uri.path == '/h') {
-        // Refuses HEAD; a GET redirects.
+
         if (request.method == 'HEAD') {
           res.statusCode = HttpStatus.methodNotAllowed;
         } else {
@@ -234,7 +228,7 @@ void main() {
     late _Panel panel;
 
     setUp(() async {
-      HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+      HttpOverrides.global = null;
       SharedPreferences.setMockInitialValues({});
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
@@ -293,7 +287,6 @@ void main() {
       await first.init();
       expect(storage.getPlaylists().single.mode, 'm3u');
 
-      // Next start: the saved copy, no request at all.
       panel.apiOn = true;
       panel.getPhp = 0;
       panel.playerApi = 0;
@@ -302,12 +295,10 @@ void main() {
       expect(storage.getPlaylists().single.mode, 'm3u');
       expect((panel.getPhp, panel.playerApi), (0, 0));
 
-      // Update Content: the refusal is remembered (no request) ...
       await m.loadPlaylist('p');
       expect(storage.getPlaylists().single.mode, 'm3u');
       expect(panel.playerApi, 0, reason: 'refused within 7 days: not asked');
 
-      // ... until it's a week old (a new run).
       await storage.setXtreamSwitchChecked(
           'p', XtreamSwitch.linkHash(panel.m3uUrl),
           at: DateTime.now().subtract(const Duration(days: 8)));

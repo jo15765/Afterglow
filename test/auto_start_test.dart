@@ -10,10 +10,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Settings > Profiles & startup > Startup > Open by itself (Discord,
-/// 2026-11-27: "auto start on return out of sleep mode and reboot ... on live
-/// tv"): after a restart (Display over other apps, or the add-on) and on
-/// waking up (the remote buttons add-on, version 2+).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -43,7 +39,7 @@ void main() {
           AutoStart.need(
               choice: 'wake', addon: addon(version: 1), device: allowed),
           AutoStartNeed.updateAddon);
-      // Version 2 took Projectivy on Google TV for another app (LOG-8WJJ7Q).
+
       expect(
           AutoStart.need(
               choice: 'wake', addon: addon(version: 2), device: allowed),
@@ -52,7 +48,7 @@ void main() {
           AutoStart.need(
               choice: 'wake', addon: addon(connected: false), device: allowed),
           AutoStartNeed.turnOnAddon);
-      // The add-on opens it after a restart too: no overlay needed.
+
       expect(AutoStart.need(choice: 'wake', addon: addon(), device: refused),
           isNull);
     });
@@ -79,7 +75,7 @@ void main() {
           AutoStartNeed.overlayHidden);
       expect(AutoStart.need(choice: 'boot', addon: addon(), device: hidden),
           isNull);
-      // Version 1 doesn't open VesperTV: the permission is still needed.
+
       expect(
           AutoStart.need(
               choice: 'boot', addon: addon(version: 1), device: refused),

@@ -9,12 +9,6 @@ import '../services/app_preferences.dart';
 import '../services/programme_art.dart';
 import '../utils/refined_finish.dart' show GlassBlur;
 
-/// Builds with [title]'s TMDB picture ([ProgrammeArt]) once it is known, or
-/// with null: the place's own look (the channel logo). Null at once and for
-/// good without the switch (Settings > Appearance > Live TV > Programme
-/// pictures from TMDB) or without the viewer's TMDB key: exactly the look
-/// from before. [logo]: the title's logo is asked too (a second request,
-/// once per title).
 class ProgrammeArtBuilder extends StatelessWidget {
   const ProgrammeArtBuilder(
       {super.key,
@@ -28,7 +22,7 @@ class ProgrammeArtBuilder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Its own select: the switch redraws this place, nothing around it.
+
     final on = context
         .select<AppPreferences?, bool>((p) => p != null && p.programmeArt);
     final t = title;
@@ -47,9 +41,6 @@ class ProgrammeArtBuilder extends StatelessWidget {
   }
 }
 
-/// The preview box's picture: the backdrop filling the box, the title's
-/// logo over it (else its name), a shade under them inside the box only.
-/// [fallback] shows while the backdrop loads and if it fails.
 class ProgrammeArtPreview extends StatelessWidget {
   const ProgrammeArtPreview(
       {super.key,
@@ -73,13 +64,13 @@ class ProgrammeArtPreview extends StatelessWidget {
           key: ValueKey(art.backdropPath),
           imageUrl: art.backdropUrl(px),
           fit: BoxFit.cover,
-          // Decoded at the box's size (NOTES.md §10 (6)).
+
           memCacheWidth: px,
           fadeInDuration: const Duration(milliseconds: 200),
           placeholder: (_, __) => fallback,
           errorWidget: (_, __, ___) => fallback,
         ),
-        // A shade the size of this box only (no full-screen gradient).
+
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(

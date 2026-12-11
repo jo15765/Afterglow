@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The V-Musik server settings' standby hint (MusicServerService.kt). */
 class MusicServerStandbyTest {
     @Test
     fun lowPowerStandbyCutsTheNetworkUnlessTheAppIsExempt() {
@@ -26,7 +25,7 @@ class MusicServerStandbyTest {
     @Test
     fun otherBoxesHaveNone() {
         assertNull(MusicServerStandby.hint(lowPowerStandby = false, exempt = false, fireTv = false))
-        // Exempt means nothing without Low Power Standby.
+
         assertNull(MusicServerStandby.hint(lowPowerStandby = false, exempt = true, fireTv = false))
     }
 }

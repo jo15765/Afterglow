@@ -18,19 +18,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
 
-/**
- * Vesper AI's voice (lib/services/vesper_ai/voice_input.dart): Android's own
- * speech recognizer (the remote's microphone on Android TV goes through it),
- * text-to-speech for replies, and the "assistant" launch — VesperTV started
- * with ACTION_ASSIST when a user made it the device's assistant with
- * `adb shell settings put secure assistant com.nox.nox_iptv/.MainActivity`.
- *
- * MethodChannel `vespertv/voice`: available, hasPermission, requestPermission,
- * start {lang}, stop, cancel, speak {text, lang}, stopSpeaking, takeAssist.
- * EventChannel `vespertv/voice/events`: {type: ready|partial|final|level|
- * error|end, text?, value?, code?}. Dart gets `assist` calls on the method
- * channel while running.
- */
 class VoiceBridge(private val activity: Activity) {
     companion object {
         const val PERMISSION_REQUEST = 4731
@@ -62,15 +49,13 @@ class VoiceBridge(private val activity: Activity) {
             })
     }
 
-    /** The activity was (re)started for the assistant. */
     fun onIntent(intent: Intent?) {
         val action = intent?.action ?: return
         if (action != Intent.ACTION_ASSIST && action != Intent.ACTION_VOICE_COMMAND &&
             action != "android.intent.action.VOICE_ASSIST") return
-        // Consumed: a later recreation must not open the panel again.
+
         intent.action = Intent.ACTION_MAIN
-        // Dart takes it with takeAssist (at start-up, and on this call when
-        // it is already running), so it can't be lost or opened twice.
+
         assistPending = true
         channel?.invokeMethod("assist", null)
     }

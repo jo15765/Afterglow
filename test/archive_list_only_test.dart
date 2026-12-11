@@ -6,9 +6,6 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/archive_api_service.dart';
 
-/// An add-on with IMDb catalogs and no streams ("Streaming Catalogs":
-/// Netflix, Disney+… lists; user request, 2026-10-21) is added as a
-/// list-only source instead of refused; one without IMDb ids still is.
 void main() {
   Map<String, Object?> manifest(List<String> prefixes) => {
         'name': 'Streaming Catalogs',
@@ -41,7 +38,7 @@ void main() {
     expect(source.catalogs.map((c) => c.type).toList(),
         [ArchiveType.movie, ArchiveType.series]);
     expect(source.catalogBaseUrl, 'https://x.org/imdb');
-    // Kept across a restart.
+
     final again = ArchiveSource.fromJson(
         jsonDecode(jsonEncode(source.toJson())) as Map<String, dynamic>);
     expect(again.listOnly, isTrue);

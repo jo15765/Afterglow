@@ -41,7 +41,7 @@ void main() {
     expect(pickAudioTrack(tracks, 'eng')?.id, '3');
     expect(pickAudioTrack(tracks, 'ru')?.id, '1');
     expect(pickAudioTrack(tracks, 'fr'), isNull);
-    // Only a commentary in that language: still that.
+
     expect(pickAudioTrack([_audio('2', 'Commentary', 'en')], 'en')?.id, '2');
   });
 

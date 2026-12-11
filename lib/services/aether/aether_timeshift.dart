@@ -8,16 +8,6 @@ import 'package:media_kit/media_kit.dart';
 import '../desktop_timeshift.dart';
 import 'aether_player.dart';
 
-/// Live pause & rewind on an AetherEngine player through the same
-/// [DesktopTimeshift] as mpv: the engine keeps the channel itself (its DVR
-/// window, asked for when the channel opens: `dvrSeconds` in
-/// openDesktopStream), and this answers DesktopTimeshift's reads of mpv's
-/// `demuxer-cache-state` from what the engine keeps
-/// ([AetherPlayer.liveRange]), on the same position axis the player seeks
-/// on. The cache options DesktopTimeshift sets are kept here and read back
-/// unchanged (they mean nothing to the engine); there is no copy file, so
-/// its size limit never applies (the engine keeps at most a quarter of the
-/// free space, 2 GB).
 class AetherTimeshiftMpv implements TimeshiftMpv {
   AetherTimeshiftMpv(this.player);
 
@@ -55,8 +45,6 @@ class AetherTimeshiftMpv implements TimeshiftMpv {
   @override
   Stream<PlayerLog> get logs => player.stream.log;
 
-  /// mpv's `demuxer-cache-state` for [range]: one seekable range and the
-  /// newest moment ([MpvKeptRange.parse] reads it).
   static String cacheState(AetherLiveRange? range) {
     final start = range?.start, end = range?.end;
     if (range == null || start == null || end == null || end < start) {

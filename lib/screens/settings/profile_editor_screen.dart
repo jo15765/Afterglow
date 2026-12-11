@@ -25,8 +25,7 @@ import 'hidden_channels_screen.dart';
 Future<void> openProfileEditor(BuildContext context, String id) async {
   final viewers = context.read<ViewerProfileService>();
   final target = viewers.profiles.where((p) => p.id == id).firstOrNull;
-  // A kids profile in use, or another profile's lock: the PIN first (its
-  // page can rename, unlock or delete it).
+
   final pin = viewers.isActiveRestricted ||
       (target != null && target.isLocked && target.id != viewers.active.id);
   if (pin && (!await promptForPin(context) || !context.mounted)) return;
@@ -86,8 +85,6 @@ Widget _heading(String text) => Padding(
     child: Text(tr(text),
         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)));
 
-/// [controller]: lets the first field scroll the page back to the very top
-/// (focus only scrolled far enough to show the field, cutting the preview).
 Widget _layout(Widget preview, Widget form, {ScrollController? controller}) =>
     LayoutBuilder(
         builder: (context, limits) => SingleChildScrollView(
@@ -139,8 +136,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
 
   Future<void> _save() async {
     if (_saving) return;
-    // Create stays enabled (a disabled button can't take remote focus, so
-    // the page looked like it had no end): no name = say so, go to Name.
+
     if (_name.text.trim().isEmpty) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()

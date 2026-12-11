@@ -161,13 +161,13 @@ void main() {
     time = time.add(const Duration(minutes: 3));
     games = [scoreGame(time)];
     expect((await service.poll()).single.overturned, isTrue);
-    // The feed flipping back right away stays silent...
+
     time = time.add(const Duration(minutes: 1));
     games = [scoreGame(time, home: '1')];
     expect(await service.poll(), isEmpty);
     games = [scoreGame(time)];
     expect(await service.poll(), isEmpty);
-    // ...a goal later on is real, though it doesn't beat the old 1.
+
     time = time.add(const Duration(minutes: 10));
     games = [scoreGame(time, home: '1')];
     expect((await service.poll()).single.overturned, isFalse);
@@ -451,7 +451,7 @@ void main() {
       scoreGame(time, id: 'a'),
       scoreGame(time, id: 'b', league: 'nba'),
     ];
-    expect(await service.poll(), isEmpty); // baseline
+    expect(await service.poll(), isEmpty);
     time = time.add(const Duration(minutes: 1));
     games = [
       scoreGame(time, id: 'a', home: '1', away: '1'),

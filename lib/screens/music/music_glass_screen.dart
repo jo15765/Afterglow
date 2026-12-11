@@ -11,9 +11,6 @@ import '../../services/music/music_player.dart';
 import '../../widgets/phone_pill_bar.dart';
 import 'music_settings_parts.dart';
 
-/// V-Musik settings > Look (owner, 2026-12-05, after a music app's Glass
-/// page): the glass of the phone's mini player and tab bar with a live
-/// preview, the merged bars, and Now playing's background.
 class MusicLookScreen extends StatelessWidget {
   const MusicLookScreen({super.key});
 
@@ -131,8 +128,6 @@ class MusicLookScreen extends StatelessWidget {
   }
 }
 
-/// The glass as it looks with these settings: the mini player over the tab
-/// bar, on a bright, busy picture (where frost and colour show most).
 class MusicGlassPreview extends StatelessWidget {
   const MusicGlassPreview({super.key, required this.glass});
 
@@ -160,8 +155,7 @@ class MusicGlassPreview extends StatelessWidget {
               ),
             ),
           ),
-          // Lines of "page" under the bars, so the blur has something to
-          // show.
+
           for (var i = 0; i < 6; i++)
             Positioned(
               top: 22.0 + i * 30,

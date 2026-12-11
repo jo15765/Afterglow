@@ -10,7 +10,6 @@ import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
 
-/// What the provider answered when the app asked for a stream itself.
 @immutable
 class StreamOpenAnswer {
   const StreamOpenAnswer({
@@ -22,24 +21,17 @@ class StreamOpenAnswer {
     this.error,
   });
 
-  /// HTTP status, null = no answer at all ([error] says why).
   final int? status;
   final String? reasonPhrase;
   final String? contentType;
 
-  /// The start of the provider's refusal text (tags removed, one line).
   final String? note;
 
-  /// Tuliprox's `X-Tuliprox-Fallback` reason, when it sent one.
   final String? tuliprox;
   final String? error;
 
-  /// The provider said no (HTTP 400 or more).
   bool get refused => (status ?? 0) >= 400;
 
-  /// A refusal that names the account's connection limit: 429 / 458 / 509
-  /// (what IPTV panels send for "max connections"), or a 401 / 403 / 503
-  /// whose text says so.
   bool get connectionLimit {
     final s = status;
     if (s == null || s < 400) return false;
@@ -48,9 +40,6 @@ class StreamOpenAnswer {
     return _limitWords.hasMatch(words);
   }
 
-  /// The provider has no such stream (404 / 410): the channel was removed
-  /// or renamed on its side, not an account problem. A connection limit
-  /// named in the text still wins.
   bool get gone => (status == 404 || status == 410) && !connectionLimit;
 
   static final _limitWords = RegExp(
@@ -59,7 +48,6 @@ class StreamOpenAnswer {
       r'connected|streaming)',
       caseSensitive: false);
 
-  /// One Send-log line (Send log removes addresses and account names).
   String get logText {
     final s = status;
     if (s == null) return 'no answer (${error ?? 'unknown'})';
@@ -79,8 +67,6 @@ class StreamOpenAnswer {
     return '${parts.join(', ')} ($verdict)';
   }
 
-  /// What the reconnect message says instead of "Reconnecting...", null =
-  /// nothing worth saying (no refusal).
   String? get viewerMessage {
     if (!refused) return null;
     if (connectionLimit) {
@@ -101,29 +87,14 @@ class StreamOpenAnswer {
   }
 }
 
-/// iPhone / Apple TV / computers (mpv): when a stream fails to open, mpv
-/// only says "Failed to open <url>". Android's player names the HTTP status
-/// (`describeCause`); mpv doesn't, so a provider refusing the stream (a
-/// one-connection account already in use, an expired line) looked like an
-/// endless spinner with nothing in Send log to tell why (LOG-NSNXPY,
-/// iPhone, 2026-11-29: every open failed in 2.5 s, the account API worked).
-///
-/// After such a failure the app asks the provider for the same address once
-/// itself (same headers and user agent as mpv), reads the status and the
-/// start of a refusal's text, and closes the connection at once: the stream
-/// already failed, so this never takes a connection a playing stream holds.
-/// At most once a minute per address.
 class StreamOpenCheck {
   StreamOpenCheck._();
 
-  /// Tests swap the HTTP client.
   @visibleForTesting
   static http.Client Function() clientFactory = http.Client.new;
 
   static const _askEvery = Duration(minutes: 1);
 
-  /// How long a refusal keeps replacing "Reconnecting..." (reconnects wait
-  /// up to 30 s between tries; a new ask comes after [_askEvery]).
   static const _shownFor = Duration(minutes: 3);
   static const _timeout = Duration(seconds: 6);
   static const _noteChars = 120;
@@ -132,8 +103,6 @@ class StreamOpenCheck {
   static final _answers = Expando<_Answered>('streamOpenCheck.answer');
   static final _askedAt = <String, DateTime>{};
 
-  /// [player] opened [url] with [headers] ([openDesktopStream]).
-  /// [userAgent] = what mpv sends when the headers name none.
   static void noteOpened(Object player, String url, Map<String, String> headers,
       String userAgent) {
     final uri = Uri.tryParse(url);
@@ -145,14 +114,10 @@ class StreamOpenCheck {
     if (!all.keys.any((k) => k.toLowerCase() == 'user-agent')) {
       all['User-Agent'] = userAgent;
     }
-    // A reconnect reopens the same address: its answer stays (the
-    // reconnect message keeps saying why).
+
     _opened[player] = _Opened(uri, all);
   }
 
-  /// mpv on [player] said "Failed to open": ask the provider and log what
-  /// it answered under [tag]. Null when nothing was asked (not a network
-  /// stream, or the same address was asked less than a minute ago).
   static Future<StreamOpenAnswer?> afterFailedOpen(
       Object player, String tag) async {
     final opened = _opened[player];
@@ -171,8 +136,6 @@ class StreamOpenCheck {
     return answer;
   }
 
-  /// The refusal message for [player]'s stream, when the provider refused
-  /// that same address within the last [_shownFor].
   static String? viewerMessageFor(Object player) {
     final a = _answers[player];
     final opened = _opened[player];
@@ -181,7 +144,6 @@ class StreamOpenCheck {
     return a.answer.viewerMessage;
   }
 
-  /// One request to [uri]: status, type and the start of a refusal's text.
   static Future<StreamOpenAnswer> ask(
       Uri uri, Map<String, String> headers) async {
     final client = clientFactory();
@@ -212,12 +174,11 @@ class StreamOpenCheck {
     } catch (e) {
       return StreamOpenAnswer(error: '${e.runtimeType}');
     } finally {
-      // Closes the provider connection right away (a 200 is never read).
+
       client.close();
     }
   }
 
-  /// The first bytes of a refusal's body (up to 2 s, 1 KB).
   static Future<String> _start(Stream<List<int>> body) async {
     final out = <int>[];
     final done = Completer<void>();
@@ -239,8 +200,6 @@ class StreamOpenCheck {
     return utf8.decode(out.take(1024).toList(), allowMalformed: true);
   }
 
-  /// One line of readable text: tags and controls out, spaces collapsed,
-  /// [_noteChars] at most. Null when nothing readable is left.
   @visibleForTesting
   static String? noteOf(String body) => _noteOf(body);
 

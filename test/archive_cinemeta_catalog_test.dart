@@ -48,8 +48,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       AppConstants.keyArchiveSources:
           jsonEncode([stream.toJson(), own.toJson()]),
-      // Cinemeta's own rows only: What's New has its own switch since
-      // 2026-12-02 (test/hub_digital_releases_test.dart).
+
       'vesper_archive_whats_new': false,
     });
     final storage = StorageService();

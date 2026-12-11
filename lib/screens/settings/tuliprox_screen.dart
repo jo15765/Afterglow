@@ -18,10 +18,6 @@ import '../../widgets/tv_menu_tile.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'add_playlist_screen.dart';
 
-/// Settings > Playlists & sources > Tuliprox ([Tuliprox]): sign in to a
-/// Tuliprox Web UI once. The player's Sources then lists the providers a
-/// failover group merged into the playing channel and switches between them
-/// on the server. Only a token is kept, never the password.
 class TuliproxScreen extends StatefulWidget {
   const TuliproxScreen({super.key});
 
@@ -83,7 +79,6 @@ class _TuliproxScreenState extends State<TuliproxScreen> {
     super.dispose();
   }
 
-  /// Up/Down between the fields (they keep the arrow keys).
   bool _escapeField(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -180,8 +175,6 @@ class _TuliproxScreenState extends State<TuliproxScreen> {
     });
   }
 
-  /// "From phone" (owner, 2026-11-19): the phone fills in the address,
-  /// user and password; they land in the fields here, Connect focused.
   Future<void> _fromPhone() async {
     final r = await Navigator.of(context).push<PairingResult>(
         MaterialPageRoute(builder: (_) => const _PhoneTuliproxScreen()));
@@ -192,7 +185,6 @@ class _TuliproxScreenState extends State<TuliproxScreen> {
     _connectFocus.requestFocus();
   }
 
-  /// The server's playlist users, or null after telling why not.
   Future<TuliproxUsers?> _loadUsers() async {
     final messenger = ScaffoldMessenger.of(context);
     String? error;
@@ -212,8 +204,6 @@ class _TuliproxScreenState extends State<TuliproxScreen> {
     return null;
   }
 
-  /// Add Playlist, filled in with [username] on [server] (Xtream); an empty
-  /// [password] is typed there.
   Future<void> _openAddPlaylist(
       String server, String username, String password, String target) async {
     final manager = context.read<PlaylistManager>();
@@ -233,9 +223,6 @@ class _TuliproxScreenState extends State<TuliproxScreen> {
     if (mounted) setState(() {});
   }
 
-  /// "Use an existing user" (owner, 2026-11-19): Tuliprox never hands out
-  /// passwords, so the user is picked here and its password typed in Add
-  /// Playlist.
   Future<void> _useExisting() async {
     final all = await _loadUsers();
     if (all == null || !mounted) return;
@@ -261,9 +248,6 @@ class _TuliproxScreenState extends State<TuliproxScreen> {
     await _openAddPlaylist(address, picked.username, '', picked.target);
   }
 
-  /// "Create a user for this TV" (owner, 2026-11-19): a new playlist user on
-  /// the picked playlist (1 connection, active, no Web UI, a password
-  /// VesperTV picks), then Add Playlist filled in with it.
   Future<void> _createUser() async {
     final all = await _loadUsers();
     if (all == null || !mounted) return;
@@ -357,8 +341,6 @@ class _TuliproxScreenState extends State<TuliproxScreen> {
             'Quality copies, fallbacks and other playlists, as without Tuliprox'),
       };
 
-  /// Sources in the player: one setting with Dispatcharr's ([Dispatcharr
-  /// .sources]), server sources first / only / VesperTV's only.
   Future<void> _pickSources() async {
     final current = Dispatcharr.instance.sources;
     final picked = await showGlassMenu<DispatcharrSources>(
@@ -392,7 +374,6 @@ class _TuliproxScreenState extends State<TuliproxScreen> {
     _addressFocus.requestFocus();
   }
 
-  /// The playlists that stream from this server (same host).
   List<PlaylistProfile> _linked(PlaylistManager manager, String base) {
     final b = Uri.tryParse(base);
     if (b == null || b.host.isEmpty) return const [];
@@ -428,7 +409,7 @@ class _TuliproxScreenState extends State<TuliproxScreen> {
           keyboardType: keyboard,
           textInputAction:
               onDone == null ? TextInputAction.next : TextInputAction.done,
-          // Next/Done only moves focus (NOTES.md §10, Fire OS Back).
+
           onSubmitted: (_) {
             next.requestFocus();
             onDone?.call();
@@ -608,7 +589,6 @@ class _TuliproxScreenState extends State<TuliproxScreen> {
   }
 }
 
-/// The QR page behind "From phone"; pops with what the phone sent.
 class _PhoneTuliproxScreen extends StatefulWidget {
   const _PhoneTuliproxScreen();
 
@@ -622,7 +602,7 @@ class _PhoneTuliproxScreenState extends State<_PhoneTuliproxScreen> {
   @override
   void initState() {
     super.initState();
-    // The panel's only focusable control (NOTES.md §10: a focus target).
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _toggleFocus.requestFocus();
     });

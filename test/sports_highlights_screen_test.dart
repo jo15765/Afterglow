@@ -14,13 +14,10 @@ import 'package:nox_iptv/services/sports_follows.dart';
 import 'package:nox_iptv/services/sports_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 
-/// Sports Trak > Highlights (owner, 2026-12-05): a league's finished games
-/// by day and team, OK = the game's videos.
 class _Feed extends SportsService {
   _Feed(this.byDay, {this.schedule})
       : super.forTesting(MockClient((_) async => http.Response('{}', 200)));
 
-  /// Local calendar day -> that day's scoreboard.
   final Map<DateTime, List<SportsGame>> byDay;
   final SportsTeamSchedule? schedule;
   final List<DateTime> asked = [];
@@ -174,7 +171,7 @@ void main() {
       follows = SportsFollows.load(storage);
       menus.clear();
       highlights().debugReset();
-      // No league or ESPN videos: the list says so.
+
       highlights().client = MockClient((_) async => http.Response('', 404));
       highlights().summaryOf = (_) async => const SportsGameSummary();
     });
@@ -236,7 +233,7 @@ void main() {
     testWidgets('resting on a game counts its videos; OK opens them',
         (tester) async {
       await pump(tester);
-      // The count waits until the remote stops on the game.
+
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       expect(find.text('No videos yet'), findsOneWidget);
@@ -254,7 +251,7 @@ void main() {
       await tester.tap(find.text('Boston Bruins').last);
       await tester.pumpAndSettle();
       expect(sports.scheduleCalls, 1);
-      // Last 3 days of Boston's season: yesterday's game only.
+
       expect(find.text('1 game'), findsOneWidget);
       expect(find.text('Bruins'), findsWidgets);
       expect(find.text('Panthers'), findsNothing);

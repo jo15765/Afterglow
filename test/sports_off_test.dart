@@ -5,9 +5,6 @@ import 'package:nox_iptv/services/game_reminders.dart';
 import 'package:nox_iptv/services/multiview_sports.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 
-/// Settings > Sports Trak > Sports Trak off (issue #15, owner 2026-11-24):
-/// every sports feature off on this device, while hiding only the tab keeps
-/// the games on Home and the rest.
 void main() {
   late StorageService storage;
   late AppPreferences prefs;
@@ -41,7 +38,6 @@ void main() {
     expect(MultiviewSports.leagues(storage), isEmpty);
     expect(GameReminders(storage).poll(), isEmpty);
 
-    // The setting survives a restart.
     final again = AppPreferences(storage);
     await again.init();
     expect(again.sportsOff, isTrue);

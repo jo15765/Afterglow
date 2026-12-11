@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../services/vesper_ai/vesper_ai.dart';
 
-/// Vesper's bottom-of-screen line: a reply after the panel closed ("Playing
-/// TSN 1"), or a message from a linked AI app. Never takes focus; gone after
-/// a few seconds. Sits above the navigator (main.dart's builder Stack).
 class VesperBubbleOverlay extends StatefulWidget {
   const VesperBubbleOverlay({super.key});
 

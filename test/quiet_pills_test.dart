@@ -1,10 +1,6 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Focus style Quiet: decorations that loop (RedZone's breathing, Multiview's
-// SWAP blink, the cast bubbles' drift) stay on their rest frame and never
-// start their controller. Standard keeps them moving.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/screens/multiview_screen.dart';
@@ -27,8 +23,7 @@ Future<void> _pump(WidgetTester tester, bool quiet, Widget child) =>
         home: Scaffold(body: Center(child: child))));
 
 void main() {
-  // A profile switch while one of them is on screen: the theme changes
-  // under it.
+
   testWidgets('switching profiles stops and restarts the loops',
       (tester) async {
     final node = FocusNode();
@@ -48,7 +43,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(tester.hasRunningAnimations, isTrue);
     await _pump(tester, true, all());
-    // Never settles if one of them still loops.
+
     await tester.pumpAndSettle();
     await _pump(tester, false, all());
     await tester.pump(const Duration(seconds: 2));
@@ -66,7 +61,7 @@ void main() {
           RedZonePill(focusNode: node, onTap: () {}, onFocus: () {}));
       await tester.pump(const Duration(milliseconds: 600));
       expect(tester.hasRunningAnimations, !quiet);
-      // Rest frame: not lifted.
+
       final lift = tester
           .widget<Transform>(find
               .descendant(
@@ -77,7 +72,7 @@ void main() {
           .getTranslation()
           .y;
       expect(lift == 0, quiet);
-      // Focus starts the breathing in Standard only.
+
       node.requestFocus();
       await tester.pump(const Duration(milliseconds: 600));
       expect(tester.hasRunningAnimations, !quiet);
@@ -110,7 +105,7 @@ void main() {
                   names: ['Tom Hardy', 'Rose Byrne'],
                   visible: true,
                   area: CastBubbles.wideArea)));
-      // Past the one-shot fade in.
+
       await tester.pump(const Duration(seconds: 2));
       expect(tester.hasRunningAnimations, !quiet);
       await tester.pumpWidget(const SizedBox());

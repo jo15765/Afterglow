@@ -10,10 +10,6 @@ import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/detail_header.dart';
 
-/// German Fire TV user (video 2026-11-21): on a TV-sized Media Hub title page
-/// the German labels wrap the buttons onto three rows, and Right on Trailer
-/// (end of row 1) jumped by screen position to a poster far below instead of
-/// going on to the next button.
 void main() {
   const source =
       ArchiveSource(manifestUrl: 'https://fixture.test', name: 'AIOStreams');
@@ -28,16 +24,16 @@ void main() {
   tearDown(() => L10n.apply('en'));
 
   Future<void> pumpPage(WidgetTester tester) async {
-    // An Android TV box: 960 x 540 logical.
+
     tester.view.physicalSize = const Size(960, 540);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
-    await L10n.apply('en'); // fork: US English only (was 'de')
+    await L10n.apply('en');
     final storage = StorageService();
     await storage.init();
-    // Started earlier: Resume + Restart, as in the video.
+
     await storage.setLastPosition(
         ArchiveService.channelId(source, meta.id, episode: false), 600000);
     final hub = ArchiveService(storage);
@@ -72,7 +68,7 @@ void main() {
     final pills = pillsOf(tester);
     final labels = [for (final p in pills) p.label];
     expect(labels, contains('Watch list'));
-    // The case from the video: the buttons take more than one row.
+
     final tops = {
       for (final p in pills) tester.getTopLeft(find.byWidget(p)).dy.round()
     };
@@ -88,12 +84,10 @@ void main() {
     }
     expect(walked, labels);
 
-    // Right on the last button stays there.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
     expect(focusedLabel(pills), labels.last);
 
-    // And Left walks back to the first.
     for (var i = 1; i < pills.length; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pump();

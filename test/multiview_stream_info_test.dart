@@ -30,8 +30,6 @@ class _VideoPlatform extends VideoPlayerPlatform {
   Future<void> dispose(int textureId) async {}
 }
 
-/// A picture that counts how often it was made (a video view made again =
-/// a blink, or a lost native surface).
 class _Picture extends StatefulWidget {
   const _Picture();
   static int made = 0;
@@ -62,9 +60,6 @@ const _reading = StreamReading(
   video: '1920×1080 · 50 fps · H.264',
 );
 
-/// AMD's Discord suggestion (2026-12-06, owner: "This is for a data pool /
-/// stream info on a multiview screen"): the Data pool overlay's lines on
-/// every Multiview screen.
 void main() {
   group('the box on a screen', () {
     test('text size follows the screen: 14 on a big one, 9 on a small one', () {
@@ -121,7 +116,7 @@ void main() {
       final box = tester.getRect(find.byType(DataPoolOverlayPanel));
       final text = tester.widget<Text>(find.text('Download speed'));
       expect(text.style?.fontSize, 9);
-      // Six lines at 9 px don't fit 90 px: scaled down, inside the room.
+
       expect(box.height, lessThanOrEqualTo(130 - 6 - 34 + 0.01));
       expect(box.right, closeTo(screen.right - 6, 0.5));
       expect(box.bottom, closeTo(screen.bottom - 34, 0.5));
@@ -245,10 +240,8 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.byType(DataPoolOverlayPanel), findsNothing);
 
-    // The top bar's button, white while off.
     expect(find.widgetWithText(TextButton, 'Stream info'), findsOneWidget);
 
-    // OK on the screen > Show stream info.
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Hide stream info'), findsNothing);
@@ -265,21 +258,18 @@ void main() {
     expect(asked, isNotEmpty);
     expect(asked.toSet(), {55}, reason: 'the screen\'s own player');
 
-    // The box sits on the screen, in the overlay's corner (top left).
     final screen = tester.getRect(find.byType(MultiviewCellTile));
     final box = tester.getRect(find.byType(DataPoolOverlayPanel));
     expect(box.left, closeTo(screen.left + 6, 1));
     expect(box.top, closeTo(screen.top + 28, 1));
 
-    // OK again > Hide stream info.
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Hide stream info'));
     await tester.pump(const Duration(seconds: 1));
     expect(prefs.dataOverlayMultiview, isFalse);
     expect(find.byType(DataPoolOverlayPanel), findsNothing);
-    // Off: no more polls each second (Multiview's own Send-log line still
-    // asks every 10 s).
+
     asked = [];
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -400,8 +390,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'no overflow');
       await tester.ensureVisible(button());
       await tester.pump();
-      // (The test font's letters are twice as wide as a real font's: the
-      // button is wider than the whole strip here, so only its start shows.)
+
       final rect = tester.getRect(button());
       expect(rect.left, inInclusiveRange(0, 390 - 100));
       await tester.tap(button());

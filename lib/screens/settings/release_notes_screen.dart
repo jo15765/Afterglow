@@ -14,11 +14,6 @@ import '../../widgets/release_notes_view.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_menu_tile.dart';
 
-/// Settings > Backup & devices > Release notes (Discord suggestion,
-/// 2026-12-04: "a change log page within settings would be nice"): the
-/// recent releases from GitHub, newest first, the installed one marked; test
-/// builds too when Check for Updates' Update channel is Test builds. OK opens
-/// a release's notes ([ReleaseNoteScreen]).
 class ReleaseNotesScreen extends StatefulWidget {
   const ReleaseNotesScreen({super.key, this.updateService});
 
@@ -124,7 +119,6 @@ class _ReleaseNotesScreenState extends State<ReleaseNotesScreen> {
   }
 }
 
-/// One release's notes: the whole page scrolls with Up / Down.
 class ReleaseNoteScreen extends StatelessWidget {
   const ReleaseNoteScreen({super.key, required this.release});
 

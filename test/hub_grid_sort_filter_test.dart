@@ -17,9 +17,6 @@ import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Expand collection's Sort and Filter (owner, 2026-11-13): sorting loads
-/// the whole catalog first, the Filter menu narrows by catalog / genre /
-/// decade, and upcoming titles carry Coming soon.
 class _Cache extends ArchiveCache {
   @override
   Future<List<ArchiveMeta>> read(
@@ -65,8 +62,6 @@ const _aio = ArchiveSource(
   ],
 );
 
-/// 120 movies, 50 a page (the tile's first load reads 2 pages: 100), and 3
-/// shows that start next month.
 Map<String, Object?> _movie(int i) => {
       'id': 'ttm$i',
       'type': 'movie',
@@ -146,20 +141,16 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // The tile's first load: 2 pages of movies + the shows.
     expect(
         find.text('Streaming   ·   Netflix   ·   103 titles'), findsOneWidget);
     expect(_cards(tester).first.title, 'M0');
 
-    // Up from the top row: the type switch (All); Left x2 = Sort.
     await _press(tester, LogicalKeyboardKey.arrowUp);
     expect(_focused, 'archive-grid-filter');
     await _press(tester, LogicalKeyboardKey.arrowLeft);
     await _press(tester, LogicalKeyboardKey.arrowLeft);
     expect(_focused, 'archive-grid-sort');
 
-    // Sort > Newest: the rest of the catalog loads, upcoming shows first
-    // with their Coming soon tag.
     await _press(tester, LogicalKeyboardKey.enter);
     expect(find.text('Most popular'), findsOneWidget,
         reason: 'the titles carry a popularity score');
@@ -174,7 +165,6 @@ void main() {
     expect(sorted[3].title, 'M24', reason: 'then 2024 releases');
     expect(find.text('Sort  ·  Newest'), findsOneWidget);
 
-    // Filter > Comedy: odd movies only (60), the button counts 1.
     await _press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focused, 'archive-grid-filters');
     await _press(tester, LogicalKeyboardKey.enter);
@@ -186,7 +176,6 @@ void main() {
         find.text('Streaming   ·   Netflix   ·   60 titles'), findsOneWidget);
     expect(find.text('Filter  ·  1'), findsOneWidget);
 
-    // + the 2000s: Comedy and 2000-2009 (odd i, i % 25 < 10).
     await _press(tester, LogicalKeyboardKey.enter);
     await tester.tap(find.text('2000s'));
     await tester.pumpAndSettle();
@@ -195,7 +184,6 @@ void main() {
     expect(find.text('Filter  ·  2'), findsOneWidget);
     expect(find.textContaining(RegExp(r'·   2\d titles$')), findsOneWidget);
 
-    // Clear filters: back to everything, still Newest.
     await _press(tester, LogicalKeyboardKey.enter);
     await tester.tap(find.text('Clear filters'));
     await tester.pumpAndSettle();
@@ -203,7 +191,6 @@ void main() {
         find.text('Streaming   ·   Netflix   ·   123 titles'), findsOneWidget);
     expect(find.text('Filter'), findsOneWidget);
 
-    // Down: back into the grid on the first card.
     await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focused, 'archive-grid-first');
 

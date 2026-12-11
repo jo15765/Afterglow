@@ -18,9 +18,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'native_live_zap_test.dart' show ZapStorage;
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// Main tabs = Top pill (owner, 2026-11-29): Home (a page over the TV home)
-/// shows the same pill on top; Up from the profiles reaches it, Down comes
-/// back, its slots act.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -64,7 +61,7 @@ void main() {
                     label: 'TV',
                     onTap: (_) => taps.add('TV')),
               ]);
-      // The TV home registers its pill for a Home built without one.
+
       if (fromRoot) HomeScreen.rootPill.value = pill;
       await tester.pumpWidget(MultiProvider(
           providers: [
@@ -99,7 +96,6 @@ void main() {
               ?.findAncestorWidgetOfExactType<TvTopPill>() !=
           null;
 
-      // Rows -> profiles -> the pill (on Home's slot, the selected one).
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pumpAndSettle();
       expect(onProfile(), isTrue);
@@ -108,7 +104,6 @@ void main() {
       expect(inPill(), isTrue);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'top-pill-Home');
 
-      // Right along the pill, OK acts; Down back to the profiles.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'top-pill-TV');
@@ -119,7 +114,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(onProfile(), isTrue);
       if (fromRoot) {
-        // The TV home went (a profile switch remounts it): its pill goes too.
+
         HomeScreen.rootPill.value = null;
         await tester.pumpAndSettle();
         expect(find.byType(TvTopPill), findsNothing);

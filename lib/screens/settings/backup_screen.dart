@@ -21,10 +21,6 @@ import 'icloud_backups_screen.dart';
 import 'replace_setup.dart';
 import 'storage_import_screen.dart';
 
-/// Settings > Backup & restore — see [BackupService]. Restoring first saves
-/// the current setup as an automatic backup, so a wrong pick can be undone.
-///
-/// No custom D-pad handling — see SettingsMenuScreen's doc comment.
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
 
@@ -41,7 +37,6 @@ class _BackupScreenState extends State<BackupScreen> {
   List<BackupEntry>? _entries;
   bool _busy = false;
 
-  /// iPhone / iPad: the Files folder backups go to, null = On My iPhone.
   String? _folder;
   String _location = BackupService.locationLabel;
 
@@ -53,7 +48,7 @@ class _BackupScreenState extends State<BackupScreen> {
 
   Future<void> _refresh() async {
     try {
-      // Android 10 only: reading backups a previous install left behind.
+
       await _backups.ensurePermission(write: false);
       final location = await _backups.location();
       String? folder;
@@ -129,9 +124,6 @@ class _BackupScreenState extends State<BackupScreen> {
     if (mounted) setState(() => _auto = value);
   }
 
-  /// Also save to iCloud: on = this device's newest backup is also kept in
-  /// iCloud ([ICloudBackups]); turning it on makes one right away. Off
-  /// leaves the copy already there.
   Future<void> _setCloud(bool value) async {
     if (_busy) return;
     if (value) {
@@ -147,8 +139,6 @@ class _BackupScreenState extends State<BackupScreen> {
     if (value) await _backUpNow();
   }
 
-  /// iPhone / iPad: pick a Files folder (iCloud Drive, OneDrive, an SMB
-  /// share…) or go back to On My iPhone.
   Future<void> _pickFolder() async {
     final choice = await showDialog<String>(
       context: context,
@@ -361,8 +351,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 enabled: !_busy,
                 onTap: _exportToFile,
               ),
-            // Not on Apple TV: no Files app to pick from (Restore from
-            // iCloud above instead).
+
             if (Platform.isAndroid ||
                 Platform.isMacOS ||
                 (Platform.isIOS && !isAppleTv))
@@ -374,8 +363,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 enabled: !_busy,
                 onTap: _restoreFromFile,
               ),
-            // iOS has no USB drives to browse: Restore from a file covers
-            // a backup in Files.
+
             if (!Platform.isIOS)
               TvMenuTile(
                 icon: Icons.usb,
@@ -422,11 +410,6 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 }
 
-/// Replaces this device's setup with the backup [values] and closes the
-/// app. Settings > Backup & restore and Import from storage (a backup file
-/// on USB, for boxes with no file picker) both end here. Cancel is focused
-/// by default so a stray Select can't replace anything; the current setup
-/// is saved as an automatic backup first.
 Future<void> restoreBackup(BuildContext context, Map<String, Object?> values,
     {required String from, VoidCallback? onStart}) async {
   final ok = await showDialog<bool>(
@@ -452,11 +435,10 @@ Future<void> restoreBackup(BuildContext context, Map<String, Object?> values,
   if (ok != true || !context.mounted) return;
   onStart?.call();
   final backups = BackupService(context.read<StorageService>());
-  // Undo point; best effort (no storage access on Android 9- = no undo).
+
   try {
     if (await backups.ensurePermission(write: true)) {
-      // Not to iCloud: it would replace this device's good copy there
-      // with the setup being thrown away.
+
       await backups.create(auto: true, cloud: false);
     }
   } catch (e) {

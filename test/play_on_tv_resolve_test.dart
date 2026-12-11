@@ -5,10 +5,8 @@ import 'package:nox_iptv/models/xtream_series.dart';
 import 'package:nox_iptv/services/play_on_tv/play_on_tv_protocol.dart';
 import 'package:nox_iptv/services/play_on_tv/play_on_tv_resolve.dart';
 
-/// Play on TV finds the phone's item in the TV's own playlists, which may
-/// have other ids (each device added the playlist itself).
 void main() {
-  // The same provider account under another id and name on each device.
+
   final phonePl = PlaylistProfile(
       id: 'phone-pl',
       name: 'My IPTV',
@@ -75,7 +73,7 @@ void main() {
     expect(phoneRef.account, playOnTvAccountOf(tvPl));
     expect(phoneRef.account, isNot(playOnTvAccountOf(otherPl)));
     expect(playOnTvPlaylists(phoneRef, catalog.playlists), ['tv-pl-42']);
-    // Same id (came through the sync) or same name when the account differs.
+
     expect(
         playOnTvPlaylists(const PlayOnTvPlaylistRef(id: 'tv-other', name: ''),
             catalog.playlists),
@@ -96,7 +94,7 @@ void main() {
             playlist: phoneRef,
             rawId: 'xt_live_100'),
         catalog);
-    // Not the other provider's "TSN 1": the phone's own account's copy.
+
     expect((t as PlayOnTvChannel).channel.id, 'tv-pl-42::xt_live_100');
   });
 
@@ -126,7 +124,7 @@ void main() {
             rawId: 'xt_vod_5'),
         catalog);
     expect((t as PlayOnTvChannel).channel.id, 'tv-pl-42::xt_vod_5');
-    // Hidden / not in the catalog for this viewer: not found.
+
     expect(
         await resolvePlayOnTv(
             PlayOnTvItem(
@@ -152,7 +150,7 @@ void main() {
         catalog);
     expect((byId as PlayOnTvEpisode).episode.rawId, 'xt_ep_2');
     expect(byId.episodes.all, hasLength(3));
-    // Another provider's ids: the show by name, the episode by number.
+
     final byNumber = await resolvePlayOnTv(
         const PlayOnTvItem(
             kind: PlayOnTvKind.episode,

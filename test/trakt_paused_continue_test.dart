@@ -41,7 +41,6 @@ class _Cache extends ArchiveCache {
       List<ArchiveMeta> items) async {}
 }
 
-/// The viewer sees every movie but [hidden].
 class _Playlist extends GuidePlaylist {
   _Playlist(super.storage, this.movies, {this.hidden = const {}});
   final Map<String, Channel> movies;
@@ -74,8 +73,6 @@ Channel _movie(int id, String name) => Channel(
 PausedItem _paused(DateTime at, {double progress = 40}) => PausedItem(
     type: ArchiveType.movie, title: 't', progress: progress, pausedAt: at);
 
-/// cillfog (Discord, 2026-12-08): a movie paused on the phone (Trakt) never
-/// showed in the TV's Continue Watching, which lists this device's plays.
 void main() {
   final heat = _movie(5, 'Heat'), ronin = _movie(6, 'Ronin');
   final thief = _movie(7, 'Thief'), alien = _movie(8, 'Alien');
@@ -101,8 +98,8 @@ void main() {
     await sync.keepPausedMovies(s, playlist, [
       (thief.id, _paused(now.subtract(const Duration(days: 2)))),
       (ronin.id, _paused(now)),
-      (alien.id, _paused(now)), // in a group this viewer doesn't see
-      (heat.id, _paused(now, progress: 97)), // as good as watched
+      (alien.id, _paused(now)),
+      (heat.id, _paused(now, progress: 97)),
     ]);
     List<String> names() => [
           for (final m in sync.pausedMoviesFor(s.getActiveViewerId()))
@@ -113,7 +110,7 @@ void main() {
 
     await sync.hidePausedMovie(s, ronin.id);
     expect(names(), ['Thief']);
-    // The next pass: still hidden at that pause, back at a newer one.
+
     await sync.keepPausedMovies(
         s, playlist, [(ronin.id, _paused(now)), (thief.id, _paused(now))]);
     expect(names(), ['Thief']);
@@ -166,12 +163,12 @@ void main() {
         url: ronin.url,
         tmdbId: '8195');
     final playlist = _Playlist(s, {withId.id: withId});
-    // The Media Hub's own rows read Trakt after an account is added.
+
     await Future<void>.delayed(const Duration(milliseconds: 200));
     reads = 0;
     TrackerSync.instance.invalidate();
     await TrackerSync.instance.syncCatalog(s, playlist);
-    final oneRead = reads; // its pages
+    final oneRead = reads;
     expect(oneRead, greaterThan(0));
     TrackerSync.instance.debugSetPausedMovies('nobody', const []);
 
@@ -183,7 +180,6 @@ void main() {
             .map((m) => m.channel.name),
         ['Ronin']);
 
-    // Switched again before the pass: that switch runs its own.
     TrackerSync.instance.debugSetPausedMovies('nobody', const []);
     final pending = TrackerSync.instance
         .viewerChanged(s, playlist, delay: const Duration(milliseconds: 50));
@@ -219,23 +215,20 @@ void main() {
     await sync.keepPausedMovies(s, playlist, pauses);
     expect(names(), ['Ronin', 'Thief']);
 
-    // Hidden or locked after the pass.
     hidden.add(thief.id);
     expect(names(), ['Ronin']);
     hidden.clear();
 
-    // Played here, then removed: its pause on the tracker stays away.
     await playback.recordWatched(ronin);
     await playback.removeFromHistory(ronin);
     expect(names(), ['Thief']);
     await sync.keepPausedMovies(s, playlist, pauses);
     expect(names(), ['Thief']);
 
-    // Continue Watching cleared: none of the old pauses.
     await playback.clearRecentlyPlayed(live: false);
     await sync.keepPausedMovies(s, playlist, pauses);
     expect(names(), isEmpty);
-    // No playback.dispose(): it calls the wake lock plugin, absent here.
+
     playlist.dispose();
   });
 
@@ -250,10 +243,10 @@ void main() {
           channel: ronin,
           pausedAt: now.subtract(const Duration(days: 1)),
           progress: 0.4),
-      // Played here too: this device's card.
+
       TrackerPausedMovie(channel: heat, pausedAt: now, progress: 0.9),
     ]);
-    // Newest first: Heat (3 h ago), an older play with no time, Thief.
+
     final local = [heat, alien, thief];
     expect(
         TrackerSync.instance
@@ -293,7 +286,6 @@ void main() {
     final epg = EpgService(s);
     final archive = ArchiveService(s, cache: _Cache());
 
-    // Heat played here (its time kept), then Thief: Thief is newest.
     for (final c in [heat, thief]) {
       await playback.recordWatched(c);
       await s.setLastPosition(c.id, 60000);
@@ -301,13 +293,13 @@ void main() {
     }
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     expect(s.getPlayedAt().keys, containsAll([heat.id, thief.id]));
-    // The plays' times, apart: Heat 3 h ago, Thief 1 h ago.
+
     final at = DateTime.now();
     await s.setPlayedAt(
         heat.id, at.subtract(const Duration(hours: 3)).millisecondsSinceEpoch);
     await s.setPlayedAt(
         thief.id, at.subtract(const Duration(hours: 1)).millisecondsSinceEpoch);
-    // Ronin paused on the phone between the two plays.
+
     await s.setResumeFraction(ronin.id, 0.4);
     TrackerSync.instance.debugSetPausedMovies(s.getActiveViewerId(), [
       TrackerPausedMovie(
@@ -337,7 +329,6 @@ void main() {
     expect(left('Thief'), lessThan(left('Ronin')));
     expect(left('Ronin'), lessThan(left('Heat')));
 
-    // Hold OK > Remove from history: off until Trakt has a newer pause.
     await tester.longPress(card('Ronin'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove from history'));

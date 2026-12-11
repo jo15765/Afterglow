@@ -1,15 +1,15 @@
-# Tests by hand only. A push or a pull request does not run this.
-# The Flutter suite and the vendored Android player's native tests.
-# Nothing is built or published.
-#
-# `flutter analyze --no-fatal-infos`: the project keeps a baseline of info
-# issues; warnings and errors still fail the check.
+
+
+
+
+
+
 name: Tests
 
 on:
   workflow_dispatch:
 
-# Read-only.
+
 permissions:
   contents: read
 
@@ -33,7 +33,7 @@ jobs:
       - run: flutter test
 
   native:
-    # third_party/video_player_android (ExoPlayer patches), Robolectric.
+    
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -49,7 +49,7 @@ jobs:
           flutter-version: 3.47.9
           cache: true
       - run: flutter pub get
-      # android/gradlew is git-ignored: let Flutter generate the wrapper.
+      
       - run: flutter build apk --config-only
       - name: Native player tests
         working-directory: android

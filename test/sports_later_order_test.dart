@@ -3,9 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/screens/sports_screen.dart';
 
-// dajokahn (2026-11-25, LOG-5MXR4H): with All leagues, Later today listed
-// tonight's NHL games first (default league order: NHL ... UCL last) and the
-// nine Champions League games of the early afternoon sat far to the right.
 SportsLeague _l(String id) =>
     SportsLeague(id: id, espnPath: id, name: id, shortName: id, logoUrl: '');
 
@@ -29,7 +26,7 @@ SportsGame _g(String id, SportsLeague league, int hour, [int minute = 0]) =>
     );
 
 void main() {
-  // Start order, as SportsService.gamesForDay returns them.
+
   final games = [
     _g('ucl1', _ucl, 11, 45),
     _g('ucl2', _ucl, 14),
@@ -43,9 +40,9 @@ void main() {
 
   test('games to come: the league starting soonest first, blocks kept', () {
     expect(ids(sportsGamesByLeague(games, _leagues, soonestFirst: true)), [
-      'ucl1', 'ucl2', 'ucl3', // 11:45
-      'nhl1', 'nhl2', // 18:00
-      'nba1', 'nba2', // 18:30
+      'ucl1', 'ucl2', 'ucl3',
+      'nhl1', 'nhl2',
+      'nba1', 'nba2',
     ]);
   });
 

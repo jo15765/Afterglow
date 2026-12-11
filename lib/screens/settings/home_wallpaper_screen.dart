@@ -12,12 +12,6 @@ import '../../widgets/profile_photo_actions.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_switch_list_tile.dart';
 
-/// Settings > General > Home wallpaper: the viewer's own picture behind
-/// Home (see [HomeWallpaper]). A preview of the current one, then the
-/// profile-photo buttons: from the phone (QR, Wi-Fi), Choose a photo on a
-/// computer / phone, Remove. With a picture set, a switch also shows it
-/// behind Who's watching while this viewer's card is highlighted (owner,
-/// 2026-11-10).
 class HomeWallpaperScreen extends StatefulWidget {
   const HomeWallpaperScreen({super.key});
 
@@ -55,7 +49,7 @@ class _HomeWallpaperScreenState extends State<HomeWallpaperScreen> {
     return SettingsScaffold(
       title: tr('Home wallpaper'),
       body: ListView(
-          // Sized to its rows: a floating panel hugs them.
+
           shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
@@ -101,7 +95,7 @@ class _HomeWallpaperScreenState extends State<HomeWallpaperScreen> {
             onRemove: () async {
               await HomeWallpaper.instance.remove(_viewer);
               await _refresh();
-              // Remove is gone: give the remote the first button.
+
               if (mounted) _first.requestFocus();
             },
           ),

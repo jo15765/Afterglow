@@ -10,27 +10,6 @@ import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../../l10n/l10n.dart';
 
-/// Manual cross-playlist "same real-world channel" linking — see
-/// `AppConstants.keyChannelLinks`'s doc comment for why this has to be
-/// manual (there's no reliable automatic way to tell two different
-/// providers' channels are the same one; the exact same problem already
-/// confirmed for EPG ids one level down). Lets a live channel on one
-/// playlist name its equivalent on another, so `PlayerControls`'s
-/// "switch to linked channel" button and the playback-error screen's own
-/// version of it have somewhere to point.
-///
-/// One-to-one only, by design — a channel links to at most one other
-/// channel, not a chain across three or more playlists. No custom D-pad
-/// handling here, same reasoning as `EpgSettingsScreen`/
-/// `SettingsMenuScreen`: plain Flutter default focus traversal is what
-/// actually works reliably on real remote hardware for a Settings-family
-/// screen like this one.
-///
-/// Embedded as the "Channel Pairing" tab of [EpgSettingsScreen] — not a
-/// screen of its own (no `SettingsScaffold` here; the parent already
-/// provides one, shared across all its tabs). [_PickLinkedChannelScreen]
-/// below stays a real pushed screen though — picking a link is a modal-
-/// feeling flow, not something that belongs embedded in a tab.
 class ChannelLinkingScreen extends StatefulWidget {
   const ChannelLinkingScreen({super.key});
 
@@ -43,22 +22,11 @@ class _ChannelLinkingScreenState extends State<ChannelLinkingScreen> {
   final _searchFocus = FocusNode(debugLabel: 'channel-pairing-search');
   final _autoPairFocus = FocusNode(debugLabel: 'channel-pairing-auto-pair');
 
-  /// See `EpgChannelMatchingScreen._firstResultFocus`'s doc comment.
   final _firstResultFocus =
       FocusNode(debugLabel: 'channel-pairing-first-result');
 
-  /// Non-null right after "Auto-Pair Channels" and choosing Review —
-  /// narrows the list to just the composite `Channel.id`s that pass
-  /// paired, instead of every channel. Cleared by editing the search
-  /// field (typing a fresh query is a clearer "I'm done reviewing, I want
-  /// to look for something else" signal than a separate button) or by
-  /// running Auto-Pair/Unpair again.
   Set<String>? _reviewFilter;
 
-  /// See `EpgChannelMatchingScreen._handleSearchEscape`'s doc comment —
-  /// same fix, same bug (in both directions — an Up-only version shipped
-  /// first and was confirmed still not enough), reported directly
-  /// against this screen too.
   bool _handleSearchEscape(KeyEvent event) {
     if (TvTextFieldGate.isEditing(_searchFocus)) return false;
     if (event is! KeyDownEvent) return false;
@@ -110,10 +78,7 @@ class _ChannelLinkingScreenState extends State<ChannelLinkingScreen> {
   @override
   Widget build(BuildContext context) {
     final playlist = context.watch<PlaylistManager>();
-    // Every enabled playlist's live channels together, not scoped to one —
-    // linking is inherently a relationship *between* playlists, so this
-    // list needs to show all of them side by side (with which playlist
-    // each row belongs to) rather than picking one as "the" source.
+
     final channels = playlist.visibleChannels(category: 'tv');
     final query = _searchController.text.trim().toLowerCase();
     final reviewFilter = _reviewFilter;
@@ -161,9 +126,7 @@ class _ChannelLinkingScreenState extends State<ChannelLinkingScreen> {
           ),
         Padding(
           padding: const EdgeInsets.all(16),
-          // Keyboard only on OK (TvTextFieldGate): it opened as soon as the
-          // D-pad reached the field, so the channels below were unreachable
-          // on a Fire TV (user report, 2026-10-19).
+
           child: TvTextFieldGate(
             focusNode: _searchFocus,
             builder: (context, readOnly) => TextField(
@@ -206,10 +169,7 @@ class _ChannelLinkingScreenState extends State<ChannelLinkingScreen> {
                       status = tr('Not linked');
                       isError = false;
                     } else if (linkedChannel == null) {
-                      // The linked playlist was removed/disabled, or that
-                      // channel disappeared from a refreshed catalog —
-                      // surfaced rather than silently resolving to
-                      // nothing the next time playback actually needs it.
+
                       status = tr('Linked channel no longer available');
                       isError = true;
                     } else {
@@ -260,11 +220,6 @@ class _ChannelLinkingScreenState extends State<ChannelLinkingScreen> {
   }
 }
 
-/// Searches every *other* enabled playlist's live channels (never the
-/// source channel's own playlist — same-playlist failover is already the
-/// backup-servers mechanism, a link to another channel on the same
-/// playlist wouldn't mean anything) and pops the picked [Channel] back to
-/// [ChannelLinkingScreen].
 class _PickLinkedChannelScreen extends StatefulWidget {
   const _PickLinkedChannelScreen({required this.source});
 
@@ -299,7 +254,7 @@ class _PickLinkedChannelScreenState extends State<_PickLinkedChannelScreen> {
             .toList();
 
     return SettingsScaffold(
-          // A multi-pane tool: the glass panel spans the screen.
+
           wide: true,
       title: tr('Link "{name}"', {'name': widget.source.name}),
       body: Column(

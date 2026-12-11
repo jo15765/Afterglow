@@ -8,68 +8,34 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-/// One Xtream list in one request (`get_vod_streams` / `get_series` without
-/// a category), kept in a temporary file and indexed by category.
-///
-/// Update Content asked for each category on its own. On the owner's
-/// Tuliprox (an account with 1 connection, 2026-11-27) that is 445 movie
-/// categories at ~2.7 s each (20 min) and 382 show categories (~13 min),
-/// while the whole lists came in 5.3 s (188,424 movies, 7.5 MB gzipped,
-/// 74 MB of JSON) and 4.3 s (50,626 shows). The list goes to a file as it
-/// arrives: parsed whole, 74 MB of JSON needs several times that in memory,
-/// too much for a 2 GB box. [index] reads the file once on a background
-/// isolate for where each category's entries are; each category is then
-/// decoded on its own ([readEntries]), like a per-category answer.
-///
-/// Anything wrong (an error status, not a list, nothing in it) =
-/// [XtreamListUnavailable]: the caller goes back to one request per category.
 class XtreamBulkList {
   XtreamBulkList._(this.path, this._runs, this._counts, this._sigs,
       this.entries, this.bytes, this.charset);
 
-  /// The temporary file ([dispose] deletes it).
   final String path;
 
-  /// How the text is decoded: as package:http decodes a per-category
-  /// answer (`application/json` without a charset = UTF-8, a charset =
-  /// that one, else Latin-1), so both ways give the same titles.
   final String charset;
 
-  /// Category id -> its entries' byte ranges, flattened start/end pairs.
-  /// Entries next to each other in the list share one range (`{..},{..}`).
   final Map<String, Int64List> _runs;
   final Map<String, int> _counts;
 
-  /// Category id -> MD5 of its entries' bytes in order: the same answer
-  /// twice means the same rows.
   final Map<String, String> _sigs;
 
-  /// Entries in the list (an entry in two categories counts once).
   final int entries;
 
-  /// Size of the list's JSON.
   final int bytes;
 
   int countOf(String categoryId) => _counts[categoryId] ?? 0;
 
   String? sigOf(String categoryId) => _sigs[categoryId];
 
-  /// The category's ranges for [readEntries] (empty when it has none).
   Int64List runsOf(String categoryId) => _runs[categoryId] ?? Int64List(0);
 
-  /// Categories with entries.
   int get categories => _counts.length;
 
-  /// Tests: where the list files go (no path_provider there).
   @visibleForTesting
   static Directory? debugDirectory;
 
-  /// Downloads [uri] to a temporary file and indexes it. [stop] is asked
-  /// for each piece that arrives ([XtreamListStopped]); [progress] gets the
-  /// bytes so far. [firstByte]: how long the server may take to start
-  /// answering (it builds the whole list first); [idle]: the longest pause
-  /// between two pieces. [headers]: the playlist's User-Agent
-  /// (`PlaylistUserAgent`).
   static Future<XtreamBulkList> download(
     Uri uri, {
     required String name,
@@ -85,7 +51,7 @@ class XtreamBulkList {
     try {
       dir = directory ?? debugDirectory ?? await getTemporaryDirectory();
     } catch (e) {
-      // No place for the file (no path_provider): one request per category.
+
       throw XtreamListUnavailable('no folder (${e.runtimeType})');
     }
     _removeLeftovers(dir);
@@ -106,15 +72,32 @@ class XtreamBulkList {
       var size = 0;
       var separators = 0;
       var hold = const <int>[];
+      var noted = DateTime.fromMillisecondsSinceEpoch(0);
       await for (final piece in response.stream.timeout(idle)) {
         if (stop?.call() ?? false) throw const XtreamListStopped();
         sink.add(piece);
         size += piece.length;
-        final counted = _countJsonItems(hold, piece);
-        separators += counted.separators;
-        hold = counted.hold;
+
+        final bytes = piece is Uint8List ? piece : Uint8List.fromList(piece);
+        var start = 0;
+        while (start < bytes.length) {
+          final end = start + 65536 < bytes.length ? start + 65536 : bytes.length;
+          final counted =
+              _countJsonItems(hold, Uint8List.sublistView(bytes, start, end));
+          separators += counted.separators;
+          hold = counted.hold;
+          start = end;
+          if (start < bytes.length) {
+            await Future<void>.delayed(Duration.zero);
+            if (stop?.call() ?? false) throw const XtreamListStopped();
+          }
+        }
         progress?.call(size);
-        detail?.call(size, total, separators == 0 ? 0 : separators + 1);
+        final now = DateTime.now();
+        if (now.difference(noted) >= const Duration(milliseconds: 200)) {
+          noted = now;
+          detail?.call(size, total, separators == 0 ? 0 : separators + 1);
+        }
       }
       await sink.close();
       sink = null;
@@ -131,18 +114,13 @@ class XtreamBulkList {
         if (file.existsSync()) file.deleteSync();
       } catch (_) {}
       if (e is XtreamListStopped || e is XtreamListUnavailable) rethrow;
-      // Timeouts, a dropped connection, a full disk: no URL in the reason
-      // (it carries the account).
+
       throw XtreamListUnavailable(e.runtimeType.toString());
     } finally {
       client.close();
     }
   }
 
-  /// Top-level objects seen in [piece] (`},{` between them). [hold] is the
-  /// unmatched tail of the previous piece so a marker split across two
-  /// pieces is counted once. Bytes only: decoding each piece into a string
-  /// copied a movie or show list (tens of MB) onto the UI isolate.
   static ({int separators, List<int> hold}) _countJsonItems(
       List<int> hold, List<int> piece) {
     final n = hold.length + piece.length;
@@ -162,7 +140,6 @@ class XtreamBulkList {
     );
   }
 
-  /// package:http's rule for a response body (see [charset]).
   @visibleForTesting
   static String charsetOf(String? contentType) {
     if (contentType == null) return 'iso-8859-1';
@@ -179,8 +156,6 @@ class XtreamBulkList {
         : 'iso-8859-1';
   }
 
-  /// Lists an update left behind when the app was ended mid-way (70 MB and
-  /// more each): an hour old = nobody is reading them.
   static void _removeLeftovers(Directory dir) {
     try {
       final hourAgo = DateTime.now().subtract(const Duration(hours: 1));
@@ -201,12 +176,6 @@ class XtreamBulkList {
     } catch (_) {}
   }
 
-  /// Reads the list file once: where each category's entries are, how many,
-  /// and an MD5 of their bytes. Runs on a background isolate ([compute]).
-  /// Top-level entries are found byte by byte (strings and escapes
-  /// followed); an entry's category comes from its `category_ids` list or
-  /// its `category_id` (an entry in several categories goes in each, as a
-  /// per-category answer would list it).
   @visibleForTesting
   static ListScan index(String path) {
     final raf = File(path).openSync();
@@ -215,8 +184,7 @@ class XtreamBulkList {
       final runs = <String, List<int>>{};
       final counts = <String, int>{};
       final hashers = <String, _Md5>{};
-      // The last entry each category got (its number in the list), so an
-      // entry right after it extends that category's range.
+
       final lastEntry = <String, int>{};
       var started = false;
       var depth = 0;
@@ -249,7 +217,7 @@ class XtreamBulkList {
               continue;
             }
             if (b == 0x20 || b == 0x0A || b == 0x0D || b == 0x09) continue;
-            // UTF-8 byte order mark.
+
             if (offset + i < 3 && (b == 0xEF || b == 0xBB || b == 0xBF)) {
               continue;
             }
@@ -258,15 +226,15 @@ class XtreamBulkList {
           switch (b) {
             case 0x22:
               inString = true;
-            case 0x7B: // {
+            case 0x7B:
               depth++;
               if (depth == 2) {
                 entryStart = offset + i;
                 segmentStart = i;
               }
-            case 0x5B: // [
+            case 0x5B:
               depth++;
-            case 0x7D: // }
+            case 0x7D:
               depth--;
               if (depth == 1 && entryStart >= 0) {
                 entry.add(Uint8List.sublistView(buffer, segmentStart, i + 1));
@@ -289,7 +257,7 @@ class XtreamBulkList {
                 entryStart = -1;
                 segmentStart = -1;
               }
-            case 0x5D: // ]
+            case 0x5D:
               depth--;
           }
           if (depth == 0) break;
@@ -314,10 +282,6 @@ class XtreamBulkList {
     }
   }
 
-  /// One entry's categories: `category_ids` (newer panels, Tuliprox) or
-  /// `category_id`, read from the raw bytes (a full decode of every entry
-  /// doubled the work on a weak box); decoded only when neither key is
-  /// there in the plain form.
   @visibleForTesting
   static List<String> categoryIdsOf(Uint8List entry) {
     final many = _valueAfterKey(entry, _categoryIdsKey);
@@ -363,16 +327,13 @@ class XtreamBulkList {
 
   static bool _space(int b) => b == 0x20 || b == 0x0A || b == 0x0D || b == 0x09;
 
-  /// Where [key]'s value starts in [entry]: the key as an object key (after
-  /// `{` or `,`), then `:`. Null when it isn't there.
   static int? _valueAfterKey(Uint8List entry, List<int> key) {
     outer:
     for (var i = 0; i + key.length <= entry.length; i++) {
       for (var k = 0; k < key.length; k++) {
         if (entry[i + k] != key[k]) continue outer;
       }
-      // A key, not text inside a value: the byte before (spaces skipped) is
-      // `{` or `,`.
+
       var before = i - 1;
       while (before >= 0 && _space(entry[before])) {
         before--;
@@ -394,8 +355,6 @@ class XtreamBulkList {
     return null;
   }
 
-  /// A number or a plain string at [at] (`12`, `"12"`) and where it ends;
-  /// `null` -> '' ; anything else -> null.
   static (String?, int) _scalar(Uint8List entry, int at) {
     if (at >= entry.length) return (null, at);
     final b = entry[at];
@@ -422,9 +381,6 @@ class XtreamBulkList {
     return (null, at);
   }
 
-  /// A category's entries from the list file ([runs] = [runsOf]), as the
-  /// decoded JSON a per-category answer gives. Synchronous: call it on a
-  /// background isolate.
   static List<Map<String, dynamic>> readEntries(
       String path, Int64List runs, String charset) {
     if (runs.isEmpty) return const [];
@@ -453,7 +409,6 @@ class XtreamBulkList {
   }
 }
 
-/// What [XtreamBulkList.index] found.
 @visibleForTesting
 class ListScan {
   const ListScan({
@@ -477,7 +432,6 @@ class ListScan {
   final bool isList;
 }
 
-/// The one-request list can't be used here: one request per category.
 class XtreamListUnavailable implements Exception {
   const XtreamListUnavailable(this.reason);
   final String reason;
@@ -486,12 +440,10 @@ class XtreamListUnavailable implements Exception {
   String toString() => 'list unavailable ($reason)';
 }
 
-/// [XtreamBulkList.download]'s stop check said stop.
 class XtreamListStopped implements Exception {
   const XtreamListStopped();
 }
 
-/// An MD5 fed piece by piece.
 class _Md5 {
   _Md5() {
     _input = md5.startChunkedConversion(_out);

@@ -56,8 +56,6 @@ SportsGame _game(String id, int minutesAgo) => SportsGame(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  /// Home with only Today's games: two live games on [GuidePlaylist]'s
-  /// channel, which the stand-in knows only when asked to match.
   Future<({_Playback playback, List<bool> asks, Future<void> Function() close})>
       home(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1920, 1080);

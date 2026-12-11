@@ -12,10 +12,6 @@ import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Media Hub rows on a computer (owner, 2026-11-19): hover previews the
-/// backdrop after a short rest, a click widens the card at once without
-/// moving the row, the mouse drags the row, arrows page it.
-
 const _source = ArchiveSource(
   manifestUrl: 'https://example.com/manifest.json',
   name: 'Mouse rows',
@@ -38,7 +34,7 @@ class _Rows extends ArchiveService {
                   id: 'm$r-$i',
                   type: ArchiveType.movie,
                   name: 'Title $r-$i',
-                  // Every fifth title has no backdrop: it stays a poster.
+
                   backgroundUrl: i % 5 == 4 ? null : 'https://img.test/$r-$i',
                   year: '2026')
           ]),
@@ -145,7 +141,7 @@ void main() {
       variant: _computer, (tester) async {
     final service = await _open(tester);
     final mouse = await _mouse(tester);
-    // Sweeping across posters swaps nothing.
+
     for (final i in [1, 2]) {
       await mouse.moveTo(tester.getCenter(_card('Title 0-$i')));
       await tester.pump(const Duration(milliseconds: 200));
@@ -156,7 +152,7 @@ void main() {
     expect(_backdrop(tester), isNull);
     await tester.pump(const Duration(milliseconds: 200));
     expect(_backdrop(tester), 'https://img.test/0-3');
-    // Hover alone doesn't select, widen or scroll.
+
     expect(_focusedPoster, findsNothing);
     expect(_wide(tester), isEmpty);
     expect(_row(tester, 0).pixels, 0);
@@ -174,7 +170,7 @@ void main() {
     await mouse.moveTo(tester.getCenter(_card('Title 1-2')));
     await tester.pump(const Duration(milliseconds: 400));
     expect(_backdrop(tester), 'https://img.test/1-2');
-    // The selection didn't move.
+
     expect(tester.widget<PosterCard>(_focusedPoster).title, 'Title 0-1');
     await mouse.moveTo(const Offset(640, 2));
     await tester.pump(const Duration(milliseconds: 400));
@@ -189,13 +185,11 @@ void main() {
     final mouse = await _mouse(tester);
     await _click(tester, mouse, tester.getCenter(_card('Title 0-2')));
     expect(tester.widget<PosterCard>(_focusedPoster).title, 'Title 0-2');
-    // No 2 s rest needed.
+
     expect(_wide(tester), ['Title 0-2']);
     await tester.pumpAndSettle();
     expect(_row(tester, 0).pixels, 0);
 
-    // A later card: the wide one left of it shrinks back without sliding
-    // the clicked card out from under the pointer.
     await _drag(tester, mouse, tester.getCenter(_card('Title 0-6')), -300);
     final before = tester.getRect(_card('Title 0-7')).left;
     await _click(tester, mouse, tester.getCenter(_card('Title 0-7')));
@@ -214,7 +208,7 @@ void main() {
     await _drag(tester, mouse, tester.getCenter(_card('Title 0-3')), -300);
     expect(_row(tester, 0).pixels, greaterThan(250));
     expect(_focusedPoster, findsNothing);
-    // A tiny wobble is still a click.
+
     final at = tester.getCenter(_card('Title 0-5'));
     await mouse.moveTo(at);
     await tester.pump();
@@ -254,7 +248,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_row(tester, 0).pixels, closeTo(viewport * 0.8, 1));
     expect(shown(Icons.chevron_left_rounded), 1);
-    // The arrow is not a card click.
+
     expect(_focusedPoster, findsNothing);
 
     await _click(

@@ -29,11 +29,6 @@ class _Cache extends ArchiveCache {
       List<ArchiveMeta> items) async {}
 }
 
-/// Owner, 2026-11-29: "a what's new to media hub but we'd need to target the
-/// digital releases not what's in theater", then "can't this be used instead
-/// of having a user adding a TMDB API key?": Trakt's streaming calendar,
-/// keyless for the viewer. Fixtures follow what the calendar answered on
-/// 2026-11-29 (extended=full).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final today = DateTime(2026, 11, 29);
@@ -127,7 +122,7 @@ void main() {
       entry('The Housemaid', 2025, '2026-11-05', votes: 27895),
       entry('Spider-Man: Brand New Day', 2026, '2026-11-13', votes: 44347),
       entry('No IMDb', 2026, '2026-11-13', votes: 50000, imdb: ''),
-      // The same film twice in the window (two services) = once.
+
       entry('Obsession', 2026, '2026-11-20', votes: 43043),
       for (var i = 0; i < 50; i++)
         entry('Small $i', 2026, '2026-11-10', votes: i + 1),
@@ -161,7 +156,7 @@ void main() {
       premiere('The Body', 1, '2026-11-11', votes: 1817),
       premiere('The Rings of Power', 3, '2026-11-11',
           votes: 16884, network: 'Prime Video'),
-      // Its second premiere in the window (another country) = one card.
+
       premiere('The Rings of Power', 3, '2026-11-12',
           votes: 16884, network: 'Prime Video'),
     ]);
@@ -190,8 +185,6 @@ void main() {
     expect(asked.length, greaterThan(first));
   });
 
-  // Owner, 2026-11-30: "spiderman brand new day is many months old. The
-  // Odyssey too". Trakt's own release dates, read that day.
   test('only films whose FIRST digital release is new; best known first',
       () async {
     final asked = <http.Request>[];
@@ -228,7 +221,7 @@ void main() {
           'release_type': 'digital',
           'release_date': '2026-02-03'
         },
-        // A later digital entry (another service) changes nothing.
+
         {
           'country': 'us',
           'release_type': 'digital',
@@ -236,7 +229,7 @@ void main() {
         },
       ],
       'Runner': [
-        // Canada's own date wins over the US one.
+
         {
           'country': 'us',
           'release_type': 'digital',
@@ -258,7 +251,7 @@ void main() {
             'digital long before');
     expect(items.last.released, '2026-11-24', reason: "Canada's own date");
     expect(HubDigitalReleases.noteOf(items.first.id)!.date, '2026-11-17');
-    // In theatres in 2025: not even asked about.
+
     expect(asked.where((r) => r.url.path == '/movies/27926/releases'), isEmpty);
   });
 
@@ -316,7 +309,7 @@ void main() {
               ]
             }
           ]),
-        // Digital in Canada since October: not new.
+
         '2' => film('Old one', 'tt100', [
             {
               'iso_3166_1': 'CA',
@@ -453,8 +446,6 @@ void main() {
       expect(archive.enabledSources, isEmpty);
     });
 
-    // di5cord20 (2026-12-02): AIOStreams + its own catalogs, Show Cinemeta
-    // catalog off to avoid duplicate rows: What's New was gone with it.
     test('Cinemeta catalog off: What\'s New stays', () async {
       await start(cinemeta: false);
       expect(archive.enabledSources.first.manifestUrl, HubDigitalReleases.url);
@@ -471,8 +462,6 @@ void main() {
       expect(archive.whatsNewSource?.manifestUrl, HubDigitalReleases.url);
     });
 
-    // Owner, 2026-12-01: Apple TV / iPhone (App Store build: no add-ons)
-    // show What's New when the viewer's own media server can play it.
     group('Apple TV / iPhone', () {
       setUp(() => debugAppStoreBuild = true);
       tearDown(() => debugAppStoreBuild = null);

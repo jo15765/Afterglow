@@ -11,19 +11,6 @@ import '../models/media_file_info.dart';
 import '../utils/video_hdr_report.dart';
 import '../services/subtitle_tracks.dart';
 
-/// "Data pool" (Settings > General > Data pool display, off by default): a
-/// bottom panel with two tables beside each other, containing the
-/// nerdy details the player reports about the stream — resolution, frame
-/// rate, codecs, bitrate, quality variants, audio tracks, buffer, HDR
-/// (owner, 2026-10-20). Read from the playing stream only, never by probing
-/// other channels — same rule as the Real 4K tag (a bulk checker would trip
-/// providers' connection limits). Polls every 2 s while shown; anything the
-/// stream doesn't report says so instead of guessing (live MPEG-TS usually
-/// declares no bitrate or frame rate, owner's photo 2026-10-20), so those are
-/// also **measured**: the vendored plugin's `StatsBridge` (Android) reports
-/// downloaded bytes and the decoder's rendered/dropped frames, and the card
-/// averages them since it opened. The server address is left out on
-/// purpose: users post photos of the screen.
 class DataPoolCard extends StatefulWidget {
   const DataPoolCard(
       {super.key,
@@ -32,26 +19,15 @@ class DataPoolCard extends StatefulWidget {
       this.showFileSize = false,
       this.fileSizeBytes});
 
-  /// Only on-demand movies/episodes, never live TV, catch-up or trailers.
   final bool showFileSize;
   final int? fileSizeBytes;
 
   final VideoPlayerHdrController controller;
 
-  /// When the channel was tuned ([PlaybackService.playingSince]) — the
-  /// player's position stays put on live streams, so "Playing for" counts
-  /// from this.
   final DateTime? since;
 
-  /// Same short names as the card, for the player's audio track picker.
   static String? codecName(String? raw) => _DataPoolCardState._codec(raw);
 
-  /// Dolby Atmos in a stream: E-AC-3 with object audio (JOC), which the
-  /// player reads from the audio frames themselves (`eac3-joc`), or `ec+3`
-  /// in a manifest's codecs string (MKV files get `ec+3` from the vendored
-  /// player's MatroskaAtmos after the same frame check), or TrueHD whose
-  /// first frame announces the 16-channel presentation (`truehd-atmos`,
-  /// MatroskaAtmos too). Never guessed from 7.1 / bitrate.
   static bool isAtmos(String? raw) {
     final c = raw?.toLowerCase() ?? '';
     return c == 'eac3-joc' ||
@@ -62,18 +38,13 @@ class DataPoolCard extends StatefulWidget {
 
   static String? channelsName(int? n) => _DataPoolCardState._channels(n);
 
-  /// "12.4 Mbps" / "640 kbps", null for nothing.
   static String? rateName(int? bitsPerSecond) =>
       _DataPoolCardState._rate(bitsPerSecond);
 
-  /// 1920x1080 -> "16:9".
   static String aspectName(Size size) => _DataPoolCardState._aspect(size);
 
-  /// "1:02:03" / "02:03".
   static String clockName(Duration d) => _DataPoolCardState._clock(d);
 
-  /// Rebuffers (GitHub #32): times the picture stopped to buffer on this
-  /// channel / file and their total time: "0", "2 · 3.4 s", "7 · 01:15".
   static String rebuffersName(int count, int? ms) {
     if (count <= 0 || ms == null) return '$count';
     final time = ms < 60000
@@ -93,14 +64,11 @@ class _DataPoolCardState extends State<DataPoolCard> {
   bool _read = false;
   Timer? _timer;
 
-  /// First and latest StatsBridge samples; the measured rows average
-  /// between them (steadier than one 2 s window — HLS loads in bursts).
   Map<Object?, Object?>? _first;
   Map<Object?, Object?>? _last;
 
   static const _stats = MethodChannel('vespertv/stats');
 
-  /// The device's HDR answer, asked once per app run.
   static Future<String?>? _hdr;
 
   @override
@@ -153,7 +121,7 @@ class _DataPoolCardState extends State<DataPoolCard> {
         audioTracks = await c.getAudioTracks();
       }
     } catch (_) {
-      // Not every stream reports tracks: the rows say "not reported".
+
     }
     Map<Object?, Object?>? sample;
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -161,13 +129,12 @@ class _DataPoolCardState extends State<DataPoolCard> {
         sample = await _stats.invokeMapMethod<Object?, Object?>(
             'getStats', {'playerId': SubtitleTracks.playerIdOf(c)});
       } catch (_) {
-        // Player gone (channel changed) or an old plugin: rows fall back.
+
       }
     }
     final value = c.value;
     Duration? buffered;
-    // The player's own reserve ahead of the playhead. The ranges below read
-    // ~400 s on live .ts, where the Dart position doesn't follow (+582).
+
     final nativeMs = (sample?['bufferedMs'] as num?)?.toInt();
     if (nativeMs != null) {
       buffered = Duration(milliseconds: nativeMs);
@@ -199,12 +166,11 @@ class _DataPoolCardState extends State<DataPoolCard> {
     return '${(bitsPerSecond / 1000).round()} kbps';
   }
 
-  /// "avc1.640028" -> "H.264"; unknown codecs pass through upper-cased.
   static String? _codec(String? raw) {
     if (raw == null || raw.isEmpty) return null;
     if (raw.toLowerCase() == 'truehd-atmos') return 'TrueHD Atmos';
     if (DataPoolCard.isAtmos(raw)) return 'E-AC-3 Atmos';
-    // A .ts stream reports a MIME type ("audio/eac3") instead of codecs.
+
     final c = raw.toLowerCase().replaceFirst(RegExp(r'^audio/'), '');
     if (c == 'truehd' || c == 'true-hd') return 'TrueHD';
     if (c.startsWith('vnd.dts.hd')) return 'DTS-HD';
@@ -234,7 +200,6 @@ class _DataPoolCardState extends State<DataPoolCard> {
         _ => '$n ch',
       };
 
-  /// 1920x1080 -> "16:9"; odd sizes as a decimal ratio.
   static String _aspect(Size s) {
     final r = s.width / s.height;
     for (final (label, value) in const [
@@ -248,7 +213,6 @@ class _DataPoolCardState extends State<DataPoolCard> {
     return '${r.toStringAsFixed(2)}:1';
   }
 
-  /// HLS / DASH / MPEG-TS / MP4… from the format hint, else the URL.
   static String _container(VideoPlayerHdrController c) {
     switch (c.formatHint) {
       case VideoFormat.hls:
@@ -270,7 +234,6 @@ class _DataPoolCardState extends State<DataPoolCard> {
     return tr('Direct stream');
   }
 
-  /// (difference of [key] between the first and latest sample, seconds).
   (num, double)? _delta(String key) {
     final a = _first, b = _last;
     if (a == null || b == null || identical(a, b)) return null;
@@ -282,13 +245,11 @@ class _DataPoolCardState extends State<DataPoolCard> {
     return (y - x, seconds);
   }
 
-  /// Bits per second actually downloaded since the card opened.
   int? get _measuredBitrate {
     final d = _delta('bytes');
     return d == null ? null : (d.$1 * 8 / d.$2).round();
   }
 
-  /// Frames actually rendered per second since the card opened.
   double? get _measuredFps {
     final d = _delta('rendered');
     return d == null || d.$1 <= 0 ? null : d.$1 / d.$2;
@@ -333,7 +294,7 @@ class _DataPoolCardState extends State<DataPoolCard> {
       if (language != null && language.isNotEmpty && language != 'und')
         language.toUpperCase(),
     ].whereType<String>().toList();
-    // Variants an adaptive (HLS) stream offers, best first.
+
     final heights = {
       for (final t in _videoTracks)
         if (t.height != null && t.height! > 0) t.height!
@@ -371,7 +332,7 @@ class _DataPoolCardState extends State<DataPoolCard> {
         if (size.width > 0 && size.height > 0)
           _row(tr('Picture'),
               '${size.width.round()}×${size.height.round()} · ${_aspect(size)}'),
-        // Source or decoder evidence, not the TV's active HDMI mode.
+
         if (_last?['hdr'] is String)
           _row(tr('Video HDR'), VideoHdrReport.label(_last!)),
         if (_last != null && VideoHdrReport.decoderDifference(_last!) != null)
@@ -403,11 +364,11 @@ class _DataPoolCardState extends State<DataPoolCard> {
                       'seconds':
                           (buffered.inMilliseconds / 1000).toStringAsFixed(1)
                     }),
-                    // Live buffer > Gradual (VideoPlayer.cushionTick).
+
                     if (_last?['cushionSlow'] == true)
                       tr('building at 96 % speed'),
                   ].join(' · ')),
-        // The whole channel / file, not just while this card is open.
+
         if (_last?['rebuffers'] case final num n)
           _row(
               tr('Rebuffers'),
@@ -437,14 +398,10 @@ class _DataPoolCardState extends State<DataPoolCard> {
   Widget _row(String label, String value) => DataPoolFrame.row(label, value);
 }
 
-/// The Data pool card's look: the see-through card, its title, and two
-/// tables of label / value rows beside each other. Shared by Android's
-/// [DataPoolCard] and Windows' `DesktopDataPoolCard` (mpv's numbers).
 class DataPoolFrame extends StatelessWidget {
   const DataPoolFrame(
       {super.key, required this.read, required this.left, required this.right});
 
-  /// False until the first reading: "Reading the stream…" instead of rows.
   final bool read;
   final List<Widget> left;
   final List<Widget> right;
@@ -476,7 +433,7 @@ class DataPoolFrame extends StatelessWidget {
       decoration: RefinedFinish.decorate(
           context,
           BoxDecoration(
-            // Same see-through card as the OK info card.
+
             color: Colors.black.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(12),
           ),

@@ -56,7 +56,7 @@ void main() {
       expect(match('Violent Night', tmdb: '1', otherTmdb: '2'), isFalse);
     });
     test('spaces don\'t make another title; the year still decides', () {
-      // cillfog (LOG-ZDAGD9): a film the Movies tab played found no copy.
+
       bool spider(String name, {int? year}) => HubIptvSources.matches(
           key: 'spider man brand new day',
           tmdb: null,
@@ -89,7 +89,7 @@ void main() {
   });
 
   test('a bare year after the title is the year, not part of the title', () {
-    // cillfog (LOG-DJBEBQ): the Movies tab's copy was "other title".
+
     String? odyssey(String name, {int year = 2026}) => HubIptvSources.mismatch(
         key: 'the odyssey',
         tmdb: null,
@@ -101,7 +101,7 @@ void main() {
     expect(odyssey('EN - The Odyssey - 2026 4K'), isNull);
     expect(odyssey('The Odyssey 1997'), 'other year');
     expect(odyssey('The Odyssey 2026 Directors Cut'), 'other title');
-    // A year that belongs to the title stays part of it.
+
     String? film(String key, String name, int year) => HubIptvSources.mismatch(
         key: key,
         tmdb: null,
@@ -129,9 +129,7 @@ void main() {
   });
 
   group('which catalog rows are copies', () {
-    // cillfog (LOG-66V8L3, Dispatcharr): both kept copies answered 404 while
-    // the Movies tab played the film; the catalog keeps rows of categories
-    // the provider stopped listing, and a stored date can be another film's.
+
     Channel row(String id, String name, String group, {DateTime? date}) =>
         Channel(
             id: 'pl::$id',
@@ -159,10 +157,10 @@ void main() {
           verdict(row('xt_vod_2', 'Violent Night (2022)', 'EN | Old Action'),
               listed),
           'unlisted category');
-      // Not known (M3U, list not loaded): kept as before.
+
       expect(verdict(row('xt_vod_2', 'Violent Night (2022)', 'Old'), null),
           isNull);
-      // The title still decides first.
+
       expect(verdict(row('xt_vod_3', 'Silent Night (2022)', 'Old'), listed),
           'other title');
     });

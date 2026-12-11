@@ -3,16 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/utils/video_fit.dart';
 import 'package:nox_iptv/widgets/fitted_picture_box.dart';
 
-/// The full-screen player's picture box on computers / iPhone
-/// (DesktopPlayerScreen._video): under the player's tight, screen-sized
-/// parent every picture mode must keep its own size. Before, the box grew
-/// back to the whole screen and the picture was stretched in every mode.
 void main() {
   const screen = Size(1920, 1080);
   const key = Key('picture');
 
-  /// The player's layout: a full-screen Stack (tight), a clip, the pane's
-  /// size, the box for [fit] of a [ratio] picture.
   Future<Rect> place(WidgetTester tester, VideoFit fit, double ratio,
       {bool plain = false}) async {
     tester.view.physicalSize = screen;
@@ -25,7 +19,7 @@ void main() {
           child: LayoutBuilder(builder: (context, c) {
             final box = fit.sizeIn(c.biggest, ratio);
             const picture = SizedBox(key: key);
-            // [plain]: the OverflowBox as it was, for the before / after.
+
             return plain
                 ? OverflowBox(
                     maxWidth: double.infinity,

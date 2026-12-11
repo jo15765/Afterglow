@@ -11,7 +11,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Settings > TV guide (EPG) > More guides > Free guides by country.
 class _Playlists extends PlaylistManager {
   _Playlists(StorageService storage) : super(storage, CatalogDatabase());
   @override
@@ -86,7 +85,6 @@ void main() {
     expect(find.text('📺  beIN'), findsOneWidget);
     expect(find.text('Add the ticked guides (0)'), findsOneWidget);
 
-    // Brazil has two files: they count as two.
     await tester.tap(find.text('🇧🇷  Brazil'));
     await tester.pumpAndSettle();
     expect(find.text('Add the ticked guides (2)'), findsOneWidget);

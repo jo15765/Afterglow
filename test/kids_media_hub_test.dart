@@ -19,9 +19,6 @@ class _Cache extends ArchiveCache {
       List<ArchiveMeta> items) async {}
 }
 
-/// Discord, 2026-11-23: a kids profile's search showed adult titles. A kids
-/// profile starts with every Media Hub source off; a parent turns on the
-/// ones it may use (its sources page asks the PIN).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

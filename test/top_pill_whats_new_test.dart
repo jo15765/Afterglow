@@ -19,17 +19,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Evilmaggot (Discord, 2026-11-30, Fire Stick + Fire Stick 4K Max): with
-/// Main tabs = Top pill and Settings > Tabs > What's New on, going between
-/// Live TV / Movies / TV Shows from the pill "eventually gets stuck": Down
-/// from the pill no longer goes into the section. Not with What's New off.
-///
-/// Kal-el23 (Discord, 2026-12-05, Shield, alpha 1198, LOG-RRYWKD + video):
-/// back on Movies / TV Shows while What's New loads again, Down did nothing
-/// and the remote jumped to the slideshow's Play once it loaded: the Play
-/// node still held the context of the slideshow built on the earlier visit
-/// (Flutter never clears it), so it looked built, and Flutter keeps a focus
-/// request on a detached node until the node is attached again.
 final _live = Channel(
     id: 'p::live.ca',
     rawId: 'live.ca',
@@ -64,10 +53,8 @@ class _Playlist extends PlaylistManager {
       : super(storage, CatalogDatabase());
   final bool newShows;
 
-  /// Movies with two categories (two poster rows to move between).
   final bool twoMovieRows;
 
-  /// How long What's New takes to load (a real provider: seconds).
   final Duration whatsNewDelay;
   @override
   List<Channel> get channels => [_live];
@@ -210,9 +197,6 @@ void main() {
 
   bool inPill() => focusedScope() == 'tv-tabs';
 
-  /// OK on a tab, picked like the remote: TV is a main pill slot; Movies /
-  /// Series are On Demand's choices (OK on On Demand opens its sub-pill
-  /// with the remote in it, then Left / Right).
   Future<void> pickTab(WidgetTester tester, String tab) async {
     expect(inPill(), isTrue);
     FocusNode nodeOf(String label) =>
@@ -226,7 +210,6 @@ void main() {
       }
     }
 
-    // On the sub-pill: Up to the main pill first.
     if (const {'tv-tab-Movies', 'tv-tab-TV Shows'}
         .contains(FocusManager.instance.primaryFocus?.debugLabel)) {
       await key(tester, LogicalKeyboardKey.arrowUp);
@@ -235,8 +218,7 @@ void main() {
     if (tab != 'TV') {
       await along(nodeOf('On Demand'));
       expect(nodeOf('On Demand').hasFocus, isTrue);
-      // OK: the remote goes into its sub-pill (opened on the section on
-      // screen, else the default).
+
       await key(tester, LogicalKeyboardKey.select);
       expect(inPill(), isTrue, reason: 'OK on On Demand: the sub-pill');
     }
@@ -247,7 +229,6 @@ void main() {
     expect(inPill(), isTrue);
   }
 
-  /// Up until the pill (the content / groups' top edge).
   Future<void> upToPill(WidgetTester tester) async {
     for (var i = 0; i < 6 && !inPill(); i++) {
       await key(tester, LogicalKeyboardKey.arrowUp);
@@ -260,7 +241,7 @@ void main() {
         'top pill, What\'s New ${whatsNew ? 'on' : 'off'}: Down from the '
         'pill always enters the section', (tester) async {
       await pumpHome(tester, whatsNew: whatsNew);
-      // Live TV: the groups, then Back = the pill.
+
       await key(tester, LogicalKeyboardKey.arrowDown);
       expect(focusedScope(), 'tv-col1');
       await tester.binding.handlePopRoute();
@@ -274,15 +255,13 @@ void main() {
             reason: 'Down from the pill on $tab');
         expect(focusedScope(), isNot(startsWith('scope:')),
             reason: 'Down from the pill on $tab landed on a scope');
-        // Into the content (Right), then Up to the pill from there: the
-        // next Down remembers the content.
+
         if (tab != 'TV') {
           await key(tester, LogicalKeyboardKey.arrowRight);
           expect(focusedScope(), 'tv-col2', reason: 'Right on $tab');
         }
         await upToPill(tester);
-        // Up lands on the tab's slot (On Demand's sub-pill closed): Down
-        // opens the sub-pill first on Movies / Series, then the page.
+
         await key(tester, LogicalKeyboardKey.arrowDown);
         if (tab != 'TV') {
           expect(inPill(), isTrue, reason: 'Down: the sub-pill on $tab');
@@ -320,7 +299,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Each slideshow loads and its Play is used once.
     for (final tab in ['Movies', 'TV Shows']) {
       await pickTab(tester, tab);
       await key(tester, LogicalKeyboardKey.arrowDown);
@@ -329,8 +307,7 @@ void main() {
       expect(focusedScope(), 'tv-col2', reason: 'Play on $tab');
       await upToPill(tester);
     }
-    // Back on Movies: its slideshow loads again (Down came from Play, so
-    // the pill sends it towards the content).
+
     await pickTab(tester, 'Movies');
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedScope(), 'tv-col1',
@@ -346,7 +323,7 @@ void main() {
         reason: 'the loaded slideshow took the remote');
     await key(tester, LogicalKeyboardKey.arrowUp);
     expect(FocusManager.instance.primaryFocus, whatsNewRow);
-    // Right still goes to its Play.
+
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedScope(), 'tv-col2');
     expect(tester.takeException(), isNull);
@@ -355,18 +332,13 @@ void main() {
   testWidgets(
       "What's New after browsing the rows: Up, Left and a category never leave "
       'the remote stuck on Play', (tester) async {
-    // Kal-el23 (Shield, test build 1213, LOG-DP9SR9: "just can't move have
-    // to close the app"): after browsing the poster rows, Up / Down on the
-    // slideshow aimed at the row last used (not built while the slideshow
-    // replaces the rows): nothing moved, and the request landed later.
-    // Left needed two presses there.
+
     await pumpHome(tester, whatsNew: true, twoMovieRows: true);
     String? label() => FocusManager.instance.primaryFocus?.debugLabel;
     await pickTab(tester, 'Movies');
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(label(), 'first-group-row');
 
-    // All: the poster rows; into them and down to the second row.
     Focus.of(tester.element(find.text('All'))).requestFocus();
     await tester.pumpAndSettle();
     await key(tester, LogicalKeyboardKey.select);
@@ -378,7 +350,6 @@ void main() {
         reason: 'the second row');
     expect(focusedScope(), 'tv-col2');
 
-    // Back to the groups (Left twice on a poster row), up to What's New.
     await key(tester, LogicalKeyboardKey.arrowLeft);
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedScope(), 'tv-col1');
@@ -388,8 +359,6 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(label(), 'whats-new-play-movies');
 
-    // Up: the pill (On Demand, its sub-pill closed). Down opens the
-    // sub-pill, Down again: back to Play.
     await key(tester, LogicalKeyboardKey.arrowUp);
     expect(inPill(), isTrue, reason: 'Up on the slideshow');
     await key(tester, LogicalKeyboardKey.arrowDown);
@@ -397,8 +366,6 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(label(), 'whats-new-play-movies', reason: 'Down: back to Play');
 
-    // Down: the categories, on the row under What's New (1215 did nothing
-    // here: Kal-el23's LOG-CSEETN, ~40 Downs in a row).
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedScope(), 'tv-col1', reason: 'Down leaves the slideshow');
     expect(label(), isNot('first-group-row'),
@@ -406,7 +373,6 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedScope(), 'tv-col1', reason: 'Down walks the categories');
 
-    // Back on Play, Left once: the groups.
     _firstGroupRow(tester).requestFocus();
     await tester.pumpAndSettle();
     await key(tester, LogicalKeyboardKey.select);
@@ -415,8 +381,6 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedScope(), 'tv-col1', reason: 'one Left leaves the slideshow');
 
-    // A category from the groups: the rows come back and the remote stays
-    // in the groups (no request left over from the slideshow lands).
     Focus.of(tester.element(find.text('All'))).requestFocus();
     await tester.pumpAndSettle();
     await key(tester, LogicalKeyboardKey.select);
@@ -428,6 +392,5 @@ void main() {
   });
 }
 
-/// The groups column's first row (What's New when it's on).
 FocusNode _firstGroupRow(WidgetTester tester) =>
     Focus.of(tester.element(find.text("What's New").first));

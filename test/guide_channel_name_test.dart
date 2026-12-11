@@ -4,8 +4,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/screens/tv_home_screen.dart';
 import 'package:nox_iptv/services/real_4k_channels.dart';
 
-/// A 4K channel's name on two lines stops short of the 4K tag in the row's
-/// corner (owner photos, 2026-11-21); a one-line name keeps its full width.
 void main() {
   Channel ch(String name) => Channel(
       id: 'p::$name',

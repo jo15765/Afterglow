@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,9 +7,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Apple TV, build 1050 (owner's photo): on Connect a media server the
-/// Connect / From phone row sat on the bottom edge and Down never brought
-/// it into view (buttons don't scroll themselves into view like fields).
 void main() {
   testWidgets(
       'on a 960x540 TV screen Down reaches Connect with the buttons and '
@@ -30,7 +26,6 @@ void main() {
     ], child: const MaterialApp(home: MediaServerScreen())));
     await tester.pumpAndSettle();
 
-    // Server address -> User name -> Password -> Connect.
     for (var i = 0; i < 3; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
@@ -51,7 +46,7 @@ void main() {
     final note = tester.getRect(
         find.textContaining('Your password is only sent to your server'));
     expect(note.bottom, lessThanOrEqualTo(screen.bottom + 0.5));
-    // User name and Password share a line on a wide screen.
+
     expect(tester.getRect(find.widgetWithText(TextField, 'User name')).top,
         tester.getRect(find.widgetWithText(TextField, 'Password')).top);
   });

@@ -13,10 +13,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Rename rules on Live TV group names (Discord, Thefibertek, 2026-12-03:
-/// "is there a way to get rid of USA prefix from my groups without me doing
-/// each one by one"): the rule renames, merges, and the retitled groups keep
-/// their place, star, colour, channel order and hidden state.
 class _RealHttp extends HttpOverrides {}
 
 class _DirStorage extends StorageService {
@@ -212,7 +208,7 @@ void main() {
     test(
         'a group rule renames, merges, and the groups keep place, star, '
         'colour and hidden state', () async {
-      // The viewer's own layout before the rule.
+
       final session = manager.editorSession('p')!;
       await session.setTvGroupLayout(order: [
         'UK | SPORTS',
@@ -236,7 +232,6 @@ void main() {
       expect(manager.isGroupFavorited('p', 'ENTERTAINMENT'), isTrue);
       expect(session.groupColors['ENTERTAINMENT'], '#ff8800');
 
-      // The page shows the new titles without knowing the rules.
       final ch = await request('/api/channels?pl=p');
       expect((ch['gt'] as Map)['USA | NEWS'], 'NEWS');
       final g = await request('/api/groups?pl=p');
@@ -246,7 +241,6 @@ void main() {
       expect(docs['d'], 'DOCUMENTARY');
       expect(docs['r'], 'DOCUMENTARY');
 
-      // Removing the rule brings the provider's names back, state too.
       await saveRules([]);
       expect(hidden(), contains('USA | DOCUMENTARY'));
       expect(manager.isGroupFavorited('p', 'USA | ENTERTAINMENT'), isTrue);
@@ -255,14 +249,13 @@ void main() {
     test('Save groups after a rule: only real renames are stored', () async {
       await saveRules([groupRule('USA | ')]);
       final g = await request('/api/groups?pl=p');
-      // What the page sends untouched: every group under its title now.
+
       final names = {
         for (final x in (g['groups'] as List).cast<Map>())
           if (x['d'] != (x['r'] ?? x['t'])) x['t']: x['d'],
       };
       expect(names, isEmpty);
-      // The provider's name back on one group despite the rule, and one
-      // hand rename.
+
       await request('/api/groups?pl=p', body: {
         'names': {'USA | NEWS': 'USA | NEWS', 'USA | DOCUMENTARY': 'Docs'},
         'order': [for (final o in g['order'] as List) (o as Map)['d']],
@@ -281,7 +274,7 @@ void main() {
       await session.setTvGroupLayout(hidden: {'NEWS'});
       var g = await request('/api/groups?pl=p');
       expect(g['undo'], 0);
-      // The page merges USA | NEWS into NEWS (hidden) and saves.
+
       await request('/api/groups?pl=p', body: {
         'names': {'USA | NEWS': 'NEWS'},
         'order': [for (final o in g['order'] as List) (o as Map)['d']]

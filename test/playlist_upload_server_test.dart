@@ -7,8 +7,6 @@ import 'package:nox_iptv/services/local_playlist_files.dart';
 import 'package:nox_iptv/services/playlist_file_import.dart';
 import 'package:nox_iptv/services/playlist_upload_server.dart';
 
-/// Add Playlist > File on a TV: the phone's browser sends the file to this
-/// TV over the Wi-Fi (PlaylistUploadServer + assets/pair/upload.html).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temp;
@@ -20,7 +18,7 @@ void main() {
 
   setUp(() async {
     previous = HttpOverrides.current;
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     temp = await Directory.systemTemp.createTemp('vesper_upload_test_');
     server = PlaylistUploadServer(
         files: PlaylistFileImport(destination: temp),
@@ -84,7 +82,7 @@ void main() {
     expect(await file.file.readAsString(), m3u);
     expect(LocalPlaylistFiles.pickedNameOf(file.file.uri.toString()),
         'My List.m3u');
-    // A second file is welcome (it replaces the first on the TV).
+
     final second = server.files.first;
     expect((await send(m3u, name: 'Other.m3u')).$1, 200);
     expect((await second).name, 'Other.m3u');
@@ -104,7 +102,6 @@ void main() {
     expect(html, 422);
     expect(htmlJson, {'error': 'notPlaylist'});
 
-    // Too big, said up front or found while reading: nothing is kept.
     final big = List<int>.filled(5000, 0x41);
     final (said, saidJson) = await send(big);
     expect(said, 413);
@@ -114,7 +111,7 @@ void main() {
     expect(foundJson, {'error': 'tooLarge'});
 
     expect(copies(), isEmpty);
-    // And the server still takes a good file afterwards.
+
     expect((await send(m3u)).$1, 200);
   });
 
@@ -128,19 +125,17 @@ void main() {
     final socket = await Socket.connect('127.0.0.1', server.port!);
     socket.write('POST /u/${server.token} HTTP/1.1\r\n'
         'Host: 127.0.0.1\r\nContent-Length: 1000\r\n\r\n#EXTM3U\n');
-    // The connection ends (a 408, or dropped: the body was never finished)
-    // instead of hanging, and the half file is gone.
+
     final answer = await socket
         .cast<List<int>>()
         .transform(utf8.decoder)
         .join()
         .timeout(const Duration(seconds: 20))
-        // Windows may reset the dropped connection instead of closing it.
+
         .onError<SocketException>((_, __) => '');
     socket.destroy();
     expect(answer, anyOf(isEmpty, startsWith('HTTP/1.1 408')));
-    // Dropping the connection comes first, the clean-up right after (a slow
-    // disk can leave a progress figure up until then).
+
     for (var i = 0;
         i < 200 && (copies().isNotEmpty || server.receiving.value != null);
         i++) {
@@ -148,8 +143,7 @@ void main() {
     }
     expect(copies(), isEmpty);
     expect(server.receiving.value, isNull);
-    // The next phone gets through. The connection drops before the server
-    // has finished with the stalled one: until then it answers 409.
+
     var next = (await send(m3u)).$1;
     for (var i = 0; i < 40 && next == HttpStatus.conflict; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));

@@ -1,9 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// A small colored accent bar + text — the same "this section belongs to
-/// the palette" treatment used on TV browse category headers and season
-/// headers, reused here so Settings doesn't look like a different, older
-/// app bolted onto the redesigned browse screens.
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key, this.style});
 
@@ -20,7 +16,7 @@ class SectionLabel extends StatelessWidget {
             height: 16,
             color: Theme.of(context).colorScheme.secondary),
         const SizedBox(width: 8),
-        // Wraps with a phone's largest font; a heading for TalkBack.
+
         Flexible(
           child: Semantics(
             header: true,

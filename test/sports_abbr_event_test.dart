@@ -6,8 +6,6 @@ import 'package:nox_iptv/services/sports_channel_matcher.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Event channels named in team codes, with no guide ("B01: 7pm CHA @ DET",
-/// "FB01 : 8:15 DAL @ PHI"; user report 2026-10-28). Times are Eastern.
 void main() {
   Channel ch(String id, String name) => Channel(
       id: 'p::$id',
@@ -57,7 +55,6 @@ void main() {
     ch('h01', 'H01: 7pm DET @ TOR'),
   ];
 
-  // 2026-10-28 is daylight time: 7pm EDT = 23:00 UTC.
   test('codes + Eastern time find the event channel', () async {
     final out = await match(channels, [
       game('nba', 'CHA', 'DET', DateTime.utc(2026, 10, 28, 23)),
@@ -65,12 +62,12 @@ void main() {
       game('nba', 'ORL', 'TOR', DateTime.utc(2026, 10, 28, 23, 30)),
     ]);
     expect(out['nba:CHA@DET'], ['b01']);
-    expect(out['nba:WSH@CLE'], ['b02']); // ESPN's WSH = provider's WAS
+    expect(out['nba:WSH@CLE'], ['b02']);
     expect(out['nba:ORL@TOR'], ['b05']);
   });
 
   test('standard time in winter', () async {
-    // 8:15pm EST = 01:15 UTC the next day.
+
     final out = await match(channels,
         [game('nfl', 'DAL', 'PHI', DateTime.utc(2026, 12, 7, 1, 15))]);
     expect(out['nfl:DAL@PHI'], ['fb01']);
@@ -78,9 +75,9 @@ void main() {
 
   test('wrong time, reversed teams or another sport are not matched', () async {
     final out = await match(channels, [
-      // Same codes, other time (another sport's DET @ TOR is 7pm).
+
       game('nba', 'DET', 'TOR', DateTime.utc(2026, 10, 28, 23, 30)),
-      // Home and away swapped on an "@" channel.
+
       game('nba', 'DET', 'CHA', DateTime.utc(2026, 10, 28, 23)),
     ]);
     expect(out['nba:DET@TOR'], isEmpty);

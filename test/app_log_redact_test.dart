@@ -41,7 +41,7 @@ ExoPlaybackException: ERROR_CODE_IO_BAD_HTTP_STATUS [HTTP 404 Not Found]
     ]) {
       expect(out, isNot(contains(leak)), reason: leak);
     }
-    // What's useful for debugging stays.
+
     expect(out, contains('ERROR_CODE_IO_BAD_HTTP_STATUS [HTTP 404 Not Found]'));
     expect(out, contains('http://<url>'));
   });

@@ -1,10 +1,3 @@
-// Apple TV player smoke test (tvOS workflow only, `-t lib/tvos_player_smoke.dart`).
-//
-// Not part of the app: plays three public test files through media_kit on the
-// Apple TV simulator, one after the other, and prints the player's state every
-// 2 s, so CI shows whether the tvOS libmpv (third_party/media_kit_video_tvos)
-// loads, decodes what Apple's player can't (raw .ts, MKV) and draws. The
-// workflow takes screenshots while it runs. dev-notes/apple-tv.md.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -21,7 +14,6 @@ const _samples = <(String, String)>[
   ),
 ];
 
-/// Seconds each sample plays before the next one.
 const _perSample = 25;
 
 void main() {
@@ -72,9 +64,7 @@ class _SmokeAppState extends State<_SmokeApp> {
   @override
   void initState() {
     super.initState();
-    // As the app (desktop_stream_setup.dart): mpv can't create its disk
-    // cache inside the sandbox ("Failed to create file cache", then no
-    // streams for .ts / MKV); the demuxer cache stays in memory.
+
     unawaited(
         (_player.platform as NativePlayer).setProperty('cache-on-disk', 'no'));
     _player.stream.log.listen((l) =>

@@ -13,13 +13,13 @@ import '../utils/desktop_platform.dart';
 
 Future<void> playYouTubeVideo(BuildContext context, String id, String title,
     {MediaFileInfo? mediaFileInfo}) async {
-  // Linux has no web view plugin: the browser plays it.
+
   if (Platform.isLinux || (!Platform.isAndroid && !usesMediaKit)) {
     await launchUrl(YouTubeEmbedDocument(id).externalUrl,
         mode: LaunchMode.externalApplication);
     return;
   }
-  // V-Musik: never music and a video together.
+
   if (MusicPlayer.supported || MusicPlayer.serverOnly) {
     unawaited(MusicPlayer.instance.pauseForVideo());
   }

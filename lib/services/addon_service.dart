@@ -8,9 +8,6 @@ import '../utils/display_title.dart';
 import '../utils/app_store.dart';
 import 'storage_service.dart';
 
-/// A Stremio-protocol add-on the user turned on. Only its `subtitles`
-/// resource is used here; stream add-ons are Media Hub sources
-/// (`ArchiveService`).
 class Addon {
   const Addon({
     required this.manifestUrl,
@@ -24,7 +21,6 @@ class Addon {
   final String description;
   final bool enabled;
 
-  /// Where its resources live: the manifest URL minus `/manifest.json`.
   String get baseUrl {
     final u = manifestUrl.trim();
     return u.endsWith('/manifest.json')
@@ -54,7 +50,6 @@ class Addon {
       );
 }
 
-/// One subtitle an add-on offers for the playing movie/episode.
 class OnlineSubtitle {
   const OnlineSubtitle({
     required this.url,
@@ -65,19 +60,11 @@ class OnlineSubtitle {
 
   final String url;
 
-  /// ISO 639-2 as add-ons send it ("fre", "eng", "spa").
   final String lang;
   final String addonName;
   final String? fileName;
 }
 
-/// Subtitle add-ons (Settings > Add-ons) and the lookups behind the
-/// player's "Online" subtitles. Nothing runs until the user switches an
-/// add-on on; the official OpenSubtitles add-on is listed, off, so it's one
-/// switch away (owner's call). Titles are matched to an IMDb id through
-/// Cinemeta (Stremio's free metadata add-on, no key), which is what
-/// subtitle add-ons are keyed by. Xtream movies/episodes only: those are
-/// the ones whose title, year and episode the app knows.
 class AddonService {
   AddonService(this._storage);
 
@@ -96,7 +83,6 @@ class AddonService {
     ),
   ];
 
-  /// IMDb ids already resolved, by channel id.
   static final Map<String, String?> _imdbCache = {};
 
   List<Addon> get addons {
@@ -118,8 +104,6 @@ class AddonService {
   Future<void> save(List<Addon> list) =>
       _storage.setAddonsJson(jsonEncode([for (final a in list) a.toJson()]));
 
-  /// Reads an add-on's manifest. Null when the link isn't an add-on or it
-  /// offers no subtitles (the only resource used here).
   static Future<Addon?> fetchManifest(String url) async {
     var u = url.trim();
     if (!kAppStoreBinary && u.startsWith('stremio://')) {
@@ -142,8 +126,6 @@ class AddonService {
     );
   }
 
-  /// Whether [channel] is something an add-on can find subtitles for:
-  /// a provider movie/episode, or a Media Hub title with an IMDb id.
   static bool supports(Channel channel) {
     final raw = channel.rawId;
     if (raw.startsWith('xt_vod_') || raw.startsWith('xt_ep_')) return true;
@@ -154,12 +136,10 @@ class AddonService {
   static final _yearRe = RegExp(r'\((\d{4})\)');
   static final _episodeRe = RegExp(r'^S(\d+)E(\d+)');
 
-  /// The Stremio id for [channel]: "tt123" (movie) or "tt123:1:2" (episode).
   Future<({String type, String id})?> _stremioId(Channel channel) async {
     final hub = channel.imdbId;
     if (hub != null) {
-      // Media Hub: the id is known, no title search. Episodes are named
-      // "S01E02 - Title" (ArchiveService.channelFor).
+
       if (!channel.rawId.startsWith('arc_ep_')) return (type: 'movie', id: hub);
       final m = _episodeRe.firstMatch(channel.name);
       if (m == null) return null;
@@ -221,8 +201,6 @@ class AddonService {
     }
   }
 
-  /// Every enabled add-on's subtitles for [channel], the app language
-  /// first, then English, then the rest by language.
   Future<List<OnlineSubtitle>> search(Channel channel) async {
     final supplied = [
       for (final s in channel.subtitles)
@@ -232,7 +210,7 @@ class AddonService {
             addonName: tr('Current stream'),
             fileName: s.name)
     ];
-    // App Store builds: no subtitle add-ons ([kAppStoreBinary]).
+
     if (kAppStoreBinary || !supports(channel)) return supplied;
     final enabled = addons.where((a) => a.enabled).toList();
     if (enabled.isEmpty) return supplied;
@@ -260,7 +238,7 @@ class AddonService {
           ));
         }
       } catch (_) {
-        // One add-on down shouldn't hide the others' results.
+
       }
     }));
     int rank(OnlineSubtitle s) {
@@ -277,7 +255,6 @@ class AddonService {
     return results;
   }
 
-  /// "fre"/"fra" → "fr" for ranking; other codes pass through.
   static String _twoLetter(String code) =>
       const {
         'eng': 'en',
@@ -288,7 +265,6 @@ class AddonService {
       }[code] ??
       code;
 
-  /// The subtitle file's text (SRT or WebVTT).
   static Future<String> download(OnlineSubtitle s) async {
     final r = await http.get(Uri.parse(s.url)).timeout(_timeout);
     if (r.statusCode != 200) {

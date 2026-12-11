@@ -6,9 +6,6 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/widgets/player_controls.dart';
 
-/// A link the player couldn't read (ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)
-/// is sniffed: an HLS playlist gets retried as HLS, a source's error reply
-/// is shown in plain words (Media Hub TV show, user photo 2026-10-21).
 void main() {
   final client = MockClient((req) async {
     expect(req.headers['Range'], 'bytes=0-1023');
@@ -27,7 +24,7 @@ void main() {
           headers: {'content-type': 'text/html'}),
       '/text' => http.Response('Max connections reached for this line', 200),
       '/strm' => http.Response('https://cdn.example/file.mkv?token=abc\n', 200),
-      // RTP outside Portugal (2026-11-22): 204, no body.
+
       '/geo' => http.Response('', 204),
       '/empty200' => http.Response('', 200),
       '/empty404' => http.Response('', 404),

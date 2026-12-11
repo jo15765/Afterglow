@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +22,6 @@ Channel _ch(String id, {String playlistId = 'p'}) => Channel(
     isFavorite: true,
     url: 'https://example.com/$id');
 
-/// The TV tab's Favourites group, as the side drawer reads it.
 class _FavouritesPlaylist extends ZapPlaylist {
   _FavouritesPlaylist(super.storage, this.favourites);
   final List<Channel> favourites;
@@ -36,11 +34,6 @@ class _FavouritesPlaylist extends ZapPlaylist {
       playlistId == 'q' ? 'Second list' : 'First list';
 }
 
-/// The player's side drawer, Favourites tab (Thefibertek, Discord
-/// 2026-12-05: "Press the right button and it open Favorites group"; owner:
-/// "a favorites drawer that would open on a live stream so a user can
-/// quickly navigate their favorites list"): the TV tab's favourites with
-/// what's on, the playing one tagged; OK plays.
 void main() {
   Future<void> open(WidgetTester tester,
       {required List<Channel> favourites,
@@ -108,7 +101,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The row drawn highlighted (its border in the accent colour).
   String? highlighted(WidgetTester tester) {
     for (final element in find
         .descendant(
@@ -121,7 +113,7 @@ void main() {
         continue;
       }
       if (decoration.borderRadius != BorderRadius.circular(8)) continue;
-      // The first line: the channel's name (a Text.rich).
+
       return find
           .descendant(
               of: find.byElementPredicate((e) => e == element),
@@ -205,7 +197,7 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.enter);
       expect(played, ['b', 'c']);
-      // OK on what's playing now: done.
+
       await press(tester, LogicalKeyboardKey.enter);
       expect(closed.value, 1);
     });
@@ -226,12 +218,11 @@ void main() {
     });
   });
 
-  // A drawer opened on Favourites isn't the tab Left's drawer reopens on.
   testWidgets('Left\'s own drawer still opens on Last channels afterwards',
       (tester) async {
     await open(tester, favourites: [_ch('a')], playing: _ch('z'),
         check: (played, closed) async {
-      // My Teams, then back: a normal drawer would remember it.
+
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(find.text('A'), findsNothing);
     });
@@ -240,10 +231,10 @@ void main() {
         favourites: [_ch('a')],
         playing: _ch('z'), check: (played, closed) async {
       expect(find.text('RECENT'), findsOneWidget);
-      // Its Right reaches Favourites as well.
+
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(find.text('A'), findsOneWidget);
-      // Back to Last channels, so the next test's drawer starts there.
+
       await press(tester, LogicalKeyboardKey.arrowLeft);
       expect(find.text('RECENT'), findsOneWidget);
     });

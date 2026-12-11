@@ -12,7 +12,6 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 
-/** The decisions of [AutoStartWatch], without Android (AutoStartPolicyTest). */
 object AutoStartPolicy {
     const val OFF = "off"
     const val BOOT = "boot"
@@ -20,7 +19,6 @@ object AutoStartPolicy {
     const val VESPER = "com.nox.nox_iptv"
     private const val ADDON = "com.nox.nox_iptv.remotebuttons"
 
-    /** The service connecting this soon after the box started = a restart. */
     const val BOOT_WINDOW_MS = 3 * 60_000L
 
     fun normalize(mode: String?): String = when (mode) {
@@ -28,63 +26,41 @@ object AutoStartPolicy {
         else -> OFF
     }
 
-    /**
-     * Launchers that count as the home screen even when Android's default home is another one.
-     * On Google TV (onn 4K Pro, Chromecast) the default home can't be changed: Projectivy and
-     * the others cover Google TV's launcher through their own accessibility "override", so the
-     * box wakes into them while Android still names Google TV's launcher (Discord, LOG-8WJJ7Q,
-     * 2026-12-03: version 2 took Projectivy for another app and never opened VesperTV).
-     * Every app that answers the HOME intent counts too ([AutoStartWatch.homes]).
-     */
     val KNOWN_LAUNCHERS = setOf(
-        "com.spocky.projengmenu", // Projectivy
-        "com.google.android.apps.tv.launcherx", // Google TV
-        "com.google.android.tvlauncher", // Android TV
+        "com.spocky.projengmenu",
+        "com.google.android.apps.tv.launcherx",
+        "com.google.android.tvlauncher",
         "com.google.android.leanbacklauncher",
-        "com.amazon.tv.launcher", // Fire TV
-        "me.efesser.flauncher", // FLauncher
-        "com.wolf.firelauncher", // Wolf Launcher
-        "ca.dstudio.atvlauncher.free", // ATV Launcher
+        "com.amazon.tv.launcher",
+        "me.efesser.flauncher",
+        "com.wolf.firelauncher",
+        "ca.dstudio.atvlauncher.free",
         "ca.dstudio.atvlauncher.pro",
-        "com.klevico.monet", // Monet (Homatics)
+        "com.klevico.monet",
     )
 
-    /**
-     * Whether VesperTV may come up over what is in front: nothing known yet, a home screen
-     * ([homes]: every launcher on the box), or VesperTV itself. Another app came up with the box
-     * (a Netflix or YouTube button wakes it and opens that app): leave it alone.
-     */
     fun frontAllows(front: String?, homes: Set<String>): Boolean =
         front == null || front == VESPER || homes.isEmpty() || front in homes ||
             front in KNOWN_LAUNCHERS
 
-    /** The service connected (as Android starts it after a restart): open VesperTV? */
     fun openAfterConnect(
         mode: String?, sinceBootMs: Long, vesperOnScreen: Boolean, front: String?,
         homes: Set<String>
     ): Boolean = normalize(mode) != OFF && sinceBootMs < BOOT_WINDOW_MS && !vesperOnScreen &&
         frontAllows(front, homes)
 
-    /** The screen came back on: open VesperTV? */
     fun openOnWake(
         mode: String?, vesperOnScreen: Boolean, front: String?, homes: Set<String>
     ): Boolean = normalize(mode) == WAKE && !vesperOnScreen && frontAllows(front, homes)
 
-    /** How many decisions [AutoStartStore.notes] keeps for VesperTV's Send log. */
     const val NOTES_KEPT = 8
 
-    /**
-     * Windows that say nothing about the app in front: the system's own (volume, notices), this
-     * add-on, and the screensaver (Android runs dreams in a DreamActivity; Google TV's ambient
-     * mode is com.google.android.backdrop).
-     */
     fun ignoresWindow(pkg: String, className: String?): Boolean =
         pkg == "android" || pkg == "com.android.systemui" || pkg == ADDON ||
             pkg == "com.google.android.backdrop" || pkg.contains("dream", ignoreCase = true) ||
             className?.endsWith("DreamActivity") == true
 }
 
-/** The viewer's choice, as VesperTV last told it (it outlives VesperTV and restarts). */
 object AutoStartStore {
     private const val PREFS = "auto_start"
     private const val KEY = "mode"
@@ -93,7 +69,6 @@ object AutoStartStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
     )
 
-    /** True when it changed. */
     fun set(context: Context, mode: String?): Boolean {
         val value = AutoStartPolicy.normalize(mode)
         if (value == get(context)) return false
@@ -104,11 +79,6 @@ object AutoStartStore {
 
     private const val NOTES = "notes"
 
-    /**
-     * The last [AutoStartPolicy.NOTES_KEPT] decisions, oldest first ("12-03 18:11:39 woke up:
-     * opened VesperTV (front ...)"). The add-on's own logcat never reaches VesperTV's Send log,
-     * so they go to VesperTV over the link ([Link.pushStatus], version 3+).
-     */
     fun notes(context: Context): List<String> =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(NOTES, null)
             ?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
@@ -123,33 +93,18 @@ object AutoStartStore {
     }
 }
 
-/**
- * VesperTV's Settings > Startup > Open by itself, the add-on's part (2026-11-27, version 2):
- * opens VesperTV when the box wakes from sleep ("When the box starts or wakes up") and after a
- * restart (both choices). Android doesn't tell a stopped app that the screen came on, and since
- * Android 14 it freezes it; this accessibility service runs all the time, may open apps, and
- * hears SCREEN_ON. VesperTV's own boot receiver opens it after a restart too, when it may.
- *
- * While "wakes up" is chosen the service hears every app's window changes (packageNames null;
- * otherwise only VesperTV's, as in version 1), to know what came up with the box: it never comes
- * over another app (see [AutoStartPolicy.frontAllows]). Version 3: any launcher counts as the
- * home screen (Projectivy on Google TV), and each decision is a note for VesperTV's Send log.
- */
 class AutoStartWatch(private val service: AccessibilityService) {
     companion object {
         private const val TAG = "VesperAutoStart"
 
-        /** After the screen comes on: what wakes with the box shows its window first. */
         private const val WAKE_DELAY_MS = 2500L
 
-        /** After a restart: the launcher settles first. */
         private const val BOOT_DELAY_MS = 4000L
     }
 
     private val main = Handler(Looper.getMainLooper())
     private var registered = false
 
-    /** The last app window in front ([AutoStartPolicy.ignoresWindow] ones left out). */
     @Volatile
     private var front: String? = null
 
@@ -190,7 +145,6 @@ class AutoStartWatch(private val service: AccessibilityService) {
         AutoStartStore.note(service, text)
     }
 
-    /** RemoteKeyService.onServiceConnected. */
     fun start() {
         if (!registered) {
             try {
@@ -208,7 +162,6 @@ class AutoStartWatch(private val service: AccessibilityService) {
         }
     }
 
-    /** RemoteKeyService.onUnbind / onDestroy. */
     fun stop() {
         main.removeCallbacks(wakeCheck)
         main.removeCallbacks(bootCheck)
@@ -221,7 +174,6 @@ class AutoStartWatch(private val service: AccessibilityService) {
         }
     }
 
-    /** VesperTV changed the choice (LinkService): widen or narrow the window events. */
     fun applyScope() {
         val info = service.serviceInfo ?: return
         val wake = AutoStartStore.get(service) == AutoStartPolicy.WAKE
@@ -243,11 +195,6 @@ class AutoStartWatch(private val service: AccessibilityService) {
         front = pkg
     }
 
-    /**
-     * Every launcher on the box: the default home screen and each app that answers the HOME
-     * intent (Projectivy on Google TV isn't the default: it covers Google TV's launcher).
-     * Settings' fallback home is left out. [AutoStartPolicy.KNOWN_LAUNCHERS] count too.
-     */
     private fun homes(): Set<String> {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val pm = service.packageManager
@@ -264,7 +211,6 @@ class AutoStartWatch(private val service: AccessibilityService) {
         return found - setOf("android", "com.android.settings", "com.android.tv.settings")
     }
 
-    /** VesperTV's launcher intent: a running VesperTV just comes to the front. */
     private fun open(reason: String, detail: String) {
         val pm = service.packageManager
         val intent = (pm.getLeanbackLaunchIntentForPackage(AutoStartPolicy.VESPER)

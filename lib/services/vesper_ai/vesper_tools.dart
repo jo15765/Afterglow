@@ -91,46 +91,29 @@ part 'settings_tool.dart';
 part 'sources_tool.dart';
 part 'vesper_help.dart';
 
-/// Who asked: the viewer on the TV (voice / typing / phone microphone, or
-/// their own AI key acting for them) or an AI app linked over MCP from
-/// somewhere else (its plays and changes are confirmed on the TV).
 enum VesperCaller { viewer, remoteApp }
 
-/// What the tools need from the app's screens (implemented in
-/// vesper_host.dart, which knows the navigator and the two players).
 abstract interface class VesperHost {
-  /// Full screen, like picking the channel / movie in the guide or search.
+
   Future<void> playChannel(Channel channel);
   Future<void> openSeries(XtreamSeries series);
 
-  /// 'tv', 'guide', 'movies', 'series', 'home', 'hub', 'sports', 'music',
-  /// 'search', 'settings'. False when that section is hidden or unavailable.
   Future<bool> openSection(String section, {String? query});
 
-  /// Asks on the TV (OK / Cancel); false on Cancel, Back or no answer.
-  /// [question] is an English UI string for tr(), filled with [args].
   Future<bool> confirm(String question, Map<String, Object?> args);
 
-  /// A short line on the TV (an AI app talking to the viewer).
   void showMessage(String text);
 }
 
-/// Viewer profiles and the parental PIN for the profiles / parental tools
-/// (the app's is in vesper_host.dart). The PIN is only ever typed on the
-/// TV's own pad: nothing here takes or returns its digits.
 abstract interface class VesperProfileControl {
   List<ViewerProfile> get profiles;
   ViewerProfile get active;
   bool get pinSet;
 
-  /// The PIN pad on the TV: true only on the right PIN (false on Back, a
-  /// lockout, or nobody answering in time).
   Future<bool> askPin();
 
-  /// "Enter a new PIN, then again" on the TV: true once saved.
   Future<bool> newPin();
 
-  /// [unlocked]: the PIN was already entered for this request.
   Future<bool> switchTo(String id, {bool unlocked = false});
   Future<ViewerProfile> create(String name,
       {required bool kid, required int colour});
@@ -138,7 +121,6 @@ abstract interface class VesperProfileControl {
   Future<bool> delete(String id);
 }
 
-/// A failure the model / viewer should read: said back as is.
 class VesperToolError implements Exception {
   VesperToolError(this.message);
   final String message;
@@ -146,8 +128,6 @@ class VesperToolError implements Exception {
   String toString() => message;
 }
 
-/// One thing Vesper can do. [schema] is a JSON Schema object (the same one
-/// goes to OpenAI / Gemini and to MCP clients).
 class VesperTool {
   const VesperTool({
     required this.name,
@@ -163,8 +143,6 @@ class VesperTool {
       VesperToolbox box, Map<String, Object?> args, VesperCaller caller) run;
 }
 
-/// The tools plus what they act on. One per app ([VesperAi.instance] builds
-/// it once the services exist).
 class VesperToolbox {
   VesperToolbox({
     required this.playlist,
@@ -180,20 +158,14 @@ class VesperToolbox {
     this.archive,
   });
 
-  /// Media Hub for the media_hub tool (null = no Media Hub).
   final VesperHub? hub;
 
-  /// The Media Hub's collections for the collections tool (null = none).
   final ArchiveService? archive;
 
-  /// Viewer profiles + parental PIN (null = not available here).
   final VesperProfileControl? profiles;
 
-  /// Media Hub search by title for the watch list (null = no Media Hub).
   final Future<HubTitle?> Function(String name)? findHubTitle;
 
-  /// Empties Media Hub's Recently watched; returns how many titles it held
-  /// (null = no Media Hub).
   final Future<int> Function()? clearHubHistory;
 
   final PlaylistManager playlist;
@@ -203,9 +175,6 @@ class VesperToolbox {
   final AppPreferences prefs;
   final VesperHost host;
 
-  /// Things search returned, by the short ref handed out ("l12", "m3",
-  /// "s7"): the model plays a ref instead of retyping a long title. Kept for
-  /// the app's lifetime, capped.
   final Map<String, Object> _refs = {};
   final Map<String, String> _refOf = {};
   int _nextRef = 1;
@@ -224,7 +193,7 @@ class VesperToolbox {
     };
     final existing = _refOf[key];
     if (existing != null) {
-      // A game is fetched again with a newer score: same ref, latest copy.
+
       if (item is SportsGame) _refs[existing] = item;
       return existing;
     }
@@ -260,8 +229,6 @@ class VesperToolbox {
     return null;
   }
 
-  /// Runs [name] with [args]. Never throws: errors come back as
-  /// `{"error": "..."}` so a model can read them and try again.
   static const _sportsTools = {'sports_today', 'play_game', 'game_channel'};
 
   Future<Map<String, Object?>> call(String name, Map<String, Object?> args,
@@ -282,8 +249,6 @@ class VesperToolbox {
       return {'error': 'That did not work ($e).'};
     }
   }
-
-  // ------------------------------------------------------------ helpers
 
   String _playlistName(String id) {
     for (final p in playlist.profiles) {
@@ -315,8 +280,6 @@ class VesperToolbox {
         if (_manyPlaylists) 'playlist': _playlistName(s.playlistId),
       };
 
-  /// Live channels whose name matches [query], best first: exact name,
-  /// then names starting with it, then the rest.
   Future<List<Channel>> findLive(String query, {int limit = 20}) async {
     await playlist.ensureLiveChannelsLoaded();
     return rankByName(
@@ -346,7 +309,6 @@ class VesperToolbox {
     return rankByName(out, query, (c) => c.name, limit: limit);
   }
 
-  /// Xtream shows; M3U shows are channels ([findM3uShows]).
   Future<List<XtreamSeries>> findSeries(String query, {int limit = 20}) async {
     if (prefs.hideMoviesShows) return const [];
     final ids = playlist.shownProfiles
@@ -366,7 +328,6 @@ class VesperToolbox {
           playlist.visibleChannels(category: 'series'), query, (c) => c.name,
           limit: limit);
 
-  /// The live channel for a ref, an exact/near name, or null.
   Future<Channel?> resolveLive({String? ref, String? name}) async {
     if (ref != null && ref.isNotEmpty) {
       final item = lookup(ref);
@@ -379,9 +340,6 @@ class VesperToolbox {
     return null;
   }
 
-  /// The guide's programmes of [channel] between [from] and [to]. The
-  /// guide loads rows on demand, so a channel not yet loaded is waited for
-  /// briefly.
   Future<List<EpgProgram>> programmes(
       Channel channel, DateTime from, DateTime to) async {
     final id = channel.epgId;
@@ -395,13 +353,9 @@ class VesperToolbox {
 
   bool get restrictedViewer => playlist.activeViewerRestricted;
 
-  /// Shown in Live TV for this viewer (hidden channels / groups, editor and
-  /// Combine playlists all count).
   bool isVisibleLive(Channel c) =>
       playlist.visibleChannels(category: 'tv').any((x) => x.id == c.id);
 
-  /// The live group best named by [query] ("PPV", "pay per view", "live
-  /// events"), or null.
   String? findLiveGroup(String query) {
     final titles = {
       for (final g in playlist.tvGroups)
@@ -417,7 +371,6 @@ class VesperToolbox {
   }
 }
 
-/// Group names people say differently from how providers write them.
 const _groupSynonyms = {
   'pay per view': ['ppv'],
   'pay per views': ['ppv'],
@@ -428,18 +381,11 @@ const _groupSynonyms = {
   'pago por evento': ['ppv'],
 };
 
-/// [items] whose [name] matches [query] as a viewer says it, best first:
-/// spoken numbers are digits ("TSN one" = "TSN 1", "Sportsnet 1" =
-/// "Sportsnet One"), spelled letters join ("T S N" = "TSN"), and whole
-/// words beat pieces of words ("TSN" never prefers "Sportsnet", which
-/// holds "tsn"). Within a tier, shorter names first. Matches on a piece
-/// of a word only are dropped when anything matches better.
 List<T> rankByName<T>(Iterable<T> items, String query, String Function(T) name,
     {int limit = 20}) {
   final q = spokenTokens(query);
   if (q.isEmpty) return const [];
-  // A cheap pass first (cached folds): the longest real word must be in
-  // the name somewhere. ~350k channels for a big multi-playlist setup.
+
   final words = q.where((t) => !_isNumber(t)).toList()
     ..sort((a, b) => b.length.compareTo(a.length));
   final gate = words.isEmpty ? null : TitleSearch(words.first);
@@ -462,8 +408,6 @@ List<T> rankByName<T>(Iterable<T> items, String query, String Function(T) name,
   return [for (final s in scored.take(limit)) s.$3];
 }
 
-/// How well [name] matches [query] as [rankByName] scores it (0 best, 5 a
-/// piece of a word only), null = no match.
 int? spokenRank(String query, String name) {
   final q = spokenTokens(query);
   if (q.isEmpty) return null;
@@ -474,9 +418,6 @@ int? spokenRank(String query, String name) {
           : null);
 }
 
-/// 0 same words, 1 starts with the query's words, 2 has them in a row,
-/// 3 has every word, 4 every word starts a word ("1" in "10"); null =
-/// not a whole-word match.
 int? _spokenScore(List<String> q, List<String> n) {
   if (n.length < q.length) {
     return q.every((t) => n.any((w) => w.startsWith(t))) ? 4 : null;
@@ -499,13 +440,10 @@ int? _spokenScore(List<String> q, List<String> n) {
 
 bool _isNumber(String t) => int.tryParse(t) != null;
 
-/// A leading provider tag ("CA: ", "US| ", "[UK] "): "CA: TSN 1" is
-/// exactly "TSN 1" for ranking.
 final _tag = RegExp(r'^\s*(?:[\[(][A-Za-z]{2,4}[\])]|[A-Za-z]{2,4}\s*[:|])\s*');
 
-/// Spoken numbers (EN / FR / ES / IT / DE) as digits.
 const _numberWords = {
-  'zero': '0', 'one': '1', 'two': '2', 'three': '3', 'four': '4', //
+  'zero': '0', 'one': '1', 'two': '2', 'three': '3', 'four': '4',
   'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9',
   'ten': '10', 'eleven': '11', 'twelve': '12',
   'un': '1', 'une': '1', 'deux': '2', 'trois': '3', 'quatre': '4',
@@ -521,8 +459,6 @@ const _numberWords = {
 final Map<String, List<String>> _spokenCache = {};
 final _letterDigit = RegExp(r'(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])');
 
-/// [text]'s words as [rankByName] compares them: folded, "tsn1" split into
-/// "tsn 1", number words as digits, runs of single letters joined.
 List<String> spokenTokens(String text) {
   final hit = _spokenCache[text];
   if (hit != null) return hit;
@@ -548,9 +484,6 @@ List<String> spokenTokens(String text) {
   return _spokenCache[text] = out;
 }
 
-/// The TV tab's own rows that take a colour too (owner, 2026-11-26), saved
-/// in the own scope under tv_home_screen's keys: the name they show first,
-/// then other names a viewer may say.
 const _colourRows = {
   '__favorites__': ['Favourites', 'Favorites', 'Favs'],
   '__history__': ['History', 'Watch history', 'Watched history'],
@@ -558,7 +491,6 @@ const _colourRows = {
   '__recent__': ['Recently added', 'Recent'],
 };
 
-/// The live_styles tool: the bank + the viewer's own (`MyLiveStyles`).
 Future<Map<String, Object?>> _liveStyles(
     VesperToolbox box, Map<String, Object?> args) async {
   final action = _str(args, 'action');
@@ -601,8 +533,7 @@ Future<Map<String, Object?>> _liveStyles(
   if (action != 'add') throw VesperToolError('Actions: list, add, remove.');
   final url = _str(args, 'url');
   final style = args['style'];
-  // What of each scene can't be drawn, for the AI to fix (scene_notes);
-  // the style may come as its JSON text.
+
   Object? styleJson = style;
   if (style is String) {
     try {
@@ -652,10 +583,6 @@ Future<Map<String, Object?>> _liveStyles(
   };
 }
 
-/// groups action colour (owner, 2026-11-25: "can the AI add colours to
-/// groups"): TV groups, the viewer's own groups and the rows above, by
-/// exact name or by words, one save per playlist. Cosmetic and undone the
-/// same way: no TV confirm.
 Future<Map<String, Object?>> _colourGroups(
     VesperToolbox box, Map<String, Object?> args) async {
   if (box.restrictedViewer) {
@@ -664,7 +591,7 @@ Future<Map<String, Object?>> _colourGroups(
   final styleName = _str(args, 'style');
   var colour = _str(args, 'colour').toLowerCase();
   if (colour.isEmpty) colour = _str(args, 'color').toLowerCase();
-  // A live style (moving background from the bank on the site, 2026-11-26).
+
   String? styleId;
   if (styleName.isNotEmpty) {
     final List<LiveGroupStyle> styles;
@@ -711,8 +638,7 @@ Future<Map<String, Object?>> _colourGroups(
   bool hit(String title) => search != null
       ? search.matches(title)
       : title.toLowerCase() == name.toLowerCase();
-  // A row by any of its names (or the one it shows in the viewer's language);
-  // words only by those two, so "recent" is never History.
+
   final rows = <String, String>{
     for (final MapEntry(key: key, value: names) in _colourRows.entries)
       if (search != null
@@ -794,8 +720,7 @@ Future<Map<String, Object?>> _play(
     VesperToolbox box, Object item, VesperCaller caller) async {
   switch (item) {
     case Channel c:
-      // A ref from an earlier search outlives a Hide channel / hidden group
-      // (user report: hidden channels still played).
+
       if (c.isLive && !box.isVisibleLive(c)) {
         throw VesperToolError('${c.name} is hidden on this TV. Search again '
             'for another channel.');
@@ -817,9 +742,6 @@ Future<Map<String, Object?>> _play(
   throw VesperToolError('Nothing to play.');
 }
 
-// ------------------------------------------------------------------- tools
-
-/// Every tool, in the order models see them.
 final List<VesperTool> vesperTools = [
   VesperTool(
     name: 'search',
@@ -1069,7 +991,7 @@ final List<VesperTool> vesperTools = [
               : (c.value.duration > Duration.zero && target > c.value.duration
                   ? c.value.duration
                   : target);
-          // Catch-up past what's loaded = a new request (GitHub #31).
+
           await playback.seekPlayer(c, clamped);
           return {'done': 'at ${clamped.inMinutes} min'};
         case 'audio_tracks':
@@ -1082,8 +1004,7 @@ final List<VesperTool> vesperTools = [
           return _setSubtitles(box, c!, args);
         case 'next_episode':
         case 'previous_episode':
-          // The player's own Next / Previous episode buttons (IPTV and
-          // Media Hub shows): the queue the show's page set.
+
           final episode = action == 'next_episode'
               ? playback.nextUpChannel
               : playback.previousUpChannel;
@@ -1097,7 +1018,7 @@ final List<VesperTool> vesperTools = [
         case 'channel_up':
         case 'channel_down':
           final ch = playback.liveChannel;
-          // "Next" during a show means its next episode.
+
           final episode = action == 'channel_up'
               ? playback.nextUpChannel
               : playback.previousUpChannel;
@@ -1252,7 +1173,7 @@ final List<VesperTool> vesperTools = [
             await box.host.openSection('group', query: title)) {
           return {'opened': 'group', 'group': title};
         }
-        // No such group: the search page with those words instead.
+
         if (await box.host.openSection('search', query: words)) {
           return {
             'opened': 'search',
@@ -1310,8 +1231,7 @@ final List<VesperTool> vesperTools = [
       if (action == 'list') {
         await box.playlist.ensureLiveChannelsLoaded();
         final all = box.playlist.orderedFavoriteLiveChannels(mixPlaylists: mix);
-        // All of them, so an order can cover every one; what's on now only
-        // for the first ones (it's long).
+
         return {
           'favorites': [
             for (final (i, c) in all.take(500).indexed)
@@ -1466,8 +1386,7 @@ final List<VesperTool> vesperTools = [
       final source = _str(args, 'source');
       final note = _str(args, 'note');
       final marking = action == 'done' || action == 'undone';
-      // Done / undone: the title stays on the list, with or without its
-      // check (Critical, 2026-12-06).
+
       Future<Map<String, Object?>> mark(String id, String title) async {
         if (!list.contains(box.storage, id)) {
           return {
@@ -1480,8 +1399,6 @@ final List<VesperTool> vesperTools = [
         return {'title': title, 'done': action == 'done'};
       }
 
-      // Removing or marking by name: what is on the list wins over a fresh
-      // search.
       if ((action == 'remove' || marking) && ref.isEmpty && name.isNotEmpty) {
         final want = name.toLowerCase();
         final saved = list.load(box.storage);
@@ -1513,8 +1430,7 @@ final List<VesperTool> vesperTools = [
           source != 'iptv' &&
           box.hub != null &&
           !box.prefs.hideArchive) {
-        // Same name and year from several sources or productions: never
-        // add one at random; the AI compares them (cast, director) first.
+
         final same = await _sameNamedHubTitles(box.hub!, name);
         if (same.isNotEmpty) {
           return {
@@ -1568,7 +1484,7 @@ final List<VesperTool> vesperTools = [
       ]
     },
   ),
-  // Owner, 2026-11-27: styles users make, through an AI app (MCP) too.
+
   VesperTool(
     name: 'live_styles',
     description:
@@ -1880,8 +1796,7 @@ final List<VesperTool> vesperTools = [
       final team = _str(args, 'team');
       if (team.isEmpty) throw VesperToolError('Which team?');
       final asked = _str(args, 'language').toLowerCase();
-      // Not said: the viewer's preferred audio language (Settings >
-      // Playback > Audio), after a channel they saved for the game.
+
       final language =
           asked.isNotEmpty ? asked : box.storage.getPreferredAudioLanguage();
       final games = await _todaysGames(box, team);
@@ -1958,11 +1873,8 @@ int _stateRank(SportsGame g) => switch (g.state) {
       GameState.post => 2,
     };
 
-/// Games in one sports_today answer; the rest come with page 2, 3...
 const _sportsTodayPage = 60;
 
-/// The state sports_today was asked for, from the words a model may use;
-/// null = every state.
 GameState? _askedGameState(String said) => switch (said.toLowerCase()) {
       'live' || 'now' || 'in_progress' || 'in progress' => GameState.live,
       'upcoming' || 'pre' || 'scheduled' || 'later' || 'next' => GameState.pre,
@@ -1970,14 +1882,6 @@ GameState? _askedGameState(String said) => switch (said.toLowerCase()) {
       _ => null,
     };
 
-/// sports_today's answer for the day's [games] (of the leagues / team
-/// asked). It listed the first 25 games of the day in the order they came
-/// and matched channels for those 25 only, so on a busy day finished games
-/// filled the answer and live ones were never seen: 48 live NCAA games, 25
-/// shown (Kal-el23, Discord, 2026-12-05). Now live games come first, then
-/// upcoming, then finished (by start time), every game is matched, [args]'
-/// state / no_channel filter what is listed, counts give the totals and
-/// page walks the rest, [_sportsTodayPage] at a time.
 @visibleForTesting
 Future<Map<String, Object?>> sportsTodayAnswer(VesperToolbox box,
     List<SportsGame> games, Map<String, Object?> args) async {
@@ -2082,8 +1986,6 @@ Future<List<SportsGame>> _todaysGames(VesperToolbox box, String team,
   return games.where((g) => hit(g.home) || hit(g.away)).toList();
 }
 
-/// "today" / "tomorrow" / "yesterday" / YYYY-MM-DD as a local day (empty
-/// or unreadable = today).
 DateTime _sportsDay(String said) {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
@@ -2094,9 +1996,6 @@ DateTime _sportsDay(String said) {
   };
 }
 
-/// How sure Sports Trak's match is, in words a model reads: only "pick",
-/// "guide" and "channel_name" name the game itself; the guesses only name
-/// the team's or the broadcaster's channel.
 String _matchedBy(ChannelMatch m) => switch (m.reason) {
       MatchReason.pick => 'viewer_pick',
       MatchReason.guide => m.gameEvidence ? 'guide' : 'guide_series_guess',
@@ -2105,9 +2004,6 @@ String _matchedBy(ChannelMatch m) => switch (m.reason) {
       MatchReason.network => 'network_guess',
     };
 
-/// [matches] with the ones in [language] first, otherwise in the same
-/// order; with [keepPick] a channel the viewer saved for the game stays
-/// first whatever its language.
 List<ChannelMatch> _inLanguage(List<ChannelMatch> matches, String language,
     {required bool keepPick}) {
   if (language.isEmpty) return matches;
@@ -2123,12 +2019,6 @@ List<ChannelMatch> _inLanguage(List<ChannelMatch> matches, String language,
   return [for (final (_, m) in indexed) m];
 }
 
-/// A channel carrying [g], for the sports tools. Not describeChannel: its
-/// kind "live" (a live TV channel) read as the game being live, and its
-/// on_now is the wrong moment for a game that starts later (an AI app
-/// saw another game's title there). Here: the guide's programme at the
-/// game's start (or now, once it started), how the match was made and the
-/// picture quality.
 Map<String, Object?> _gameChannel(
     VesperToolbox box, SportsGame g, ChannelMatch m) {
   final c = m.channel;
@@ -2152,9 +2042,6 @@ Map<String, Object?> _gameChannel(
   };
 }
 
-/// The picture quality a live channel's name (else its group) says: 8K,
-/// 4K, FHD, HD or SD; nothing when neither says. quality_measured: the TV
-/// saw it decode at 2160p (Real 4K tag).
 Map<String, Object?> _quality(Channel c) {
   var rank = ChannelCopyFallback.qualityRank(c.name);
   if (rank == 2 && c.group.isNotEmpty) {
@@ -2175,9 +2062,6 @@ Map<String, Object?> _quality(Channel c) {
   };
 }
 
-/// Every channel carrying each game, best first: the Sports Trak order
-/// (saved pick, game evidence, preferred playlist, preferred countries,
-/// highest quality; distinct channels before their copies).
 Future<Map<SportsGame, List<ChannelMatch>>> _gameMatchList(
     VesperToolbox box, List<SportsGame> games) async {
   if (games.isEmpty) return const {};
@@ -2186,9 +2070,7 @@ Future<Map<SportsGame, List<ChannelMatch>>> _gameMatchList(
   final matcher = SportsChannelMatcher.shared(box.epg);
   await matcher.prepare(live, hidden: box.playlist.sportsHiddenChannels());
   final picks = SportsChannelPicks.load(box.storage);
-  // Every game asked (was the first 25: on a busy day the games after them
-  // never had a channel); a cap far above any day's games keeps one
-  // request bounded.
+
   final asked = games.take(400).toList();
   final found = await matcher.matchDay(asked, picks);
   final out = <SportsGame, List<ChannelMatch>>{};
@@ -2200,9 +2082,6 @@ Future<Map<SportsGame, List<ChannelMatch>>> _gameMatchList(
   return out;
 }
 
-/// A live channel's language as its name / group / network says it
-/// ("FR| RDS" = fr, "US| ESPN" = en), null when it doesn't say. Canada
-/// counts as English unless the channel is French (RDS, TVA, "CA FR").
 String? vesperChannelLanguage(Channel c) {
   final words = ' ${TitleSearch.fold('${c.name} ${c.group}')} ';
   bool has(String pattern) => RegExp(' (?:$pattern) ').hasMatch(words);
@@ -2229,9 +2108,6 @@ String? vesperChannelLanguage(Channel c) {
   };
 }
 
-/// The groups tool's `move`: the groups a prefix, words or a name pick go to
-/// the top / bottom or around a target group (PlaylistManager
-/// .moveGroupsWhere). No TV question: Move Up / Down undoes it.
 Future<Map<String, Object?>> _moveGroups(
     VesperToolbox box, Map<String, Object?> args, String tab) async {
   final type = switch (tab) {
@@ -2284,10 +2160,6 @@ Future<Map<String, Object?>> _moveGroups(
   };
 }
 
-/// Whether the group [title] starts with [prefix] as a tag or word: "US"
-/// matches "US| ESPN", "|US| News", "[US] HBO", "US - Sports" and "us:
-/// local", not "USA Network" or "MUSIC". Brackets, bars and spaces before
-/// either are ignored; a prefix ending in a separator ("FR|") must match it.
 @visibleForTesting
 bool groupHasPrefix(String title, String prefix) {
   final lead = RegExp(r'^[\s|\[\](){}#*•·:\-_.]+');

@@ -1,4 +1,3 @@
-
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -7,9 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/screens/music/music_settings_screen.dart';
 import 'package:nox_iptv/screens/music/spotify_import_screen.dart';
 
-/// V-Musik settings and Import from Spotify draw on a phone and a TV-sized
-/// screen without layout errors (owner, 2026-12-05: "these settings should
-/// all be within V musik").
 void main() {
   Future<void> show(WidgetTester tester, Widget page, Size size) async {
     tester.view.physicalSize = size;

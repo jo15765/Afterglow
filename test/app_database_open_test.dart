@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/app_database_open.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Records the options every open asks for, then opens in memory.
 class _RecordingFactory implements DatabaseFactory {
   _RecordingFactory(this._real);
   final DatabaseFactory _real;

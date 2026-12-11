@@ -67,8 +67,7 @@ class ProfilePortrait extends StatelessWidget {
                     ])),
                 child: Stack(fit: StackFit.expand, children: [
                   face,
-                  // A kids profile: the child; a locked one (PIN to open):
-                  // the padlock.
+
                   if (profile.isRestricted || profile.isLocked)
                     Positioned(
                         right: 7,
@@ -108,8 +107,6 @@ class ProfileCard extends StatefulWidget {
   final bool active;
   final double scale;
 
-  /// Home while the rows have focus: a small avatar, no name, so the hero
-  /// and rows get the room; full card again when focus comes back up.
   final bool compact;
   @override
   State<ProfileCard> createState() => _ProfileCardState();

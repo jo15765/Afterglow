@@ -22,25 +22,16 @@ import '../../widgets/detail_trailer.dart';
 import '../../widgets/top_notice_overlay.dart';
 import 'music_widgets.dart';
 
-/// Opens a song's video and says where it was when it closed.
 typedef MusicVideoShow = Future<MusicVideoResult?> Function(
     BuildContext context, String videoId, MusicTrack song);
 
-/// Plays [song]'s music video full screen (Now playing's Video button, the
-/// song menu's "Watch the video"; owner, 2026-12-05). The music pauses while
-/// it plays (music and video never together); closing it (Back, or the
-/// video's end) brings the music back: the song carries on from the video's
-/// place when the two are about as long, else from where it was
-/// ([musicResumePoint]). Music that was paused stays paused. Nothing without
-/// a known video, and never for kids profiles ([MusicVideos.known]).
 Future<void> watchMusicVideo(BuildContext context, MusicTrack song,
     {MusicPlayer? player, MusicVideoShow? show}) async {
   if (kAppStoreBinary || !MusicPlayer.supported) return;
   final videoId = MusicVideos.instance.known(song);
   if (videoId == null) return;
   final music = player ?? MusicPlayer.instance;
-  // The song loaded now (playing or paused on) follows the video's place;
-  // another song's video leaves the music where it was.
+
   final same = music.current?.videoId == song.videoId;
   final wasPlaying = music.playWhenReady;
   await music.pauseForVideo();
@@ -49,8 +40,7 @@ Future<void> watchMusicVideo(BuildContext context, MusicTrack song,
   if (!context.mounted) return;
   debugPrint('Music: watching video $videoId of ${song.videoId}');
   final result = await (show ?? _showVideo)(context, videoId, song);
-  // Started again meanwhile (the notification, a headset's button): the
-  // viewer chose the music, it plays on from there.
+
   if (music.playWhenReady) return;
   if (same && music.current?.videoId == song.videoId) {
     final to =
@@ -72,10 +62,8 @@ Future<MusicVideoResult?> _showVideo(
           FadeTransition(opacity: animation, child: child),
     ));
 
-/// What [MusicVideoScreen] drives: [TrailerVideoState]'s controls (tests
-/// pass their own).
 abstract class MusicVideoControls {
-  /// Null while unknown (before the picture, YouTube's web player).
+
   Duration? get position;
   Duration? get duration;
   bool? get playing;
@@ -85,7 +73,6 @@ abstract class MusicVideoControls {
   Future<void> seekTo(Duration to);
 }
 
-/// The video widget and its controls, made once per link.
 typedef MusicVideoView = ({Widget view, MusicVideoControls controls});
 
 typedef MusicVideoMaker = MusicVideoView Function(Uri uri,
@@ -93,9 +80,6 @@ typedef MusicVideoMaker = MusicVideoView Function(Uri uri,
     required VoidCallback onFinished,
     required VoidCallback onFailed});
 
-/// The trailers' player ([TrailerVideo]): YouTube's own file of the video in
-/// our player (Android's texture player, computers' mpv), or YouTube's web
-/// player for a YouTube link. The whole picture shows (no crop).
 MusicVideoView _trailerVideo(Uri uri,
     {required VoidCallback onPlaying,
     required VoidCallback onFinished,
@@ -136,15 +120,6 @@ class _TrailerControls implements MusicVideoControls {
   Future<void> seekTo(Duration to) async => _video?.seekTo(to);
 }
 
-/// A song's music video, full screen: YouTube's own HD files of it (the
-/// Vision Pro client's HLS, [YouTubeStreams.resolve]) in the trailers'
-/// player, as title pages play a trailer; YouTube's web player when there is
-/// no file or it won't start (once). The remote: OK / Play-Pause pause it,
-/// Left / Right and rewind / fast-forward skip 10 s, Up / Down show the bar,
-/// Back closes (through the page's PopScope, like every page). Touch and
-/// mouse: a tap / the mouse shows the bar (Close, 10 s back, Play / Pause,
-/// 10 s forward, the seek bar). It closes by itself at the end, saying where
-/// the video was ([MusicVideoResult]).
 class MusicVideoScreen extends StatefulWidget {
   const MusicVideoScreen({
     super.key,
@@ -156,13 +131,10 @@ class MusicVideoScreen extends StatefulWidget {
 
   final String videoId;
 
-  /// The song it is the video of (its title on the bar).
   final MusicTrack song;
 
-  /// YouTube's files of the video; tests pass their own.
   final Future<YouTubeTrailerStream?> Function(String videoId)? stream;
 
-  /// Tests: the video in place of [TrailerVideo].
   final MusicVideoMaker? maker;
 
   @override
@@ -174,27 +146,23 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
   final _music = MusicPlayer.instance;
   MusicVideoView? _video;
 
-  /// YouTube's web player stands in (its file was missing or didn't start).
   bool _web = false;
 
-  /// The picture came.
   bool _started = false;
   bool _closing = false;
   bool _bar = true;
   double? _dragging;
   Timer? _hide, _tick;
 
-  /// A phone: the video takes the whole screen, sideways.
   bool _phone = false;
 
   @override
   void initState() {
     super.initState();
     _music.addListener(_musicChanged);
-    // A song-long video on a phone: the screen must not go dark midway.
+
     _keepAwake(true);
-    // The bar's clock and seek bar, only while the bar shows (a hidden bar
-    // follows nothing: NOTES.md §10 (12)).
+
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (mounted && _bar && !_closing) setState(() {});
     });
@@ -213,8 +181,7 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
     _hide?.cancel();
     _tick?.cancel();
     _focus.dispose();
-    // The song may still be playing: the player holds the screen on for
-    // that, and lets the screen saver back once the music pauses.
+
     unawaited(_music.holdScreen());
     _fullScreen(false);
     super.dispose();
@@ -228,8 +195,7 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
     if (!_phone) return;
     unawaited(SystemChrome.setEnabledSystemUIMode(
         on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge));
-    // Released, not forced back to portrait: the phone's own rotation
-    // decides again (as the player's full screen does).
+
     unawaited(SystemChrome.setPreferredOrientations(on
         ? const [
             DeviceOrientation.landscapeLeft,
@@ -245,7 +211,7 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
           ? null
           : await (widget.stream ??
               YouTubeStreams.instance.resolve)(widget.videoId);
-    } catch (_) {/* YouTube's web player next. */}
+    } catch (_) {}
     if (!mounted || _closing) return;
     final file = stream?.large;
     if (file != null) {
@@ -264,8 +230,6 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
     });
   }
 
-  /// YouTube's own player when its file is missing or won't start, once (as
-  /// title pages fall back for a trailer).
   void _fallBack() {
     if (_web || TrailerLinks.videoId(widget.videoId) == null) {
       return _cannotPlay();
@@ -291,20 +255,18 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
   }
 
   void _finished() {
-    // Before any picture it's YouTube's web player giving up (it says
-    // "ended" and "error" the same way).
+
     if (!_started) return _failed();
     _close(ended: true);
   }
 
   void _failed() {
     if (_closing) return;
-    // A drop midway: back to the song, from this place.
+
     if (_started) return _close();
     _fallBack();
   }
 
-  /// The music started again (the notification, a headset): never both.
   void _musicChanged() {
     if (_music.playWhenReady && !_closing) {
       unawaited(_video?.controls.pause());
@@ -336,7 +298,7 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
     _hide?.cancel();
     _hide = Timer(const Duration(milliseconds: 3500), () {
       if (!mounted || !_started || _dragging != null) return;
-      if (_video?.controls.playing == false) return; // paused: stays
+      if (_video?.controls.playing == false) return;
       setState(() => _bar = false);
     });
   }
@@ -403,8 +365,7 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
     final video = _video;
     return PopScope(
       canPop: false,
-      // Back (the remote, a phone's back gesture, Esc on a computer) closes
-      // through here, so the song learns where the video was.
+
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
@@ -452,13 +413,11 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
     );
   }
 
-  /// The song on top, the controls at the bottom, on plain dark strips (no
-  /// gradient over a playing video: NOTES.md §10 (19)).
   Widget _barView() {
     final controls = _video?.controls;
     final at = controls?.position;
     final length = controls?.duration;
-    // YouTube's web player doesn't say: it plays until told otherwise.
+
     final playing = controls?.playing ?? true;
     final song = widget.song;
     Widget button(IconData icon, String label, VoidCallback onTap,
@@ -551,9 +510,6 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
   }
 }
 
-/// Now playing's Video button: shown once the song playing is known to have
-/// a music video ([MusicVideos.find], asked once per song), hidden
-/// otherwise and for kids profiles.
 class MusicVideoButton extends StatefulWidget {
   const MusicVideoButton({super.key, required this.song});
 
@@ -593,7 +549,7 @@ class _MusicVideoButtonState extends State<MusicVideoButton> {
     final song = widget.song;
     if (kAppStoreBinary || _videos.settled(song)) return;
     unawaited(_videos.find(song).then((id) {
-      // Kept on the queue's copy too: the saved queue still knows it.
+
       if (id != null && MusicPlayer.supported) {
         MusicPlayer.instance.noteMusicVideo(song.videoId, id);
       }

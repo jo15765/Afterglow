@@ -9,9 +9,6 @@ import '../l10n/l10n.dart';
 import '../services/play_on_tv/play_on_tv.dart';
 import 'tv_dialog_option.dart';
 
-/// The "Play on TV" row of a hold menu on a phone (null elsewhere, or when
-/// [item] can't be sent): pops [result], the caller opens
-/// [showPlayOnTvSheet].
 Widget? playOnTvOption<T>(
         BuildContext menuContext, PlayOnTvItem? item, T result) =>
     item == null || !PlayOnTv.canSend
@@ -21,11 +18,6 @@ Widget? playOnTvOption<T>(
             child: Text(tr('Play on TV')),
           );
 
-/// Phones: picks a TV (the Wi-Fi's and the sync's, [PlayOnTv.sender]) and
-/// sends [item] there; [positionMs] = where a movie / episode is now (the
-/// TV goes on from there), or [positionNow] for what keeps playing while the
-/// TV is picked (asked when sending). Returns the TV's answer (null = closed without
-/// sending); the result also shows as a snackbar.
 Future<PlayOnTvAnswer?> showPlayOnTvSheet(
     BuildContext context, PlayOnTvItem item,
     {int? positionMs, int? Function()? positionNow}) async {
@@ -46,7 +38,6 @@ Future<PlayOnTvAnswer?> showPlayOnTvSheet(
   return sent.answer;
 }
 
-/// What the phone says about the TV's answer.
 String playOnTvResultText(PlayOnTvResult result, String tv) {
   final args = {'tv': tv};
   return switch (result) {
@@ -82,7 +73,6 @@ class _PlayOnTvSheetState extends State<_PlayOnTvSheet> {
   String? _sending;
   bool _asking = false;
 
-  /// A TV tapped that needs a newer VesperTV for this.
   String? _tooOld;
 
   @override
@@ -103,7 +93,6 @@ class _PlayOnTvSheetState extends State<_PlayOnTvSheet> {
     });
   }
 
-  /// Music picked, and this TV is open but can't play it: never sent.
   bool _cant(PlayOnTvTv tv) =>
       widget.item.kind == PlayOnTvKind.music && tv.reachable && !tv.playsMusic;
 

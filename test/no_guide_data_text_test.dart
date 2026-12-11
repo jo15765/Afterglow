@@ -11,10 +11,6 @@ import 'package:nox_iptv/widgets/search_list_tiles.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Owner, 2026-12-03: the player's Channel schedule, its info card / bar and
-/// Search's channel lines say "Loading guide…" instead of "No program data"
-/// while a full guide update runs, like the guide's rows. Only that text
-/// follows `EpgService.loadingGuide`: the screen around it never rebuilds.
 final _channel = Channel(
     id: 'p::none.ca',
     rawId: 'none.ca',
@@ -64,7 +60,7 @@ void main() {
     await tester.pump();
     expect(find.text('Loading guide…'), findsOneWidget);
     expect(find.text('No program data'), findsNothing);
-    // The next guide: nothing changes, nothing rebuilds.
+
     epg.updating.value = (guide: 2, guides: 2);
     await tester.pump();
     expect(find.text('Loading guide…'), findsOneWidget);

@@ -11,25 +11,6 @@ import android.view.KeyEvent
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
 
-/**
- * Android Settings > Accessibility > "VesperTV remote buttons" (owner, 2026-11-12; its own
- * add-on app since 2026-11-24: Play Protect blocks a sideloaded app that declares an
- * accessibility service, so VesperTV can't carry it). Some boxes' firmware takes remote
- * buttons before any app sees them: on the Homatics the TV button (KEYCODE_GUIDE) is a
- * "global key" that com.nes.tvglobalkeyhandler takes, and YouTube / Prime / the app button /
- * Settings open their apps. An accessibility service that filters key events is asked first
- * (tested on the Homatics, +750: all of those arrive here; Netflix doesn't, Android's window
- * manager handles it before any filter).
- *
- * While VesperTV is on screen ([Link.onScreen], from VesperTV over [LinkService]) this takes
- * the Guide key, the buttons the viewer set in Settings > Remote buttons ([Link.taken]) and,
- * while that screen waits for a button ([Link.learning]), any button that isn't system or
- * navigation ([never]); it hands them to VesperTV over the link. Everything else, and
- * everything while another app is on screen, passes through untouched. A button taken going
- * down is taken coming up too: the firmware runs its action on the release. Taken keys get no
- * repeats from Android, so a held one gets them here (the hold actions of Settings > Remote
- * buttons are made of them).
- */
 class RemoteKeyService : AccessibilityService() {
     companion object {
         private const val TAG = "VesperRemoteKeys"
@@ -49,10 +30,8 @@ class RemoteKeyService : AccessibilityService() {
 
     private val main = Handler(Looper.getMainLooper())
 
-    /** VesperTV's Open by itself: on wake and after a restart (version 2). */
     private val autoStart = AutoStartWatch(this)
 
-    /** Taken keys still held: their repeat timers. */
     private val held = HashMap<Int, Runnable>()
 
     override fun onServiceConnected() {
@@ -114,7 +93,6 @@ class RemoteKeyService : AccessibilityService() {
         return true
     }
 
-    /** Hands [event] to VesperTV; false when it isn't on screen any more. */
     private fun deliver(event: KeyEvent): Boolean {
         if (!Link.onScreen) return false
         return Link.send(Message.obtain(null, LinkService.KEY).apply { obj = event })

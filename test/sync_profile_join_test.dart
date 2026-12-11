@@ -55,7 +55,7 @@ void main() {
         await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final port = reservation.port;
     await reservation.close();
-    // macOS and Linux only ship python3.
+
     relay = await Process.start(Platform.isWindows ? 'python' : 'python3', [
       'tools/pair_relay/relay.py'
     ], environment: {
@@ -178,7 +178,7 @@ void main() {
     expect(joining.values, original);
     joining.values['nox_favorites__vp_local'] = _list(['p::local', 'p::new']);
     await joining.engine.sync(applyNow: live);
-    // The loaded services still use the local profile id until cold start.
+
     expect(joining.values['nox_favorites__vp_local'],
         _list(['p::local', 'p::new']));
     expect(joining.values.containsKey('nox_favorites__vp_remote'), isFalse);

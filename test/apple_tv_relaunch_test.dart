@@ -1,9 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/apple_tv_comeback.dart';
 
-/// Apple TV opens like a launch when it comes back after the viewer left
-/// it (owner, 2026-11-28: "Because the app never fully closed, we can
-/// never launch on home screen").
 void main() {
   final hidden = DateTime(2026, 11, 28, 14, 0);
 

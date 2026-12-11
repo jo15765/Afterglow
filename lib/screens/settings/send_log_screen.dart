@@ -9,8 +9,6 @@ import '../../utils/tv_theme.dart';
 import '../../widgets/mode_button.dart';
 import '../../widgets/settings_scaffold.dart';
 
-/// Settings > Device & data > Send log — see [AppLog]. One button; the
-/// result is a code the user quotes when reporting the problem.
 class SendLogScreen extends StatefulWidget {
   const SendLogScreen({super.key});
 
@@ -29,7 +27,7 @@ class _SendLogScreenState extends State<SendLogScreen> {
   @override
   void initState() {
     super.initState();
-    // The screen's only control: give the remote something focused.
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _sendNode.requestFocus();
     });
@@ -79,7 +77,7 @@ class _SendLogScreenState extends State<SendLogScreen> {
       (context) => SettingsScaffold(
         title: tr('Send log'),
         body: ListView(
-          // Sized to its rows: a floating panel hugs them.
+
           shrinkWrap: true,
           padding: const EdgeInsets.all(16),
           children: [

@@ -4,13 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 
-/// Keeps the video mounted and playing while only the unlock button accepts
-/// input. Wrap the player's gesture detectors, rather than placing a barrier
-/// inside them: an ancestor detector can still receive absorbed child taps.
-///
-/// The unlock button fades out after a few seconds and comes back on any
-/// touch (owner, 2026-11-02: the lock covered the picture). It stays on
-/// with a screen reader, which can't find a hidden button.
 class PlayerTouchLock extends StatefulWidget {
   const PlayerTouchLock({
     super.key,
@@ -74,7 +67,7 @@ class _PlayerTouchLockState extends State<PlayerTouchLock> {
             ),
           ),
           if (locked) ...[
-            // Any touch on the locked screen brings the button back.
+
             Positioned.fill(
               child: Listener(
                 behavior: HitTestBehavior.opaque,

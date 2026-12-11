@@ -4,9 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/sleep_timer.dart';
 import 'package:nox_iptv/widgets/sleep_timer_picker.dart';
 
-/// The player's Sleep timer (owner, 2026-12-04, from Nuvio One's list):
-/// playback stops after the picked time or at the end of the programme on
-/// now; a minute before, "Still watching?" offers more time.
 void main() {
   setUp(() {
     SleepTimer.instance.debugReset();
@@ -14,8 +11,6 @@ void main() {
   });
   tearDown(SleepTimer.instance.debugReset);
 
-  // testWidgets runs on a fake clock: [tester.pump] moves both the timers
-  // and `tester.binding.clock` (the timer reads its time from it).
   testWidgets('counts down, warns a minute before, stops playback at the end',
       (tester) async {
     final timer = SleepTimer.instance;
@@ -111,7 +106,6 @@ void main() {
     expect(SleepTimer.instance.choice, '45');
     expect(SleepTimer.instance.minutesLeft.value, 45);
 
-    // Open again: 45 is checked; the programme end replaces it.
     showSleepTimerPicker(page, programmeEnd: end);
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.check), findsOneWidget);
@@ -141,12 +135,12 @@ void main() {
     final timer = SleepTimer.instance;
     var expired = 0;
     timer.onExpire = () async => expired++;
-    timer.start(const Duration(seconds: 30)); // already in its last minute
+    timer.start(const Duration(seconds: 30));
     expect(timer.warning.value, isTrue);
     SleepTimerPrompt.show(navigator.currentState!);
     await tester.pumpAndSettle();
     expect(find.text('Still watching?'), findsOneWidget);
-    // OK on the focused line = Keep watching.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.text('Still watching?'), findsNothing);

@@ -11,7 +11,6 @@ import 'package:nox_iptv/services/watch_tracker.dart';
 import 'package:nox_iptv/widgets/skip_segment_button.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 
-/// IntroDB's real reply shape (Breaking Bad S1E2, 2026-10-30).
 const _reply = {
   'imdb_id': 'tt0903747',
   'is_movie': false,
@@ -45,9 +44,9 @@ void main() {
     expect(s.last.start, const Duration(seconds: 2843));
     expect(
         SkipSegments.parse({
-          'intro': {'start_sec': 10, 'end_sec': 11}, // 1 s: too short
-          'recap': {'start_sec': 50, 'end_sec': 20}, // backwards
-          'outro': {'start_sec': 0, 'end_sec': 900}, // 15 min: too long
+          'intro': {'start_sec': 10, 'end_sec': 11},
+          'recap': {'start_sec': 50, 'end_sec': 20},
+          'outro': {'start_sec': 0, 'end_sec': 900},
         }),
         isEmpty);
   });
@@ -124,7 +123,7 @@ void main() {
       expect(intro.kind, SkipKind.intro);
       await watcher.skip(intro);
       expect(player.seeks, [const Duration(seconds: 331)]);
-      // Skipped: not offered again while the seek lands.
+
       player.at(const Duration(seconds: 321));
       expect(watcher.visibleWith(true), isNull);
     });

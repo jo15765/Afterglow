@@ -23,21 +23,11 @@ import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
 import '../utils/hub_title_order.dart';
 
-/// A collection tile's page (OK on "Netflix" in the Media Hub tab's
-/// Streaming row): the folder's backdrop and title logo, then one poster
-/// row per catalog it names ("Latest Disney+ (Movies)", "Disney+ Top 10
-/// (Series)"…), from the user's own add-ons. Movies and shows together.
-///
-/// D-pad like the Media Hub tab (NOTES.md §10): explicit Up/Down between
-/// rows at their remembered card, Left/Right along a row; the rows are
-/// lazy, so a move scrolls the destination in before asking its card for
-/// focus. Back leaves.
 class HubFolderScreen extends StatefulWidget {
   const HubFolderScreen({super.key, required this.folder, this.collection});
 
   final HubFolder folder;
 
-  /// The collection's name, under the title ("Streaming").
   final String? collection;
 
   @override
@@ -52,35 +42,22 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
   int _row = 0;
   ArchiveMeta? _focused;
 
-  /// Bumped by a step between titles: the backdrop, the hero and the row
-  /// titles listen. A setState per step re-ran the folder's rows (every
-  /// catalog name through a RegExp) and rebuilt every row (frame cost audit,
-  /// 2026-11-13).
   final _focusTick = ValueNotifier<int>(0);
   bool _entered = false;
 
   static const _slot = PosterCard.width + 12 + 8;
 
-  /// The focused card's slot once it has opened wide (backdrop + title
-  /// logo), like the Media Hub tab's rows (owner, 2026-11-11: "the 2 sec
-  /// card expansion" was missing on the collections' pages).
   static const _wideSlot = PosterCard.wideCardWidth + 12 + 8;
   static const _rowPadding = 20.0;
   static const _headerHeight = 34.0;
   static const _rowExtent = _headerHeight + _cardRowHeight;
 
-  /// Room between a row's title and its cards for the focused card's zoom,
-  /// which draws past the row ([RowSideClip]), as on the Media Hub tab.
   static const _zoomRoom = 6.0;
   static const _cardRowHeight = PosterCard.height + 16 + _zoomRoom;
 
-  /// The card held for two seconds (0.5 s with card trailers): (row key,
-  /// index, title id).
   (String, int, String)? _expanded;
   Timer? _wideTimer;
 
-  /// The focused card's backdrop + logo, loaded during the rest so the card
-  /// widens with its picture already drawn ([WideCardArt]).
   WideCardArt? _wideArt;
   Timer? _wideArtTimer;
 
@@ -91,9 +68,6 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     _wideArt = null;
   }
 
-  /// One per row: bumped when that row's wide card changes, so only the
-  /// row redraws (like the Media Hub tab; a page setState per widen /
-  /// shrink re-ran every row's catalog title).
   final Map<String, ValueNotifier<int>> _wideTicks = {};
   ValueNotifier<int> _wideTickOf(String rowKey) =>
       _wideTicks.putIfAbsent(rowKey, () => ValueNotifier(0));
@@ -107,16 +81,11 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     _wideTickOf(card.$1).value++;
   }
 
-  /// Settings > Playback > Trailers on Media Hub cards (owner, 2026-11-26:
-  /// "add it to collections"): the wide card plays the title's trailer.
   final _cardTrailer = CardTrailerSlot();
   bool get _cardTrailersOn => CardTrailer.enabledIn(context);
 
-  /// TV and computer widths only (a phone row has no room).
   bool get _wideCards => MediaQuery.sizeOf(context).width >= 700;
 
-  /// The card of [row] drawn wide, if any (it must still be that title and
-  /// still have the focus).
   int? _wideIndex(ArchiveRow row) {
     final e = _expanded;
     if (e == null || e.$1 != row.key || e.$2 >= row.items.length) return null;
@@ -127,7 +96,6 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     return (meta.backgroundUrl?.isNotEmpty ?? false) ? e.$2 : null;
   }
 
-  /// Closes the wide card (another card took the focus, a page opened).
   bool _clearWide() {
     _wideTimer?.cancel();
     _wideTimer = null;
@@ -138,9 +106,6 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     return before != null;
   }
 
-  /// Card [i] of [row] opens wide after two seconds of focus (0.5 s with
-  /// card trailers, whose player starts at 1 s), when it has a backdrop and
-  /// the page is in front, once that backdrop is in ([WideCardArt]).
   void _armWide(ArchiveRow row, int i) {
     _wideTimer?.cancel();
     _wideTimer = null;
@@ -177,7 +142,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     void widen() {
       if (!still()) return;
       _setExpanded((row.key, i, meta.id));
-      // The wider card stays in view.
+
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && node.hasFocus) _reveal(row, i, wide: true);
       });
@@ -190,8 +155,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
       _wideArtTimer = null;
       final art = _wideArt ??= WideCardArt.load(context,
           backdrop: meta.backgroundUrl!, logo: meta.logo);
-      // A backdrop that can't load keeps the poster, unless the trailer
-      // needs the room.
+
       final loaded = art.result;
       if (loaded != null) {
         if (loaded || trailers) widen();
@@ -208,13 +172,12 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // Marks the folder loading before its first await.
+
       context.read<ArchiveService>().loadFolder(widget.folder);
       setState(() => _requested = true);
     });
   }
 
-  /// The catalogs were asked for (no "nothing here" before the request).
   bool _requested = false;
 
   @override
@@ -260,17 +223,13 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     }
   }
 
-  /// Scrolls card [i] of [row] in (a lazy row can't focus an unbuilt card)
-  /// and focuses it.
   void _focusCard(ArchiveRow row, int i) {
-    // The wide card closes first (its row redraws alone), so every slot is
-    // a poster's again.
+
     _clearWide();
     _reveal(row, i);
     _focusWhenBuilt(_node(row.key, i));
   }
 
-  /// Scrolls [row] so card [i] (wide once expanded) is in view.
   void _reveal(ArchiveRow row, int i, {bool wide = false}) {
     final c = _rowScrolls[row.key];
     if (c == null || !c.hasClients) return;
@@ -351,8 +310,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     final size = MediaQuery.sizeOf(context);
     final narrow = size.width < 700;
     final short = size.height < 520;
-    // The first row in: focus its first title once (the remote needs a
-    // target; touch doesn't, an iPhone neither).
+
     if (!_entered && rows.isNotEmpty && !_touch && !isIosTarget) {
       _entered = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -448,9 +406,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
                         : Focus(
                             canRequestFocus: false,
                             skipTraversal: true,
-                            // A title page, a hold menu: the wide card
-                            // and its trailer close (a page under another
-                            // stays built and would play on).
+
                             onFocusChange: (has) {
                               if (has) return;
                               _clearWide();
@@ -515,13 +471,11 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
             child: ListView.builder(
           controller: _rowScroll(row.key),
           scrollDirection: Axis.horizontal,
-          // The focused card's zoom draws past the row's top and bottom.
+
           clipBehavior: Clip.none,
           padding:
               const EdgeInsets.fromLTRB(_rowPadding, _zoomRoom, _rowPadding, 0),
-          // A builder even with no wide card: switching between
-          // itemExtent and a builder would rebuild the cards and drop
-          // the focus (same as the Media Hub tab).
+
           itemExtentBuilder: (i, _) =>
               i >= row.items.length ? null : (i == wideAt ? _wideSlot : _slot),
           itemCount: row.items.length,
@@ -566,8 +520,6 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
       );
 }
 
-/// The page's top: the focused title (logo or name, year, description),
-/// else the folder's title logo and collection.
 class _Hero extends StatelessWidget {
   const _Hero({
     required this.folder,
@@ -625,7 +577,7 @@ class _Hero extends StatelessWidget {
                 child: logo == null
                     ? title
                     : meta == null
-                        // The pack's logo sits on a wide transparent canvas.
+
                         ? Align(
                             alignment: Alignment.bottomLeft,
                             child: TrimmedLogo(
@@ -680,7 +632,6 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// A row's name without its leading emoji ("🎬 Netflix" -> "Netflix").
 String _plainCatalogName(String name) {
   final clean =
       name.replaceFirst(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '');
@@ -694,9 +645,6 @@ String _catalogName(ArchiveRow row) {
       : row.title);
 }
 
-/// A tile's catalog name: its own, plus "(Movies)" / "(TV Shows)" when
-/// another of [rows] has the same name (the pack names both "🎬 Netflix").
-/// The tile's page and the expanded collection's Filter use it.
 String hubCatalogTitle(List<ArchiveRow> rows, ArchiveRow row) {
   final name = _catalogName(row);
   final twin = rows.any((r) => !identical(r, row) && _catalogName(r) == name);

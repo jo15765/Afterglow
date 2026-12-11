@@ -3,40 +3,15 @@ import 'dart:convert';
 import '../models/channel.dart';
 import 'saved_live_channels.dart';
 
-/// The viewer's own live groups (owner, 2026-10-21): made from hold OK on
-/// a channel → Move to group… or on a group → New group…. Not tied to a
-/// playlist — like Favourites, a group can hold channels from every
-/// playlist and isn't hidden with one (a first, per-playlist version was).
-/// A moved channel leaves its provider group and shows only in its new
-/// one; deleting a group (or Remove from group) sends it back.
-///
-/// Stored per viewer as JSON (`AppConstants.keyMyGroups`):
-/// `{"groups": [titles, in display order], "moves": {Channel.id: title},
-/// "order": {title: [Channel.id, ...]}}` — `order` is the user's own
-/// channel order inside a group (Move Up / Down); channels not in it
-/// follow in playlist order.
-///
-/// The playlist editor's Move / Copy to group (2026-11-11) adds two more
-/// maps, written only when used: `pmoves` {Channel.id: GroupRef} = a
-/// channel moved into a provider group (of any playlist), and `copies`
-/// {Channel.id: [GroupRef, ...]} = groups that also show a channel while it
-/// stays where it is (own or provider groups). `porder` {GroupRef of a
-/// provider group: [Channel.id, ...]} is the Move Up / Down order of a
-/// provider group once channels were moved or copied into it (its own and
-/// the placed ones together, which may span playlists); it stays the
-/// group's order after they leave.
 class UserGroups {
   List<String> groups = [];
   Map<String, String> moves = {};
   Map<String, List<String>> order = {};
 
-  /// Channel.id -> [GroupRef.encode] of the provider group it was moved into.
   Map<String, String> pmoves = {};
 
-  /// Channel.id -> [GroupRef.encode] of every group that also shows it.
   Map<String, List<String>> copies = {};
 
-  /// [GroupRef.encode] of a provider group -> its channel order.
   Map<String, List<String>> porder = {};
 
   void load(String? json) {
@@ -98,12 +73,8 @@ class UserGroups {
 
   bool contains(String title) => groups.contains(title);
 
-  /// The group channel [channelId] was moved into, if any.
   String? groupOf(String channelId) => moves[channelId];
 
-  /// Adds a group named [name] (on top) and returns its title: [name], or
-  /// "[name] 2", "[name] 3"... when [taken] (a provider group's title —
-  /// groups are picked by title) or one of these already has it.
   String create(String name, {Set<String> taken = const {}}) {
     var title = name;
     for (var n = 2; groups.contains(title) || taken.contains(title); n++) {
@@ -113,8 +84,6 @@ class UserGroups {
     return title;
   }
 
-  /// Moves [channelId] into [title] (added if new — on top), or back to its
-  /// provider group when [title] is null.
   void move(String channelId, String? title) {
     final from = moves[channelId];
     if (from != null) order[from]?.remove(channelId);
@@ -125,7 +94,7 @@ class UserGroups {
     }
     if (!groups.contains(title)) groups = [title, ...groups];
     moves[channelId] = title;
-    // It lives there now: a copy into the same group would list it twice.
+
     removeCopy(channelId, GroupRef.own(title));
   }
 
@@ -139,9 +108,6 @@ class UserGroups {
     }
   }
 
-  /// Own group [from] is now called [to] (hold OK > Rename…): its place,
-  /// channels, their order and the copies shown in it follow. The caller
-  /// checks [to] is free.
   void rename(String from, String to) {
     final at = groups.indexOf(from);
     if (at < 0 || from == to) return;
@@ -151,9 +117,6 @@ class UserGroups {
     renameRef(GroupRef.own(from), GroupRef.own(to));
   }
 
-  /// Every placement, copy and order naming group [from] now names [to]
-  /// (a group renamed on the TV). Into a group that already has its own
-  /// order (a merge), that one stays.
   void renameRef(GroupRef from, GroupRef to) {
     final a = from.encode(), b = to.encode();
     if (a == b) return;
@@ -170,23 +133,16 @@ class UserGroups {
     if (porder.remove(a) case final ids?) porder.putIfAbsent(b, () => ids);
   }
 
-  // --- Move / Copy into provider groups, and copies (playlist editor) ------
-
-  /// The provider group [channelId] was moved into, if any.
   GroupRef? providerMoveOf(String channelId) =>
       GroupRef.decode(pmoves[channelId]);
 
-  /// Every group that also shows [channelId] (it stays where it is).
   List<GroupRef> copiesOf(String channelId) => [
         for (final r in copies[channelId] ?? const <String>[])
           if (GroupRef.decode(r) case final g?) g
       ];
 
-  /// Whether anything was moved into a provider group or copied.
   bool get hasPlacements => pmoves.isNotEmpty || copies.isNotEmpty;
 
-  /// Channels the editor moved (into a provider group) or copied into
-  /// [ref]: their ids, moves first. Own-group moves are [moves].
   List<String> idsInto(GroupRef ref) {
     final enc = ref.encode();
     return [
@@ -197,15 +153,11 @@ class UserGroups {
     ];
   }
 
-  /// Whether provider group [ref] keeps its own order here: something
-  /// was moved or copied into it, or was once and the user reordered it.
   bool ordersHere(GroupRef ref) =>
       porder.containsKey(ref.encode()) || idsInto(ref).isNotEmpty;
 
-  /// Every channel id with a provider move or a copy.
   Set<String> get placedIds => {...pmoves.keys, ...copies.keys};
 
-  /// Moves [channelId] into the provider group [dest].
   void moveToProvider(String channelId, GroupRef dest) {
     final from = moves.remove(channelId);
     if (from != null) order[from]?.remove(channelId);
@@ -213,7 +165,6 @@ class UserGroups {
     removeCopy(channelId, dest);
   }
 
-  /// [dest] shows [channelId] too; it stays where it is.
   void addCopy(String channelId, GroupRef dest) {
     final list = copies[channelId] ??= [];
     final enc = dest.encode();
@@ -227,18 +178,13 @@ class UserGroups {
     if (list.isEmpty) copies.remove(channelId);
   }
 
-  /// Back in its own group with no copies anywhere.
   void clearPlacement(String channelId) {
     move(channelId, null);
     copies.remove(channelId);
   }
 
-  /// Every channel this places somewhere (own group, provider group, copy).
   Set<String> get channelIds => {...moves.keys, ...pmoves.keys, ...copies.keys};
 
-  /// The provider changed a channel's id ([from] -> [to], see
-  /// `SavedLiveChannels`): its moves, copies and places in orders follow.
-  /// What [to] already has wins.
   void renameId(String from, String to) {
     if (moves.remove(from) case final g?) moves.putIfAbsent(to, () => g);
     if (pmoves.remove(from) case final r?) pmoves.putIfAbsent(to, () => r);
@@ -259,9 +205,6 @@ class UserGroups {
     }
   }
 
-  /// [renameId] for many ids at once (old -> new): two channels trading
-  /// places (an M3U's lines swapped) both land right, where one by one the
-  /// first move would merge them. What a new id already has unmoved wins.
   void renameIds(Map<String, String> ids) {
     if (ids.isEmpty) return;
     moves = SavedLiveChannels.followKeys(moves, ids);
@@ -289,8 +232,6 @@ class UserGroups {
     }
   }
 
-  /// Moves group [title] by [delta] places (clamped). Returns its new
-  /// index, or null if it isn't one of these.
   int? moveGroup(String title, int delta) {
     final from = groups.indexOf(title);
     if (from < 0) return null;
@@ -301,13 +242,9 @@ class UserGroups {
     return to;
   }
 
-  /// [channels] (every playlist's, already filtered to [title]) in the
-  /// user's order for it.
   List<Channel> ordered(String title, List<Channel> channels) =>
       _inOrder(order[title], channels);
 
-  /// [channels] (provider group [ref] with what was placed into it) in the
-  /// order the user gave it here, if any.
   List<Channel> orderedIn(GroupRef ref, List<Channel> channels) =>
       _inOrder(porder[ref.encode()], channels);
 
@@ -321,13 +258,10 @@ class UserGroups {
     ];
   }
 
-  /// Moves [channelId] by [delta] places within [shown] (the group's
-  /// channels as listed). Returns its new index, or null if not listed.
   int? moveChannel(
           String title, String channelId, int delta, List<Channel> shown) =>
       _move(shown, channelId, delta, (ids) => order[title] = ids);
 
-  /// [moveChannel] for provider group [ref] (kept in [porder]).
   int? moveChannelIn(
           GroupRef ref, String channelId, int delta, List<Channel> shown) =>
       _move(shown, channelId, delta, (ids) => porder[ref.encode()] = ids);
@@ -346,9 +280,6 @@ class UserGroups {
   }
 }
 
-/// Where the editor's Move / Copy puts a channel: one of the viewer's own
-/// groups ([GroupRef.own]) or a provider group of any playlist
-/// ([GroupRef.provider], by the title the TV shows).
 class GroupRef {
   const GroupRef.own(this.title) : playlistId = null;
   const GroupRef.provider(String this.playlistId, this.title);
@@ -358,7 +289,6 @@ class GroupRef {
 
   bool get isOwn => playlistId == null;
 
-  /// `o:<title>` or `p:<playlistId>` + NUL + `<title>` (an id has no NUL).
   String encode() => isOwn ? 'o:$title' : 'p:$playlistId\u0000$title';
 
   static GroupRef? decode(Object? raw) {

@@ -20,10 +20,6 @@ class PlexServer {
   final List<Uri> connections;
 }
 
-/// Plex's JSON API, kept behind the same Media Hub server routing as
-/// Jellyfin/Emby. Account credentials never pass through VesperTV: the
-/// viewer approves a short-lived code on plex.tv. Only the selected server's
-/// access token is persisted. No transcoding or server-side library writes.
 class PlexApi {
   PlexApi(this.client);
   final http.Client client;
@@ -43,8 +39,7 @@ class PlexApi {
       throw MediaServerLoginException();
     }
     if (response.statusCode != 200 && response.statusCode != 201) {
-      // Neither URLs nor server replies belong in errors (tokens may be in
-      // either). The UI supplies the contextual, translated explanation.
+
       throw ArchiveApiException('Plex HTTP ${response.statusCode}');
     }
     return jsonDecode(utf8.decode(response.bodyBytes));
@@ -231,8 +226,7 @@ class PlexApi {
     return [
       for (final item in _maps(result['Metadata']))
         for (final media in _maps(item['Media']))
-          // A multipart movie needs a queue rather than silently playing
-          // just its first file. Only complete, directly playable versions.
+
           if (_maps(media['Part']).length == 1)
             for (final part in _maps(media['Part']))
               if (_asset(source, part['key']) case final url?)
@@ -300,8 +294,6 @@ class PlexApi {
         videos: videos);
   }
 
-  /// Only server-relative keys can carry the server token. Never attach it
-  /// to an absolute/cross-origin URL returned in metadata.
   static String? _asset(ArchiveSource source, Object? key) {
     final path = _text(key);
     if (path == null ||

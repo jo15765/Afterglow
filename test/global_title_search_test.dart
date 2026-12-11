@@ -40,7 +40,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
-    // Written for the card rows; Live TV opens as a list since 2026-12-02.
+
     await storage.setSearchViews({'live': 'row'});
     final prefs = AppPreferences(storage);
     await prefs.init();
@@ -60,7 +60,7 @@ void main() {
             theme: ThemeData.dark(),
             home: const SearchScreen(initialScope: 'all'))));
     await tester.enterText(find.byType(TextField), 'spiderman');
-    // Results follow the text once typing pauses.
+
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(
@@ -75,13 +75,11 @@ void main() {
     prefs.dispose();
   });
 
-  // Owner, Apple TV 1116: "Going to the end of one row brings the focus to
-  // the next row but it get stuck".
   testWidgets('Left / Right stay in their row at its ends', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
-    // Written for the card rows; Live TV opens as a list since 2026-12-02.
+
     await storage.setSearchViews({'live': 'row'});
     final prefs = AppPreferences(storage);
     await prefs.init();
@@ -101,7 +99,7 @@ void main() {
             theme: ThemeData.dark(),
             home: const SearchScreen(initialScope: 'all'))));
     await tester.enterText(find.byType(TextField), 'spiderman');
-    // Results follow the text once typing pauses.
+
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
@@ -116,10 +114,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Into the first row, then along it.
     await press(LogicalKeyboardKey.arrowDown);
     expect(focusedTitle(), 'Spider-Man tv 1');
-    // Left at the start: the heading's Row / List switch; Down comes back.
+
     await press(LogicalKeyboardKey.arrowLeft);
     expect(
         FocusManager.instance.primaryFocus!.context!
@@ -135,7 +132,7 @@ void main() {
         reason: 'end of the row: stays, never another row');
     await press(LogicalKeyboardKey.arrowLeft);
     expect(focusedTitle(), 'Spider-Man tv 2');
-    // Down still changes rows.
+
     await press(LogicalKeyboardKey.arrowDown);
     expect(focusedTitle(), startsWith('Spider-Man vod'));
     expect(tester.takeException(), isNull);

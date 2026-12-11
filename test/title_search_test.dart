@@ -80,8 +80,6 @@ void main() {
         ['3']);
   });
 
-  // LOG-GT8TZG: Search ranks every live channel on each letter; prepared
-  // names give the same ranks without folding again.
   test('a prepared title ranks like the plain one', () {
     const titles = [
       '|EN| TSN 1 HD',

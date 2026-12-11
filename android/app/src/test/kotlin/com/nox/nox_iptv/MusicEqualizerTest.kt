@@ -14,7 +14,6 @@ import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** V-Musik's equalizer (MusicEqualizer.kt): the filters' maths, the glide, the limiter, the processor. */
 class MusicEqualizerTest {
     private val rate = 44100
 
@@ -24,7 +23,6 @@ class MusicEqualizerTest {
         return MusicEqSettings(on, g, preamp)
     }
 
-    /** Stereo sine(s) of [seconds], both channels alike. */
     private fun sines(seconds: Double, vararg tones: Pair<Double, Double>): DoubleArray {
         val frames = (seconds * rate).toInt()
         return DoubleArray(frames * 2) { i ->
@@ -46,10 +44,10 @@ class MusicEqualizerTest {
             assertEquals("band $f Hz", 6.0, MusicEqCore.responseDb(eq(band to 6.0), f, rate), 0.01)
             assertEquals("band $f Hz", -9.5, MusicEqCore.responseDb(eq(band to -9.5), f, rate), 0.01)
         }
-        // One octave wide: far bands are left alone.
+
         assertEquals(0.0, MusicEqCore.responseDb(eq(0 to 12.0), 8000.0, rate), 0.05)
         assertEquals(0.0, MusicEqCore.responseDb(eq(9 to 12.0), 100.0, rate), 0.05)
-        // The preamp moves everything; off = flat whatever the bands say.
+
         assertEquals(-3.0, MusicEqCore.responseDb(eq(preamp = -3.0), 777.0, rate), 1e-9)
         assertEquals(0.0, MusicEqCore.responseDb(eq(5 to 12.0, on = false), 1000.0, rate), 1e-9)
     }
@@ -60,7 +58,7 @@ class MusicEqualizerTest {
         assertEquals(1.0, c[0], 0.0)
         assertEquals(c[1], c[3], 0.0)
         assertEquals(c[2], c[4], 0.0)
-        // A band at half the sample rate or above stays flat (16 kHz on a 32 kHz stream).
+
         assertArrayEquals(doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0), MusicEqCore.coefficients(16000.0, 9.0, 32000), 0.0)
     }
 
@@ -71,7 +69,7 @@ class MusicEqualizerTest {
         assertTrue(core.idle(eq()))
         assertFalse(core.idle(eq(3 to 1.0)))
         assertFalse(core.idle(eq(preamp = -2.0)))
-        // Bands set but switched off: idle too.
+
         assertTrue(core.idle(eq(3 to 6.0, preamp = 4.0, on = false)))
     }
 
@@ -83,10 +81,10 @@ class MusicEqualizerTest {
         val input = sines(1.0, 1000.0 to 0.1)
         val buf = input.copyOf()
         core.process(buf, buf.size / 2, settings)
-        val skip = rate // the first half second: the filters settle
+        val skip = rate
         val gain = rms(buf, skip) / rms(input, skip)
-        assertEquals(2.0, gain, 0.04) // +6 dB
-        // A tone two octaves away barely moves.
+        assertEquals(2.0, gain, 0.04)
+
         val low = sines(1.0, 250.0 to 0.1)
         val lowBuf = low.copyOf()
         MusicEqCore(rate, 2).apply { reset(settings) }.process(lowBuf, lowBuf.size / 2, settings)
@@ -107,7 +105,7 @@ class MusicEqualizerTest {
 
     @Test
     fun changesWhilePlayingGlideWithoutClicks() {
-        // A 1 kHz tone; the 1 kHz band jumps to +12 dB, then the equalizer goes off, mid-stream.
+
         val amp = 0.1
         val core = MusicEqCore(rate, 2)
         val flat = eq()
@@ -116,7 +114,7 @@ class MusicEqualizerTest {
         val buf = sines(1.5, 1000.0 to amp)
         val frames = buf.size / 2
         val third = frames / 3
-        // Process in player-sized pieces, switching between them.
+
         var at = 0
         while (at < frames) {
             val n = minOf(1024, frames - at)
@@ -130,12 +128,12 @@ class MusicEqualizerTest {
             piece.copyInto(buf, at * 2)
             at += n
         }
-        // The steepest a clean sine of the loudest amplitude (+12 dB) can move per sample.
+
         val steepest = 3.98 * amp * 2 * PI * 1000 / rate
         var worst = 0.0
         for (i in 2 until buf.size step 2) worst = maxOf(worst, abs(buf[i] - buf[i - 2]))
         assertTrue("jump $worst > $steepest", worst <= steepest * 1.05)
-        // It did get louder in the middle, and back to the song itself at the end.
+
         val middle = buf.copyOfRange((third + rate / 4) * 2, 2 * third * 2)
         assertEquals(3.98 * amp / sqrt(2.0), rms(middle), 0.02)
         assertTrue(core.idle(MusicEqSettings.OFF))
@@ -195,7 +193,6 @@ class MusicEqualizerTest {
         }
         assertEquals(2.0, louder.toDouble() / before, 0.05)
 
-        // Full-scale pieces boosted: clamped to the limiter's ceiling, never wrapped around.
         settings = eq(preamp = 12.0)
         val loud = ShortArray(4096) { i -> if (i % 4 < 2) 32000 else -32000 }
         processor.queueInput(pcm16(loud))
@@ -232,6 +229,6 @@ class MusicEqualizerTest {
             val y = out.get(i).toDouble()
             sumOut += y * y
         }
-        assertEquals(0.5, sqrt(sumOut / sumIn), 0.02) // -6 dB
+        assertEquals(0.5, sqrt(sumOut / sumIn), 0.02)
     }
 }

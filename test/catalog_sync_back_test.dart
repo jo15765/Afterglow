@@ -8,8 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  // Fire TV report: Back on "Updating Content" left the app and the update
-  // stopped. Back now leaves only the screen; the update keeps going.
+
   testWidgets('Back on the launch sync screen opens the app', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();

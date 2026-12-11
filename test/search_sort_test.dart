@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/search_sort.dart';
 
-/// Search's Sort chip (cillfog, Discord, 2026-12-08).
 void main() {
   final items = [
     (name: 'Brave', year: 2012, added: DateTime(2020)),

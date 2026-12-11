@@ -31,9 +31,6 @@ void main() {
     });
   }
 
-  // 2026-12-05: on a phone the surface moved under each scrolled frame made a
-  // scrolling page (Sports Trak, a game in the small player) jump back to the
-  // top; it is for TV boxes. MainActivity uses the same default.
   group('untouched switch follows the device', () {
     for (final tv in [true, false]) {
       test(tv ? 'TV box: on' : 'phone or tablet: off', () async {

@@ -9,9 +9,6 @@ import '../../utils/reveal_on_screen.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_text_field_gate.dart';
 
-/// Settings > Jellyseerr. The address and API key stay on this device
-/// (and are copied by Set up another device). Requests go to that
-/// Jellyseerr, which already talks to Sonarr, Radarr and SABnzbd.
 class JellyseerrScreen extends StatefulWidget {
   const JellyseerrScreen({super.key});
 
@@ -81,9 +78,6 @@ class _JellyseerrScreenState extends State<JellyseerrScreen> {
     return JellyseerrClient(baseUrl: url, apiKey: key);
   }
 
-  /// Writes the address and key when they changed. Search uses this and
-  /// goes straight to the lookup. Save is the only action that also asks
-  /// Jellyseerr whether the key is accepted.
   Future<bool> _persist() async {
     final url = JellyseerrClient.normalize(_url.text);
     final key = _key.text.trim();

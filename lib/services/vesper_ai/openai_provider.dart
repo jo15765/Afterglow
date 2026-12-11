@@ -6,10 +6,6 @@ import 'package:http/http.dart' as http;
 import 'ai_provider.dart';
 import 'vesper_tools.dart';
 
-/// Any OpenAI-compatible chat API with the viewer's own key: OpenAI itself,
-/// or another base URL (OpenRouter, Groq, Mistral, a local Ollama or LM
-/// Studio on the home network). `POST {base}/chat/completions` with
-/// function tools.
 class OpenAiProvider extends AiProvider {
   OpenAiProvider(
       {required this.apiKey,
@@ -121,7 +117,7 @@ class OpenAiProvider extends AiProvider {
     final first = choices is List && choices.isNotEmpty ? choices.first : null;
     final message = first is Map ? first['message'] : null;
     if (message is! Map) throw AiProviderError('The AI sent an empty answer.');
-    // Kept as sent (content null with tool calls is valid to send back).
+
     return {
       'role': 'assistant',
       'content': message['content'],

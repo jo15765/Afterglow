@@ -3,9 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/native_video_hole.dart';
 
-/// Picture in picture on native tiles (owner's work Fire Sticks,
-/// LOG-TH6TWN): a small screen asks for the overlay layer before its player
-/// starts, and the native side's layer notes reach Send log.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('vespertv/multiview_tiles');

@@ -16,8 +16,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Settings > Interface > Live TV (a Windows keyboard viewer, 2026-11-14):
-/// Show channels while moving through groups, and Keep groups open.
 class _TwoGroups extends PlaylistManager {
   _TwoGroups(StorageService storage) : super(storage, CatalogDatabase());
 
@@ -92,7 +90,7 @@ void main() {
       ChangeNotifierProvider.value(value: viewers),
     ], child: const MaterialApp(home: TvHomeScreen())));
     await tester.pumpAndSettle();
-    // The one-off launch-update delay/timeout, in virtual time.
+
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 16));
@@ -155,7 +153,7 @@ void main() {
     testWidgets('Keep groups open = $keepOpen', (tester) async {
       await pumpHome(tester, follow: true, keepOpen: keepOpen);
       await focusText(tester, 'Group B');
-      // Into the channels (Right / OK).
+
       await focusText(tester, 'Bravo One');
       expect(find.text('Group A').hitTestable(),
           keepOpen ? findsOneWidget : findsNothing);

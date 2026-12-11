@@ -18,7 +18,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'native_live_zap_test.dart' show ZapStorage;
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// Records what Home asks to play instead of opening a stream.
 class _MiniPlayback extends PlaybackService {
   _MiniPlayback(super.storage, super.playlist);
   final plays = <(String, bool)>[];
@@ -40,7 +39,6 @@ class _MiniPlayback extends PlaybackService {
   }
 }
 
-/// Cache files in memory, so a second PlaybackService reads the first's.
 class _FileStorage extends ZapStorage {
   final files = <String, String>{};
   @override
@@ -66,12 +64,11 @@ void main() {
         kind == HomeRowKind.recentChannels ? kind.id : '-${kind.id}',
     ]);
     final playlist = GuidePlaylist(storage);
-    // Last session's history, on disk.
+
     final earlier = PlaybackService(storage, playlist);
     await earlier.recordWatched(playlist.live);
     earlier.dispose();
-    // This launch's service: history not read yet (main.dart reads it
-    // after the UI shows).
+
     final playback = PlaybackService(storage, playlist);
     final prefs = AppPreferences(storage);
     await prefs.init();
@@ -116,8 +113,6 @@ void main() {
     expect(storage.getHomeMiniPlayer(), isFalse);
   });
 
-  // Resting on a card plays it only with Preview on highlight on (owner,
-  // 2026-11-10); Play/Pause works either way.
   for (final (label, size, on, highlight) in [
     ('rests on a live card', const Size(1920, 1080), true, true),
     ('switched off', const Size(1920, 1080), false, true),
@@ -169,12 +164,10 @@ void main() {
       ], child: const MaterialApp(home: HomeScreen())));
       await tester.pumpAndSettle();
 
-      // Focus landing on the first card by itself plays nothing.
       await tester.pump(const Duration(seconds: 2));
       expect(playback.plays, isEmpty);
       expect(find.byType(VideoPlayerPane), findsNothing);
 
-      // A quick pass over the card doesn't play it; resting does.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump(const Duration(milliseconds: 500));
       expect(playback.plays, isEmpty);
@@ -183,51 +176,49 @@ void main() {
         expect(playback.plays, isEmpty);
         expect(find.byType(VideoPlayerPane), findsNothing);
       } else if (!highlight) {
-        // Resting plays nothing, however long.
+
         await tester.pump(const Duration(seconds: 2));
         expect(playback.plays, isEmpty);
         expect(find.byType(VideoPlayerPane), findsNothing);
-        // OK plays the card in the mini player (not full screen)...
+
         await tester.sendKeyEvent(LogicalKeyboardKey.select);
         await tester.pump();
         expect(playback.plays, [(second.id, false)]);
         expect(find.byType(VideoPlayerPane), findsOneWidget);
         expect(find.byType(HomeScreen), findsOneWidget);
-        // ...moving on doesn't switch it...
+
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
         await tester.pump(const Duration(seconds: 2));
         expect(playback.plays, hasLength(1));
-        // ...OK there plays that one...
+
         await tester.sendKeyEvent(LogicalKeyboardKey.select);
         await tester.pump();
         expect(playback.plays.last.$1, first.id);
-        // ...and Play/Pause turns it off, on any card.
+
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pump(const Duration(seconds: 1));
         await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause);
         await tester.pump();
         expect(playback.stops, 1);
         expect(find.byType(VideoPlayerPane), findsNothing);
-        // With nothing playing, Play/Pause plays the card.
+
         await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause);
         await tester.pump();
         expect(playback.plays.last.$1, second.id);
       } else {
         expect(playback.plays, [(second.id, false)]);
         expect(find.byType(VideoPlayerPane), findsOneWidget);
-        // History only once it has played a while.
+
         expect(playback.recentlyPlayed.first.id, first.id);
         await tester.pump(const Duration(seconds: 10));
         expect(playback.recentlyPlayed.first.id, second.id);
-        // Moving on and coming straight back plays nothing new.
+
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
         await tester.pump(const Duration(milliseconds: 200));
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pump(const Duration(seconds: 1));
         expect(playback.plays, [(second.id, false)]);
 
-        // Play/Pause on the playing card turns the mini player off, and it
-        // stays off while the remote rests there.
         await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause);
         await tester.pump();
         expect(playback.stops, 1);
@@ -236,13 +227,12 @@ void main() {
         await tester.pump(const Duration(seconds: 2));
         expect(playback.plays, hasLength(1));
         expect(find.byType(HomeScreen), findsOneWidget);
-        // Off stays off: resting on another channel plays nothing.
+
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
         await tester.pump(const Duration(seconds: 2));
         expect(playback.plays, hasLength(1));
         expect(find.byType(VideoPlayerPane), findsNothing);
 
-        // Play/Pause plays the card at once (no wait) and turns it back on.
         await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause);
         await tester.pump();
         expect(playback.plays.last.$1, first.id);
@@ -267,8 +257,6 @@ void main() {
     });
   }
 
-  // A phone on its side (owner, 2026-11-13): no hero, the mini player in the
-  // profiles row with a button that turns it off and back on.
   testWidgets('phone on its side: mini player button', (tester) async {
     tester.view.physicalSize = const Size(800, 380);
     tester.view.devicePixelRatio = 1;
@@ -306,11 +294,11 @@ void main() {
     final off = find.byTooltip('Turn off the mini player');
     expect(off, findsOneWidget);
     expect(find.byType(VideoPlayerPane), findsNothing);
-    // A channel playing (back from full screen) shows in the row.
+
     await playback.play(playlist.live);
     await tester.pump();
     expect(find.byType(VideoPlayerPane), findsOneWidget);
-    // Off: the channel stops, the switch is off, the button turns it on.
+
     await tester.tap(off);
     await tester.pump();
     expect(prefs.homeMiniPlayer, isFalse);

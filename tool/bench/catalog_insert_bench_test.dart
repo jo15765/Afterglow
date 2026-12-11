@@ -1,14 +1,3 @@
-// Catalog insert cost: four ways to save the same catalog (uzumaki's size:
-// 163,760 movies in 512 categories, 43,771 shows in 278), on SQLite through
-// sqflite_common_ffi without the worker isolate (the database's own cost).
-//
-//   today   - one INSERT OR REPLACE per row in a batch (CatalogDatabase now)
-//   lean    - same, without the two single-column indexes the
-//             (playlist_id, category_name) index already covers
-//   multi   - many rows per INSERT OR REPLACE (chunks of BENCH_CHUNK rows)
-//   both    - lean + multi
-//
-//   BENCH_SCALE=0.25 flutter test tool/bench/catalog_insert_bench_test.dart
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -63,8 +52,6 @@ Map<String, Object?> _showRow(int category, int n, int i) =>
           tmdbId: '${200000 + n}',
         ));
 
-/// Saves one category the way [CatalogDatabase] does (delete, then insert),
-/// [chunk] rows per INSERT (1 = today's one statement per row).
 Future<void> _save(Database db, String table, String category,
     List<Map<String, Object?>> rows, int chunk) async {
   final batch = db.batch();
@@ -103,7 +90,7 @@ void main() {
         big: (30 * scale).ceil());
     final showSizes =
         _sizes((43771 * scale).round(), (278 * scale).ceil(), big: 0);
-    // Rows built once, outside the timing: only the database is measured.
+
     var n = 0;
     final movies = [
       for (var c = 0; c < movieSizes.length; c++)
@@ -124,7 +111,7 @@ void main() {
     ]) {
       final dir = await Directory.systemTemp.createTemp('vesper_ins_');
       final path = '${dir.path}/catalog.db';
-      // The real schema, indexes and pragmas.
+
       final catalog = CatalogDatabase(databasePath: path);
       await catalog.getVodCategoryCount(_playlist, 'x');
       await catalog.close();
@@ -142,7 +129,7 @@ void main() {
           await db.execute('DROP INDEX IF EXISTS $index');
         }
       }
-      // Twice: the first fill, then a refresh (every category replaced).
+
       final times = <int>[];
       var biggest = 0;
       for (var round = 0; round < 2; round++) {

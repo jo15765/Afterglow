@@ -4,9 +4,6 @@ import '../models/channel.dart';
 import 'sports_networks.dart';
 import 'storage_service.dart';
 
-/// Codes follow the existing Sports Networks country tags (UK, not GB).
-/// Brand names shared across markets (Sky, DAZN, beIN, Eurosport...) do not
-/// establish a country by themselves.
 class SportsChannelCountries {
   static const names = {
     'CA': 'Canada',
@@ -77,7 +74,7 @@ class SportsChannelCountries {
   static String? _prefix(String value) {
     final text =
         value.trim().toUpperCase().replaceFirst(RegExp(r'^[^A-Z0-9]+'), '');
-    // Prefix tags only: "beIN" and "ITV" must not become BE/IT.
+
     final match =
         RegExp(r'^[\[(]?([A-Z]{2,3}|CAFR|CA FR)[\])]?(?=\s|[:|_\-]|$)')
             .firstMatch(text);
@@ -110,7 +107,6 @@ class SportsChannelCountries {
   }
 }
 
-/// Immutable, once-per-match snapshot. No candidate search or EPG changes.
 class SportsCountryPreferences {
   SportsCountryPreferences(this.selected, this.overrides);
   final Set<String> selected;
@@ -139,7 +135,7 @@ class SportsCountryPreferences {
           }
         }
       } catch (_) {
-        // Bad optional tag data cannot prevent matching or remove channels.
+
       }
     }
     return SportsCountryPreferences(selected, overrides);

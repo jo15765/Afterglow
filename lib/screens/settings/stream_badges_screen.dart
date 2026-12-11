@@ -14,8 +14,6 @@ import 'phone_link_screen.dart';
 import 'settings_catalog.dart' show SettingsCategory;
 import 'settings_menu_screen.dart' show SettingsPaneHeader;
 
-/// Settings > Playback > Stream badges: the address of a Nuvio / Fusion
-/// badge pack ([StreamBadges]). Same field/Save layout as Custom posters.
 class StreamBadgesScreen extends StatefulWidget {
   const StreamBadgesScreen({super.key});
 
@@ -50,8 +48,6 @@ class _StreamBadgesScreenState extends State<StreamBadgesScreen> {
     super.dispose();
   }
 
-  /// Down out of the field (EditableText keeps arrow keys); see
-  /// `TmdbSettingsScreen._handleApiKeyFieldEscapeKey`.
   bool _handleFieldEscapeKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -61,8 +57,6 @@ class _StreamBadgesScreenState extends State<StreamBadgesScreen> {
     return true;
   }
 
-  /// "From phone": a pack address is long; it lands in the field, Save
-  /// focused.
   Future<void> _fromPhone() async {
     final link = await PhoneLinkScreen.open(
       context,
@@ -131,7 +125,7 @@ class _StreamBadgesScreenState extends State<StreamBadgesScreen> {
           final saved = _badges.url.isNotEmpty;
           final pack = _badges.pack.value;
           return ListView(
-            // Sized to its rows: a floating panel hugs them.
+
             shrinkWrap: true,
             padding: const EdgeInsets.all(16),
             children: [
@@ -206,8 +200,6 @@ class _StreamBadgesScreenState extends State<StreamBadgesScreen> {
   }
 }
 
-/// The pack's on/off switch: off keeps the pack (sources show VesperTV's
-/// own tags until it's back on); Remove forgets it.
 class StreamBadgesSwitch extends StatelessWidget {
   const StreamBadgesSwitch(
       {super.key, required this.badges, this.autofocus = false});
@@ -215,7 +207,6 @@ class StreamBadgesSwitch extends StatelessWidget {
   final StreamBadges badges;
   final bool autofocus;
 
-  /// The pack file's name (`GOLD-NONAMES.json`), else its address.
   static String packName(String url) {
     final path = Uri.tryParse(url)?.pathSegments.where((s) => s.isNotEmpty);
     if (path == null || path.isEmpty) return url;
@@ -245,12 +236,9 @@ class StreamBadgesSwitch extends StatelessWidget {
   }
 }
 
-/// Media Hub sources > Stream badges (a pack pasted in Add a source lands
-/// here): the switch, change or remove the pack, and its badges.
 class StreamBadgesPane extends StatefulWidget {
   const StreamBadgesPane({super.key, this.header = true});
 
-  /// The pane's title block (the sources rail); a phone page has its own.
   final bool header;
 
   @override
@@ -331,8 +319,6 @@ class _StreamBadgesPaneState extends State<StreamBadgesPane> {
       );
 }
 
-/// Every badge of the pack in use, so the viewer sees what it looks like.
-/// Focusable as a whole: Down from the buttons scrolls it into view.
 class StreamBadgePreview extends StatelessWidget {
   const StreamBadgePreview(this.pack, {super.key});
   final StreamBadgePack pack;

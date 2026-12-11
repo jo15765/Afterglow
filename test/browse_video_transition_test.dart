@@ -70,8 +70,7 @@ void main() {
                   home: TvHomeScreen(initialTab: startup ? tab : 'TV'))));
           await tester.pumpAndSettle();
           if (!startup) {
-            // The tabs column: On Demand unfolds its choices (opening its
-            // default, Movies), then the choice (TV Shows reads "Series").
+
             await tester.tap(find.text('On Demand').hitTestable().first);
             await tester.pumpAndSettle();
             await tester.tap(find
@@ -93,9 +92,7 @@ void main() {
           await tester.tap(find.text('TV').hitTestable().first);
           await tester.pumpAndSettle();
           expect(playback.stopCalls, native ? 0 : 1);
-          // Back on TV the parked channel plays again in the preview (AMD,
-          // 2026-11-17); a launch that opened on this tab parked nothing
-          // from the guide, so nothing comes back.
+
           final resumes = !native && !startup;
           expect(playback.played, resumes ? [same(playlist.live)] : isEmpty);
           expect(playback.currentChannel,

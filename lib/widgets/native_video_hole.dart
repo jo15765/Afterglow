@@ -8,32 +8,13 @@ import 'package:video_player_android/video_player_android.dart'
 
 import '../services/playlist_user_agent.dart';
 
-/// Native video surface (beta, Android, [AppPreferences.nativeVideoSurface]).
-///
-/// With it on, MainActivity starts Flutter transparent and the vendored
-/// player draws the main video into one plain Android SurfaceView *behind*
-/// Flutter (`NativeVideoSurface.java`), like a native player — no platform
-/// view around it. A [NativeVideoHole] stands where the video goes: it clears
-/// its rect to transparent and, after every frame, the topmost visible hole's
-/// rect (physical pixels) and player id go to the native side, which moves
-/// the SurfaceView there. A covered route retains its last rect beneath
-/// Flutter until it returns. When no video hole remains (or the current one
-/// is explicitly hidden), the surface moves off screen without being destroyed.
-///
-/// Why: through the platform view AMD's Fire TV Cube showed 4K HDR10 as
-/// washed-out 1080p (LOG-CFN2FE) and Sam's NVIDIA Shield green flicker under
-/// the guide. Every step logs `NativeSurface:` lines for Send log.
 class NativeVideoSurface {
   NativeVideoSurface._();
 
-  /// Read once at startup (main.dart): the transparent Flutter view is fixed
-  /// at launch, so a change in Settings applies after a restart.
   static bool active = false;
 
   static const _channel = MethodChannel('vespertv/native_surface');
 
-  /// Enable early binding before any platform-view player can prepare its
-  /// decoder. This is called only at beta startup, never for texture players.
   static Future<void> configure() async {
     await _channel.invokeMethod<void>('configure', {'enabled': active});
   }
@@ -41,11 +22,6 @@ class NativeVideoSurface {
   static Future<void> prepareNewPlayer() =>
       _channel.invokeMethod<void>('prepareNewPlayer');
 
-  /// [headers]: the playlist's routing headers (`X-VesperTV-Tunnel`,
-  /// `X-VesperTV-DNS`, taken out by HttpVideoAsset), so a zap goes the
-  /// same way as the channel's first play; a User-Agent among them (the
-  /// playlist's choice, `PlaylistUserAgent`) is the zap's agent, as
-  /// the first play's player takes it from its headers.
   static Future<Map<String, Object?>?> replaceLive(int playerId, String url,
           {required bool hls, Map<String, String> headers = const {}}) =>
       _channel.invokeMapMethod<String, Object?>('replaceLive', {
@@ -65,11 +41,6 @@ class NativeVideoSurface {
   static Timer? _diagTimer;
   static int _switchHolds = 0;
 
-  /// The full-screen player route gliding out of (or back into) the guide's
-  /// preview (`PlayerGlideRoute`): its hole wins, even over a preview hole
-  /// rebuilt after it (zapped to a new player meanwhile), and its scaled
-  /// rect is followed. A change draws one more frame: the native surface
-  /// trails the glide by two frames and must still reach its last rect.
   static ModalRoute<dynamic>? get gliding => _gliding;
   static set gliding(ModalRoute<dynamic>? route) {
     if (identical(route, _gliding)) return;
@@ -79,10 +50,6 @@ class NativeVideoSurface {
 
   static ModalRoute<dynamic>? _gliding;
 
-  /// Where the topmost visible hole of player [playerId] is (logical
-  /// pixels): the preview a full-screen player glides out of. [skip]: the
-  /// topmost hole not on that route instead, visible or not (the preview
-  /// beneath the player gliding back).
   static Rect? holeRect({int? playerId, ModalRoute<dynamic>? skip}) {
     for (final hole in _holes.reversed) {
       if (skip != null ? hole._route == skip : !hole.visible) continue;
@@ -97,8 +64,6 @@ class NativeVideoSurface {
   static Rect _globalRect(RenderBox box) => MatrixUtils.transformRect(
       box.getTransformTo(null), Offset.zero & box.size);
 
-  /// Keep the native output in place while a replacement initializes. The
-  /// owner must release on completion, failure or explicit stop/disposal.
   static VoidCallback retainForPlayerSwitch() {
     _switchHolds++;
     var released = false;
@@ -114,8 +79,7 @@ class NativeVideoSurface {
     _holes.add(hole);
     if (!_hooked) {
       _hooked = true;
-      // Registered after the renderer's own callback, so it runs once layout
-      // and paint for the frame are done.
+
       SchedulerBinding.instance.addPersistentFrameCallback(_afterFrame);
     }
     SchedulerBinding.instance.scheduleFrame();
@@ -141,9 +105,7 @@ class NativeVideoSurface {
         }
       }
     }
-    // Last registered visible hole wins (a pushed full-screen player over the
-    // guide's preview). Holes on routes covered by an opaque route have their
-    // tickers off.
+
     if (top == null) {
       for (final hole in _holes.reversed) {
         if (hole.visible) {
@@ -154,9 +116,7 @@ class NativeVideoSurface {
     }
     final box = top?.renderBox;
     if (top == null || box == null || !box.attached || !box.hasSize) {
-      // An opaque route turns the retained preview's tickers off. Keep its
-      // last native rect beneath that route, including its reverse transition;
-      // recalculating an offstage box can send an intermediate/negative rect.
+
       if (_shown &&
           (_switchHolds > 0 || _holes.any((hole) => hole.coveredByRoute))) {
         return;
@@ -177,7 +137,7 @@ class NativeVideoSurface {
       _diagTimer = Timer(const Duration(seconds: 5), logDiagnostics);
     }
     final dpr = top.devicePixelRatio;
-    // Gliding, the player page is scaled: its hole's size must be too.
+
     final at = glide != null && top._route == glide
         ? _globalRect(box)
         : box.localToGlobal(Offset.zero) & box.size;
@@ -187,13 +147,7 @@ class NativeVideoSurface {
       (at.width * dpr).roundToDouble(),
       (at.height * dpr).roundToDouble(),
     );
-    // Gliding, the native surface follows two Flutter frames behind: the
-    // rect is sent after layout, before Flutter has drawn the frame, and a
-    // guide frame took 50-170 ms to draw on the Homatics. The video moved
-    // first and the hole Flutter cuts for it lagged: plain black around the
-    // shrinking picture instead of the guide (screen recording vs TiviMate,
-    // 2026-11-13). Behind, the video is a bit bigger than its hole and the
-    // guide covers its edge; growing, the page around it is black anyway.
+
     if (glide != null && top._route == glide) {
       _glideRects.add(rect);
       if (_glideRects.length <= 2 && _shown) return;
@@ -204,7 +158,7 @@ class NativeVideoSurface {
     }
     _glideRects.clear();
     if (rect == _sentRect && _shown) return;
-    // The glide logs its own summary line (`PlayerGlide:`), not every frame.
+
     if ((_sentRect?.size != rect.size && glide == null) || !_shown) {
       debugPrint('NativeSurface: hole ${rect.width.toInt()}x'
           '${rect.height.toInt()} at ${rect.left.toInt()},${rect.top.toInt()}'
@@ -213,7 +167,6 @@ class NativeVideoSurface {
     _send(rect);
   }
 
-  /// The glide's last rects, sent two frames late (see [_afterFrame]).
   static final List<Rect> _glideRects = [];
 
   static void _send(Rect rect) {
@@ -234,8 +187,6 @@ class NativeVideoSurface {
     }));
   }
 
-  /// One line for Settings: is the beta really running (Dart flag set at
-  /// launch, transparent window, video attached to the native surface)?
   static Future<String> statusLine() async {
     if (!active) return 'off';
     try {
@@ -253,10 +204,6 @@ class NativeVideoSurface {
     }
   }
 
-  /// Writes what the native side knows (decoder, input format incl. HDR
-  /// colour info, video/surface size, display mode + HDR support, dropped
-  /// frames, tunneling) into the session log — logcat rolls over, this
-  /// doesn't. Runs 5 s after each attach.
   static Future<void> logDiagnostics() async {
     try {
       final d = await _channel.invokeMapMethod<String, Object?>('diagnostics');
@@ -270,12 +217,9 @@ class NativeVideoSurface {
   }
 }
 
-/// Where the main player's video shows when [NativeVideoSurface.active]:
-/// a transparent hole the native SurfaceView behind Flutter shows through.
 class NativeVideoHole extends StatefulWidget {
   const NativeVideoHole({super.key, required this.playerId});
 
-  /// The plugin's player id (`VideoPlayerHdrController.textureId`).
   final int playerId;
 
   @override
@@ -310,7 +254,7 @@ class _NativeVideoHoleState extends State<NativeVideoHole> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Off on a route covered by an opaque one (and in hidden Visibility).
+
     _tickerOn = TickerMode.valuesOf(context).enabled;
     _route = ModalRoute.of(context);
     devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
@@ -323,9 +267,6 @@ class _NativeVideoHoleState extends State<NativeVideoHole> {
     super.dispose();
   }
 
-  // Own repaint boundary: the clear must be its own tiny picture, drawn onto
-  // the frame after what's behind it. Inside a bigger cached picture it
-  // would only clear that picture's pixels.
   @override
   Widget build(BuildContext context) =>
       RepaintBoundary(child: _Hole(key: _key));
@@ -352,15 +293,6 @@ class _RenderHole extends RenderBox {
   }
 }
 
-/// Native Multiview tiles (Android, only while [NativeVideoSurface.active]):
-/// each Multiview screen's player draws into its own SurfaceView behind
-/// Flutter (`MultiviewTiles.java`) instead of a Flutter texture, and a
-/// [NativeTileHole] marks where it shows. Through textures every frame of
-/// every tile went through Flutter's raster thread: 3 tiles played at ~7 fps
-/// each (LOG-C47KFD) on a box that decodes 4K60 full screen.
-///
-/// The surface belongs to the player, not to the grid slot: Swap mode and
-/// full screen only move it (no reconnect, no decoder restart).
 class NativeMultiviewTiles {
   NativeMultiviewTiles._();
 
@@ -368,17 +300,9 @@ class NativeMultiviewTiles {
 
   static bool get enabled => NativeVideoSurface.active;
 
-  /// Call right before `initialize(viewType: textureView)`: that player gets
-  /// its own SurfaceView (bound before its decoder starts). [overlay]: a
-  /// picture in picture small screen, whose SurfaceView is born in the layer
-  /// over the full screen's (moved there after it started, it could stay
-  /// under it on a busy Fire Stick 4K Max: sound, no picture, LOG-TH6TWN).
   static Future<void> nextIsTile({bool overlay = false}) =>
       _channel.invokeMethod<void>('nextIsTile', {'overlay': overlay});
 
-  /// Send log: what happened to the tiles' layers since the last call
-  /// ("tile 12 surface created over the other tiles", "tile 9 moves over
-  /// the other tiles"). The native log never reaches a user's log.
   static Future<void> logNotes() async {
     try {
       final notes = await _channel.invokeListMethod<String>('notes');
@@ -386,13 +310,10 @@ class NativeMultiviewTiles {
         debugPrint('MultiviewTiles: $note');
       }
     } catch (_) {
-      // An older plugin, or no tiles: nothing to say.
+
     }
   }
 
-  /// "Open in Multiview" from the full-screen player: the playing player
-  /// [playerId] (on the main native surface) moves onto a tile surface of
-  /// its own, still playing (no new connection). False = it couldn't.
   static Future<bool> adopt(int playerId) async {
     final ok = await _channel.invokeMethod<bool>(
             'adopt', {'playerId': playerId}).catchError((Object e) {
@@ -400,14 +321,13 @@ class NativeMultiviewTiles {
           return false;
         }) ??
         false;
-    // The main surface's next attach must be sent again on the way back.
+
     if (ok && NativeVideoSurface._attached == playerId) {
       NativeVideoSurface._attached = null;
     }
     return ok;
   }
 
-  /// An adopted player went back to full screen: its tile surface goes.
   static Future<void> release(int playerId) =>
       _channel.invokeMethod<void>('release', {'playerId': playerId}).catchError(
           (Object e) => debugPrint('Multiview: release failed: $e'));
@@ -433,10 +353,7 @@ class NativeMultiviewTiles {
   static void _afterFrame(Duration _) {
     if (_holes.isEmpty && (_sent == null || _sent == '')) return;
     final tiles = <int, Map<String, int>>{};
-    // Later holes win for the same player (the pushed full-screen view over
-    // its grid tile). Holes on a covered route are left out: the native
-    // surfaces under an opaque route would otherwise overlap the full-screen
-    // one, and SurfaceViews have no order among themselves.
+
     for (final hole in _holes) {
       if (!hole.visible) continue;
       final box = hole.renderBox;
@@ -468,17 +385,12 @@ class NativeMultiviewTiles {
   }
 }
 
-/// Where a native Multiview tile's video shows: a transparent hole its
-/// SurfaceView behind Flutter shows through. See [NativeMultiviewTiles].
 class NativeTileHole extends StatefulWidget {
   const NativeTileHole(
       {super.key, required this.playerId, this.overlay = false});
 
-  /// The plugin's player id (`VideoPlayerHdrController.textureId`).
   final int playerId;
 
-  /// Drawn over the other tiles (a picture in picture screen): the native
-  /// side puts its SurfaceView in the media overlay layer.
   final bool overlay;
 
   @override

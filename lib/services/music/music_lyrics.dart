@@ -10,10 +10,8 @@ import 'package:http/http.dart' as http;
 import 'music_models.dart';
 import 'music_catalog.dart';
 
-/// One timed line of a song's lyrics.
 typedef LyricLine = ({Duration at, String text});
 
-/// A song's lyrics: timed lines (they follow the song) or plain text.
 @immutable
 class MusicLyrics {
   const MusicLyrics({this.lines = const [], this.plain, this.source});
@@ -21,12 +19,10 @@ class MusicLyrics {
   final List<LyricLine> lines;
   final String? plain;
 
-  /// "LRCLIB", "Source: LyricFind"...
   final String? source;
 
   bool get timed => lines.isNotEmpty;
 
-  /// The line being sung at [position] (-1 before the first).
   int lineAt(Duration position) {
     var lo = 0, hi = lines.length - 1, found = -1;
     while (lo <= hi) {
@@ -42,7 +38,6 @@ class MusicLyrics {
   }
 }
 
-/// `[mm:ss.xx]text` lines (several stamps on a line repeat it), sorted.
 @visibleForTesting
 List<LyricLine> parseLrc(String lrc) {
   final out = <LyricLine>[];
@@ -67,8 +62,6 @@ List<LyricLine> parseLrc(String lrc) {
   return out;
 }
 
-/// Lyrics for V-Musik: timed ones from LRCLIB (free, open, no key), else
-/// YouTube Music's own (plain). Kept for the run.
 class MusicLyricsService {
   MusicLyricsService({http.Client? client, MusicCatalog? ytm})
       : _client = client ?? http.Client(),
@@ -88,9 +81,7 @@ class MusicLyricsService {
     }
     return _pending.putIfAbsent(song.videoId, () async {
       MusicLyrics? found;
-      // "No lyrics" is kept for the run only when the lookups answered: a
-      // lookup that failed (no network, a timeout, an error page) is asked
-      // again next time (alpha 1195 review).
+
       var failed = false;
       try {
         found = await _lrclib(song);
@@ -116,14 +107,12 @@ class MusicLyricsService {
     }).whenComplete(() => _pending.remove(song.videoId));
   }
 
-  /// LRCLIB's exact match (artist, title, album, length ±2 s), else its
-  /// search's first timed answer of about the same length.
   Future<MusicLyrics?> _lrclib(MusicTrack song) async {
     final artist = song.artists.firstOrNull?.name;
     if (artist == null || song.title.isEmpty) return null;
     final title = cleanSongTitle(song.title);
     final seconds = song.duration?.inSeconds;
-    // LRCLIB asks apps to say who they are.
+
     const headers = {
       'user-agent': 'AfterglowTV (fork of AfterglowTV, https://github.com/NoXqc/AfterglowTV)'
     };
@@ -147,7 +136,7 @@ class MusicLyricsService {
                 {'track_name': title, 'artist_name': artist}),
             headers: headers)
         .timeout(const Duration(seconds: 8));
-    // An error page isn't "no lyrics" ([lyricsFor] asks again next time).
+
     if (search.statusCode != 200) {
       throw http.ClientException('LRCLIB search HTTP ${search.statusCode}');
     }
@@ -181,8 +170,6 @@ class MusicLyricsService {
   }
 }
 
-/// A title as lyric sites name it: "(feat. ...)", "- Remastered 2011",
-/// "(Radio Edit)" and the like left out.
 String cleanSongTitle(String title) => title
     .replaceAll(
         RegExp(

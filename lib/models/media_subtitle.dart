@@ -1,4 +1,3 @@
-/// Sidecar subtitles supplied with a playable file. Kept in memory with it.
 class MediaSubtitle {
   const MediaSubtitle({required this.url, this.language = 'und', this.name});
 

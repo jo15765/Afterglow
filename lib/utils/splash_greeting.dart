@@ -3,10 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/l10n.dart';
 import 'constants.dart';
 
-/// The small kind word under the logo on the splash — a compliment, as
-/// positive reinforcement (owner's wish) — one per cold start,
-/// cycling through [bank] in order (wraps at the end). A new greeting =
-/// one line here plus its fr/es/it entries in lib/l10n.
 class SplashGreeting {
   static const bank = [
     'Hey beautiful Human',
@@ -28,11 +24,8 @@ class SplashGreeting {
 
   static String _text = bank.first;
 
-  /// Translated greeting for this launch.
   static String get text => tr(_text);
 
-  /// Called once in main(), before runApp: picks this launch's greeting
-  /// and stores the next one's index.
   static Future<void> pickNext(SharedPreferences prefs) async {
     final i = (prefs.getInt(AppConstants.keySplashGreeting) ?? 0) % bank.length;
     _text = bank[i];

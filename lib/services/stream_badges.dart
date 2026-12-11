@@ -10,17 +10,6 @@ import 'package:path_provider/path_provider.dart';
 import '../models/hub_collection.dart';
 import 'storage_service.dart';
 
-/// Media Hub stream badges (Settings > Playback > Stream badges): a badge
-/// pack made for Nuvio / Fusion (their "Badge URLs" / "Fusion badge URLs"),
-/// published by editors like Xperience or Badger. A pack is one JSON file:
-/// `groups` (Resolution, Audio, Language…) and `filters`, each a Java-style
-/// regex run on the stream's text plus a picture (`imageURL`, a data: URI or
-/// a link) or a coloured text tag. Every enabled filter that matches puts its
-/// badge on the source row, in group order.
-///
-/// Matching runs in a background isolate that is killed after
-/// [_matchTimeout]: the patterns are third-party, and one that backtracks
-/// forever must not freeze a weak box. Results are cached per stream text.
 class StreamBadgeGroup {
   const StreamBadgeGroup({required this.id, required this.name});
   final String id;
@@ -43,13 +32,10 @@ class StreamBadge {
   final String name;
   final String groupId;
 
-  /// As written in the pack (Java syntax); see [streamBadgeRegExp].
   final String pattern;
 
-  /// http(s) link or data: URI; null = a text tag showing [name].
   final String? imageUrl;
 
-  /// ARGB, null = transparent (packs write `#AARRGGBB` or `#RRGGBB`).
   final int? tagColor;
   final int? textColor;
   final int? borderColor;
@@ -57,8 +43,6 @@ class StreamBadge {
   Uint8List? _bytes;
   bool _decoded = false;
 
-  /// The picture of a data: URI [imageUrl], decoded once (one instance, so
-  /// the image cache keys stay equal across rows).
   Uint8List? get imageBytes {
     if (_decoded) return _bytes;
     _decoded = true;
@@ -74,7 +58,6 @@ class StreamBadge {
     return _bytes;
   }
 
-  /// [imageUrl] when it is a web link.
   String? get networkImage {
     final url = imageUrl;
     return url != null &&
@@ -84,11 +67,6 @@ class StreamBadge {
   }
 }
 
-/// A pack group about the picture's quality, the kinds VesperTV's own gold
-/// tags show: resolution, release (WEB-DL, Remux, BluRay), HDR / Dolby
-/// Vision, codec. Not audio, channels, languages, services, cached... The
-/// player's OK popup shows only these (owner, 2026-11-18: "just the
-/// quality badges like the original tag").
 bool streamBadgeQualityGroup(String name) => RegExp(
         r'resolution|release|source|visual|hdr|dynamic|video|encod|codec|quality',
         caseSensitive: false)
@@ -103,14 +81,10 @@ class StreamBadgePack {
 
   final List<StreamBadgeGroup> groups;
 
-  /// Enabled badges whose pattern Dart can run, in display order (group
-  /// order, then the pack's order inside a group).
   final List<StreamBadge> badges;
 
-  /// Enabled filters left out (empty pattern, or one Dart's regex can't run).
   final int skipped;
 
-  /// Reads a pack; throws [FormatException] when [body] isn't one.
   static StreamBadgePack parse(String body) {
     final Object? json;
     try {
@@ -176,8 +150,6 @@ class StreamBadgePack {
   }
 }
 
-/// `#AARRGGBB` (Android order, as Nuvio and Badger write it), `#RRGGBB` or
-/// `#RGB` as ARGB; null when missing, unreadable or fully transparent.
 int? parseBadgeColor(Object? value) {
   if (value is! String) return null;
   var hex = value.trim();
@@ -193,17 +165,13 @@ int? parseBadgeColor(Object? value) {
 
 final _leadingFlags = RegExp(r'^\(\?([a-zA-Z]+)\)');
 
-/// A pack pattern (Java regex) as a Dart [RegExp], or null when it can't run.
-/// Dart has no inline flags: a leading `(?i)` becomes case-insensitive
-/// matching (as Badger and Nuvio's own previews read it), and a later `(?i)`
-/// or `(?i:` makes the whole pattern case-insensitive.
 RegExp? streamBadgeRegExp(String pattern) {
   var p = pattern.trim();
   var ignoreCase = false, dotAll = false, multiLine = false;
   final lead = _leadingFlags.firstMatch(p);
   if (lead != null) {
     final flags = lead.group(1)!.toLowerCase();
-    if (flags.contains('x')) return null; // comments mode: no Dart equivalent
+    if (flags.contains('x')) return null;
     ignoreCase = flags.contains('i');
     dotAll = flags.contains('s');
     multiLine = flags.contains('m');
@@ -228,14 +196,10 @@ RegExp? streamBadgeRegExp(String pattern) {
     }
   }
 
-  // \p{L} is a class only in unicode mode (literally "p{L}" otherwise).
   final classes = p.contains(r'\p{') || p.contains(r'\P{');
   return (classes ? build(true) : null) ?? build(false);
 }
 
-/// The text a pack's patterns read: the stream's name, title and file name on
-/// one line (the patterns' `.` doesn't cross a line break). Hidden marker
-/// characters some add-on formatters add for badge packs are kept.
 String streamBadgeText({String? name, String? title, String? fileName}) {
   final parts = [
     name,
@@ -245,8 +209,6 @@ String streamBadgeText({String? name, String? title, String? fileName}) {
   return parts.join(' ').replaceAll(RegExp(r'[\r\n\t]+'), ' ').trim();
 }
 
-/// Runs in the matching isolate: for each text, the indexes of the patterns
-/// that match it.
 List<List<int>> matchStreamBadges(List<String> patterns, List<String> texts) {
   final regs = [for (final p in patterns) streamBadgeRegExp(p)];
   return [
@@ -277,17 +239,14 @@ class StreamBadges {
   static const _refreshAfter = Duration(hours: 24);
   static const _maxBytes = 12 * 1024 * 1024;
 
-  /// The pack in use; null while off, loading or unreadable.
   final pack = ValueNotifier<StreamBadgePack?>(null);
 
-  /// Bumps when match results arrive (rows waiting for theirs rebuild).
   final matched = ValueNotifier<int>(0);
 
   StorageService? _storage;
   Future<void>? _loading;
   bool _failed = false;
 
-  /// A pattern ran past [_matchTimeout]: this pack is off until it changes.
   bool _stalled = false;
   int _generation = 0;
   final Map<String, List<StreamBadge>> _results = {};
@@ -299,22 +258,16 @@ class StreamBadges {
 
   String get url => _storage?.getStreamBadgesUrl() ?? '';
 
-  /// The viewer's switch (Media Hub sources > Stream badges): off keeps
-  /// the pack, sources show VesperTV's own tags meanwhile.
   bool get on => _storage?.getStreamBadgesOn() ?? true;
 
-  /// A pack is saved, switched on and usable (rows show it once loaded).
   bool get enabled => url.isNotEmpty && on && !_failed && !_stalled;
 
   Future<void> setOn(bool value) async {
     await _storage?.setStreamBadgesOn(value);
-    // Rows go to the built-in tags or load the pack (ensureLoaded).
+
     matched.value++;
   }
 
-  /// Starts loading the saved pack the first time a row needs it (never at
-  /// startup: the splash stays as it was). [switchedOff]: Settings shows a
-  /// switched-off pack's badges too.
   void ensureLoaded({bool switchedOff = false}) {
     if (pack.value != null || _loading != null) return;
     if (!(enabled || (switchedOff && url.isNotEmpty && !_failed))) return;
@@ -343,7 +296,7 @@ class StreamBadges {
       }
     }
     final parsed = await _parse(body);
-    if (address != url) return; // changed meanwhile
+    if (address != url) return;
     if (parsed == null) {
       debugPrint('StreamBadges: saved pack unreadable');
       _loadFailed();
@@ -356,12 +309,10 @@ class StreamBadges {
     );
     final fetched = _storage?.getStreamBadgesFetched() ?? 0;
     final age = DateTime.now().millisecondsSinceEpoch - fetched;
-    // Packs are edited after publishing (Xperience saves as you go).
+
     if (age > _refreshAfter.inMilliseconds) unawaited(_refresh(address));
   }
 
-  /// Rows waiting for the pack go back to the built-in tags (until Settings
-  /// saves a pack again).
   void _loadFailed() {
     _failed = true;
     matched.value++;
@@ -379,8 +330,6 @@ class StreamBadges {
     }
   }
 
-  /// Downloads and reads a pack for Settings; throws [StreamBadgeError].
-  /// A GitHub page link is read as its raw file.
   Future<(StreamBadgePack, String)> fetch(String address) async {
     final link = HubCollection.rawLink(address);
     final uri = Uri.tryParse(link);
@@ -400,7 +349,6 @@ class StreamBadges {
     return (parsed, body);
   }
 
-  /// Saves [address] and its downloaded [body] as the pack in use.
   Future<void> use(String address, StreamBadgePack parsed, String body) async {
     await _store(HubCollection.rawLink(address), body);
     await _storage?.setStreamBadgesOn(true);
@@ -408,9 +356,6 @@ class StreamBadges {
     _setPack(parsed);
   }
 
-  /// A badge pack pasted where Media Hub links go (sources, collections:
-  /// Nuvio users paste it next to their add-ons) becomes the pack in use.
-  /// Its badge count; null when [address] isn't a pack or won't download.
   Future<int?> useIfPack(String address) async {
     try {
       final (parsed, body) = await fetch(address);
@@ -421,7 +366,6 @@ class StreamBadges {
     }
   }
 
-  /// Forgets the pack (the switch keeps it instead).
   Future<void> remove() async {
     await _storage?.setStreamBadgesUrl('');
     if (!kIsWeb) {
@@ -443,15 +387,13 @@ class StreamBadges {
     matched.value++;
   }
 
-  /// The badges of a stream [text] (from [streamBadgeText]); null while not
-  /// matched yet (it is queued, [matched] fires when done) or when off.
   List<StreamBadge>? badgesFor(String text) {
     final current = pack.value;
     if (current == null || _stalled) return null;
     final hit = _results[text];
     if (hit != null) return hit;
     if (_pending.add(text)) {
-      // One isolate run for all the rows built in this frame.
+
       _batch ??= Timer(const Duration(milliseconds: 16), _run);
     }
     return null;
@@ -491,7 +433,6 @@ class StreamBadges {
     }
   }
 
-  /// Null when the isolate had to be killed.
   static Future<List<List<int>>?> _match(
     List<String> patterns,
     List<String> texts,
@@ -507,7 +448,7 @@ class StreamBadges {
     try {
       final reply = await port.first.timeout(_matchTimeout);
       if (reply is List<List<int>>) return reply;
-      // onError sends [message, stack]; onExit sends null.
+
       debugPrint('StreamBadges: matching failed: $reply');
       return [for (final _ in texts) <int>[]];
     } on TimeoutException {
@@ -528,7 +469,7 @@ class StreamBadges {
     }
 
     if (kIsWeb) return read(body);
-    // A pack with pictures inside is over a megabyte of JSON.
+
     return Isolate.run(() => read(body));
   }
 
@@ -560,7 +501,6 @@ class StreamBadgeError implements Exception {
   const StreamBadgeError.notAPack() : detail = null;
   const StreamBadgeError.download(String this.detail);
 
-  /// Download failure detail; null = the address isn't a badge pack.
   final String? detail;
 
   @override

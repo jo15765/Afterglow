@@ -10,7 +10,6 @@ import android.view.Gravity
 import android.widget.ScrollView
 import android.widget.TextView
 
-/** What this app is for (opened from the launcher; nothing to set). Back closes it. */
 class InfoActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/channel_copy_fallback.dart';
 
-/// The version before the one-scan rewrite (2026-11-19): the rewrite must
-/// rank every name the same.
 int _oldRank(String name) {
   final words = name
       .toUpperCase()
@@ -62,7 +60,7 @@ void main() {
     for (final n in names) {
       expect(ChannelCopyFallback.qualityRank(n), _oldRank(n), reason: n);
     }
-    // Generated names: every tag in many spots.
+
     const tags = ['HD', 'SD', 'FHD', '4K', 'UHD', '8K', '720P', '1080P', 'RAW'];
     const glue = [' ', '|', ':', '-', '_', '+', '(', ')', '.', ''];
     for (final t in tags) {

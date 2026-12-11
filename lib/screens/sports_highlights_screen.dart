@@ -22,9 +22,6 @@ import '../widgets/settings_scaffold.dart';
 import '../widgets/sports_widgets.dart';
 import 'sports_my_teams_screen.dart' show SportsGameAction;
 
-/// The Highlights page's day choice: the days it lists finished games of,
-/// [back] days before today the newest one, [length] days in all (0 = the
-/// team's whole season).
 class HighlightDays {
   const HighlightDays._(this.id, this.back, this.length);
 
@@ -37,30 +34,24 @@ class HighlightDays {
   static const last3 = HighlightDays._('last3', 0, 3);
   static const last7 = HighlightDays._('last7', 0, 7);
 
-  /// A team's games only: its season schedule is one request, every day of
-  /// a whole league for a month would be thirty.
   static const last30 = HighlightDays._('last30', 0, 30);
   static const season = HighlightDays._('season', 0, 0);
 
-  /// One day, [back] days ago (2 and more: Today and Yesterday have theirs).
   static HighlightDays day(int back) => back == 0
       ? today
       : back == 1
           ? yesterday
           : HighlightDays._('day$back', back, 1);
 
-  /// The days a whole league is read for (one scoreboard call per day).
   static const maxLeagueDays = 7;
 
   bool get teamOnly => length == 0 || length > maxLeagueDays;
 
-  /// The local calendar days, newest first ([season]: none).
   List<DateTime> days(DateTime now) => [
         for (var i = 0; i < length; i++)
           DateTime(now.year, now.month, now.day - back - i),
       ];
 
-  /// Whether [start] (a game's start) falls on one of the days.
   bool includes(DateTime start, DateTime now) {
     if (length == 0) return true;
     final local = start.toLocal();
@@ -87,11 +78,6 @@ class HighlightDays {
   int get hashCode => id.hashCode;
 }
 
-/// Finished games of [league] on [days], newest first, the ones that can
-/// have highlights ([GameHighlights.offered]); [teamId]'s only when given.
-/// A team's come from its season schedule (one request, any length); a
-/// whole league's from each day's scoreboard. Null when nothing could be
-/// read.
 Future<List<SportsGame>?> findHighlightGames(
   SportsLeague league,
   HighlightDays days, {
@@ -123,21 +109,11 @@ Future<List<SportsGame>?> findHighlightGames(
     for (final d in days.days(at)) sports.gamesForDay([league], d),
   ]);
   final games = newestFirst([for (final l in lists) ...l]);
-  // Every day came back empty while ESPN refused: say so, not "no games".
+
   if (games.isEmpty && sports.lastError != null) return null;
   return games;
 }
 
-/// Sports Trak > Highlights (owner, 2026-12-05: "Rather than having to hold
-/// on a past game and select highlights ... go in highlights. Select a
-/// league and see the highlights, filter by times, day or teams or team and
-/// time/date"): a league's finished games of the picked days, all teams or
-/// one. OK on a game = its videos ([showGameHighlights]); hold OK = the
-/// game's Sports Trak menu.
-///
-/// D-pad: league chips, then Day / Team, then the games. Up/Down are
-/// dispatched explicitly (NOTES.md §10), Left/Right stay in a row.
-/// Not in App Store builds ([GameHighlights.leagueOffered]).
 class SportsHighlightsScreen extends StatefulWidget {
   const SportsHighlightsScreen({
     super.key,
@@ -149,19 +125,14 @@ class SportsHighlightsScreen extends StatefulWidget {
     this.service,
   });
 
-  /// The viewer's Sports Trak leagues; the ones without highlights are
-  /// left out (none = every league that has them).
   final List<SportsLeague> leagues;
   final SportsLeague? initialLeague;
   final SportsFollows follows;
   final bool hideScores;
   final SportsGameAction? onMenu;
 
-  /// Tests: the scores without the network.
   final SportsService? service;
 
-  /// The leagues the page offers: [leagues]' with highlights, else every
-  /// one that has them.
   static List<SportsLeague> leaguesFrom(List<SportsLeague> leagues) {
     final mine = [
       for (final l in leagues)
@@ -193,12 +164,9 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
   bool _loading = true;
   int _loadToken = 0;
 
-  /// The league's teams for the Team menu (its table, else the games').
   List<SportsTeam>? _teams;
   int _teamsToken = 0;
 
-  /// Videos found per game (`league|id`); looked up for the game the
-  /// remote rests on, not the whole list (an MLB game is two requests).
   final Map<String, int> _counts = {};
   final Set<String> _countLoading = {};
   Timer? _countTimer;
@@ -206,7 +174,6 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
   int _zone = 0;
   int _row = 0;
 
-  /// The remote moved before the first list came: it stays where it is.
   bool _moved = false;
   final Map<String, FocusNode> _chipNodes = {};
   final List<FocusNode> _rowNodes = [];
@@ -250,8 +217,6 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
 
   static String _key(SportsGame g) => '${g.league.id}|${g.id}';
 
-  // ----------------------------------------------------------------- data
-
   Future<void> _load() async {
     final token = ++_loadToken;
     setState(() {
@@ -271,7 +236,7 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
     debugPrint('SportsHighlights: ${_league.id} ${_days.id}'
         '${_team == null ? '' : ' team ${_team!.id}'}: '
         '${games == null ? 'not loaded' : '${games.length} games'}');
-    // Opened on the page: the remote goes to the games once they're here.
+
     if (first && (games?.isNotEmpty ?? false)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_moved) _focusZone(2);
@@ -295,7 +260,6 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
     setState(() => _teams = teams.isEmpty ? null : teams);
   }
 
-  /// The Team menu's teams: the table's, else the ones in the list.
   List<SportsTeam> get _teamChoices {
     final teams = _teams ??
         () {
@@ -308,7 +272,7 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
         }();
     final sorted = [...teams]
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    // My Teams first, then A to Z.
+
     final mine = [
       for (final t in sorted)
         if (widget.follows.isFollowed(_league.id, t.id)) t
@@ -324,7 +288,7 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
     _countTimer?.cancel();
     final key = _key(g);
     if (_counts.containsKey(key) || _countLoading.contains(key)) return;
-    // A remote running down the list asks only where it stops.
+
     _countTimer = Timer(const Duration(milliseconds: 350), () async {
       _countLoading.add(key);
       final list = await GameHighlights.instance.forGame(g);
@@ -333,8 +297,6 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
       setState(() => _counts[key] = list.length);
     });
   }
-
-  // ---------------------------------------------------------------- focus
 
   void _focusZone(int zone) {
     final rows = _games?.length ?? 0;
@@ -354,7 +316,7 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
     if (rows == 0) return;
     _row = i.clamp(0, rows - 1);
     _keepRowVisible(_row);
-    // The row may only be built after the jump.
+
     final node = _rowNode(_row);
     if (node.context?.mounted ?? false) {
       node.requestFocus();
@@ -365,7 +327,6 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
     }
   }
 
-  /// Offset maths with jumpTo, never animateTo on a list (§10).
   void _keepRowVisible(int i) {
     if (!_scroll.hasClients) return;
     final pos = _scroll.position;
@@ -393,8 +354,6 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
     final target = _zone + delta;
     if (target >= 0 && target <= 2) _focusZone(target);
   }
-
-  // -------------------------------------------------------------- actions
 
   void _setLeague(SportsLeague league) {
     if (league.id == _league.id) return;
@@ -477,7 +436,7 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
     if (picked != null && picked != (_team?.id ?? all)) {
       setState(() {
         _team = picked == all ? null : teams.firstWhere((t) => t.id == picked);
-        // A month or the season needs the team's schedule.
+
         if (_team == null && _days.teamOnly) _days = HighlightDays.last7;
       });
       unawaited(_load());
@@ -490,7 +449,7 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
     if (games == null || i >= games.length) return;
     await showGameHighlights(context, games[i]);
     if (!mounted) return;
-    // Back from the player or the list: the same game.
+
     _focusRow(i);
   }
 
@@ -501,8 +460,6 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
     await menu(games[i], const []);
     if (mounted) _focusRow(i);
   }
-
-  // ---------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
@@ -582,7 +539,7 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
       height: 40,
       child: Row(
         children: [
-          // A phone's narrow screen scrolls the chips sideways.
+
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
@@ -658,7 +615,7 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          // Left / Right stay on the game (no jump into the chips).
+
           child: CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.arrowLeft): () {},
@@ -706,8 +663,6 @@ class _SportsHighlightsScreenState extends State<SportsHighlightsScreen> {
   }
 }
 
-/// A finished game: when, both teams, the final score (unless Sports
-/// Trak hides scores), and how many videos once looked up.
 class _HighlightGameRow extends StatefulWidget {
   const _HighlightGameRow({
     required this.focusNode,
@@ -830,7 +785,7 @@ class _HighlightGameRowState extends State<_HighlightGameRow> {
                 _team(first, end: true, logo: logo),
                 SizedBox(
                   width: scoreWidth,
-                  // One line, smaller when a long score doesn't fit.
+
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(score ?? tr(g.joiner),
@@ -877,7 +832,7 @@ class _HighlightGameRowState extends State<_HighlightGameRow> {
               : const []),
         ),
         child: LayoutBuilder(builder: (context, box) {
-          // A phone: when (and the videos) above the matchup.
+
           if (box.maxWidth < 560) {
             return Column(
               mainAxisAlignment: MainAxisAlignment.center,

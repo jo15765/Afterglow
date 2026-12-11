@@ -22,7 +22,7 @@ void main() {
     expect(s('Sky Sports Main Event', 'UK'), isTrue);
     expect(s('beIN Sports 1', 'FR'), isTrue);
     expect(s('CNN', 'USA | News'), isFalse);
-    expect(s('HDF1 Kids', 'Kids'), isFalse); // "f1" inside a word
-    expect(s('Transport TV', 'Docs'), isFalse); // "sport" inside a word
+    expect(s('HDF1 Kids', 'Kids'), isFalse);
+    expect(s('Transport TV', 'Docs'), isFalse);
   });
 }

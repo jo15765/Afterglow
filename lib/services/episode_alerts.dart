@@ -6,10 +6,6 @@ import 'package:flutter/foundation.dart';
 import '../models/episode_airing.dart';
 import 'storage_service.dart';
 
-/// A show the viewer asked to hear about ("Notify me" on its page): an IPTV
-/// series (provider playlist + series id) or a Media Hub show (add-on
-/// manifest + its meta preview). [lastSeason]/[lastEpisode] is the newest
-/// episode already known; anything newer becomes an [EpisodeNotice].
 class FollowedShow {
   FollowedShow({
     required this.key,
@@ -34,14 +30,11 @@ class FollowedShow {
   final String? posterUrl;
   final String? backdropUrl;
 
-  // IPTV series.
   final String? playlistId;
   final int? seriesId;
   final String? categoryId;
   final String? tmdbId;
 
-  // Media Hub show: the source's manifest URL and its preview meta (no
-  // episode list).
   final String? sourceUrl;
   final Map<String, dynamic>? meta;
   final String? imdbId;
@@ -50,8 +43,6 @@ class FollowedShow {
   int? lastEpisode;
   DateTime? checkedAt;
 
-  /// The next scheduled episode, when the metadata knows one ("Airs in 5
-  /// days" on Home).
   EpisodeAiring? next;
 
   bool get isMediaHub => sourceUrl != null;
@@ -112,8 +103,6 @@ class FollowedShow {
   }
 }
 
-/// "Show ABC - S1 E3 is available": one per show (a newer one replaces it),
-/// until the viewer opens the show or dismisses it.
 class EpisodeNotice {
   const EpisodeNotice({
     required this.showKey,
@@ -131,7 +120,6 @@ class EpisodeNotice {
   final int episode;
   final DateTime at;
 
-  /// New episodes since the last known one (a whole season dropped at once).
   final int count;
   final String? episodeTitle;
 
@@ -167,29 +155,21 @@ class EpisodeNotice {
   }
 }
 
-/// What a lookup found for a show right now.
 class EpisodeStatus {
   const EpisodeStatus(
       {this.season, this.episode, this.episodeTitle, this.next, this.count});
 
-  /// Newest episode available to watch (season 0 specials ignored).
   final int? season;
   final int? episode;
   final String? episodeTitle;
   final EpisodeAiring? next;
 
-  /// Available (season, episode) pairs, to count how many are new.
   final List<(int, int)>? count;
 }
 
 int compareEpisode(int s1, int e1, int s2, int e2) =>
     s1 != s2 ? s1.compareTo(s2) : e1.compareTo(e2);
 
-/// "Notify me" for TV shows (IPTV and Media Hub), per viewer. Checks the
-/// followed shows at launch and every few hours while the app runs; a newer
-/// episode becomes a Home card and, on Android, a system notification.
-/// Lookups are wired in by `main.dart` ([lookup]); this class only keeps
-/// the list, the baselines and the notices.
 class EpisodeAlerts extends ChangeNotifier {
   EpisodeAlerts(this.storage, {DateTime Function()? now})
       : now = now ?? DateTime.now {
@@ -199,16 +179,12 @@ class EpisodeAlerts extends ChangeNotifier {
   final StorageService storage;
   final DateTime Function() now;
 
-  /// Shows are re-checked at most this often (a launch inside it skips).
   static const checkEvery = Duration(hours: 3);
 
   Future<EpisodeStatus?> Function(FollowedShow show)? lookup;
 
-  /// Android system notification (phone shade / TV); null elsewhere.
   Future<void> Function(EpisodeNotice notice)? systemNotify;
 
-  /// Headless Android commits use a guarded compare-and-set against the disk
-  /// snapshot. A foreground launch invalidates that worker's right to commit.
   Future<void> Function(String viewerId, String data)? persist;
   Future<bool> Function()? canCheck;
   Future<void> Function()? beforeCheck;
@@ -216,7 +192,6 @@ class EpisodeAlerts extends ChangeNotifier {
   static bool isDue(FollowedShow show, DateTime now) =>
       show.checkedAt == null || now.difference(show.checkedAt!) >= checkEvery;
 
-  /// Refresh after another engine has written while the app was stopped.
   Future<void> refreshFromDisk() async {
     await _write;
     final revision = _revision;
@@ -242,7 +217,6 @@ class EpisodeAlerts extends ChangeNotifier {
     return _shows.values.toList();
   }
 
-  /// Newest first.
   List<EpisodeNotice> get notices {
     loadViewer();
     return _notices.values.toList()..sort((a, b) => b.at.compareTo(a.at));
@@ -279,7 +253,7 @@ class EpisodeAlerts extends ChangeNotifier {
           }
         }
       }
-    } catch (_) {/* A stale/corrupt preference must not prevent startup. */}
+    } catch (_) {}
   }
 
   Future<void> _save() {
@@ -303,8 +277,6 @@ class EpisodeAlerts extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// Follows [show]; its current newest episode (looked up now) is the
-  /// baseline, so only later ones alert.
   Future<void> follow(FollowedShow show) async {
     loadViewer();
     _shows[show.key] = show;
@@ -321,14 +293,12 @@ class EpisodeAlerts extends ChangeNotifier {
     await _save();
   }
 
-  /// The viewer opened the show or dismissed its card.
   Future<void> dismiss(String key) async {
     if (_notices.remove(key) == null) return;
     _changed();
     await _save();
   }
 
-  /// Checks at launch (after the app has settled), then every [checkEvery].
   void start() {
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 20), () {
@@ -408,13 +378,13 @@ class EpisodeAlerts extends ChangeNotifier {
       }
     }
     _changed();
-    // Persist the baseline before notifying, so a new engine cannot repeat it.
+
     await _save();
     if (pending != null && !_disposed) {
       try {
         await systemNotify?.call(pending);
       } catch (_) {
-        /* The Home notice remains when OS notification is denied. */
+
       }
     }
   }

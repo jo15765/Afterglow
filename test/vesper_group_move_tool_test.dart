@@ -14,9 +14,6 @@ import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Owner (2026-12-01): "our MCP can not move providers groups ... two
-/// people tried today without success" ("Move all US prefixed groups to the
-/// top"). The groups tool now has action move.
 class _Host implements VesperHost {
   @override
   Future<bool> confirm(String question, Map<String, Object?> args) async =>
@@ -171,7 +168,7 @@ void main() {
       'target': 'UK| BBC',
     });
     expect(order().first, 'MUSIC');
-    // Saved: a reload keeps it.
+
     await manager.loadPlaylist('p');
     expect(order().first, 'MUSIC');
   });

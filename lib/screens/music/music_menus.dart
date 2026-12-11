@@ -37,36 +37,27 @@ Widget _option(String label, IconData icon, VoidCallback onPressed,
       ]),
     );
 
-/// A phone with V-Musik sends music to a TV (Play on TV): its own, or an
-/// iPhone's from a V-Musik server added in Media Hub.
 bool get musicCanPlayOnTv => PlayOnTv.canSend && playOnTvMusicHere();
 
-/// Now playing's Play on TV: the queue as it is, from where the song is;
-/// the phone pauses once the TV plays.
 Future<void> sendMusicQueueToTv(BuildContext context) async {
   final player = MusicPlayer.instance;
   final song = player.current;
   if (song == null) return;
   final answer = await showPlayOnTvSheet(context,
       PlayOnTvMusicItems.queue(player.queue, player.index, player.from),
-      // Asked when sending: the song plays on while the TV is picked.
+
       positionNow: () =>
           player.current == song ? player.position.inMilliseconds : 0);
   if (answer?.result == PlayOnTvResult.playing) await player.pause();
 }
 
-/// Hold OK / long press on a song: everything a music app does with one.
-/// [queueIndex]: the song's place in Up next; [playlistId]: the viewer's
-/// playlist it's in; [inHistory]: from History.
 Future<void> showSongMenu(BuildContext context, MusicTrack song,
     {int? queueIndex, String? playlistId, bool inHistory = false}) async {
   final player = MusicPlayer.instance;
   final library = MusicLibrary.instance;
   final liked = library?.isLiked(song.videoId) ?? false;
   final artist = song.artists.where((a) => a.id != null).firstOrNull;
-  // Only a video already known (a music video, its YouTube Music pair, or
-  // found for Now playing): the menu never waits on a lookup. Never for
-  // kids profiles.
+
   final video = MusicVideos.instance.known(song);
   final choice = await showGlassMenu<String>(
     context: context,
@@ -177,7 +168,6 @@ Future<void> showSongMenu(BuildContext context, MusicTrack song,
   }
 }
 
-/// Picks one of the viewer's playlists (or a new one) for [songs].
 Future<void> showAddToPlaylist(
     BuildContext context, List<MusicTrack> songs) async {
   final library = MusicLibrary.instance;
@@ -215,7 +205,6 @@ Future<void> showAddToPlaylist(
       duration: const Duration(seconds: 3));
 }
 
-/// A name (new playlist, rename): null = cancelled.
 Future<String?> askMusicName(BuildContext context,
     {required String title, required String label, String initial = ''}) async {
   final controller = TextEditingController(text: initial);
@@ -251,14 +240,11 @@ Future<String?> askMusicName(BuildContext context,
       ],
     ),
   );
-  // The menu still draws the field while it closes.
+
   Future.delayed(const Duration(seconds: 1), controller.dispose);
   return entered?.trim();
 }
 
-/// Library > Import from Spotify: a public playlist's / album's link (typed,
-/// pasted, or sent from the phone on a TV), its songs found on YouTube
-/// Music, saved as the viewer's playlist (owner: "Spotify import only").
 Future<void> importFromSpotify(BuildContext context, {required bool tv}) async {
   String? link;
   if (tv) {
@@ -301,12 +287,7 @@ Future<void> importFromSpotify(BuildContext context, {required bool tv}) async {
   }
   final progress = ValueNotifier<String>(tr('Reading the playlist…'));
   final importer = SpotifyImporter();
-  // The progress dialog is closed by its route, whatever happens: a blind
-  // pop() after the awaits was skipped by any error but SpotifyUnavailable
-  // (the dialog stayed, nothing closed it) and hit the wrong route when
-  // another page opened meanwhile (alpha 1195 review; the same rule as
-  // runBehindProgressPage, catalog_sync_screen.dart). showGlassMenu's look,
-  // with a route kept by reference.
+
   final navigator = Navigator.of(context, rootNavigator: true);
   final frost = GlassFrost.capture(context);
   final progressRoute = DialogRoute<void>(
@@ -385,7 +366,7 @@ Future<void> importFromSpotify(BuildContext context, {required bool tv}) async {
     'found': '${result.found.length}',
     'total': '$total',
   });
-  // Spotify's embed page lists 100 songs at most (2026-12-04).
+
   TopNotice.show(
       total >= 100 && parsed.kind == 'playlist'
           ? '$found. ${tr("Spotify shows a playlist's first 100 songs: the rest weren't imported.")}'

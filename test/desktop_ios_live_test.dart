@@ -2,9 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/desktop_live_recovery.dart';
 import 'package:nox_iptv/services/desktop_stream_setup.dart';
 
-/// iPhone live HLS that cut out every 20-30 s (LOG-SKRVK2 / LOG-B2ES7H,
-/// 2026-11-20): one connection at a time, an immediate first reopen, the
-/// HLS warnings in Send log. Windows / macOS / Linux unchanged.
 void main() {
   test('iPhone streams use one HLS connection at a time', () {
     expect(desktopLavfOptions(apple: true), contains('http_multiple=0'));

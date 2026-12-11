@@ -13,8 +13,6 @@ import 'package:nox_iptv/services/watch_tracker.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Fake Trakt (api.trakt.tv + the relay's /api/trakt/) and Simkl. Records
-/// every request as "METHOD host/path" plus scrobble bodies.
 class Fake {
   final log = <String>[];
   final scrobbles = <String, Map<String, dynamic>>{};
@@ -35,7 +33,7 @@ class Fake {
           'interval': 5
         };
       case 'api.trakt.tv/oauth/device/token':
-        // Public client: the client id, never a secret.
+
         expect((jsonDecode(req.body) as Map).containsKey('client_secret'),
             isFalse);
         if (!approved) {
@@ -146,7 +144,6 @@ class Fake {
   });
 }
 
-/// No sqflite in tests: rows stay in memory.
 class _MemoryCache extends ArchiveCache {
   final _rows = <String, List<ArchiveMeta>>{};
   @override
@@ -175,7 +172,7 @@ void main() {
     final code = await api.startSignIn(TrackerKind.trakt);
     expect(code.userCode, 'ABCD1234');
     expect(code.verificationUrl, 'https://trakt.tv/activate');
-    expect(await api.pollSignIn(code), isNull); // still pending
+    expect(await api.pollSignIn(code), isNull);
     fake.approved = true;
     final login = (await api.pollSignIn(code))!;
     expect(login.accessToken, 'TA');
@@ -193,12 +190,12 @@ void main() {
     expect(code.userCode, 'BDWP-HQPK');
     expect(code.verificationUrl, 'https://simkl.com/pin');
     expect(code.qrUrl, 'https://simkl.com/pin?user_code=BDWP-HQPK');
-    expect(await api.pollSignIn(code), isNull); // authorization_pending
+    expect(await api.pollSignIn(code), isNull);
     fake.approved = true;
     final login = (await api.pollSignIn(code))!;
     expect(login.accessToken, 'SA');
     expect(login.refreshToken, 'SR');
-    expect(login.needsRefresh, isFalse); // 7 days left
+    expect(login.needsRefresh, isFalse);
     expect(login.userName, 'Bo');
     final fresh = await api.refresh(login);
     expect(fresh.accessToken, 'SA2');
@@ -251,7 +248,7 @@ void main() {
         kind: TrackerKind.trakt, accessToken: 'TA', userName: 'ann'));
     await service.addTracker(
         const TrackerLogin(kind: TrackerKind.simkl, accessToken: 'SA'));
-    // One account per tracker; the add-on stays.
+
     expect(service.sources.length, 3);
     expect(service.trackerSource(TrackerKind.trakt)!.description, 'ann');
 
@@ -275,8 +272,7 @@ void main() {
     expect(fake.scrobbles['api.trakt.tv /scrobble/stop'], isNull);
     expect(fake.scrobbles['api.simkl.com /scrobble/pause'], isNotNull);
     expect(fake.scrobbles['api.simkl.com /scrobble/stop'], isNull);
-    // The same pause reported again (the players report on several paths)
-    // sends nothing.
+
     int told() => fake.log.where((l) => l.contains('/scrobble/')).length;
     final before = told();
     await WatchTracker.instance.stopped(
@@ -287,7 +283,6 @@ void main() {
     expect(fake.scrobbles['api.trakt.tv /scrobble/stop']!['progress'], 90.0);
     expect(fake.scrobbles['api.simkl.com /scrobble/stop'], isNotNull);
 
-    // Untracked channels (live TV…) are never reported.
     fake.scrobbles.clear();
     await WatchTracker.instance.started('p::live1');
     expect(fake.scrobbles, isEmpty);

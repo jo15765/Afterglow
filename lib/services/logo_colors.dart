@@ -6,22 +6,15 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/painting.dart';
 
-/// A channel logo's main colours, for Home's glow behind a live channel
-/// (owner, 2026-11-10: Discord idea of a banner that changes with the
-/// channel). The logo is decoded once at 48 px wide from the same image
-/// cache the cards use, so it costs nothing on a weak box; results are
-/// kept for the app run.
 class LogoColors {
   LogoColors._();
 
   static final _cache = <String, Future<List<Color>>>{};
   static const _maxCached = 200;
 
-  /// Up to two colours, strongest first; empty for a black / white / grey
-  /// logo or one that doesn't load (the caller falls back to the theme's).
   static Future<List<Color>> of(String url) {
     final hit = _cache.remove(url);
-    if (hit != null) return _cache[url] = hit; // most recent last
+    if (hit != null) return _cache[url] = hit;
     if (_cache.length >= _maxCached) _cache.remove(_cache.keys.first);
     return _cache[url] = _load(url);
   }
@@ -61,10 +54,6 @@ class LogoColors {
     }
   }
 
-  /// The two strongest hues of straight RGBA pixels: transparent, dark and
-  /// grey/white pixels don't count (a white logo on nothing has no colour).
-  /// The second needs a clearly different hue and a fifth of the first's
-  /// weight.
   static List<Color> dominant(Uint8List rgba) {
     const bins = 12;
     final weight = List<double>.filled(bins, 0);
@@ -99,7 +88,7 @@ class LogoColors {
     final order = List<int>.generate(bins, (i) => i)
       ..sort((a, b) => weight[b].compareTo(weight[a]));
     final first = order.first;
-    // A few coloured pixels in a grey logo (anti-aliasing) don't count.
+
     if (weight[first] < opaque * 0.03) return const [];
     Color colour(int bin) => Color.fromARGB(
           255,
@@ -119,8 +108,6 @@ class LogoColors {
     return result;
   }
 
-  /// [c] made vivid enough to read as a glow on black, not so light that
-  /// white text over it gets lost.
   static Color glow(Color c) {
     final hsl = HSLColor.fromColor(c);
     return hsl

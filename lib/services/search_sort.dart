@@ -4,10 +4,6 @@
 import '../l10n/l10n.dart';
 import '../utils/title_search.dart';
 
-/// Search's Sort chip on Movies / TV Shows (cillfog, Discord suggestion
-/// "Add sorting / filtering to search", 2026-12-08). Best match is the
-/// catalog's own ranking (the title itself first); the others reorder the
-/// matched titles. Remembered per viewer and category.
 enum SearchSort {
   best('best'),
   newest('newest'),
@@ -17,7 +13,6 @@ enum SearchSort {
 
   const SearchSort(this.id);
 
-  /// Saved; never rename.
   final String id;
 
   String get label => switch (this) {
@@ -32,10 +27,6 @@ enum SearchSort {
       values.where((s) => s.id == id).firstOrNull ?? SearchSort.best;
 }
 
-/// [items] in [sort]'s order (a new list; [SearchSort.best] = as given).
-/// Newest / oldest: by [year] (the year in the name, else the release
-/// date), then [added]; titles with neither last; equal ones keep their
-/// ranking order.
 List<T> sortSearchResults<T>(List<T> items, SearchSort sort,
     {required String Function(T item) name,
     required int? Function(T item) year,

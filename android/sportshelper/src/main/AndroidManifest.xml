@@ -1,8 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
 
-    <!-- Only apps signed with VesperTV's key may read FetchProvider (VesperTV declares it too, so
-         the order the two apps are installed in doesn't matter). -->
+    
     <permission
         android:name="com.nox.nox_iptv.permission.SPORTS_FETCH"
         android:protectionLevel="signature"/>
@@ -16,8 +15,7 @@
         android:icon="@mipmap/vespertv_launcher"
         android:banner="@drawable/vespertv_banner"
         android:allowBackup="false">
-        <!-- A launcher entry: VPN apps list launchable apps for split tunneling, and it says
-             what to do with this app. -->
+        
         <activity
             android:name=".InfoActivity"
             android:exported="true">

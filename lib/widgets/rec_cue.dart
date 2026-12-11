@@ -4,9 +4,6 @@ import '../models/channel.dart';
 import '../models/sports.dart';
 import '../services/recording_service.dart';
 
-/// The red recording cue: a dot by a channel that is being recorded now,
-/// a "● REC" pill in the player and on Sports Trak games (outlined dot when
-/// the game is only scheduled). Nothing on devices without recording.
 class RecDot extends StatelessWidget {
   const RecDot({super.key, required this.channel, this.size = 8});
 
@@ -34,8 +31,6 @@ class RecDot extends StatelessWidget {
   }
 }
 
-/// "● REC" while [channel] (or [game]) records; for a game also the
-/// scheduled look (outlined dot). Give one of the two.
 class RecPill extends StatelessWidget {
   const RecPill({super.key, this.channel, this.game, this.small = false})
       : assert(channel != null || game != null);
@@ -43,7 +38,6 @@ class RecPill extends StatelessWidget {
   final Channel? channel;
   final SportsGame? game;
 
-  /// Game cards: tighter, to fit beside the league name.
   final bool small;
 
   @override

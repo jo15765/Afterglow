@@ -10,10 +10,6 @@ import '../../services/music/music_sound.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/tv_dialog_option.dart';
 
-/// V-Musik settings > Sound > Output: Automatic (the system's choice) and
-/// the outputs connected now, the one playing marked "In use now". The list
-/// follows devices coming and going while it's open; a picked output that
-/// isn't connected stays listed (the system's choice plays until it's back).
 Future<void> showMusicOutputPicker(BuildContext context,
     {MusicSound? sound}) async {
   final s = sound ?? MusicSound.instance;
@@ -71,7 +67,6 @@ Future<void> showMusicOutputPicker(BuildContext context,
   await s.setOutput(picked.output);
 }
 
-/// A row picked (Automatic = no output), apart from the menu closing.
 class _Pick {
   const _Pick(this.output);
 
@@ -101,7 +96,7 @@ Widget _row(BuildContext context,
     required _Pick pick}) {
   final accent = Theme.of(context).colorScheme.primary;
   return TvDialogOption(
-    // Kept by output: the remote stays on its row while the list changes.
+
     key: ValueKey('music-output-$key'),
     autofocus: autofocus,
     onPressed: () => Navigator.of(context).pop(pick),

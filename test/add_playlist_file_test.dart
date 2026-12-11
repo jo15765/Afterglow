@@ -16,9 +16,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Add Playlist > File (2026-12-05) with a stand-in for the system picker,
-/// and Playlist Manager's line for such a playlist.
-
 class _Manager extends PlaylistManager {
   _Manager(StorageService storage) : super(storage, CatalogDatabase());
   final entries = <PlaylistProfile>[];
@@ -58,8 +55,6 @@ class _Manager extends PlaylistManager {
   Future<void> loadPlaylist(String id) async => loads.add(id);
 }
 
-/// The system picker: hands back a file already copied (no real I/O in the
-/// widget test's fake time).
 class _Files extends PlaylistFileImport {
   _Files(Directory temp, this.next) : super(destination: temp);
   PickedPlaylistFile next;
@@ -93,7 +88,6 @@ void main() {
     await temp.delete(recursive: true);
   });
 
-  /// Lets real file work (exists, delete) finish between frames.
   Future<void> settleIo(WidgetTester tester) async {
     for (var i = 0; i < 8; i++) {
       await tester.runAsync(
@@ -152,7 +146,7 @@ void main() {
     await tester.tap(find.text('File'));
     await tester.pumpAndSettle();
     expect(find.text('No file chosen yet.'), findsOneWidget);
-    // Nothing chosen yet: Add Playlist says so and adds nothing.
+
     await tester.tap(find.widgetWithText(FilledButton, 'Add Playlist'));
     await tester.pumpAndSettle();
     expect(find.text('Choose a playlist file first.'), findsOneWidget);
@@ -163,7 +157,7 @@ void main() {
     expect(files.picks, 1);
     expect(find.text('My List.m3u · 1 KB'), findsOneWidget);
     expect(find.text('Choose another file'), findsOneWidget);
-    // The file's name fills in the playlist's.
+
     expect(
         find.descendant(
             of: find.byType(TextField), matching: find.text('My List')),
@@ -178,7 +172,7 @@ void main() {
     expect(profile.m3uUrl, picked.uri.toString());
     expect(manager.loads, [profile.id]);
     expect(find.text('home'), findsOneWidget);
-    // The added playlist keeps its copy.
+
     expect(await tester.runAsync(picked.exists), isTrue);
     await close(tester, services);
   });
@@ -192,7 +186,7 @@ void main() {
     await tester.tap(find.text('Choose a file'));
     await tester.pumpAndSettle();
     navigator.currentState!.pop();
-    await tester.pumpAndSettle(); // the page goes: its dispose deletes
+    await tester.pumpAndSettle();
     await settleIo(tester);
     expect(await tester.runAsync(picked.exists), isFalse);
     await close(tester, services);
@@ -212,13 +206,13 @@ void main() {
         temp, PickedPlaylistFile(file: picked, name: 'My List.m3u', size: 120));
     final (manager, _, services) =
         await open(tester, files, edit: 'f1', entries: [existing]);
-    // Opens on File, never with the copy's path in the M3U URL field.
+
     expect(find.text('Current file: Old.m3u'), findsOneWidget);
     expect(find.text(oldCopy.uri.toString()), findsNothing);
 
     await tester.tap(find.text('Choose another file'));
     await tester.pumpAndSettle();
-    // The name typed for this playlist stays.
+
     expect(
         find.descendant(
             of: find.byType(TextField), matching: find.text('Old list')),

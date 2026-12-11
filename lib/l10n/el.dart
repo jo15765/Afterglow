@@ -1,10 +1,3 @@
-/// Greek UI strings, keyed by the English text in the code (see l10n.dart).
-///
-/// Standard Greek, polite plural (Πατήστε, Επιλέξτε). TV labels are often
-/// narrow, so short forms are used on purpose (Ν/Η/Ι for standings, λεπ.).
-/// Keep every `{placeholder}` exactly as in the key. `{s}` is an
-/// English-style plural "s" filled in by the code; Greek plurals don't
-/// work that way, so those strings are phrased without it.
 const Map<String, String> kEl = {
   'Channel link':
       'Σύνδεσμος καναλιού',
@@ -66,16 +59,16 @@ const Map<String, String> kEl = {
   "Custom EPG URL cleared.": "Το προσαρμοσμένο URL οδηγού αφαιρέθηκε.",
   "Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.":
       "Διάλεξε μια λίστα και επικόλλησε έναν σύνδεσμο XMLTV τρίτου. Άφησέ το κενό για τον οδηγό της λίστας. Ένα κανάλι συμπληρώνεται μόνο αν τα ids της πηγής ταιριάζουν με της λίστας.",
-  // Sports Trak quality preference (moved from the league bar).
+
   "Prefer higher-quality channels among game matches":
       "Προτίμηση καναλιών υψηλότερης ποιότητας που αντιστοιχούν στον αγώνα",
   "On by default. Your saved channel choices still come first. Turn this off to keep the usual match order. Saved for this viewer.":
       "Ενεργό από προεπιλογή. Οι αποθηκευμένες επιλογές καναλιών σας παραμένουν πρώτες. Απενεργοποιήστε το για να διατηρήσετε τη συνήθη σειρά αντιστοίχισης. Αποθηκεύεται για αυτό το προφίλ.",
-  // Android phone player touch lock.
+
   "Lock touch controls": "Κλείδωμα χειριστηρίων αφής",
   "Unlock touch controls": "Ξεκλείδωμα χειριστηρίων αφής",
   "Touch controls locked": "Τα χειριστήρια αφής είναι κλειδωμένα",
-  // Media Hub custom posters.
+
   "Add {imdb_id} or {tmdb_id} where the title goes.":
       "Προσθέστε {imdb_id} ή {tmdb_id} στη θέση του τίτλου.",
   "Custom posters": "Προσαρμοσμένες αφίσες",
@@ -92,7 +85,7 @@ const Map<String, String> kEl = {
   "Turn off": "Απενεργοποίηση",
   "When a title has no matching ID, its normal poster is shown. Leave empty to turn it off.":
       "Αν ένας τίτλος δεν έχει το αντίστοιχο αναγνωριστικό, εμφανίζεται η κανονική του αφίσα. Αφήστε κενό για απενεργοποίηση.",
-  // Media Hub experience (progressive sources, rows, discovery).
+
   "Add your TMDB key for collections and cast credits":
       "Προσθέστε το κλειδί TMDB για συλλογές και ηθοποιούς",
   "Airs {date}": "Προβολή {date}",
@@ -143,7 +136,7 @@ const Map<String, String> kEl = {
   "Sources · searching…": "Πηγές · αναζήτηση…",
   "Unavailable": "Μη διαθέσιμο",
   "subtitles": "υπότιτλοι",
-  // Sports matchup information and activation.
+
   "Key stats": "Βασικά στατιστικά",
   "Latest goal": "Τελευταίο γκολ",
   "Last play": "Τελευταία φάση",
@@ -153,7 +146,7 @@ const Map<String, String> kEl = {
   "Click: watch here  ·  Hold: pick the channel":
       "Κλικ: προβολή εδώ  ·  Παρατεταμένα: επιλογή καναλιού",
   "Open full Live TV": "Άνοιγμα πλήρους Live TV",
-  // Startup profile selector.
+
   "Launch with profiles selector": "Εκκίνηση με επιλογή προφίλ",
   'Also behind "Who is watching?"': 'Και πίσω από το «Ποιος παρακολουθεί;»',
   'Shows while your profile is highlighted. Needs Launch with profiles selector (Settings > Profiles & startup).':
@@ -183,7 +176,7 @@ const Map<String, String> kEl = {
       "Ορίστε το Sports Trak ως αρχική οθόνη, με τις πέντε πρώτες λίγκες σας στο πλάι.",
   "Could not change Sports Mode. Try again.":
       "Δεν ήταν δυνατή η αλλαγή της λειτουργίας αθλητικών. Δοκιμάστε ξανά.",
-  // Media Hub source cards.
+
   "Enabled": "Ενεργή",
   "Media server": "Διακομιστής πολυμέσων",
   "Tracker lists": "Λίστες παρακολούθησης",
@@ -1775,7 +1768,7 @@ const Map<String, String> kEl = {
   "TV show genres": "Είδη σειρών",
   "Recently watched": "Πρόσφατα",
   "Clear recent searches": "Καθαρισμός πρόσφατων αναζητήσεων",
-  // Data pool (player stream details, Settings > General)
+
   "Data pool": "Data pool",
   "Data pool display": "Εμφάνιση Data pool",
   "Press OK while a live channel plays to open a second card under the channel info with the stream's details: resolution, frame rate, codecs, bitrate, quality variants, audio tracks, buffer and HDR. Off: OK shows only the channel info.":
@@ -1807,7 +1800,7 @@ const Map<String, String> kEl = {
   "Dropped frames": "Χαμένα καρέ",
   "(measured)": "(μετρημένο)",
   "Measuring…": "Μέτρηση…",
-  // Settings categories (left panel)
+
   "Playlists & guide": "Λίστες και οδηγός",
   "Your playlists and their logins, the TV guide (EPG) and the viewer profiles.":
       "Οι λίστες σας και τα στοιχεία σύνδεσής τους, ο οδηγός TV (EPG) και τα προφίλ.",
@@ -1842,7 +1835,7 @@ const Map<String, String> kEl = {
   "Device & data": "Συσκευή και δεδομένα",
   "Move your whole setup to another device, keep a backup of it, and update VesperTV.":
       "Μεταφέρετε όλη τη ρύθμισή σας σε άλλη συσκευή, κρατήστε αντίγραφο ασφαλείας και ενημερώστε το VesperTV.",
-  // Own live groups (Move to group)
+
   "Move to group…": "Μετακίνηση σε ομάδα…",
   "Move {name} to": "Μετακίνηση του {name} σε",
   "New group…": "Νέα ομάδα…",
@@ -1853,7 +1846,7 @@ const Map<String, String> kEl = {
   "Delete this group": "Διαγραφή αυτής της ομάδας",
   "{group} deleted. Its channels are back in their groups.":
       "Η ομάδα {group} διαγράφηκε. Τα κανάλια της επέστρεψαν στις ομάδες τους.",
-  // Fast startup
+
   "Press Back to use the app now. Movies and TV Shows keep updating behind it.":
       "Πατήστε Πίσω για να χρησιμοποιήσετε την εφαρμογή τώρα. Οι Ταινίες και οι Σειρές συνεχίζουν να ενημερώνονται στο παρασκήνιο.",
   "Update while VesperTV is closed": "Ενημέρωση όταν το VesperTV είναι κλειστό",
@@ -1870,12 +1863,12 @@ const Map<String, String> kEl = {
       "Το Menu στην πρώτη οθόνη δείχνει μια υπενθύμιση και ένα δεύτερο Menu πηγαίνει στην αρχική οθόνη του Apple TV, ώστε ένα Menu παραπάνω να μην κλείνει την εφαρμογή.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Ανοίγει την εφαρμογή χωρίς να περιμένει να φορτώσουν οι Ταινίες και οι Σειρές· συμπληρώνονται λίγα δευτερόλεπτα αργότερα. Για γρήγορες συσκευές — αφήστε το κλειστό σε παλιότερο αποκωδικοποιητή αν η εφαρμογή κλείνει μόνη της αμέσως μετά την εκκίνηση. Ισχύει από την επόμενη εκκίνηση.",
-  // Group hold menu: New group
+
   "{group} created. Hold OK on a channel > Move to group… to add channels.":
       "Η ομάδα {group} δημιουργήθηκε. Κρατήστε OK σε ένα κανάλι > Μετακίνηση σε ομάδα… για να προσθέσετε κανάλια.",
-  // Channel menu: Remove from group
+
   "Remove from {group}": "Αφαίρεση από το {group}",
-  // Settings > Device & data > Send log
+
   "Send log": "Αποστολή αρχείου καταγραφής",
   "Send the app's log to the developer":
       "Στείλτε το αρχείο καταγραφής της εφαρμογής στον προγραμματιστή",
@@ -1892,7 +1885,7 @@ const Map<String, String> kEl = {
       "Στάλθηκαν πάρα πολλά αρχεία από εδώ. Δοκιμάστε ξανά σε μία ώρα.",
   "Couldn't send the log. Check the internet connection and try again.":
       "Δεν ήταν δυνατή η αποστολή. Ελέγξτε τη σύνδεση στο Internet και δοκιμάστε ξανά.",
-  // Recordings (Sports Trak recording, Recordings tab)
+
   "Watch live": "Παρακολούθηση ζωντανά",
   "Play from the start": "Αναπαραγωγή από την αρχή",
   "What has been recorded so far": "Ό,τι έχει εγγραφεί μέχρι τώρα",
@@ -1979,7 +1972,7 @@ const Map<String, String> kEl = {
   "{title} · stops at {time}": "{title} · σταματά στις {time}",
   "No guide for this channel: stops after 2 hours":
       "Χωρίς οδηγό για αυτό το κανάλι: σταματά μετά από 2 ώρες",
-  // Media Hub: Ready tag / Debrid accounts
+
   "Cleared": "Διαγράφηκε",
   "Saved — key verified ✓": "Αποθηκεύτηκε — το κλειδί επαληθεύτηκε ✓",
   "Saved, but {service} rejected the key — double-check it":
@@ -1990,16 +1983,16 @@ const Map<String, String> kEl = {
   "What these keys do": "Τι κάνουν αυτά τα κλειδιά",
   "Only for the \"Ready\" tag. Add content in Media Hub sources":
       "Μόνο για την ετικέτα «Έτοιμο». Περιεχόμενο προσθέτετε στις Πηγές Media Hub",
-  // Sports Trak: League bank heading for college conferences
+
   "College": "Κολεγιακά",
-  // Settings > General > Support VesperTV
+
   "Support VesperTV": "Υποστηρίξτε το VesperTV",
   "How you can help": "Πώς μπορείτε να βοηθήσετε",
   "VesperTV is free and always will be: no ads, no tracking, no paid features. The support page shows how you can help pay for the server, the website and development.":
       "Το VesperTV είναι δωρεάν και θα είναι πάντα: χωρίς διαφημίσεις, χωρίς παρακολούθηση, χωρίς επί πληρωμή λειτουργίες. Η σελίδα υποστήριξης δείχνει πώς μπορείτε να βοηθήσετε να καλυφθούν ο διακομιστής, ο ιστότοπος και η ανάπτυξη.",
   "Supporting is a thank-you, never a paywall: everyone gets the same app.":
       "Η υποστήριξη είναι ένα ευχαριστώ, ποτέ πληρωμή για πρόσβαση: όλοι έχουν την ίδια εφαρμογή.",
-  // Settings > General > Remote tips
+
   "Language and clock, what plays when the app starts, Fast startup, your Home wallpaper, clearing your history, and remote tips.":
       "Γλώσσα και ρολόι, τι παίζει στην εκκίνηση, Γρήγορη εκκίνηση, η ταπετσαρία της αρχικής σας, διαγραφή ιστορικού και συμβουλές τηλεχειριστηρίου.",
   "Remote tips": "Συμβουλές τηλεχειριστηρίου",
@@ -2012,19 +2005,19 @@ const Map<String, String> kEl = {
   "The basics: hold OK (about half a second) opens a menu almost everywhere. Back always steps out one level. OK twice on a channel = full screen.":
       "Τα βασικά: κρατώντας πατημένο το OK (περίπου μισό δευτερόλεπτο) ανοίγει μενού σχεδόν παντού. Το Πίσω βγαίνει πάντα ένα επίπεδο. OK δύο φορές σε κανάλι = πλήρης οθόνη.",
   "Fetching…": "Λήψη…",
-  // Media Hub: list-only sources
+
   "Plays through your other sources": "Αναπαράγεται μέσω των άλλων πηγών σας",
-  // Search: Media Hub results
+
   "Search Live TV, Movies, TV Shows & the Media Hub":
       "Αναζήτηση σε ζωντανή TV, ταινίες, σειρές και στο Media Hub",
-  // Player: what an unreadable link really served
+
   "This file's format can't be played here. Try another stream (an MKV or MP4 one).":
       "Η μορφή αυτού του αρχείου δεν μπορεί να αναπαραχθεί εδώ. Δοκιμάστε άλλη ροή (MKV ή MP4).",
   "Your source sent a message instead of the video:":
       "Η πηγή σας έστειλε μήνυμα αντί για το βίντεο:",
   "Check your source (plan limits, active downloads), or pick another stream.":
       "Ελέγξτε την πηγή (όρια πακέτου, ενεργές λήψεις) ή επιλέξτε άλλη ροή.",
-  // Media Hub: import add-ons (pasted links, Stremio)
+
   "Added to the Media Hub: {names}": "Προστέθηκε στο Media Hub: {names}",
   "Added to subtitle add-ons: {names}":
       "Προστέθηκε στα πρόσθετα υποτίτλων: {names}",
@@ -2040,12 +2033,12 @@ const Map<String, String> kEl = {
   "Can't play in VesperTV": "Δεν μπορεί να αναπαραχθεί στο VesperTV",
   "Several links at once work too.": "Λειτουργούν και πολλοί σύνδεσμοι μαζί.",
   "{n} links checked": "Ελέγχθηκαν {n} σύνδεσμοι",
-  // Data pool on movies / episodes
+
   "Press OK while a channel, movie or episode plays to open a card with the stream's details: resolution, frame rate, codecs, bitrate, quality variants, audio tracks, buffer and HDR. Off: OK shows only the channel info.":
       "Πατήστε OK ενώ παίζει κανάλι, ταινία ή επεισόδιο για να ανοίξει μια κάρτα με τις λεπτομέρειες της ροής: ανάλυση, καρέ ανά δευτερόλεπτο, codecs, bitrate, παραλλαγές ποιότητας, κομμάτια ήχου, buffer και HDR. Απενεργοποιημένο: το OK δείχνει μόνο τις πληροφορίες του καναλιού.",
   "Stream details when you press OK while watching":
       "Λεπτομέρειες ροής όταν πατάτε OK κατά την προβολή",
-  // CFL official feed
+
   'East Division': 'Ανατολική περιφέρεια',
   'West Division': 'Δυτική περιφέρεια',
   'Score unavailable': 'Μη διαθέσιμο σκορ',
@@ -2186,7 +2179,6 @@ const Map<String, String> kEl = {
   "File size: {size}": "Μέγεθος αρχείου: {size}",
   "File size unavailable": "Μη διαθέσιμο μέγεθος αρχείου",
 
-  // Automatic detail trailers.
   "Automatic trailers": "Αυτόματα τρέιλερ",
   "Play available trailers automatically with sound on IPTV and Media Hub movie and show pages.":
       "Αυτόματη αναπαραγωγή με ήχο των διαθέσιμων τρέιλερ στις σελίδες ταινιών και σειρών IPTV και Media Hub.",
@@ -2202,7 +2194,7 @@ const Map<String, String> kEl = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Προσθήκη λιστών M3U και πηγών Media Hub από USB ή εξωτερικό μέσο",
   "Choose a folder": "Επιλογή φακέλου",
-  // Add Playlist > File (2026-12-05).
+
   "This file is empty.": "Αυτό το αρχείο είναι κενό.",
   "This file is too big (over {mb} MB).":
       "Αυτό το αρχείο είναι πολύ μεγάλο (πάνω από {mb} MB).",
@@ -2337,7 +2329,6 @@ const Map<String, String> kEl = {
   "{format} (decoder)": "{format} (αποκωδικοποιητής)",
   "File size": "Μέγεθος αρχείου",
 
-  // Match-specific score alerts.
   "Remove goals alert for {league}": "Κατάργηση ειδοποιήσεων γκολ για {league}",
   "Goals alert for all of {league}": "Ειδοποιήσεις γκολ για όλη τη {league}",
   "Notify me of every goal in this league (while VesperTV is open). Hide scores pauses alerts.":
@@ -2348,7 +2339,7 @@ const Map<String, String> kEl = {
   "When a reminded game is about to start, a Watch game button shows in the player for 10 minutes. Press Up from the player bar to reach it, then OK to switch to the game on its best channel. Set a reminder with a hold on the game. {app} must be open. Saved for this viewer.":
       "Όταν ένας αγώνας με υπενθύμιση πρόκειται να ξεκινήσει, ένα κουμπί Δες τον αγώνα εμφανίζεται στο πρόγραμμα αναπαραγωγής για 10 λεπτά. Πατήστε Πάνω από τη γραμμή αναπαραγωγής για να το φτάσετε και OK για να αλλάξετε στον αγώνα στο καλύτερο κανάλι του. Ορίστε υπενθύμιση κρατώντας OK στον αγώνα. Το {app} πρέπει να είναι ανοιχτό. Αποθηκεύεται για αυτό το προφίλ.",
   "Watch game": "Δες τον αγώνα",
-  // The player's Game stats option and Sports Trak's game menu (2026-12-05).
+
   "Game stats": "Στατιστικά αγώνα",
   "When the next episode starts by itself":
       "Πότε ξεκινά μόνο του το επόμενο επεισόδιο",
@@ -2366,7 +2357,7 @@ const Map<String, String> kEl = {
       "Ειδοποίηση όταν σκοράρει οποιαδήποτε ομάδα (όσο το VesperTV είναι ανοιχτό). Η απόκρυψη σκορ αναστέλλει τις ειδοποιήσεις.",
   "Could not save score alert.":
       "Δεν ήταν δυνατή η αποθήκευση της ειδοποίησης σκορ.",
-  // Game reminder timing.
+
   "1 hour before": "1 ώρα πριν",
   "1 day before": "1 ημέρα πριν",
   "1 week before": "1 εβδομάδα πριν",
@@ -2407,7 +2398,6 @@ const Map<String, String> kEl = {
       "Πόσα κανάλια, ταινίες ή σειρές έχει κάθε ομάδα, δίπλα στο όνομά της.",
   "{m} min back": "{m} λεπτά πίσω",
 
-  // Upcoming TV programmes
   "Starts in 5 minutes": "Ξεκινά σε 5 λεπτά",
   "5 minutes before and at programme time (while VesperTV is open)":
       "5 λεπτά πριν και στην έναρξη της εκπομπής (με το VesperTV ανοιχτό)",
@@ -2424,7 +2414,6 @@ const Map<String, String> kEl = {
   "Recording scheduled. Android may delay the start without exact alarm access.":
       "Η εγγραφή προγραμματίστηκε. Το Android μπορεί να καθυστερήσει την έναρξη χωρίς άδεια ακριβών ειδοποιήσεων.",
 
-  // Plex media-server connector.
   "Connect Jellyfin / Emby / Plex": "Σύνδεση Jellyfin / Emby / Plex",
   "Connect Plex": "Σύνδεση Plex",
   "Sign in on your phone and choose a Plex server":
@@ -2445,12 +2434,10 @@ const Map<String, String> kEl = {
   "Scan the QR code or visit {url} and enter this code:":
       "Σαρώστε τον κωδικό QR ή επισκεφτείτε το {url} και εισαγάγετε αυτόν τον κωδικό:",
 
-  // Title page row order.
   "Customize title page": "Προσαρμογή σελίδας τίτλου",
   "Choose the order of rows below title details. Saved for this viewer.":
       "Επιλέξτε τη σειρά των γραμμών κάτω από τις λεπτομέρειες του τίτλου. Αποθηκεύεται για αυτό το προφίλ.",
 
-  // My Teams preferred channel.
   "Set preferred channel": "Ορισμός προτιμώμενου καναλιού",
   "Automatic channel": "Αυτόματο κανάλι",
   "Preferred channel for {team}": "Προτιμώμενο κανάλι για {team}",
@@ -2458,7 +2445,6 @@ const Map<String, String> kEl = {
   "Hold OK on a team for schedule, preferred channel or unfollow · on a game to pick the channel":
       "Κρατήστε OK σε ομάδα για πρόγραμμα, προτιμώμενο κανάλι ή διακοπή παρακολούθησης · σε αγώνα για επιλογή καναλιού",
 
-  // Sports channel country preferences.
   "Channel preferences and settings for {tab}.":
       "Προτιμήσεις καναλιών και ρυθμίσεις για το {tab}.",
   "Preferred channel countries": "Προτιμώμενες χώρες καναλιών",
@@ -2510,7 +2496,7 @@ const Map<String, String> kEl = {
   "Luxembourg": "Λουξεμβούργο",
   "Malta": "Μάλτα",
   "Iceland": "Ισλανδία",
-  // Sports preferred playlist.
+
   "Preferred playlist": "Προτιμώμενη λίστα αναπαραγωγής",
   "Try matching channels from this playlist first":
       "Αναζήτηση αντίστοιχων καναλιών πρώτα σε αυτή τη λίστα",
@@ -2524,13 +2510,13 @@ const Map<String, String> kEl = {
   "Selected countries have equal priority. Match evidence comes first, then preferred playlist, country and video quality. Saved for this viewer.":
       "Οι επιλεγμένες χώρες έχουν ίση προτεραιότητα. Προηγείται η αντιστοίχιση αγώνα, μετά η προτιμώμενη λίστα, η χώρα και η ποιότητα βίντεο. Αποθηκεύεται για αυτό το προφίλ.",
   "Rank countries equally": "Ίση προτεραιότητα σε όλες τις χώρες",
-  // Hide empty sports leagues.
+
   "Hide leagues with no games": "Απόκρυψη διοργανώσεων χωρίς αγώνες",
   "Show only leagues with games on the selected day":
       "Εμφάνιση μόνο διοργανώσεων με αγώνες την επιλεγμένη ημέρα",
   "Follows the selected day in Sports Trak. Leagues stay visible while schedules are loading or unavailable. Your saved leagues and their order are kept in Edit leagues. Saved for this viewer.":
       "Ακολουθεί την επιλεγμένη ημέρα στο Sports Trak. Οι διοργανώσεις παραμένουν ορατές κατά τη φόρτωση ή όταν τα προγράμματα δεν είναι διαθέσιμα. Οι αποθηκευμένες διοργανώσεις και η σειρά τους διατηρούνται στην Επεξεργασία διοργανώσεων. Αποθηκεύεται για αυτό το προφίλ.",
-  // Updater storage and download checks.
+
   "Free about {mb} MB and try again.":
       "Ελευθερώστε περίπου {mb} MB και δοκιμάστε ξανά.",
   "Could not check free storage. Restart VesperTV and try again.":
@@ -2538,7 +2524,7 @@ const Map<String, String> kEl = {
   "Could not check the update size. Check for updates and try again.":
       "Δεν ήταν δυνατός ο έλεγχος του μεγέθους της ενημέρωσης. Ελέγξτε για ενημερώσεις και δοκιμάστε ξανά.",
   "Download failed. Please try again.": "Η λήψη απέτυχε. Δοκιμάστε ξανά.",
-  // IPTV cast portraits.
+
   "Metadata provided by TMDB.": "Τα μεταδεδομένα παρέχονται από το TMDB.",
   "No matching title found in your playlists.":
       "Δεν βρέθηκε αντίστοιχος τίτλος στις λίστες αναπαραγωγής σας.",
@@ -2660,7 +2646,6 @@ const Map<String, String> kEl = {
   "For PCs where video stays black":
       "Για υπολογιστές όπου το βίντεο μένει μαύρο",
 
-  // Cloud sync settings.
   "Sync": "Συγχρονισμός",
   "Keep your setup and watch progress together across devices":
       "Κρατήστε τη ρύθμιση και την πρόοδο προβολής σε όλες τις συσκευές",
@@ -2701,7 +2686,6 @@ const Map<String, String> kEl = {
   "Link code": "Κωδικός σύνδεσης",
   "Join sync": "Σύνδεση στον συγχρονισμό",
 
-  // Sync device limit and reset.
   "This sync already has {max} devices. Stop syncing on one of them, then try again. A device unused for 30 days frees its place on its own.":
       "Αυτός ο συγχρονισμός έχει ήδη {max} συσκευές. Διακόψτε τον συγχρονισμό σε μία από αυτές και δοκιμάστε ξανά. Μια συσκευή που δεν χρησιμοποιείται για 30 ημέρες ελευθερώνει αυτόματα τη θέση της.",
   "Resetting the sync code removes all your encrypted data from the server. Every other device stops syncing and must be linked again with a new code. Save the new recovery code.":
@@ -2718,7 +2702,6 @@ const Map<String, String> kEl = {
   "{percent}%": "{percent}%",
   "0% is solid; 100% is clear.": "0% είναι αδιαφανές· 100% είναι διαφανές.",
 
-  // Collapsible league bank sports.
   "Football 🏈": "Αμερικανικό ποδόσφαιρο 🏈",
   "Football ⚽": "Ποδόσφαιρο ⚽",
   "Hockey 🏒": "Χόκεϊ 🏒",
@@ -2740,7 +2723,6 @@ const Map<String, String> kEl = {
       "Αφαιρεί το Sports Trak από την πλοήγηση και απενεργοποιεί την αθλητική λειτουργία.",
   "Choose which tabs to show.": "Επιλέξτε ποιες καρτέλες θα εμφανίζονται.",
 
-  // Native outside-app overlay capability test.
   "Alerts over other apps (beta)":
       "Ειδοποιήσεις πάνω από άλλες εφαρμογές (beta)",
   "Checking overlay access…": "Έλεγχος άδειας επικάλυψης…",
@@ -2780,7 +2762,6 @@ const Map<String, String> kEl = {
   "For sound that is ahead of or behind the picture. Also in the player: Audio sync.":
       "Για ήχο που προηγείται ή καθυστερεί σε σχέση με την εικόνα. Επίσης στο πρόγραμμα αναπαραγωγής: Συγχρονισμός ήχου.",
 
-  // Android phone sports notifications.
   "Phone notifications": "Ειδοποιήσεις τηλεφώνου",
   "Game reminders": "Υπενθυμίσεις αγώνων",
   "Goal alerts": "Ειδοποιήσεις γκολ",
@@ -2803,7 +2784,7 @@ const Map<String, String> kEl = {
   "◀ Catch-up": "◀ Catch-up",
   "Sound ahead of the picture? Press Right. Sound late? Press Left. Hold to go faster. OK when it matches.":
       "Ο ήχος προηγείται της εικόνας; Πατήστε Δεξιά. Καθυστερεί; Πατήστε Αριστερά. Κρατήστε πατημένο για πιο γρήγορα. OK όταν ταιριάζει.",
-  // Subtitle sync (player, per title).
+
   "Subtitle sync": "Συγχρονισμός υποτίτλων",
   "{value} · subtitles later": "{value} · υπότιτλοι αργότερα",
   "{value} · subtitles earlier": "{value} · υπότιτλοι νωρίτερα",
@@ -2834,7 +2815,7 @@ const Map<String, String> kEl = {
       "Προετοιμασία του {name} για γρηγορότερη εκκίνηση. Γίνεται μία φορά... {p}%",
   "Goal disallowed after review": "Το γκολ ακυρώθηκε μετά από επανεξέταση",
   "Score overturned after review": "Το σκορ ακυρώθηκε μετά από επανεξέταση",
-  // Vesper AI
+
   "I did not hear anything.": "Δεν άκουσα τίποτα.",
   "I did not understand \"{text}\". Try \"play TSN 1\", \"what's on\" or \"open the movies\". Add your own AI in Settings > Vesper AI for anything else.":
       "Δεν κατάλαβα «{text}». Δοκίμασε «play TSN 1», «what's on» ή «open the movies». Πρόσθεσε τη δική σου AI στις Ρυθμίσεις > Vesper AI για οτιδήποτε άλλο.",
@@ -3063,7 +3044,7 @@ const Map<String, String> kEl = {
   "Cinema zoom": "Ζουμ σινεμά",
   "Fit": "Προσαρμογή",
   "Fill": "Γέμισμα",
-  // Vesper AI
+
   "Your watch list is empty.": "Η λίστα σου είναι άδεια.",
   "Added {title} to your watch list": "Το {title} προστέθηκε στη λίστα σου",
   "{title} is already on your watch list": "Το {title} είναι ήδη στη λίστα σου",
@@ -3147,7 +3128,7 @@ const Map<String, String> kEl = {
       "Συνέχεια παρακολούθησης και η λίστα παρακολούθησής σας στη σειρά Watch Next του launcher, μαζί με μια σειρά με τα αγαπημένα σας κανάλια. Για launcher Android TV όπως το Projectivy.",
   "Continue watching and favourites on the TV launcher":
       "Συνέχεια παρακολούθησης και αγαπημένα στο launcher της τηλεόρασης",
-  // iPhone picture-in-picture (2026-11-09).
+
   "Picture-in-picture": "Εικόνα σε εικόνα",
   "Picture-in-picture isn't available for this stream. It works with live channels from Xtream playlists and MP4 files.":
       "Η εικόνα σε εικόνα δεν είναι διαθέσιμη για αυτή τη ροή. Λειτουργεί με ζωντανά κανάλια από λίστες Xtream και αρχεία MP4.",
@@ -3158,7 +3139,7 @@ const Map<String, String> kEl = {
   "Watch here": "Παρακολούθηση εδώ",
   "VesperTV may not use the microphone. Allow Microphone and Speech Recognition in Settings > VesperTV, or type instead.":
       "Το VesperTV δεν μπορεί να χρησιμοποιήσει το μικρόφωνο. Επιτρέψτε Μικρόφωνο και Αναγνώριση ομιλίας στις Ρυθμίσεις > VesperTV ή πληκτρολογήστε.",
-  // Downloads and the network folder (recording_service.dart).
+
   "Like watching": "Όπως στην προβολή",
   "No limit": "Χωρίς όριο",
   "{n} Mbit/s": "{n} Mbit/s",
@@ -3299,7 +3280,7 @@ const Map<String, String> kEl = {
       "Γίνεται λήψη. Εμφανίζεται στις Λήψεις.",
   "VesperTV has to be open then (minimized is fine).":
       "Το VesperTV πρέπει να είναι ανοιχτό τότε (ελαχιστοποιημένο αρκεί).",
-  // Series recording (2026-11-10).
+
   "Record this show": "Εγγραφή αυτής της εκπομπής",
   "Record series…": "Εγγραφή σειράς…",
   "Record series": "Εγγραφή σειράς",
@@ -3328,11 +3309,11 @@ const Map<String, String> kEl = {
   "{count} scheduled": "{count} προγραμματισμένες",
   "Next: {when}": "Επόμενη: {when}",
   "No repeats": "Χωρίς επαναλήψεις",
-  // Compact UI (2026-11-10).
+
   "Compact UI": "Συμπαγής εμφάνιση",
   "Smaller tabs, groups and channel rows so more fit on screen. Just for this profile.":
       "Μικρότερες καρτέλες, ομάδες και σειρές καναλιών, ώστε να χωρούν περισσότερα στην οθόνη. Μόνο για αυτό το προφίλ.",
-  // Settings rework (2026-11-10).
+
   "Playlists & sources": "Λίστες και πηγές",
   "Where your channels, movies and shows come from.":
       "Από πού έρχονται τα κανάλια, οι ταινίες και οι σειρές σας.",
@@ -3393,7 +3374,7 @@ const Map<String, String> kEl = {
       "Πληκτρολογήστε μια λέξη, όπως υπότιτλοι, ώρα ή Atmos. Το OK σε ένα αποτέλεσμα το αλλάζει επί τόπου.",
   "No setting matches \"{query}\".":
       "Καμία ρύθμιση δεν ταιριάζει με «{query}».",
-  // Media Hub sources as one list, Manage from phone, row eye (2026-11-11).
+
   "Streams": "Ροές",
   "Media servers": "Διακομιστές πολυμέσων",
   "Manage from phone": "Διαχείριση από το κινητό",
@@ -3500,12 +3481,12 @@ const Map<String, String> kEl = {
       "Η συλλογή {name} είναι απενεργοποιημένη. Ρυθμίσεις > Πηγές Media Hub > Συλλογές την ενεργοποιεί ξανά.",
   "Streaming is on. Turn on the other collections here when you want them.":
       "Το Streaming είναι ενεργό. Ενεργοποιήστε τις άλλες συλλογές εδώ όταν τις θέλετε.",
-  // Interface size (2026-11-11).
+
   "Interface size": "Μέγεθος εμφάνισης",
   "Compact": "Συμπαγές",
   "Compact fits more on screen. Large has bigger text and rows, easier to read. Just for this profile.":
       "Το Συμπαγές χωράει περισσότερα στην οθόνη. Το Μεγάλο μεγαλώνει το κείμενο και τις γραμμές για ευκολότερη ανάγνωση. Μόνο για αυτό το προφίλ.",
-  // Remote buttons (Settings > Backup & devices > Remote)
+
   "Play / Pause": "Αναπαραγωγή / Παύση",
   "Stop playback": "Διακοπή αναπαραγωγής",
   "Full screen on the playing channel": "Πλήρης οθόνη στο κανάλι που παίζει",
@@ -3592,7 +3573,7 @@ const Map<String, String> kEl = {
       "Ξεχάστε όλα τα κουμπιά και επαναφέρετε τα βέλη",
   "Forget every button you set and put the player's arrows back as they were?":
       "Να ξεχαστούν όλα τα κουμπιά και να επανέλθουν τα βέλη της αναπαραγωγής όπως ήταν;",
-  // Vesper AI: TV guide (EPG) matching confirms.
+
   "An AI app wants to add a TV guide to {playlist}.":
       "Μια εφαρμογή AI θέλει να προσθέσει έναν οδηγό TV στο {playlist}.",
   "An AI app wants to remove a TV guide from {playlist}.":
@@ -3607,7 +3588,7 @@ const Map<String, String> kEl = {
   "Wait before showing a goal, so the popup doesn't come before you see it. Streams in HLS often run 20 to 30 seconds behind. Saved for this viewer.":
       "Αναμονή πριν εμφανιστεί ένα γκολ, ώστε η ειδοποίηση να μην έρθει πριν το δείτε. Οι ροές HLS συχνά καθυστερούν 20 έως 30 δευτερόλεπτα. Αποθηκεύεται για αυτό το προφίλ.",
   "{n} seconds": "{n} δευτερόλεπτα",
-  // Hold menu on movie / show posters (2026-11-13).
+
   "Mark every episode watched": "Σήμανση όλων των επεισοδίων ως προβληθέντων",
   "Mark every episode unwatched":
       "Σήμανση όλων των επεισοδίων ως μη προβληθέντων",
@@ -3618,15 +3599,15 @@ const Map<String, String> kEl = {
       "{count} επεισόδια σημειώθηκαν ως προβληθέντα",
   "{count} episodes marked as unwatched":
       "{count} επεισόδια σημειώθηκαν ως μη προβληθέντα",
-  // Multiview: a recording beside live channels
+
   "Add a recording": "Προσθήκη εγγραφής",
   "Play a recording here": "Αναπαραγωγή εγγραφής εδώ",
   "Back 30 s": "Πίσω 30 δλ",
   "Forward 30 s": "Μπροστά 30 δλ",
-  // Vesper AI on the iPhone / computer player
+
   "Closed captions are not available in this player.":
       "Οι κλειστοί υπότιτλοι δεν είναι διαθέσιμοι σε αυτό το πρόγραμμα αναπαραγωγής.",
-  // App Store build (media servers and Trakt / Simkl only)
+
   "Reads your sources again": "Διαβάζει ξανά τις πηγές σας",
   "A media server or Trakt / Simkl":
       "Ένας διακομιστής πολυμέσων ή Trakt / Simkl",
@@ -3639,7 +3620,7 @@ const Map<String, String> kEl = {
   "Give this code to the developer with what happened, so your log can be found.":
       "Δώστε αυτόν τον κωδικό στον προγραμματιστή μαζί με το τι συνέβη, ώστε να βρεθεί το αρχείο καταγραφής σας.",
   "From your media server": "Από τον διακομιστή πολυμέσων σας",
-  // App Store build: collections for the viewer's server
+
   "Bring your own collections for your server":
       "Φέρτε τις δικές σας συλλογές για τον διακομιστή σας",
   "Bring your own collections for your server: rows of tiles on the Media Hub tab, each opening a page of your server's libraries.":
@@ -3653,14 +3634,14 @@ const Map<String, String> kEl = {
       "Κανένας από τους καταλόγους της δεν είναι ακόμα βιβλιοθήκη στον διακομιστή σας.",
   "This tile's catalogs aren't libraries on your server yet.":
       "Οι κατάλογοι αυτού του πλακιδίου δεν είναι ακόμα βιβλιοθήκες στον διακομιστή σας.",
-  // Minimalist (Settings > Appearance)
+
   "Minimalist": "Μινιμαλιστικό",
   "A plain IPTV player: the classic compact guide, groups that fold away, no Refined finish, and no Home, profiles, Sports Trak or Media Hub. Turn it off to put everything back as it was. Tabs can also be turned back on one by one.":
       "Ένα απλό πρόγραμμα IPTV: ο κλασικός συμπαγής οδηγός, ομάδες που κλείνουν, χωρίς Εκλεπτυσμένο φινίρισμα και χωρίς Αρχική, προφίλ, Sports Trak ή Media Hub. Απενεργοποιήστε το για να επιστρέψουν όλα όπως ήταν. Οι καρτέλες μπορούν επίσης να ενεργοποιηθούν ξανά μία μία.",
   "Removes the Home tab.": "Αφαιρεί την καρτέλα Αρχική.",
   "Press Menu again to go to the Apple TV Home screen.":
       "Πατήστε ξανά Menu για να επιστρέψετε στην αρχική οθόνη του Apple TV.",
-  // Vesper AI settings tool + guide order (2026-11-14).
+
   "Hide Home": "Απόκρυψη Αρχικής",
   "An AI app wants to change the order of the TV guides of {playlist}.":
       "Μια εφαρμογή AI θέλει να αλλάξει τη σειρά των οδηγών TV του {playlist}.",
@@ -3674,7 +3655,7 @@ const Map<String, String> kEl = {
   "Type a channel name.": "Πληκτρολογήστε όνομα καναλιού.",
   "Showing the first {n}. Type more to narrow it down.":
       "Εμφανίζονται τα πρώτα {n}. Πληκτρολογήστε περισσότερα για να περιορίσετε.",
-  // Stream badges (2026-11-16).
+
   "Stream badges": "Σήματα πηγών",
   "Picture badges on Media Hub sources (4K, HDR, Atmos…)":
       "Σήματα με εικόνα στις πηγές του Media Hub (4K, HDR, Atmos…)",
@@ -3774,7 +3755,7 @@ const Map<String, String> kEl = {
       "Το Dispatcharr απέρριψε τη σύνδεση (HTTP {code}).",
   "Your password works, but your server refused to hand over your API key (HTTP {code}). Paste your API key instead.":
       "Ο κωδικός σας λειτουργεί, αλλά ο διακομιστής αρνήθηκε να δώσει το κλειδί API (HTTP {code}). Επικολλήστε το κλειδί API.",
-  // Tuliprox (2026-11-19)
+
   "Tuliprox refused the saved sign-in. Sign in again.":
       "Το Tuliprox απέρριψε την αποθηκευμένη σύνδεση. Συνδεθείτε ξανά.",
   "Tuliprox doesn't answer right now.":
@@ -3855,13 +3836,13 @@ const Map<String, String> kEl = {
   "Which streams Sources lists for a Tuliprox channel":
       "Ποιες ροές δείχνουν οι Πηγές για ένα κανάλι Tuliprox",
   "Fallback": "Εφεδρική",
-  // TV launcher "Live now in Sports" row (2026-11-21).
+
   "Live games on the TV home screen":
       "Ζωντανοί αγώνες στην αρχική οθόνη της TV",
   "Live now in Sports": "Ζωντανά στα Αθλητικά",
   "A \"Live now in Sports\" row with the games on now in your Sports Trak leagues that one of your channels carries. A card plays the game's channel.":
       "Μια σειρά «Ζωντανά στα Αθλητικά» με τους αγώνες που παίζονται τώρα στις λίγκες σας στο Sports Trak και τους μεταδίδει ένα από τα κανάλια σας. Μια κάρτα παίζει το κανάλι του αγώνα.",
-  // Update channel (2026-11-21).
+
   "Test build {version} is available": "Δοκιμαστική έκδοση {version} διαθέσιμη",
   "Update channel": "Κανάλι ενημερώσεων",
   "Stable": "Σταθερή",
@@ -3876,7 +3857,7 @@ const Map<String, String> kEl = {
       "Η γραμμή πληροφοριών καναλιού κάτω και η γραμμή ταινιών / επεισοδίων. 0% αδιαφανές, 15% όπως πριν, 100% διάφανο.",
   "The row of buttons you open with Down (Channels, Subtitles, Multiview...). 0% is solid, 15% as before, 100% is clear.":
       "Η σειρά κουμπιών που ανοίγει με Κάτω (Κανάλια, Υπότιτλοι, Multiview...). 0% αδιαφανές, 15% όπως πριν, 100% διάφανο.",
-  // Silo connector (2026-11-21).
+
   "Connect a media server": "Σύνδεση διακομιστή πολυμέσων",
   "Jellyfin, Emby or Plex": "Jellyfin, Emby ή Plex",
   "Connect Silo": "Σύνδεση Silo",
@@ -3906,13 +3887,13 @@ const Map<String, String> kEl = {
       "Ο διακομιστής δεν μπορεί να παίξει αυτό το αρχείο: {reason}",
   "The server can't play this file right now.":
       "Ο διακομιστής δεν μπορεί να παίξει αυτό το αρχείο αυτή τη στιγμή.",
-  // Apple TV touch surface (2026-11-21).
+
   "Touch surface": "Επιφάνεια αφής",
   "How lightly a swipe on the Siri Remote moves the selection. This device only.":
       "Πόσο ελαφρύ σύρσιμο στο Siri Remote μετακινεί την επιλογή. Μόνο αυτή η συσκευή.",
   "Less sensitive": "Λιγότερο ευαίσθητη",
   "Very sensitive": "Πολύ ευαίσθητη",
-  // First launch > From another device (2026-11-22).
+
   "From another device": "Από άλλη συσκευή",
   "Already use VesperTV on another device? Bring your playlists, favourites and settings here.":
       "Χρησιμοποιείτε ήδη το VesperTV σε άλλη συσκευή; Φέρτε εδώ τις λίστες, τα αγαπημένα και τις ρυθμίσεις σας.",
@@ -3924,7 +3905,7 @@ const Map<String, String> kEl = {
   "Restore a backup": "Επαναφορά αντιγράφου ασφαλείας",
   "From a backup file VesperTV saved":
       "Από αρχείο αντιγράφου ασφαλείας που αποθήκευσε το VesperTV",
-  // Backup folder (iPhone / iPad) + iCloud backups (2026-11-22).
+
   "this Apple TV": "Apple TV",
   "Sign in to iCloud in this device's Settings to keep backups in iCloud.":
       "Συνδεθείτε στο iCloud από τις Ρυθμίσεις αυτής της συσκευής για να κρατάτε αντίγραφα ασφαλείας στο iCloud.",
@@ -4058,21 +4039,21 @@ const Map<String, String> kEl = {
   "Deleted from the network folder.": "Διαγράφηκε από τον φάκελο δικτύου.",
   "Couldn't delete it from the network folder.":
       "Δεν ήταν δυνατή η διαγραφή από τον φάκελο δικτύου.",
-  // Hold OK on a group > Colour… (2026-11-25).
+
   "Orange": "Πορτοκαλί",
   "Purple": "Μωβ",
   "Pink": "Ροζ",
   "No colour": "Χωρίς χρώμα",
   "Colour…": "Χρώμα…",
   "Group colour": "Χρώμα ομάδας",
-  // Sports Trak > Find games in hidden groups (2026-11-25).
+
   "Find games in hidden groups": "Εύρεση αγώνων σε κρυφές ομάδες",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Τα κανάλια των αγώνων μπορούν να έρθουν και από τις ζωντανές ομάδες που κρύψατε: μια ομάδα κρυμμένη για να μένει τακτοποιημένη η τηλεόραση εξακολουθεί να δίνει τους αγώνες της. Τα κανάλια που κρύψατε ένα-ένα μένουν έξω. Ποτέ σε προφίλ Παιδιών. Αποθηκεύεται για αυτόν τον θεατή.",
-  // Settings > Appearance > Column lines (2026-11-25).
+
   "White": "Λευκό",
   "Column lines": "Γραμμές στηλών",
-  // Column lines > Transparent (2026-11-29).
+
   "Transparent": "Διάφανο",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Το χρώμα των γραμμών ανάμεσα στις στήλες και στον οδηγό. Μόνο για αυτό το προφίλ.",
@@ -4080,7 +4061,7 @@ const Map<String, String> kEl = {
   "Ahead {seconds} s": "Μπροστά {seconds} δ",
   "◀ Rewind": "◀ Επιστροφή",
   "Skip buttons": "Κουμπιά μεταπήδησης",
-  // Player > Speed (movies, episodes, recordings, catch-up).
+
   "Speed": "Ταχύτητα",
   "Playback speed": "Ταχύτητα αναπαραγωγής",
   "Surround passthrough sends this sound to your receiver as it is, so the speed can't change. Turn it off in Settings > Playback to change speed.": "Το surround passthrough στέλνει αυτόν τον ήχο ως έχει στον δέκτη σας, οπότε η ταχύτητα δεν μπορεί να αλλάξει. Απενεργοποιήστε το στις Ρυθμίσεις > Αναπαραγωγή για να αλλάξετε ταχύτητα.",
@@ -4104,11 +4085,6 @@ const Map<String, String> kEl = {
   "My groups": "Οι ομάδες μου",
   "Skip": "Άλμα",
 
-  // Media Hub: a source that found torrent links only (no debrid service).
-
-  // Trailers: YouTube's bot check refused this connection (a VPN).
-
-  // Live group styles + the Favourites / History / Catch-up hold menu (2026-11-26).
   "Live styles…": "Κινούμενα στυλ…",
   "Live styles": "Κινούμενα στυλ",
   "Live style for {count} groups": "Κινούμενο στυλ για {count} ομάδες",
@@ -4120,7 +4096,6 @@ const Map<String, String> kEl = {
   "Clear favourites…": "Καθαρισμός αγαπημένων…",
   "Delete watched history…": "Διαγραφή ιστορικού παρακολούθησης…",
 
-  // Your live styles (import your own, 2026-11-27).
   "Your live styles": "Τα δικά σας κινούμενα στυλ",
   "Moving group backgrounds you make yourself: bring them in by link or from your phone, then pick them in Colour… > Live styles….":
       "Κινούμενα φόντα για ομάδες που φτιάχνετε εσείς: προσθέστε τα με σύνδεσμο ή από το κινητό και διαλέξτε τα στο Χρώμα… > Κινούμενα στυλ….",
@@ -4150,7 +4125,7 @@ const Map<String, String> kEl = {
   "Your styles": "Τα στυλ σας",
   "OK on a style removes it.": "OK σε ένα στυλ το αφαιρεί.",
   "Your own styles…": "Τα δικά σας στυλ…",
-  // Trakt & Simkl: an account per profile; the phone's Connect window.
+
   "Connected as {name} ({profiles}) — press OK for options":
       "Συνδέθηκε ως {name} ({profiles}) — πατήστε OK για επιλογές",
   "Each profile can have its own account: connect it while that profile is in use.":
@@ -4168,11 +4143,10 @@ const Map<String, String> kEl = {
       "Αντιγραφή κωδικού",
   "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
       "Τίποτα ακόμα στον διακομιστή Tuliprox. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή στον διακομιστή.",
-  // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
+
   "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
       "Τα ζωντανά κανάλια κρατούν τα τελευταία τους λεπτά σε αυτή τη συσκευή όσο βλέπετε σε πλήρη οθόνη, με την ίδια σύνδεση: η Παύση σταματά την εικόνα, όχι τη ροή, και η Αναπαραγωγή συνεχίζει από εκεί που σταματήσατε. Τα κουμπιά πίσω / μπροστά κινούνται μέσα σε αυτά, το ΖΩΝΤΑΝΑ πηγαίνει στο τώρα· με τηλεχειριστήριο, το Πάνω από τα κουμπιά φτάνει στη γραμμή χρόνου (Αριστερά / Δεξιά, μετά OK). Χρησιμοποιεί αποθηκευτικό χώρο όσο βλέπετε: το αντίγραφο μεγαλώνει όσο παίζει το κανάλι (περίπου 3 GB την ώρα για ένα κανάλι HD) έως {gb} GB σε αυτή τη συσκευή, και μετά το κανάλι ανοίγει ξανά στο ζωντανό για μια στιγμή. Διαγράφεται όταν αλλάζετε κανάλι ή σταματάτε. Ισχύει από το επόμενο κανάλι.",
 
-  // Multiview presets (2026-11-28).
   "Presets": "Προρρυθμίσεις",
   "Multiview presets": "Προρρυθμίσεις Multiview",
   "Save these screens as a preset":
@@ -4194,10 +4168,10 @@ const Map<String, String> kEl = {
       "Δεν βρέθηκαν τα κανάλια αυτής της προρρύθμισης",
   "1 screen": "1 οθόνη",
   "{n} screens": "{n} οθόνες",
-  // Search: one result per movie / show, its copies in "Choose a source".
+
   "Choose a source · {n} available":
       "Επιλέξτε πηγή · {n} διαθέσιμες",
-  // Subtitle style (2026-11-29).
+
   "Subtitle style":
       "Στυλ υποτίτλων",
   "Subtitle background":
@@ -4220,14 +4194,14 @@ const Map<String, String> kEl = {
       "Σταθερού πλάτους",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Υπότιτλοι κειμένου και κλειστοί υπότιτλοι, σε αυτή τη συσκευή. Οι υπότιτλοι εικόνας (DVB, PGS) κρατούν τη δική τους εμφάνιση. Και στο μενού Υπότιτλοι του προγράμματος αναπαραγωγής.",
-  // Media Hub: Search again (Discord, 2026-11-27).
+
   "Search again":
       "Νέα αναζήτηση",
   "Slow add-ons often answer the second time.":
       "Τα αργά πρόσθετα συχνά απαντούν τη δεύτερη φορά.",
   "OK: search again · Back: close":
       "OK: νέα αναζήτηση · Πίσω: κλείσιμο",
-  // Open by itself (Settings > Startup, 2026-11-27).
+
   "Open by itself":
       "Αυτόματο άνοιγμα",
   "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
@@ -4270,7 +4244,7 @@ const Map<String, String> kEl = {
       "Ένα βήμα ακόμα",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Αυτό το κουτί κρύβει τη σελίδα του Android «Εμφάνιση πάνω από άλλες εφαρμογές». Το δωρεάν πρόσθετο «{name}» ανοίγει το {app} αντί γι' αυτό: Ρυθμίσεις > Αντίγραφα και συσκευές > Κουμπιά τηλεχειριστηρίου.",
-  // Settings > Sync > Devices on this sync (2026-11-29).
+
   "Devices on this sync":
       "Συσκευές αυτού του συγχρονισμού",
   "{used} of {max} places used. A device unused for 30 days frees its place on its own.":
@@ -4289,7 +4263,7 @@ const Map<String, String> kEl = {
       "Μια άλλη συσκευή αφαίρεσε αυτή από τον συγχρονισμό. Συνδέστε τη ξανά για να συγχρονίσει.",
   "Last synced: {time}":
       "Τελευταίος συγχρονισμός: {time}",
-  // Settings > Appearance > Look > Main tabs (2026-11-29).
+
   "Main tabs":
       "Κύριες καρτέλες",
   "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
@@ -4300,7 +4274,7 @@ const Map<String, String> kEl = {
       "Μπάρα επάνω",
   "Top pill, slides away":
       "Μπάρα επάνω, κρύβεται",
-  // Group Management > Use your phone.
+
   "Use your phone":
       "Χρήση του κινητού σας",
   "Sort the groups on your phone":
@@ -4313,13 +4287,13 @@ const Map<String, String> kEl = {
       "Όταν τελειώσετε, πατήστε Επιβεβαίωση εδώ για να αποθηκευτεί η λίστα και να ληφθούν οι ομάδες που κρατήσατε.",
   "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
       "Ίδιο Wi-Fi ή δίκτυο με αυτή τη συσκευή. Το κινητό μένει συνδεδεμένο μέχρι να βγείτε από τη Διαχείριση ομάδων.",
-  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+
   "Unlimited": "Απεριόριστες",
   "Faster downloads":
       "Ταχύτερες λήψεις",
   "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
       "Οι ταινίες και τα επεισόδια κατεβαίνουν με έως 3 συνδέσεις μαζί όταν μία είναι πιο αργή από την αναπαραγωγή: πάντα τα μεγάλα αρχεία (remux 4K), τα άλλα όταν η λήψη μένει πίσω, και μόνο αν η πηγή επιτρέπει πάνω από μία σύνδεση. Έτσι ένας αργός διακομιστής δεν παγώνει την εικόνα.",
-  // Data pool overlay (Settings > Advanced).
+
   "Data pool overlay":
       "Επικάλυψη Data pool",
   "Download speed and stream numbers in a corner":
@@ -4374,7 +4348,7 @@ const Map<String, String> kEl = {
       "(μέσος όρος αρχείου)",
   "(declared)":
       "(δηλωμένο)",
-  // Data pool overlay: the player's button + size.
+
   "Hide overlay":
       "Απόκρυψη επικάλυψης",
   "Show overlay":
@@ -4387,10 +4361,10 @@ const Map<String, String> kEl = {
       "Το μέγεθος του κειμένου της επικάλυψης: 100 % είναι το συνηθισμένο.",
   "Show / hide the Data pool overlay":
       "Εμφάνιση / απόκρυψη της επικάλυψης Data pool",
-  // Media Hub > Movies > What's New (digital releases).
+
   "Movies out on digital in the last 30 days":
       "Ταινίες που κυκλοφόρησαν ψηφιακά τις τελευταίες 30 ημέρες",
-  // What's New spotlight (Media Hub / Home).
+
   "TV Show":
       "Σειρά",
   "New series":
@@ -4407,7 +4381,7 @@ const Map<String, String> kEl = {
       "Η παρουσίαση «Τι νέο υπάρχει» του Media Hub στην κορυφή της Αρχικής: ταινίες που μόλις κυκλοφόρησαν ψηφιακά (ενοικίαση, αγορά ή streaming) και σειρές με νέα σεζόν, οι πιο δημοφιλείς πρώτα. Αναπαραγωγή ή Περισσότερα σε καθεμία· παίζουν από τα πρόσθετα ροών του Media Hub.",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.":
       "Η παρουσίαση «Τι νέο υπάρχει» του Media Hub στην κορυφή της Αρχικής: ταινίες που μόλις κυκλοφόρησαν ψηφιακά (ενοικίαση, αγορά ή streaming) και σειρές με νέα σεζόν, οι πιο δημοφιλείς πρώτα. Αναπαραγωγή ή Περισσότερα σε καθεμία· παίζουν από τον δικό σας διακομιστή πολυμέσων.",
-  // Select… > Hide + the History group switch.
+
   "History group":
       "Ομάδα Ιστορικό",
   "The TV tab's History row (the channels you watched last). Each profile has its own.":
@@ -4418,9 +4392,9 @@ const Map<String, String> kEl = {
       "Απόκρυψη αυτών των καναλιών",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "{count} κρυμμένα — θα τα βρείτε ξανά στις Ρυθμίσεις > Διαχείριση λιστών > Κρυμμένα κανάλια",
-  // Catch-up picked again in the guide: where it was left.
+
   "Resumed at {time}": "Συνέχεια από τις {time}",
-  // Free guides by country (epgshare01).
+
   "Up to {count} extra guides per playlist.":
       "Έως {count} επιπλέον οδηγοί ανά λίστα.",
   "Remove this guide from the playlist? The channels it filled go back to no guide.":
@@ -4473,7 +4447,7 @@ const Map<String, String> kEl = {
       "Ο πάροχός σας απέρριψε αυτό το κανάλι (HTTP {code}). Ο λογαριασμός μπορεί να χρησιμοποιείται σε άλλη συσκευή, να έχει λήξει ή να έχει αποκλειστεί. Συνεχίζεται η προσπάθεια επανασύνδεσης...",
   "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
       "Ο πάροχός σας δεν έχει πλέον αυτό το κανάλι (HTTP {code}). Συνεχίζεται η προσπάθεια επανασύνδεσης...",
-  // Speed test (2026-11-30).
+
   "Speed test":
       "Τεστ ταχύτητας",
   "How fast your internet and your provider are":
@@ -4546,12 +4520,12 @@ const Map<String, String> kEl = {
   "No trailer found for this title.":
       "Δεν βρέθηκε τρέιλερ για αυτόν τον τίτλο.",
   "On digital {date}": "Ψηφιακά από {date}",
-  // What's New slideshow switch (Media Hub, phones too).
+
   "What's New slideshow":
       "Παρουσίαση «Τι νέο υπάρχει»",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
       "Η παρουσίαση με νέες ταινίες και σειρές στην κορυφή των Ταινιών και Σειρών στο Media Hub. Ανενεργή: ανοίγουν στις γραμμές τους.",
-  // Sync on your own Tuliprox (Tuliprox 3.3.215+).
+
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Δεν ήταν δυνατή η σύνδεση με τον διακομιστή Tuliprox σας ({host}). Ελέγξτε τη σύνδεση στο διαδίκτυο αυτής της συσκευής και δοκιμάστε ξανά.",
   "Your Tuliprox server ({host}) turned Vesper sync off for this playlist user. Move the sync back to VesperTV's server, or ask the server's owner to turn it on again.":
@@ -4584,7 +4558,7 @@ const Map<String, String> kEl = {
       "Έως {max} συσκευές.",
   "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
       "{used} συσκευές σε αυτόν τον συγχρονισμό. Ο διακομιστής Tuliprox σας δεν έχει όριο συσκευών. Μια συσκευή που δεν χρησιμοποιείται για 30 ημέρες αποχωρεί μόνη της.",
-  // Network folder on Apple TV / iPhone (2026-12-01).
+
   "Watch what another device records or downloads to a shared folder":
       "Δείτε ό,τι εγγράφει ή κατεβάζει άλλη συσκευή σε κοινόχρηστο φάκελο",
   "No folder with that name in the shared folder":
@@ -4600,8 +4574,6 @@ const Map<String, String> kEl = {
   "Folder inside it":
       "Φάκελος μέσα σε αυτόν",
 
-  // Media Hub usenet streams (UsenetStreams).
-  // Data pool: Rebuffers (GitHub #32).
   "Rebuffers": "Διακοπές buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Πόσες φορές σταμάτησε η εικόνα για φόρτωση buffer σε αυτό το κανάλι και για πόση ώρα",
@@ -4609,17 +4581,17 @@ const Map<String, String> kEl = {
       "Μόνο σε αυτό το προφίλ ({name}). Κάθε προφίλ έχει τον δικό του διακόπτη· όταν είναι ανενεργή σε όλα τα προφίλ, ελευθερώνει τη σύνδεση του λογαριασμού.",
   "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
       "Αυτή η λίστα είναι ανενεργή για αυτό το προφίλ — ενεργοποιήστε την στις Ρυθμίσεις > Διαχείριση λιστών για να τη δείτε.",
-  // Settings > Appearance > Live TV > Your provider's channel numbers.
+
   "Your provider's channel numbers": "Αριθμοί καναλιών του παρόχου σας",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
       "Οι αριθμοί που δίνει ο πάροχος ή ο διακομιστής σας (όπως το Tuliprox ή το Dispatcharr) στα κανάλια του, στον οδηγό. Πληκτρολογήστε έναν με τα αριθμητικά πλήκτρα του τηλεχειριστηρίου για να αλλάξετε κανάλι. Μια λίστα χωρίς αριθμούς μετρά τις γραμμές της.",
   "No channel {n}": "Κανένα κανάλι {n}",
-  // Catch-up group: the day button beside the guide's search button.
+
   "Go to a day": "Μετάβαση σε ημέρα",
   "{day}: pick a time": "{day}: επιλέξτε ώρα",
-  // Radio screen (a channel with sound and no picture).
+
   "Radio": "Ραδιόφωνο",
-  // Sync on a Dispatcharr (2026-12-02).
+
   "Couldn't reach your Dispatcharr server ({host}). Check this device's internet connection and try again.":
       "Δεν ήταν δυνατή η σύνδεση με τον διακομιστή Dispatcharr σας ({host}). Ελέγξτε τη σύνδεση στο διαδίκτυο αυτής της συσκευής και δοκιμάστε ξανά.",
   "Your Dispatcharr server ({host}) has no app data storage: it needs Dispatcharr 0.33 or newer. Update Dispatcharr, or keep the sync on VesperTV's server.":
@@ -4642,7 +4614,7 @@ const Map<String, String> kEl = {
       "{used} συσκευές σε αυτόν τον συγχρονισμό. Ο διακομιστής Dispatcharr σας δεν έχει όριο συσκευών. Κάθε συσκευή δείχνει πότε έστειλε τελευταία φορά μια αλλαγή.",
   "Your Dispatcharr server ({host}) doesn't let this device's network in (Dispatcharr's Network Access settings). Allow it there, or keep the sync on VesperTV's server.":
       "Ο διακομιστής Dispatcharr σας ({host}) δεν επιτρέπει το δίκτυο αυτής της συσκευής (ρυθμίσεις Network Access του Dispatcharr). Επιτρέψτε το εκεί ή κρατήστε τον συγχρονισμό στον διακομιστή του VesperTV.",
-  // Settings > Playback > Live TV > Connection check (2026-12-02).
+
   "Connection check":
       "Έλεγχος συνδέσεων",
   "Before a live channel opens, VesperTV asks your provider how many of the account's connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.":
@@ -4655,22 +4627,22 @@ const Map<String, String> kEl = {
       "{active} από {max}",
   "{active} (no limit)":
       "{active} (χωρίς όριο)",
-  // Playlist selector: connections in use (2026-12-02).
+
   "{active} of {max} connections in use":
       "{active} από {max} συνδέσεις σε χρήση",
   "{active} connections in use (no limit)":
       "{active} συνδέσεις σε χρήση (χωρίς όριο)",
-  // Search: Row / List per category (2026-12-02).
+
   "Row": "Σειρά",
   "List": "Λίστα",
   "Grid": "Πλέγμα",
   "Showing {shown} of {total}: type more to narrow it down": "Εμφανίζονται {shown} από {total}: γράψτε περισσότερα για να περιορίσετε",
-  // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
+
   "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
       "Οι νέες ψηφιακές κυκλοφορίες ταινιών και σειρών στο Media Hub. Παίζουν από τον δικό σας διακομιστή πολυμέσων.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Οι αριθμοί που δίνει ο πάροχος ή ο διακομιστής σας (όπως το Tuliprox ή το Dispatcharr) στα κανάλια του, στον οδηγό. Μια λίστα χωρίς αριθμούς μετρά τις γραμμές της.",
-  // Settings > Playback > Player app, Open in external player (2026-12-03).
+
   "Player app": "Εφαρμογή αναπαραγωγής",
   "The app that opens streams with Open in external player (hold OK on a channel, movie or episode): one on this device that opens video links (install VLC, MX Player... to see it here), or Ask each time for Android's list. Once one is chosen, the player's options row has an External player button.":
       "Η εφαρμογή που ανοίγει τις ροές με το Άνοιγμα σε εξωτερική συσκευή αναπαραγωγής (κρατήστε πατημένο το OK σε κανάλι, ταινία ή επεισόδιο): μία αυτής της συσκευής που ανοίγει συνδέσμους βίντεο (εγκαταστήστε VLC, MX Player... για να τη δείτε εδώ), ή Ερώτηση κάθε φορά για τη λίστα του Android. Μόλις επιλεγεί, η σειρά επιλογών της συσκευής αναπαραγωγής έχει κουμπί Εξωτερική συσκευή αναπαραγωγής.",
@@ -4695,11 +4667,11 @@ const Map<String, String> kEl = {
   "No other app can play this. Playing in VesperTV.":
       "Καμία άλλη εφαρμογή δεν μπορεί να το παίξει. Αναπαραγωγή στο VesperTV.",
   "Play with": "Αναπαραγωγή με",
-  // Settings > Appearance > Look > Frosted tab bar (phones, 2026-12-03).
+
   "Frosted tab bar": "Μπάρα καρτελών από θαμπό γυαλί",
   "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
       "Οι μπάρες καρτελών στο κάτω μέρος της οθόνης (κύριες καρτέλες, Media Hub) γίνονται διάφανο θαμπό γυαλί: η σελίδα κυλά από κάτω τους, θολή. Μόνο για αυτό το προφίλ.",
-  // Settings > Playback > Video player (AetherEngine, iOS / tvOS 18+).
+
   "Video player": "Πρόγραμμα αναπαραγωγής βίντεο",
   "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
       "Αυτόματα: η πλήρης οθόνη παίζει με το AetherEngine, μέσα από το πρόγραμμα αναπαραγωγής της Apple: το Dolby Vision και το HDR αλλάζουν τη λειτουργία της τηλεόρασης και το Dolby Atmos φτάνει στον δέκτη σας. Μια ροή που δεν μπορεί να ανοίξει παίζει με το mpv. AetherEngine: δεν περνά ποτέ στο mpv (για δοκιμή). mpv: το πρόγραμμα που είχε πάντα το VesperTV. Η προεπισκόπηση, το μίνι πρόγραμμα και το Multiview χρησιμοποιούν πάντα το mpv. Ισχύει από το επόμενο κανάλι ή την επόμενη ταινία.",
@@ -4711,7 +4683,7 @@ const Map<String, String> kEl = {
       "Εμφάνιση πληροφοριών ροής",
   "Hide stream info":
       "Απόκρυψη πληροφοριών ροής",
-  // V-Musik (2026-12-04).
+
   "Play next":
       "Αναπαραγωγή μετά",
   "Add to queue":
@@ -4890,8 +4862,7 @@ const Map<String, String> kEl = {
       "Απόκρυψη V-Musik",
   "Hides V-Musik (music).":
       "Αποκρύπτει το V-Musik (μουσική).",
-  // V-Musik (2026-12-04).
-  // V-Musik (2026-12-04).
+
   "About":
       "Σχετικά",
   "MORE":
@@ -4904,7 +4875,7 @@ const Map<String, String> kEl = {
       "Αναζήτηση στη βιβλιοθήκη σας",
   "Artists you follow":
       "Καλλιτέχνες που ακολουθείτε",
-  // Player > Sleep timer; Settings > TV guide (EPG) > Guide times.
+
   "Sleep timer": "Χρονοδιακόπτης ύπνου",
   "Timer off": "Χωρίς χρονοδιακόπτη",
   "{n} minutes": "{n} λεπτά",
@@ -4924,7 +4895,7 @@ const Map<String, String> kEl = {
       "Η ώρα του οδηγού αποθηκεύτηκε. Ενημέρωση οδηγού…",
   "Guide's own times": "Αρχικές ώρες οδηγού",
   "{h} h": "{h} ώ",
-  // Hold OK on a group > Lock with PIN (groups locked with the parental PIN).
+
   "Lock again now": "Κλείδωμα ξανά τώρα",
   "Remove the PIN lock": "Αφαίρεση κλειδώματος PIN",
   "The PIN lock is off for {group}.":
@@ -4940,7 +4911,7 @@ const Map<String, String> kEl = {
       "Αυτό το κανάλι ανήκει σε ομάδα κλειδωμένη με το PIN. Ανοίξτε την ομάδα με το PIN για να το δείτε.",
   "Groups opened with the PIN lock again at the same time.":
       "Οι ομάδες που άνοιξαν με το PIN κλειδώνουν ξανά την ίδια στιγμή.",
-  // Sports Trak > a finished game > Highlights.
+
   "Highlights": "Στιγμιότυπα",
   "Condensed game": "Συμπυκνωμένος αγώνας",
   "Recap": "Ανασκόπηση",
@@ -4950,13 +4921,13 @@ const Map<String, String> kEl = {
       "Δεν υπάρχουν ακόμα στιγμιότυπα. Οι λίγκες συνήθως τα ανεβάζουν λίγες ώρες μετά τον αγώνα.",
   "This video could not be opened.":
       "Δεν ήταν δυνατό να ανοίξει αυτό το βίντεο.",
-  // Settings > Playlist Manager > a playlist > DNS.
+
   "DNS": "DNS",
   "System": "Σύστημα",
   "DNS for this provider": "DNS για αυτόν τον πάροχο",
   "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
       "Σύστημα: το DNS του παρόχου Internet σας, και Cloudflare / Google όταν δεν βρίσκει αυτόν τον πάροχο. Cloudflare ή Google: πάντα το δικό τους, για πάροχο που μπλοκάρει ο πάροχος Internet σας. Για τις λίστες, τους οδηγούς και τα κανάλια αυτού του παρόχου, μόνο σε αυτή τη συσκευή. Ισχύει από το επόμενο κανάλι.",
-  // Settings > Playlist Manager > a playlist > User agent (2026-12-07).
+
   "User agent": "Πράκτορας χρήστη",
   "User agent for this provider": "Πράκτορας χρήστη για αυτόν τον πάροχο",
   "Sends: {agent}": "Στέλνει: {agent}",
@@ -4966,7 +4937,7 @@ const Map<String, String> kEl = {
   "Logos only": "Μόνο λογότυπα",
   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
       "Ο οδηγός δείχνει το λογότυπο κάθε καναλιού χωρίς το όνομά του, μεγαλύτερο, σε μια στενότερη στήλη που αφήνει περισσότερο χώρο στα προγράμματα. Ένα κανάλι χωρίς λογότυπο κρατά το όνομά του.",
-  // Settings > Appearance > Live TV > Channel name width; Release notes.
+
   "Channel name width": "Πλάτος ονομάτων καναλιών",
   "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
       "Πόσο φαρδιά είναι η στήλη των καναλιών στο Χρονολόγιο. Πιο φαρδιά χωράει μεγάλα ονόματα καναλιών· τα προγράμματα έχουν λιγότερο χώρο.",
@@ -4978,7 +4949,7 @@ const Map<String, String> kEl = {
   "Test build {version}": "Δοκιμαστική έκδοση {version}",
   "Installed": "Εγκατεστημένη",
   "No release notes found.": "Δεν βρέθηκαν σημειώσεις έκδοσης.",
-  // WireGuard per playlist (2026-12-04).
+
   "A key in the WireGuard file is not valid.":
       "Ένα κλειδί στο αρχείο WireGuard δεν είναι έγκυρο.",
   "A playlist through a WireGuard tunnel (VPN), on this device only":
@@ -5059,7 +5030,7 @@ const Map<String, String> kEl = {
       "Χωρίς τούνελ",
   "Scan this code with your phone camera on the same Wi-Fi, then paste or pick the WireGuard file there. It comes straight to this TV over your Wi-Fi, for you to check and import.":
       "Σαρώστε αυτόν τον κωδικό με την κάμερα του τηλεφώνου σας στο ίδιο Wi-Fi και επικολλήστε ή επιλέξτε εκεί το αρχείο WireGuard. Έρχεται απευθείας σε αυτή την τηλεόραση μέσω του Wi-Fi σας, για να το ελέγξετε και να το εισαγάγετε.",
-  // V-Musik settings: the YouTube Music account, merged bars (2026-12-05).
+
   "Google didn't sign you in. Try again.":
       "Η Google δεν σας συνέδεσε. Δοκιμάστε ξανά.",
   "Signed in as {name}.":
@@ -5102,10 +5073,10 @@ const Map<String, String> kEl = {
       "Άνοιγμα του VesperTV",
   "VesperTV isn't on this phone. Install it, or use Sign in on this TV.":
       "Το VesperTV δεν είναι σε αυτό το κινητό. Εγκαταστήστε το ή χρησιμοποιήστε το Σύνδεση σε αυτή την τηλεόραση.",
-  // Startup > Open on: V-Musik (2026-12-05).
+
   "No channel plays at start: music and live TV never play together.":
       "Κανένα κανάλι δεν παίζει στην εκκίνηση: η μουσική και η ζωντανή TV δεν παίζουν ποτέ μαζί.",
-  // V-Musik: Import from Spotify, Open VesperTV on V-Musik (2026-12-05).
+
   "Open VesperTV on V-Musik":
       "Άνοιγμα του VesperTV στο V-Musik",
   "This device only (never synced). No channel plays at start.":
@@ -5154,11 +5125,11 @@ const Map<String, String> kEl = {
       "Στάλθηκε. Συνεχίστε στην τηλεόραση.",
   "It didn't arrive. Is this phone on the same Wi-Fi?":
       "Δεν έφτασε. Είναι αυτό το τηλέφωνο στο ίδιο Wi-Fi;",
-  // Settings > Appearance > Tabs > Favourites (2026-12-05).
+
   "Adds a tab with your favourite movies and shows.":
       "Προσθέτει μια καρτέλα με τις αγαπημένες σας ταινίες και σειρές.",
   "Favourites tab": "Καρτέλα Αγαπημένα",
-  // Sports Trak > Highlights page (2026-12-05).
+
   "Last 3 days": "Τελευταίες 3 ημέρες",
   "Last 7 days": "Τελευταίες 7 ημέρες",
   "Last 30 days": "Τελευταίες 30 ημέρες",
@@ -5359,7 +5330,7 @@ const Map<String, String> kEl = {
       "Δες το βίντεο",
   "Couldn't play the video.":
       "Δεν ήταν δυνατή η αναπαραγωγή του βίντεο.",
-  // V-Musik server: this device shares its V-Musik (2026-12-06).
+
   "V-Musik server is on":
       "Ο διακομιστής V-Musik είναι ενεργός",
   "Phones and Apple TVs can play V-Musik from this device.":
@@ -5404,7 +5375,7 @@ const Map<String, String> kEl = {
       "Ο διακομιστής δεν μπόρεσε να ξεκινήσει: η θύρα {port} χρησιμοποιείται.",
   "Play this V-Musik on an iPhone, iPad or Apple TV":
       "Παίξτε αυτό το V-Musik σε iPhone, iPad ή Apple TV",
-  // V-Musik server: this device shares its V-Musik (2026-12-06).
+
   "The V-Musik server signed this device out. Add it again in Media Hub with its new password.":
       "Ο διακομιστής V-Musik αποσύνδεσε αυτή τη συσκευή. Προσθέστε τον ξανά στο Media Hub με τον νέο κωδικό του.",
   "The V-Musik server didn't answer. Check that it's on and reachable, then try again.":
@@ -5427,12 +5398,11 @@ const Map<String, String> kEl = {
       "Αφαιρεί την καρτέλα V-Musik (μουσική από τον διακομιστή V-Musik σας).",
   "Sound, look and storage":
       "Ήχος, στυλ και αποθήκευση",
-  // Settings > Interface > Search from the TV home screen (2026-12-07).
+
   "Search from the TV home screen": "Αναζήτηση από την αρχική οθόνη της τηλεόρασης",
   "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
       "Η αναζήτηση της τηλεόρασης βρίσκει τα κανάλια, τις ταινίες και τις σειρές σας και τα ανοίγει στο VesperTV. Κρυφά κανάλια και ομάδες, ομάδες κλειδωμένες με το PIN και ομάδες για ενηλίκους δεν εμφανίζονται ποτέ εκεί. Μόνο σε αρχικές οθόνες Android TV: η αναζήτηση του Google TV και του Fire TV δείχνει μόνο εφαρμογές των συνεργατών τους.",
-  // Moved out of the Streams map (2026-12-07): App Store builds never read it.
-  // Dispatcharr DVR (2026-12-03)
+
   "Dispatcharr records it, even with this box off.":
       "Το Dispatcharr το γράφει, ακόμα και με αυτή τη συσκευή κλειστή.",
   "Record every episode on the server":
@@ -5457,7 +5427,7 @@ const Map<String, String> kEl = {
       "Μια εγγραφή στον διακομιστή Dispatcharr σταμάτησε νωρίτερα. Ό,τι έγραψε είναι στις Εγγραφές.",
   "A recording on the Dispatcharr server failed.":
       "Μια εγγραφή στον διακομιστή Dispatcharr απέτυχε.",
-  // Dispatcharr weekly recording + DVR Access (2026-12-03)
+
   "For 1 month":
       "Για 1 μήνα",
   "For 3 months":
@@ -5472,13 +5442,13 @@ const Map<String, String> kEl = {
       "Το ρολόι του διακομιστή δεν ταιριάζει με αυτής της συσκευής, οπότε μια εβδομαδιαία εγγραφή θα ξεκινούσε σε λάθος ώρα.",
   "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
       "Η εγγραφή στον διακομιστή Dispatcharr χρειάζεται «DVR Access: Manage». Ζητήστε το από τον διαχειριστή του Dispatcharr σας.",
-  // TV guide: Every hour + the Updating cue (2026-12-03).
+
   "Updating TV guide…": "Ενημέρωση οδηγού TV…",
   "Updating TV guide… {n} of {total}": "Ενημέρωση οδηγού TV… {n} από {total}",
   "Loading guide…": "Φόρτωση οδηγού…",
   "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
       "Κάθε ενημέρωση κατεβάζει και διαβάζει ξανά ολόκληρο τον οδηγό, οπότε η ωριαία ενημέρωση επιβαρύνει περισσότερο τη συσκευή. Σε αργή συσκευή, επιλέξτε 3 ώρες ή περισσότερο. Όταν το VesperTV είναι κλειστό, ο οδηγός ενημερώνεται το πολύ κάθε 3 ώρες.",
-  // Play on TV (2026-12-07).
+
   "Play on TV": "Αναπαραγωγή στην τηλεόραση",
   "Looking for TVs…": "Αναζήτηση τηλεοράσεων…",
   "No TV found. Open VesperTV on your TV, on the same Wi-Fi or linked with Sync.":
@@ -5509,7 +5479,7 @@ const Map<String, String> kEl = {
   "Forget allowed phones": "Ξεχάστε τα επιτρεπόμενα κινητά",
   "Each phone asks again next time":
       "Κάθε κινητό θα ρωτήσει ξανά την επόμενη φορά",
-  // Multiview 9 screens (2026-12-07).
+
   "9 screens":
       "9 οθόνες",
   "9 screens means 9 video decoders and 9 connections to your providers at once: your playlists must allow that many (see Max connections in Playlist Manager).\n\nChannels in 720p or 1080p work best. A weaker box may not keep up: screens can stutter, and some take a moment to reconnect.":
@@ -5520,7 +5490,7 @@ const Map<String, String> kEl = {
       "Αυτή η οθόνη δεν μπόρεσε να παίξει. Πατήστε OK για Επαναφόρτωση ή Αλλαγή καναλιού.",
   "Only 4 screens fit this layout: the others were closed.":
       "Σε αυτή τη διάταξη χωράνε μόνο 4 οθόνες: οι υπόλοιπες έκλεισαν.",
-  // V-Musik server: Second address (Media Hub sources).
+
   "Second address": "Δεύτερη διεύθυνση",
   "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Χρησιμοποιείται όταν η πρώτη διεύθυνση δεν απαντά, όπως η διεύθυνση Tailscale του box εκτός σπιτιού. Το box την προσθέτει μόνο του όταν μπορεί.",
   "That isn't a server address.": "Αυτή δεν είναι διεύθυνση διακομιστή.",
@@ -5531,7 +5501,7 @@ const Map<String, String> kEl = {
       'Διαλέξτε πρώτα ένα προφίλ στην τηλεόραση και δοκιμάστε ξανά.',
   '{phone} wants to play something. Pick a profile first.':
       'Το {phone} θέλει να παίξει κάτι. Διαλέξτε πρώτα ένα προφίλ.',
-  // Programme pictures from TMDB (2026-12-07).
+
   "Programme pictures from TMDB": "Εικόνες προγραμμάτων από το TMDB",
   "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
       "Το πλαίσιο προεπισκόπησης δείχνει την εικόνα του προγράμματος αντί για το λογότυπο του καναλιού όταν δεν παίζει τίποτα, όπως και οι εγγραφές στον διακομιστή Dispatcharr. Βρίσκονται με το κλειδί σας TMDB, από τον ακριβή τίτλο του προγράμματος.",
@@ -5542,7 +5512,7 @@ const Map<String, String> kEl = {
   'Best match': 'Καλύτερη αντιστοιχία',
   'Newest first': 'Νεότερα πρώτα',
   'Oldest first': 'Παλαιότερα πρώτα',
-  // V-Musik settings > App > Music only (2026-12-09).
+
   "Music only":
       "Μόνο μουσική",
   "VesperTV opens on V-Musik alone: no live TV, movies, shows or guide updates. Profiles, sync and the V-Musik server keep working.":
@@ -5557,7 +5527,7 @@ const Map<String, String> kEl = {
       "Ρυθμίσεις VesperTV",
   "Profiles, sync, backups and updates":
       "Προφίλ, συγχρονισμός, αντίγραφα ασφαλείας και ενημερώσεις",
-  // V-Musik server: keep running on Windows (2026-12-09).
+
   "V-Musik server: playing":
       "Διακομιστής V-Musik: αναπαραγωγή",
   "V-Musik server: on":
@@ -5582,9 +5552,6 @@ const Map<String, String> kEl = {
       "Τα Windows δεν το επέτρεψαν. Δοκιμάστε ξανά.",
 };
 
-/// The texts that name debrid, torrent, usenet or Stremio-style add-on
-/// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
-/// App Review 2.5.19, 2026-12-03).
 const Map<String, String> kElStreams = {
   "Catalogs from Cinemeta": "Κατάλογοι από το Cinemeta",
   "Posters and episode details may still use Cinemeta when this is off.":
@@ -5631,7 +5598,7 @@ const Map<String, String> kElStreams = {
   "Opening the usenet file…": "Άνοιγμα του αρχείου usenet…",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Οι νέες ψηφιακές κυκλοφορίες ταινιών και σειρών στο Media Hub, με οποιοδήποτε πρόσθετο αναπαράγει τίτλους IMDb. Λειτουργεί με ή χωρίς τον κατάλογο Cinemeta.",
-  // V-Musik's account and import, and Android-only YouTube texts.
+
   "On Fire TV sticks, a trailer that needs YouTube's own player plays full screen.":
       "Στα Fire TV Stick, ένα τρέιλερ που χρειάζεται τον player του YouTube παίζει σε πλήρη οθόνη.",
   "On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.":

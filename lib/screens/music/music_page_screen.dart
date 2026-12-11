@@ -24,16 +24,13 @@ import 'music_menus.dart';
 import 'music_screen.dart' show MusicHoldKeys, MusicMiniPlayer, MusicTvMiniBar;
 import 'music_widgets.dart';
 
-/// The viewer's own lists, shown like any page.
 enum MusicLocalKind { liked, history, playlist }
 
-/// Opens an album, playlist, artist or mood page.
 Future<void> openMusicPage(BuildContext context, MusicCollection item) =>
     Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => MusicPageScreen(item: item),
         settings: const RouteSettings(name: 'music-page')));
 
-/// Liked songs, History or one of the viewer's playlists.
 Future<void> openMusicLocal(BuildContext context, MusicLocalKind kind,
         {String? playlistId}) =>
     Navigator.of(context).push(MaterialPageRoute(
@@ -55,12 +52,10 @@ class MusicPageScreen extends StatefulWidget {
 class _MusicPageScreenState extends State<MusicPageScreen> {
   final _rows = MusicRows();
 
-  /// A TV's mini player pill ([MusicTvMiniBar]) and its own stop.
   final _mini = FocusScopeNode(debugLabel: 'music-page-mini');
   final _miniTile = FocusNode(debugLabel: 'music-page-mini-tile');
   FocusNode? _beforeMini;
 
-  /// TV: Down held = the mini player, Up held = the page's top.
   late final _holds = MusicHoldKeys(
     onDown: _focusMini,
     onUp: () {
@@ -99,11 +94,8 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
   bool _loading = true;
   bool _loadingMore = false;
 
-  /// An artist page's About, opened (MORE).
   bool _aboutOpen = false;
 
-  /// An artist with a wide photo: Square's artist page (the photo across
-  /// the top, the name on it, Mix / Play / Follow).
   bool get _hero => _isArtist && _page?.banner != null;
   bool _failed = false;
 
@@ -152,7 +144,7 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
         _continuation = page.continuation;
         _loading = false;
       });
-      // An artist's page: the remote starts on the big Play, not on Mix.
+
       if (_hero) _rows.row('buttons').last = 1;
       WidgetsBinding.instance.addPostFrameCallback((_) => _focusFirst());
     } on MusicUnavailable {
@@ -164,7 +156,6 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     }
   }
 
-  /// A long playlist's next songs, when the remote / list gets near the end.
   Future<void> _more() async {
     final token = _continuation;
     if (token == null || _loadingMore) return;
@@ -182,7 +173,7 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
         _continuation = more.continuation;
       });
     } on MusicUnavailable {
-      // Tried again near the end.
+
     } finally {
       _loadingMore = false;
     }
@@ -193,8 +184,6 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     final tv = context.read<AppPreferences?>()?.isTelevision ?? false;
     if (tv) _rows.first?.focus();
   }
-
-  // --- What the page shows ---------------------------------------------------
 
   String get _title => switch (widget.local) {
         MusicLocalKind.liked => tr('Liked songs'),
@@ -227,7 +216,6 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
   bool get _numbered =>
       (_page?.kind ?? _item?.kind) == MusicCollectionKind.album;
 
-  /// A mood / genre page: its playlists only (no picture, nothing to save).
   bool get _mood => _item?.kind == MusicCollectionKind.mood;
 
   void _play({int start = 0, bool shuffled = false}) {
@@ -248,7 +236,6 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     }
   }
 
-  /// A phone: this page on a TV (an artist's Mix, an album, a playlist).
   Future<void> _playOnTv() async {
     final item = _item;
     await showPlayOnTvSheet(
@@ -348,8 +335,6 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     if (yes == true) await MusicLibrary.instance?.clearHistory();
   }
 
-  // --- Layout ------------------------------------------------------------------
-
   @override
   Widget build(BuildContext context) {
     final tv = context.watch<AppPreferences?>()?.isTelevision ?? false;
@@ -437,8 +422,7 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     return Scaffold(
       backgroundColor: MusicStyle.background,
       body: SafeArea(
-        // What's playing stays at hand on every page (Square): a TV's as a
-        // small pill over the page's bottom (the list ends with room for it).
+
         child: tv
             ? Stack(children: [
                 Positioned.fill(child: body),
@@ -463,8 +447,6 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     );
   }
 
-  /// The artist's photo across the top, faded into the page, the name on
-  /// it; under it Mix · Play (big) · Follow, the audience chips, About.
   Widget _artistHero({required bool tv}) {
     final page = _page!;
     final size = MediaQuery.sizeOf(context);
@@ -614,7 +596,6 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     ]);
   }
 
-  /// "Top songs ›": the artist's whole song list.
   Widget _topSongsTitle({required bool tv}) {
     final all = _page?.allSongs;
     return Padding(
@@ -824,8 +805,6 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     );
   }
 
-  /// [i]: two shelves can share a title; the row key needs its place too
-  /// (alpha 1195 review).
   Widget _shelf(MusicShelf shelf, int i, {required bool tv}) {
     final handle = _rows.row('shelf-$i-${shelf.title}');
     final items = shelf.items;
@@ -842,7 +821,6 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
   }
 }
 
-/// A shelf item as a card: a song plays (with its radio), a page opens.
 Widget musicItemCard(BuildContext context, Object item,
     {required FocusNode node,
     required double size,

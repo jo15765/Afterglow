@@ -1,10 +1,3 @@
-/// Ukrainian UI strings, keyed by the English text in the code (see l10n.dart).
-///
-/// Machine-authored, not native-reviewed. Keep every `{placeholder}` exactly as in the key.
-/// `{s}` is an English-style plural "s" filled in by the code; Ukrainian plurals
-/// don't work that way, so those strings are rephrased without it (often "Label: {n}").
-/// A key ending in `#few` is the form for 2-4 (22-24, ...) and `#one` the form for
-/// 21, 31, ... (not 11), both used by `trPlural`; the plain "other" key is for 5 and more.
 const Map<String, String> kUk = {
   'Channel link':
       'Посилання на канал',
@@ -2137,7 +2130,7 @@ const Map<String, String> kUk = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Додайте M3U-плейлисти та джерела Media Hub з USB чи зовнішнього сховища",
   "Choose a folder": "Вибрати папку",
-  // Add Playlist > File (2026-12-05).
+
   "This file is empty.": "Цей файл порожній.",
   "This file is too big (over {mb} MB).": "Цей файл завеликий (понад {mb} МБ).",
   "This file is one stream (HLS), not a list of channels.":
@@ -2280,7 +2273,7 @@ const Map<String, String> kUk = {
   "When a reminded game is about to start, a Watch game button shows in the player for 10 minutes. Press Up from the player bar to reach it, then OK to switch to the game on its best channel. Set a reminder with a hold on the game. {app} must be open. Saved for this viewer.":
       "Коли гра з нагадуванням ось-ось почнеться, у плеєрі на 10 хвилин з'являється кнопка «Дивитися гру». Натисніть «Вгору» з панелі плеєра, щоб дістатися до неї, а потім OK, щоб перемкнутися на гру на її найкращому каналі. Встановіть нагадування утриманням на грі. {app} має бути відкритий. Зберігається для цього глядача.",
   "Watch game": "Дивитися гру",
-  // The player's Game stats option and Sports Trak's game menu (2026-12-05).
+
   "Game stats": "Статистика гри",
   "When the next episode starts by itself":
       "Коли наступний епізод запускається сам",
@@ -2704,7 +2697,7 @@ const Map<String, String> kUk = {
   "◀ Catch-up": "◀ Архів",
   "Sound ahead of the picture? Press Right. Sound late? Press Left. Hold to go faster. OK when it matches.":
       "Звук випереджає зображення? Натисніть «Праворуч». Звук запізнюється? Натисніть «Ліворуч». Утримуйте, щоб швидше. OK, коли збігається.",
-  // Subtitle sync (player, per title).
+
   "Subtitle sync": "Синхронізація субтитрів",
   "{value} · subtitles later": "{value} · субтитри пізніше",
   "{value} · subtitles earlier": "{value} · субтитри раніше",
@@ -3717,12 +3710,12 @@ const Map<String, String> kUk = {
   "{n} playlists#one": "{n} плейлист",
   "{n} profiles#one": "{n} профіль",
   "{n} favorites#one": "{n} улюблений",
-  // TV launcher "Live now in Sports" row (2026-11-21).
+
   "Live games on the TV home screen": "Матчі наживо на головному екрані ТБ",
   "Live now in Sports": "Зараз наживо у спорті",
   "A \"Live now in Sports\" row with the games on now in your Sports Trak leagues that one of your channels carries. A card plays the game's channel.":
       "Рядок «Зараз наживо у спорті» з матчами, що тривають зараз у ваших лігах Sports Trak і які транслює один із ваших каналів. Картка вмикає канал матчу.",
-  // Update channel (2026-11-21).
+
   "Test build {version} is available": "Доступна тестова версія {version}",
   "Update channel": "Канал оновлень",
   "Stable": "Стабільна",
@@ -3737,7 +3730,7 @@ const Map<String, String> kUk = {
       "Інформаційна панель каналу внизу та панель фільмів / серій. 0% — непрозоро, 15% — як раніше, 100% — прозоро.",
   "The row of buttons you open with Down (Channels, Subtitles, Multiview...). 0% is solid, 15% as before, 100% is clear.":
       "Ряд кнопок, що відкривається кнопкою Вниз (Канали, Субтитри, Multiview...). 0% — непрозоро, 15% — як раніше, 100% — прозоро.",
-  // Silo connector (2026-11-21).
+
   "Connect a media server": "Підключити медіасервер",
   "Jellyfin, Emby or Plex": "Jellyfin, Emby або Plex",
   "Connect Silo": "Підключити Silo",
@@ -3766,13 +3759,13 @@ const Map<String, String> kUk = {
       "Сервер не може відтворити цей файл: {reason}",
   "The server can't play this file right now.":
       "Сервер зараз не може відтворити цей файл.",
-  // Apple TV touch surface (2026-11-21).
+
   "Touch surface": "Сенсорна поверхня",
   "How lightly a swipe on the Siri Remote moves the selection. This device only.":
       "Наскільки легкий свайп на Siri Remote переміщує виділення. Лише цей пристрій.",
   "Less sensitive": "Менш чутлива",
   "Very sensitive": "Дуже чутлива",
-  // First launch > From another device (2026-11-22).
+
   "From another device": "З іншого пристрою",
   "Already use VesperTV on another device? Bring your playlists, favourites and settings here.":
       "Уже користуєтеся VesperTV на іншому пристрої? Перенесіть сюди свої плейлисти, обране та налаштування.",
@@ -3784,7 +3777,7 @@ const Map<String, String> kUk = {
   "Restore a backup": "Відновити резервну копію",
   "From a backup file VesperTV saved":
       "З файлу резервної копії, збереженого VesperTV",
-  // Backup folder (iPhone / iPad) + iCloud backups (2026-11-22).
+
   "this Apple TV": "цьому Apple TV",
   "Sign in to iCloud in this device's Settings to keep backups in iCloud.":
       "Увійдіть в iCloud у Параметрах цього пристрою, щоб зберігати резервні копії в iCloud.",
@@ -3917,21 +3910,21 @@ const Map<String, String> kUk = {
   "Deleted from the network folder.": "Видалено з мережевої папки.",
   "Couldn't delete it from the network folder.":
       "Не вдалося видалити з мережевої папки.",
-  // Hold OK on a group > Colour… (2026-11-25).
+
   "Orange": "Помаранчевий",
   "Purple": "Фіолетовий",
   "Pink": "Рожевий",
   "No colour": "Без кольору",
   "Colour…": "Колір…",
   "Group colour": "Колір групи",
-  // Sports Trak > Find games in hidden groups (2026-11-25).
+
   "Find games in hidden groups": "Шукати матчі в прихованих групах",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Канали матчів можуть братися й із прихованих груп наживо: група, прихована для порядку в ТБ, і далі дає свої матчі. Канали, приховані поодинці, залишаються поза пошуком. Ніколи в дитячому профілі. Збережено для цього глядача.",
-  // Settings > Appearance > Column lines (2026-11-25).
+
   "White": "Білий",
   "Column lines": "Лінії колонок",
-  // Column lines > Transparent (2026-11-29).
+
   "Transparent": "Прозорий",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Колір ліній між колонками та в програмі передач. Лише для цього профілю.",
@@ -3939,7 +3932,7 @@ const Map<String, String> kUk = {
   "Ahead {seconds} s": "Вперед {seconds} с",
   "◀ Rewind": "◀ Назад",
   "Skip buttons": "Кнопки перемотки",
-  // Player > Speed (movies, episodes, recordings, catch-up).
+
   "Speed": "Швидкість",
   "Playback speed": "Швидкість відтворення",
   "Surround passthrough sends this sound to your receiver as it is, so the speed can't change. Turn it off in Settings > Playback to change speed.": "Наскрізне виведення surround передає цей звук на ресивер без змін, тому швидкість не змінюється. Вимкніть його в Налаштування > Відтворення, щоб змінити швидкість.",
@@ -3963,11 +3956,6 @@ const Map<String, String> kUk = {
   "My groups": "Мої групи",
   "Skip": "Перехід",
 
-  // Media Hub: a source that found torrent links only (no debrid service).
-
-  // Trailers: YouTube's bot check refused this connection (a VPN).
-
-  // Live group styles + the Favourites / History / Catch-up hold menu (2026-11-26).
   "Live styles…": "Анімовані стилі…",
   "Live styles": "Анімовані стилі",
   "Live style for {count} groups": "Анімований стиль для {count} груп",
@@ -3979,7 +3967,6 @@ const Map<String, String> kUk = {
   "Clear favourites…": "Очистити улюблене…",
   "Delete watched history…": "Видалити історію переглядів…",
 
-  // Your live styles (import your own, 2026-11-27).
   "Your live styles": "Ваші анімовані стилі",
   "Moving group backgrounds you make yourself: bring them in by link or from your phone, then pick them in Colour… > Live styles….":
       "Анімовані фони для груп, створені вами: додайте їх посиланням або з телефона, потім виберіть у Колір… > Анімовані стилі….",
@@ -4009,7 +3996,7 @@ const Map<String, String> kUk = {
   "Your styles": "Ваші стилі",
   "OK on a style removes it.": "OK на стилі видаляє його.",
   "Your own styles…": "Власні стилі…",
-  // Trakt & Simkl: an account per profile; the phone's Connect window.
+
   "Connected as {name} ({profiles}) — press OK for options":
       "Підключено як {name} ({profiles}) — натисніть OK, щоб побачити параметри",
   "Each profile can have its own account: connect it while that profile is in use.":
@@ -4027,11 +4014,10 @@ const Map<String, String> kUk = {
       "Копіювати код",
   "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
       "На сервері Tuliprox ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати на сервері».",
-  // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
+
   "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
       "Канали прямого ефіру зберігають останні хвилини на цьому пристрої, поки ви дивитеся на весь екран, через те саме з'єднання: Пауза зупиняє зображення, а не потік, і Відтворення продовжує з місця паузи. Кнопки назад / вперед рухаються в ньому, НАЖИВО повертає до зараз; з пультом Вгору від кнопок веде до шкали часу (Ліворуч / Праворуч, потім OK). Займає пам'ять пристрою під час перегляду: копія росте, поки канал грає (близько 3 ГБ на годину HD-каналу), до {gb} ГБ на цьому пристрої, потім канал на мить відкривається знову в прямому ефірі. Видаляється при зміні каналу або зупинці. Діє з наступного каналу.",
 
-  // Multiview presets (2026-11-28).
   "Presets": "Набори",
   "Multiview presets": "Набори Multiview",
   "Save these screens as a preset": "Зберегти ці екрани як набір",
@@ -4051,10 +4037,10 @@ const Map<String, String> kUk = {
   "This preset's channels weren't found": "Канали цього набору не знайдено",
   "1 screen": "1 екран",
   "{n} screens": "Екранів: {n}",
-  // Search: one result per movie / show, its copies in "Choose a source".
+
   "Choose a source · {n} available":
       "Виберіть джерело · доступно: {n}",
-  // Subtitle style (2026-11-29).
+
   "Subtitle style":
       "Стиль субтитрів",
   "Subtitle background":
@@ -4077,14 +4063,14 @@ const Map<String, String> kUk = {
       "Моноширинний",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Текстові субтитри та приховані субтитри, на цьому пристрої. Субтитри-зображення (DVB, PGS) зберігають власний вигляд. Також у меню «Субтитри» плеєра.",
-  // Media Hub: Search again (Discord, 2026-11-27).
+
   "Search again":
       "Шукати знову",
   "Slow add-ons often answer the second time.":
       "Повільні доповнення часто відповідають з другого разу.",
   "OK: search again · Back: close":
       "OK: шукати знову · «Назад»: закрити",
-  // Open by itself (Settings > Startup, 2026-11-27).
+
   "Open by itself":
       "Автоматичне відкриття",
   "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
@@ -4127,7 +4113,7 @@ const Map<String, String> kUk = {
       "Ще один крок",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Цей пристрій приховує сторінку Android «Показ поверх інших додатків». Безкоштовний додаток «{name}» відкриває {app} замість цього: Налаштування > Резервні копії та пристрої > Кнопки пульта.",
-  // Settings > Sync > Devices on this sync (2026-11-29).
+
   "Devices on this sync":
       "Пристрої цієї синхронізації",
   "{used} of {max} places used. A device unused for 30 days frees its place on its own.":
@@ -4146,7 +4132,7 @@ const Map<String, String> kUk = {
       "Інший пристрій видалив цей із синхронізації. Під'єднайте його знову, щоб синхронізувати.",
   "Last synced: {time}":
       "Остання синхронізація: {time}",
-  // Settings > Appearance > Look > Main tabs (2026-11-29).
+
   "Main tabs":
       "Головні вкладки",
   "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
@@ -4157,7 +4143,7 @@ const Map<String, String> kUk = {
       "Пігулка вгорі",
   "Top pill, slides away":
       "Пігулка вгорі, ховається",
-  // Group Management > Use your phone.
+
   "Use your phone":
       "Використати телефон",
   "Sort the groups on your phone":
@@ -4170,13 +4156,13 @@ const Map<String, String> kUk = {
       "Коли закінчите, натисніть тут «Підтвердити», щоб зберегти плейлист і завантажити залишені групи.",
   "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
       "Та сама Wi-Fi чи мережа, що й у цього пристрою. Телефон лишається підключеним, доки ви не вийдете з Керування групами.",
-  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+
   "Unlimited": "Без обмежень",
   "Faster downloads":
       "Швидше завантаження",
   "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
       "Фільми та епізоди завантажуються через до 3 з'єднань одночасно, коли одне повільніше за відтворення: великі файли (ремукси 4K) завжди, інші — коли завантаження відстає, і лише якщо джерело дозволяє більше одного з'єднання. Так повільний сервер не заморожує зображення.",
-  // Data pool overlay (Settings > Advanced).
+
   "Data pool overlay":
       "Накладка даних потоку",
   "Download speed and stream numbers in a corner":
@@ -4231,7 +4217,7 @@ const Map<String, String> kUk = {
       "(середнє файлу)",
   "(declared)":
       "(заявлено)",
-  // Data pool overlay: the player's button + size.
+
   "Hide overlay":
       "Сховати накладку",
   "Show overlay":
@@ -4244,10 +4230,10 @@ const Map<String, String> kUk = {
       "Розмір тексту накладки: 100 % — звичайний розмір.",
   "Show / hide the Data pool overlay":
       "Показати / сховати накладку даних потоку",
-  // Media Hub > Movies > What's New (digital releases).
+
   "Movies out on digital in the last 30 days":
       "Фільми, що вийшли в цифрі за останні 30 днів",
-  // What's New spotlight (Media Hub / Home).
+
   "TV Show":
       "Серіал",
   "New series":
@@ -4264,7 +4250,7 @@ const Map<String, String> kUk = {
       "Слайд-шоу «Що нового» з Media Hub угорі Головної: фільми, що щойно вийшли в цифрі (оренда, купівля чи стримінг), і серіали з новим сезоном, найпопулярніші спершу. Відтворити або Докладніше на кожному; вони грають із ваших доповнень потоків у Media Hub.",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.":
       "Слайд-шоу «Що нового» з Media Hub угорі Головної: фільми, що щойно вийшли в цифрі (оренда, купівля чи стримінг), і серіали з новим сезоном, найпопулярніші спершу. Відтворити або Докладніше на кожному; вони грають із вашого власного медіасервера.",
-  // Select… > Hide + the History group switch.
+
   "History group":
       "Група «Історія»",
   "The TV tab's History row (the channels you watched last). Each profile has its own.":
@@ -4275,9 +4261,9 @@ const Map<String, String> kUk = {
       "Приховати ці канали",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "Приховано: {count} — знайдіть їх знову в Налаштування > Менеджер плейлистів > Приховані канали",
-  // Catch-up picked again in the guide: where it was left.
+
   "Resumed at {time}": "Продовжено з {time}",
-  // Free guides by country (epgshare01).
+
   "Up to {count} extra guides per playlist.":
       "До {count} додаткових телегідів на плейлист.",
   "Remove this guide from the playlist? The channels it filled go back to no guide.":
@@ -4330,7 +4316,7 @@ const Map<String, String> kUk = {
       "Ваш провайдер відхилив цей канал (HTTP {code}). Обліковий запис може використовуватися на іншому пристрої, бути простроченим або заблокованим. Спроби перепідключення тривають...",
   "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
       "Ваш провайдер більше не має цього каналу (HTTP {code}). Спроби перепідключення тривають...",
-  // Speed test (2026-11-30).
+
   "Speed test":
       "Тест швидкості",
   "How fast your internet and your provider are":
@@ -4403,12 +4389,12 @@ const Map<String, String> kUk = {
   "No trailer found for this title.":
       "Для цієї назви не знайдено трейлера.",
   "On digital {date}": "У цифрі з {date}",
-  // What's New slideshow switch (Media Hub, phones too).
+
   "What's New slideshow":
       "Слайд-шоу «Що нового»",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
       "Слайд-шоу нових фільмів і серіалів угорі «Фільмів» і «Серіалів» у Media Hub. Вимкнено: вони відкриваються на своїх рядах.",
-  // Sync on your own Tuliprox (Tuliprox 3.3.215+).
+
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Не вдалося зв'язатися з вашим сервером Tuliprox ({host}). Перевірте підключення цього пристрою до інтернету й спробуйте ще раз.",
   "Your Tuliprox server ({host}) turned Vesper sync off for this playlist user. Move the sync back to VesperTV's server, or ask the server's owner to turn it on again.":
@@ -4441,7 +4427,7 @@ const Map<String, String> kUk = {
       "До {max} пристроїв.",
   "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
       "Пристроїв у цій синхронізації: {used}. Ваш сервер Tuliprox не має обмеження пристроїв. Пристрій, що не використовувався 30 днів, сам вибуває.",
-  // Network folder on Apple TV / iPhone (2026-12-01).
+
   "Watch what another device records or downloads to a shared folder":
       "Дивіться те, що інший пристрій записує або завантажує до спільної папки",
   "No folder with that name in the shared folder":
@@ -4457,8 +4443,6 @@ const Map<String, String> kUk = {
   "Folder inside it":
       "Папка всередині",
 
-  // Media Hub usenet streams (UsenetStreams).
-  // Data pool: Rebuffers (GitHub #32).
   "Rebuffers": "Зупинки на буферизацію",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Скільки разів зображення зупинялося для буферизації на цьому каналі та як довго",
@@ -4466,17 +4450,17 @@ const Map<String, String> kUk = {
       "Лише в цьому профілі ({name}). Кожен профіль має власний перемикач; вимкнений у всіх профілях, він звільняє з'єднання облікового запису.",
   "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
       "Цей плейлист вимкнено для цього профілю — увімкніть його в Налаштування > Менеджер плейлистів, щоб дивитися.",
-  // Settings > Appearance > Live TV > Your provider's channel numbers.
+
   "Your provider's channel numbers": "Номери каналів від провайдера",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
       "Номери, які ваш провайдер або сервер (наприклад, Tuliprox чи Dispatcharr) дає своїм каналам, у телегіді. Наберіть номер цифровими кнопками пульта, щоб перемкнути канал. Список без номерів рахує свої рядки.",
   "No channel {n}": "Немає каналу {n}",
-  // Catch-up group: the day button beside the guide's search button.
+
   "Go to a day": "Перейти до дня",
   "{day}: pick a time": "{day}: виберіть час",
-  // Radio screen (a channel with sound and no picture).
+
   "Radio": "Радіо",
-  // Sync on a Dispatcharr (2026-12-02).
+
   "Couldn't reach your Dispatcharr server ({host}). Check this device's internet connection and try again.":
       "Не вдалося зв'язатися з вашим сервером Dispatcharr ({host}). Перевірте підключення цього пристрою до інтернету й спробуйте ще раз.",
   "Your Dispatcharr server ({host}) has no app data storage: it needs Dispatcharr 0.33 or newer. Update Dispatcharr, or keep the sync on VesperTV's server.":
@@ -4499,7 +4483,7 @@ const Map<String, String> kUk = {
       "Пристроїв у цій синхронізації: {used}. Ваш сервер Dispatcharr не має обмеження пристроїв. Кожен пристрій показує, коли востаннє надіслав зміну.",
   "Your Dispatcharr server ({host}) doesn't let this device's network in (Dispatcharr's Network Access settings). Allow it there, or keep the sync on VesperTV's server.":
       "Ваш сервер Dispatcharr ({host}) не пускає мережу цього пристрою (налаштування Network Access у Dispatcharr). Дозвольте її там або залиште синхронізацію на сервері VesperTV.",
-  // Settings > Playback > Live TV > Connection check (2026-12-02).
+
   "Connection check":
       "Перевірка з'єднань",
   "Before a live channel opens, VesperTV asks your provider how many of the account's connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.":
@@ -4512,22 +4496,22 @@ const Map<String, String> kUk = {
       "{active} з {max}",
   "{active} (no limit)":
       "{active} (без обмеження)",
-  // Playlist selector: connections in use (2026-12-02).
+
   "{active} of {max} connections in use":
       "{active} з {max} з'єднань використовується",
   "{active} connections in use (no limit)":
       "{active} з'єднань використовується (без обмеження)",
-  // Search: Row / List per category (2026-12-02).
+
   "Row": "Ряд",
   "List": "Список",
   "Grid": "Сітка",
   "Showing {shown} of {total}: type more to narrow it down": "Показано {shown} з {total}: введіть більше, щоб звузити",
-  // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
+
   "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
       "Нові цифрові релізи фільмів і серіалів у Media Hub. Вони грають із вашого власного медіасервера.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Номери, які ваш провайдер або сервер (наприклад, Tuliprox чи Dispatcharr) дає своїм каналам, у телегіді. Список без номерів рахує свої рядки.",
-  // Settings > Playback > Player app, Open in external player (2026-12-03).
+
   "Player app": "Застосунок-програвач",
   "The app that opens streams with Open in external player (hold OK on a channel, movie or episode): one on this device that opens video links (install VLC, MX Player... to see it here), or Ask each time for Android's list. Once one is chosen, the player's options row has an External player button.":
       "Застосунок, який відкриває потоки через Відкрити в зовнішньому програвачі (утримуйте OK на каналі, фільмі чи епізоді): той, що на цьому пристрої відкриває відеопосилання (встановіть VLC, MX Player..., щоб побачити його тут), або Питати щоразу для списку Android. Щойно його вибрано, у рядку параметрів програвача є кнопка Зовнішній програвач.",
@@ -4552,11 +4536,11 @@ const Map<String, String> kUk = {
   "No other app can play this. Playing in VesperTV.":
       "Жоден інший застосунок не може це відтворити. Відтворення у VesperTV.",
   "Play with": "Відтворити за допомогою",
-  // Settings > Appearance > Look > Frosted tab bar (phones, 2026-12-03).
+
   "Frosted tab bar": "Матова панель вкладок",
   "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
       "Панелі вкладок унизу екрана (головні вкладки, Media Hub) стають прозорим матовим склом: сторінка прокручується під ними, розмита. Лише для цього профілю.",
-  // Settings > Playback > Video player (AetherEngine, iOS / tvOS 18+).
+
   "Video player": "Відеоплеєр",
   "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
       "Автоматично: повний екран грає через AetherEngine, власний відеоплеєр Apple: Dolby Vision і HDR перемикають режим телевізора, а Dolby Atmos доходить до вашого ресивера. Потік, який він не може відкрити, грає через mpv. AetherEngine: ніколи не переходить на mpv (щоб випробувати). mpv: плеєр, який VesperTV мав завжди. Попередній перегляд, мініплеєр і Мультиперегляд завжди використовують mpv. Діє з наступного каналу або фільму.",
@@ -4568,7 +4552,7 @@ const Map<String, String> kUk = {
       "Показати дані потоку",
   "Hide stream info":
       "Сховати дані потоку",
-  // V-Musik (2026-12-04).
+
   "Play next":
       "Відтворити наступним",
   "Add to queue":
@@ -4749,8 +4733,7 @@ const Map<String, String> kUk = {
       "Сховати V-Musik",
   "Hides V-Musik (music).":
       "Ховає V-Musik (музику).",
-  // V-Musik (2026-12-04).
-  // V-Musik (2026-12-04).
+
   "About":
       "Про виконавця",
   "MORE":
@@ -4763,7 +4746,7 @@ const Map<String, String> kUk = {
       "Пошук у вашій бібліотеці",
   "Artists you follow":
       "Виконавці, за якими ви стежите",
-  // Player > Sleep timer; Settings > TV guide (EPG) > Guide times.
+
   "Sleep timer": "Таймер сну",
   "Timer off": "Вимкнено",
   "{n} minutes": "{n} хвилин",
@@ -4783,7 +4766,7 @@ const Map<String, String> kUk = {
       "Час програми збережено. Оновлення програми…",
   "Guide's own times": "Власний час програми",
   "{h} h": "{h} год",
-  // Hold OK on a group > Lock with PIN (groups locked with the parental PIN).
+
   "Lock again now": "Заблокувати знову зараз",
   "Remove the PIN lock": "Зняти блокування PIN-кодом",
   "The PIN lock is off for {group}.": "Блокування PIN-кодом для {group} знято.",
@@ -4796,7 +4779,7 @@ const Map<String, String> kUk = {
       "Цей канал належить до групи, заблокованої PIN-кодом. Відкрийте групу PIN-кодом, щоб його дивитися.",
   "Groups opened with the PIN lock again at the same time.":
       "Групи, відкриті PIN-кодом, блокуються знову в той самий час.",
-  // Sports Trak > a finished game > Highlights.
+
   "Highlights": "Огляди",
   "Condensed game": "Стислий матч",
   "Recap": "Підсумок",
@@ -4805,13 +4788,13 @@ const Map<String, String> kUk = {
   "No highlights yet. The leagues usually post them within a few hours after the game.":
       "Оглядів ще немає. Ліги зазвичай публікують їх протягом кількох годин після матчу.",
   "This video could not be opened.": "Не вдалося відкрити це відео.",
-  // Settings > Playlist Manager > a playlist > DNS.
+
   "DNS": "DNS",
   "System": "Система",
   "DNS for this provider": "DNS для цього провайдера",
   "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
       "Система: DNS вашого інтернет-провайдера, а коли він не знаходить цього провайдера, Cloudflare / Google. Cloudflare або Google: завжди їхній, для провайдера, якого блокує ваш інтернет-провайдер. Для списків, програм і каналів цього провайдера, лише на цьому пристрої. Діє з наступного каналу.",
-  // Settings > Playlist Manager > a playlist > User agent (2026-12-07).
+
   "User agent": "Агент користувача",
   "User agent for this provider": "Агент користувача для цього провайдера",
   "Sends: {agent}": "Надсилає: {agent}",
@@ -4821,7 +4804,7 @@ const Map<String, String> kUk = {
   "Logos only": "Лише логотипи",
   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
       "Телегід показує логотип кожного каналу без назви, більшим, у вужчій колонці, що лишає більше місця для передач. Канал без логотипа зберігає свою назву.",
-  // Settings > Appearance > Live TV > Channel name width; Release notes.
+
   "Channel name width": "Ширина назв каналів",
   "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
       "Наскільки широка колонка каналів на Шкалі часу. Ширша вміщує довгі назви каналів; програмам лишається менше місця.",
@@ -4833,7 +4816,7 @@ const Map<String, String> kUk = {
   "Test build {version}": "Тестова збірка {version}",
   "Installed": "Встановлено",
   "No release notes found.": "Нотаток до випуску не знайдено.",
-  // WireGuard per playlist (2026-12-04).
+
   "A key in the WireGuard file is not valid.":
       "Ключ у файлі WireGuard недійсний.",
   "A playlist through a WireGuard tunnel (VPN), on this device only":
@@ -4914,7 +4897,7 @@ const Map<String, String> kUk = {
       "Без тунелю",
   "Scan this code with your phone camera on the same Wi-Fi, then paste or pick the WireGuard file there. It comes straight to this TV over your Wi-Fi, for you to check and import.":
       "Відскануйте цей код камерою телефона в тій самій мережі Wi-Fi, а потім вставте або виберіть там файл WireGuard. Він надійде через ваш Wi-Fi прямо на цей телевізор, щоб ви перевірили та імпортували його.",
-  // V-Musik settings: the YouTube Music account, merged bars (2026-12-05).
+
   "Google didn't sign you in. Try again.":
       "Google не виконав вхід. Спробуйте ще раз.",
   "Signed in as {name}.":
@@ -4957,10 +4940,10 @@ const Map<String, String> kUk = {
       "Відкрити VesperTV",
   "VesperTV isn't on this phone. Install it, or use Sign in on this TV.":
       "VesperTV немає на цьому телефоні. Установіть його або скористайтеся кнопкою Увійти на цьому телевізорі.",
-  // Startup > Open on: V-Musik (2026-12-05).
+
   "No channel plays at start: music and live TV never play together.":
       "Під час запуску канал не вмикається: музика й ефір ніколи не грають одночасно.",
-  // V-Musik: Import from Spotify, Open VesperTV on V-Musik (2026-12-05).
+
   "Open VesperTV on V-Musik":
       "Відкривати VesperTV у V-Musik",
   "This device only (never synced). No channel plays at start.":
@@ -5009,11 +4992,11 @@ const Map<String, String> kUk = {
       "Надіслано. Продовжуйте на телевізорі.",
   "It didn't arrive. Is this phone on the same Wi-Fi?":
       "Не дійшло. Цей телефон у тій самій мережі Wi-Fi?",
-  // Settings > Appearance > Tabs > Favourites (2026-12-05).
+
   "Adds a tab with your favourite movies and shows.":
       "Додає вкладку з улюбленими фільмами й серіалами.",
   "Favourites tab": "Вкладка «Улюблене»",
-  // Sports Trak > Highlights page (2026-12-05).
+
   "Last 3 days": "Останні 3 дні",
   "Last 7 days": "Останні 7 днів",
   "Last 30 days": "Останні 30 днів",
@@ -5214,7 +5197,7 @@ const Map<String, String> kUk = {
       "Дивитися відео",
   "Couldn't play the video.":
       "Не вдалося відтворити відео.",
-  // V-Musik server: this device shares its V-Musik (2026-12-06).
+
   "V-Musik server is on":
       "Сервер V-Musik увімкнено",
   "Phones and Apple TVs can play V-Musik from this device.":
@@ -5259,7 +5242,7 @@ const Map<String, String> kUk = {
       "Не вдалося запустити сервер: порт {port} зайнятий.",
   "Play this V-Musik on an iPhone, iPad or Apple TV":
       "Відтворювати цей V-Musik на iPhone, iPad або Apple TV",
-  // V-Musik server: this device shares its V-Musik (2026-12-06).
+
   "The V-Musik server signed this device out. Add it again in Media Hub with its new password.":
       "Сервер V-Musik вивів цей пристрій із системи. Додайте його знову в Media Hub з новим паролем.",
   "The V-Musik server didn't answer. Check that it's on and reachable, then try again.":
@@ -5282,12 +5265,11 @@ const Map<String, String> kUk = {
       "Прибирає вкладку V-Musik (музика з вашого сервера V-Musik).",
   "Sound, look and storage":
       "Звук, вигляд і сховище",
-  // Settings > Interface > Search from the TV home screen (2026-12-07).
+
   "Search from the TV home screen": "Пошук з головного екрана ТБ",
   "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
       "Пошук телевізора знаходить ваші канали, фільми та серіали й відкриває їх у VesperTV. Приховані канали та групи, групи, заблоковані PIN-кодом, і групи для дорослих там ніколи не з'являються. Лише головні екрани Android TV: пошук Google TV і Fire TV показує лише застосунки їхніх партнерів.",
-  // Moved out of the Streams map (2026-12-07): App Store builds never read it.
-  // Dispatcharr DVR (2026-12-03)
+
   "Dispatcharr records it, even with this box off.":
       "Dispatcharr запише це, навіть коли цей пристрій вимкнено.",
   "Record every episode on the server":
@@ -5312,7 +5294,7 @@ const Map<String, String> kUk = {
       "Запис на сервері Dispatcharr зупинився раніше. Те, що він записав, є в «Записах».",
   "A recording on the Dispatcharr server failed.":
       "Запис на сервері Dispatcharr не вдався.",
-  // Dispatcharr weekly recording + DVR Access (2026-12-03)
+
   "For 1 month":
       "На 1 місяць",
   "For 3 months":
@@ -5327,13 +5309,13 @@ const Map<String, String> kUk = {
       "Годинник сервера не збігається з годинником цього пристрою, тож щотижневий запис почався б не в той час.",
   "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
       "Для запису на сервері Dispatcharr потрібен «DVR Access: Manage». Попросіть адміністратора вашого Dispatcharr.",
-  // TV guide: Every hour + the Updating cue (2026-12-03).
+
   "Updating TV guide…": "Оновлення телегіду…",
   "Updating TV guide… {n} of {total}": "Оновлення телегіду… {n} з {total}",
   "Loading guide…": "Завантаження телегіду…",
   "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
       "Кожне оновлення заново завантажує й читає весь телегід, тож щогодини пристрій працює більше. На повільному пристрої виберіть 3 години або більше. Коли VesperTV закрито, телегід оновлюється не частіше ніж раз на 3 години.",
-  // Play on TV (2026-12-07).
+
   "Play on TV": "Відтворити на телевізорі",
   "Looking for TVs…": "Пошук телевізорів…",
   "No TV found. Open VesperTV on your TV, on the same Wi-Fi or linked with Sync.":
@@ -5364,7 +5346,7 @@ const Map<String, String> kUk = {
   "Forget allowed phones": "Забути дозволені телефони",
   "Each phone asks again next time":
       "Кожен телефон спитає знову наступного разу",
-  // Multiview 9 screens (2026-12-07).
+
   "9 screens":
       "9 екранів",
   "9 screens means 9 video decoders and 9 connections to your providers at once: your playlists must allow that many (see Max connections in Playlist Manager).\n\nChannels in 720p or 1080p work best. A weaker box may not keep up: screens can stutter, and some take a moment to reconnect.":
@@ -5375,7 +5357,7 @@ const Map<String, String> kUk = {
       "Цей екран не зміг відтворити. Натисніть OK, щоб Перезавантажити або Змінити канал.",
   "Only 4 screens fit this layout: the others were closed.":
       "У цьому макеті вміщується лише 4 екрани: інші закрито.",
-  // V-Musik server: Second address (Media Hub sources).
+
   "Second address": "Друга адреса",
   "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Використовується, коли перша адреса не відповідає, наприклад адреса Tailscale приставки поза домом. Приставка додає її сама, коли може.",
   "That isn't a server address.": "Це не адреса сервера.",
@@ -5386,7 +5368,7 @@ const Map<String, String> kUk = {
       'Спершу виберіть профіль на телевізорі, а потім спробуйте ще раз.',
   '{phone} wants to play something. Pick a profile first.':
       '{phone} хоче щось відтворити. Спершу виберіть профіль.',
-  // Programme pictures from TMDB (2026-12-07).
+
   "Programme pictures from TMDB": "Зображення програм із TMDB",
   "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
       "Вікно попереднього перегляду показує зображення програми замість логотипа каналу, коли нічого не відтворюється, так само й записи на сервері Dispatcharr. Знаходяться за вашим ключем TMDB, за точною назвою програми.",
@@ -5397,7 +5379,7 @@ const Map<String, String> kUk = {
   'Best match': 'Найкращий збіг',
   'Newest first': 'Спершу новіші',
   'Oldest first': 'Спершу старіші',
-  // V-Musik settings > App > Music only (2026-12-09).
+
   "Music only":
       "Лише музика",
   "VesperTV opens on V-Musik alone: no live TV, movies, shows or guide updates. Profiles, sync and the V-Musik server keep working.":
@@ -5412,7 +5394,7 @@ const Map<String, String> kUk = {
       "Налаштування VesperTV",
   "Profiles, sync, backups and updates":
       "Профілі, синхронізація, резервні копії та оновлення",
-  // V-Musik server: keep running on Windows (2026-12-09).
+
   "V-Musik server: playing":
       "Сервер V-Musik: відтворює",
   "V-Musik server: on":
@@ -5437,9 +5419,6 @@ const Map<String, String> kUk = {
       "Windows не дозволила. Спробуйте ще раз.",
 };
 
-/// The texts that name debrid, torrent, usenet or Stremio-style add-on
-/// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
-/// App Review 2.5.19, 2026-12-03).
 const Map<String, String> kUkStreams = {
   "Catalogs from Cinemeta": "Каталоги з Cinemeta",
   "Posters and episode details may still use Cinemeta when this is off.":
@@ -5486,7 +5465,7 @@ const Map<String, String> kUkStreams = {
   "Opening the usenet file…": "Відкриття файлу usenet…",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Нові цифрові релізи фільмів і серіалів у Media Hub, з будь-яким доповненням, що відтворює назви з IMDb. Працює з каталогом Cinemeta або без нього.",
-  // V-Musik's account and import, and Android-only YouTube texts.
+
   "On Fire TV sticks, a trailer that needs YouTube's own player plays full screen.":
       "На Fire TV Stick трейлер, якому потрібен плеєр YouTube, відтворюється на весь екран.",
   "On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.":

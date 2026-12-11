@@ -7,10 +7,6 @@ import 'package:nox_iptv/services/cloud_sync_service.dart';
 import 'package:nox_iptv/services/cloud_transfer.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 
-// Reddit user, 2026-11-29: "How can I see which devices are limited so I
-// can manage them and avoid waiting 30 days for a slot to become
-// available?" Settings > Sync > Devices on this sync.
-
 class _MemoryStore implements SyncStore {
   SyncState? state;
   @override
@@ -110,7 +106,7 @@ void main() {
     expect(byName['Pixel 9']!.label!.kind, 'phone');
     expect(
         byName['Pixel 9']!.id, syncDeviceSlot(phone.store.state!.deviceId!));
-    // The server only ever saw ciphertext.
+
     for (final f in vault!.listSync().whereType<File>()) {
       final text = String.fromCharCodes(f.readAsBytesSync());
       expect(text.contains('Living room'), isFalse, reason: f.path);
@@ -173,7 +169,6 @@ void main() {
         unorderedEquals(['Box 1', 'Box 3', 'Box 4', 'New phone']));
     expect(after.devices.singleWhere((d) => d.you).label?.name, 'New phone');
 
-    // The box that was removed is told so.
     await expectLater(four[1].engine.sync(), throwsA(isA<SyncRemoved>()));
   });
 

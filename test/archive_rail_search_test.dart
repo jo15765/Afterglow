@@ -82,7 +82,7 @@ void main() {
   testWidgets('Search sits in the rail and pulls out Movies / TV Shows',
       (tester) async {
     final service = await _pump(tester);
-    // One Search entry, in the rail; the top bar no longer has one.
+
     expect(find.text('Search'), findsOneWidget);
     expect(find.text('Search movies'), findsNothing);
     final rail = tester.getRect(find.text('Search'));
@@ -90,7 +90,7 @@ void main() {
 
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle();
-    // The pull-out: its title plus the two categories (also in the rail).
+
     expect(find.text('Search'), findsNWidgets(2));
     expect(find.text('TV Shows'), findsNWidgets(2));
     final menuItem = tester.getRect(find.text('TV Shows').last);
@@ -306,8 +306,7 @@ void main() {
     expect(find.text('TV Shows'), findsNothing);
     expect(find.text('Media Hub'), findsNothing);
     expect(find.byIcon(Icons.video_library), findsOneWidget);
-    // Closed, the rows take the room back; open, the rail pushes them
-    // aside instead of lying over the posters.
+
     final closed = tester.getRect(find.text('Title 1').first);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);

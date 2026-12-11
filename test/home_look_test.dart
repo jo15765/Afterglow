@@ -8,7 +8,6 @@ import 'package:nox_iptv/services/home_wallpaper.dart';
 import 'package:nox_iptv/services/logo_colors.dart';
 import 'package:nox_iptv/services/phone_pairing_service.dart';
 
-/// Straight RGBA pixels: [count] of each (r, g, b, a).
 Uint8List _pixels(List<(int, int, int, int, int)> runs) {
   final out = <int>[];
   for (final (n, r, g, b, a) in runs) {
@@ -51,8 +50,8 @@ void main() {
 
     test('a two-colour logo gives both, strongest first', () {
       final c = LogoColors.dominant(_pixels([
-        (300, 20, 60, 230, 255), // blue
-        (120, 230, 30, 30, 255), // red
+        (300, 20, 60, 230, 255),
+        (120, 230, 30, 30, 255),
       ]));
       expect(c, hasLength(2));
       expect(c[0].b, greaterThan(c[0].r));
@@ -61,8 +60,8 @@ void main() {
 
     test('a neighbouring hue is not a second colour', () {
       final c = LogoColors.dominant(_pixels([
-        (300, 230, 30, 30, 255), // red
-        (200, 230, 70, 30, 255), // red-orange, next hue bin
+        (300, 230, 30, 30, 255),
+        (200, 230, 70, 30, 255),
       ]));
       expect(c, hasLength(1));
     });

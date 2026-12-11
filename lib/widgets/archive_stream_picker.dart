@@ -12,8 +12,6 @@ import 'archive_playback_settings.dart';
 import 'stream_badge_row.dart';
 import 'tv_menu_tile.dart';
 
-/// Why nothing is listed when every source sent only links this device
-/// leaves out ([ArchiveStreamSession.onlyLeftOut]); null otherwise.
 String? onlySkippedMessage(ArchiveStreamSession? session) =>
     session?.onlyLeftOut?.message();
 
@@ -26,8 +24,6 @@ class ArchiveStreamPicker extends StatefulWidget {
       this.notice});
   final List<ArchiveStreamOption> options;
 
-  /// A line under the title, set while the list is open (resume couldn't
-  /// find the stream picked last time).
   final ValueListenable<String?>? notice;
   final ArchiveStreamSession? session;
   final Future<ArchiveStreamOption?> Function(List<ArchiveStreamOption>)?
@@ -42,8 +38,6 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
   String? _source;
   bool _interacted = false, _checked = false;
 
-  /// Search again was pressed and its answers aren't all in: the button
-  /// stays (and keeps the remote) until they are.
   bool _searching = false;
   final _searchNode = FocusNode(debugLabel: 'archive-search-again');
   late final int _viewer;
@@ -79,9 +73,7 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
       if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
       return;
     }
-    // The first streams came: when the remote was on Search again (gone
-    // now) or on nothing, the first one takes it. A remote moved elsewhere
-    // (a source chip) stays there.
+
     if (wasEmpty && _visible.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -222,9 +214,7 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                                                 }}'),
                                                 onSelected: (_) {
                                                   _interacted = true;
-                                                  // Failed or nothing found:
-                                                  // ask it again (showing its
-                                                  // empty list helped nobody).
+
                                                   if (e.value ==
                                                           ArchiveSourceStatus
                                                               .failed ||
@@ -254,8 +244,7 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                                               ? tr('Looking for streams…')
                                               : onlySkippedMessage(session) ??
                                                   tr('No playable stream for this title.'))),
-                                      // Search again: focused, so OK is all
-                                      // it takes with a remote.
+
                                       if (_searching ||
                                           session?.canSearchAgain == true)
                                         Padding(

@@ -6,10 +6,6 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import 'music_widgets.dart';
 
-/// V-Musik settings in sections (owner, 2026-12-05, with a music app's
-/// settings: "dedicated sections for settings instead of a plain list we
-/// have now"): the first page lists [MusicSettingsSection]s, each opening a
-/// [MusicSettingsPage] of [MusicSettingsCard]s that open in place.
 class MusicSettingsPage extends StatelessWidget {
   const MusicSettingsPage(
       {super.key, required this.title, required this.children});
@@ -37,7 +33,6 @@ class MusicSettingsPage extends StatelessWidget {
       );
 }
 
-/// The square icon in front of a section or a card.
 class MusicSettingsIcon extends StatelessWidget {
   const MusicSettingsIcon(this.icon, {super.key});
 
@@ -55,7 +50,6 @@ class MusicSettingsIcon extends StatelessWidget {
       );
 }
 
-/// The title and the line under it, in a section or card header.
 class _Heading extends StatelessWidget {
   const _Heading({required this.title, required this.subtitle});
 
@@ -81,7 +75,6 @@ class _Heading extends StatelessWidget {
       );
 }
 
-/// A section of the first page: icon, title, what's in it, a chevron.
 class MusicSettingsSection extends StatelessWidget {
   const MusicSettingsSection({
     super.key,
@@ -96,7 +89,6 @@ class MusicSettingsSection extends StatelessWidget {
 
   final IconData icon;
 
-  /// In the icon's place (the account's picture).
   final Widget? leading;
   final String title;
   final String subtitle;
@@ -108,7 +100,7 @@ class MusicSettingsSection extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Material(
-          // Its own Material: the rows' ink and focus show on it.
+
           color: MusicStyle.card,
           borderRadius: BorderRadius.circular(24),
           child: MusicTile(
@@ -129,9 +121,6 @@ class MusicSettingsSection extends StatelessWidget {
       );
 }
 
-/// A card that opens in place: its header says what's inside, a chevron
-/// turns; open, its rows show under the header. Which cards are open is
-/// kept while the app runs ([id]).
 class MusicSettingsCard extends StatefulWidget {
   const MusicSettingsCard({
     super.key,
@@ -154,7 +143,6 @@ class MusicSettingsCard extends StatefulWidget {
 
   static final _open = <String, bool>{};
 
-  /// Tests: every card back to its first state.
   @visibleForTesting
   static void debugReset() => _open.clear();
 
@@ -174,7 +162,7 @@ class _MusicSettingsCardState extends State<MusicSettingsCard> {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Material(
-          // Its own Material: the rows' ink and focus show on it.
+
           color: MusicStyle.card,
           borderRadius: BorderRadius.circular(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -219,7 +207,6 @@ class _MusicSettingsCardState extends State<MusicSettingsCard> {
       );
 }
 
-/// A switch row inside a card.
 class MusicSettingSwitch extends StatelessWidget {
   const MusicSettingSwitch({
     super.key,
@@ -254,7 +241,6 @@ class MusicSettingSwitch extends StatelessWidget {
       );
 }
 
-/// A row that opens something (a page, a picker), its value on the right.
 class MusicSettingLink extends StatelessWidget {
   const MusicSettingLink({
     super.key,
@@ -300,7 +286,6 @@ class MusicSettingLink extends StatelessWidget {
       );
 }
 
-/// One of a few choices, as chips under the title.
 class MusicSettingChoice<T> extends StatelessWidget {
   const MusicSettingChoice({
     super.key,
@@ -356,8 +341,6 @@ class MusicSettingChoice<T> extends StatelessWidget {
   }
 }
 
-/// A slider row: its title, the value on the right, the slider under them
-/// (a remote's Left / Right move it while it has the focus).
 class MusicSettingSlider extends StatelessWidget {
   const MusicSettingSlider({
     super.key,
@@ -408,7 +391,6 @@ class MusicSettingSlider extends StatelessWidget {
       );
 }
 
-/// Round colour dots (None first) under a title.
 class MusicSettingColours extends StatelessWidget {
   const MusicSettingColours({
     super.key,

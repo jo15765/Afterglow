@@ -12,16 +12,6 @@ import 'sports_channel_matcher.dart';
 import 'sports_service.dart';
 import 'storage_service.dart';
 
-/// A game Sports Trak found on a live channel, with that game's sources
-/// (best first, the playing channel among them).
-///
-/// One store for the full-screen players (Android's and the Apple TV /
-/// iPhone / computers one): the side panel's This game tab opens on it at
-/// once, and the Game stats option (Kal-el23, Discord, 2026-12-05: "access
-/// the stats directly" while watching a game) shows while the channel
-/// playing has one. Each channel's last lookup is kept, found or not, so
-/// going back to a channel needs no new lookup and a channel with no game
-/// isn't matched again on every press.
 class PlayingGame {
   PlayingGame(this.channelId, this.game, this.sources, {DateTime? at})
       : at = at ?? DateTime.now();
@@ -31,18 +21,12 @@ class PlayingGame {
   final List<ChannelMatch> sources;
   final DateTime at;
 
-  /// Each channel's last lookup, the most recent last.
   static final Map<String, ({PlayingGame? found, DateTime at})> _checked = {};
   static const _kept = 16;
   static final Map<String, Future<void>> _running = {};
 
-  /// Ticks when a channel's game appears, changes or goes away (a lookup
-  /// that finds the same game again doesn't): the players show or hide
-  /// their Game stats option.
   static final ValueNotifier<int> changes = ValueNotifier(0);
 
-  /// The game last found on [channelId], when that lookup is younger than
-  /// [maxAge]; null when none was found or it wasn't looked up.
   static PlayingGame? on(String channelId,
       {Duration maxAge = const Duration(hours: 4)}) {
     final last = _checked[channelId];
@@ -52,8 +36,6 @@ class PlayingGame {
     return last.found;
   }
 
-  /// Saves a lookup of [channelId]: [found] ([gameOnChannel]'s answer) or
-  /// none. Returns what [on] now gives for it.
   static PlayingGame? record(String channelId,
       ({SportsGame game, List<ChannelMatch> sources})? found) {
     final before = _checked.remove(channelId)?.found;
@@ -71,15 +53,10 @@ class PlayingGame {
     return playing;
   }
 
-  /// [channelId]'s game is no longer known (the side panel's Choose a
-  /// different channel replaced its sources).
   static void forget(String channelId) {
     if (_checked.remove(channelId)?.found != null) changes.value++;
   }
 
-  /// Looks up the game on live [channel] unless its last lookup (found or
-  /// not) is younger than [maxAge]. One lookup per channel at a time; never
-  /// throws (a failed lookup isn't saved, so the next call tries again).
   static Future<void> check(
     Channel channel, {
     required StorageService storage,
@@ -107,8 +84,6 @@ class PlayingGame {
     }();
   }
 
-  /// Games a channel may be showing now: live, or starting within 30 min
-  /// (the pre-game show).
   static List<SportsGame> nearby(Iterable<SportsGame> games, DateTime now) => [
         for (final g in games)
           if (g.state == GameState.live ||
@@ -117,10 +92,6 @@ class PlayingGame {
             g,
       ];
 
-  /// The side panel's lookup for one channel: the [nearby] games of the
-  /// viewer's leagues (none with Sports Trak off), matched like Sports
-  /// Trak's cards (added sources merged), then [gameOnChannel]. The
-  /// matcher is skipped when no game is near.
   static Future<({SportsGame game, List<ChannelMatch> sources})?> find(
     Channel channel, {
     required StorageService storage,

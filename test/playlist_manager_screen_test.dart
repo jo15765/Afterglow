@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,8 +44,6 @@ class _Playlists extends PlaylistManager {
     notifyListeners();
   }
 
-  // One profile: the switch is the playlist's own (playlist_profiles_test
-  // covers several).
   @override
   bool isPlaylistEnabled(String id) =>
       entries.any((p) => p.id == id && p.enabled);
@@ -180,8 +177,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // Discord "Custom useragent support" (2026-12-07): the playlist's own
-  // User agent row, on every platform, with the playlist's choice in it.
   testWidgets('the selected playlist shows its User agent row', (tester) async {
     final playlists = await _open(tester, const Size(1920, 1080));
     expect(find.text('User agent'), findsOneWidget);

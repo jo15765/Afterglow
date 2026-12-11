@@ -33,18 +33,15 @@ void main() {
     prefs.setCompactUi(true);
     expect(storage.getCompactUi(), isTrue);
 
-    // Another viewer keeps their own (off until they change it)...
     await storage.setActiveViewerId('alice');
     prefs.reloadPaletteForViewer();
     expect(prefs.compactUi, isFalse);
     prefs.setCompactUi(false);
 
-    // ...and Main's choice is still there when switching back.
     await storage.setActiveViewerId(AppConstants.mainViewerId);
     prefs.reloadPaletteForViewer();
     expect(prefs.compactUi, isTrue);
 
-    // Survives a restart.
     final reloaded = AppPreferences(storage);
     await reloaded.init();
     expect(reloaded.compactUi, isTrue);
@@ -81,11 +78,10 @@ void main() {
     prefs.setUiSize('large');
     expect(prefs.largeUi, isTrue);
     expect(prefs.compactUi, isFalse);
-    // The old switch turned off leaves Large alone...
+
     prefs.setCompactUi(false);
     expect(prefs.uiSize, 'large');
 
-    // ...and Main is still Normal.
     await storage.setActiveViewerId(AppConstants.mainViewerId);
     prefs.reloadPaletteForViewer();
     expect(prefs.uiSize, 'normal');

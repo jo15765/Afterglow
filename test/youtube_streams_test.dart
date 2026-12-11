@@ -6,8 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nox_iptv/services/youtube_streams.dart';
 
-/// Owner, 2026-11-26: trailers play YouTube's own files in our player
-/// (ARVIO's way) instead of YouTube's web player.
 void main() {
   const id = 'AbCdEfGhI12';
   const visitor = 'CgtWaXNpdG9yMTIz';
@@ -15,7 +13,6 @@ void main() {
       'id/1/file/index.m3u8';
   const mp4 = 'https://rr1.googlevideo.com/videoplayback?itag=18&id=1';
 
-  // sw.js_data: `)]}'` then [[_, _, [[[... 13: visitor]], key]]].
   final serviceWorker = ")]}'\n${jsonEncode([
         [
           'a',
@@ -60,7 +57,7 @@ void main() {
                   'mimeType': 'video/mp4; codecs="avc1.42001E, mp4a.40.2"',
                   'height': 360
                 },
-                // Ciphered: needs YouTube's player code, skipped.
+
                 {
                   'itag': 22,
                   'signatureCipher': 's=abc&url=https%3A%2F%2Fx',
@@ -84,7 +81,7 @@ void main() {
     expect(stream.large.toString(), hls);
     expect(stream.small.toString(), mp4);
     expect(stream.muxedHeight, 360);
-    // The visitor id goes with every client; no API key anywhere.
+
     final posts = asked.where((r) => r.method == 'POST').toList();
     expect(posts, hasLength(3));
     for (final post in posts) {
@@ -102,7 +99,7 @@ void main() {
     final before = asked.length;
     expect((await service.resolve(id))!.large.toString(), hls);
     expect(asked, hasLength(before));
-    // A link that failed to play is asked for again.
+
     service.forget(id);
     await service.resolve(id);
     expect(asked.length, greaterThan(before));
@@ -144,7 +141,7 @@ void main() {
     slowPlaylist.complete(player({
       'streamingData': {'hlsManifestUrl': hls}
     }));
-    // The title page still gets the HD playlist.
+
     expect((await service.resolve(id))!.large.toString(), hls);
   });
 
@@ -206,10 +203,10 @@ void main() {
       expect(service.takeBotNotice(), isTrue);
       expect(service.takeBotNotice(), isFalse, reason: 'once per block');
       final before = posts();
-      // Another card: YouTube isn't asked while the block lasts.
+
       expect(await service.resolveSmall('ZyXwVuTsR98'), isNull);
       expect(posts(), before);
-      // Later (the VPN turned off): asked again, and trailers come back.
+
       now = now.add(const Duration(minutes: 3));
       answer = 'ok';
       expect(await service.resolveSmall('ZyXwVuTsR98'), isNotNull);

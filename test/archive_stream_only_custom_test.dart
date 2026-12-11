@@ -6,10 +6,6 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/archive_api_service.dart';
 
-/// An IMDb stream add-on that also lists one custom-type catalog ("tv"):
-/// it stays stream-only (Cinemeta grids), like up to 1.0.23 — 1.0.24 read
-/// it as "own catalogs" and only its "tv" row showed, under Other (user
-/// report, 2026-10-20).
 void main() {
   final client = MockClient((req) async {
     if (req.url.path != '/imdb/manifest.json') {

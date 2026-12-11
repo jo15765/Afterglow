@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
-/// Private, app-support files only. No photo is sent to a cloud service.
 class ProfilePhotos {
   ProfilePhotos({this.directory});
   final Directory? directory;
@@ -56,7 +55,7 @@ class ProfilePhotos {
     final normalized = await compute(normalize, bytes);
     final target = await file(id);
     await target.parent.create(recursive: true);
-    // A completed file replaces the old one; no partial upload becomes an avatar.
+
     final pending = File('${target.path}.tmp');
     await pending.writeAsBytes(normalized, flush: true);
     if (await target.exists()) await target.delete();
@@ -90,7 +89,7 @@ class ProfilePhotos {
         try {
           await save(id, base64Decode(encoded));
           continue;
-        } catch (_) {/* Reject damaged photos. */}
+        } catch (_) {}
       }
       await remove(id);
     }

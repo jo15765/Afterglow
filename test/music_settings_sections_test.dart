@@ -22,9 +22,6 @@ import 'package:nox_iptv/widgets/phone_pill_bar.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// V-Musik settings in sections (owner, 2026-12-05, with a music app's
-/// settings: "have dedicated sections for settings instead of a plain list
-/// we have now"), the Look page's glass and the Storage page.
 void main() {
   late StorageService storage;
   late AppPreferences prefs;
@@ -36,7 +33,7 @@ void main() {
     MusicLibrary.instance = MusicLibrary(storage);
     MusicPlayer.storageHook = storage;
     MusicLook.instance = MusicLook();
-    // No player on the test machine: the sound settings without outputs.
+
     MusicSound.instance = MusicSound(
         storage: () => storage, target: () => null, supported: () => false);
     prefs = AppPreferences(storage);
@@ -78,13 +75,13 @@ void main() {
     ]) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
-    // No setting sits on the first page any more.
+
     expect(find.byType(Switch), findsNothing);
 
     await tester.tap(find.text('Playback'));
     await tester.pumpAndSettle();
     expect(find.byType(MusicPlaybackSettingsScreen), findsOneWidget);
-    // Sound opens by itself; Listening opens with its header.
+
     expect(find.text('Same loudness for every song'), findsOneWidget);
     expect(find.text('Keep playing similar songs'), findsNothing);
     await tester.tap(find.text('Listening'));
@@ -138,13 +135,10 @@ void main() {
     final saved = jsonDecode(storage.getMusicLook()!) as Map;
     expect(saved['frost'], isFalse);
 
-    // Another look object reads what was kept.
     final again = MusicLook();
     expect(again.frost, isFalse);
     expect(again.backdrop, MusicBackdrop.cover);
 
-    // Now playing's card starts closed on a phone (the glass comes first).
-    // (The list builds what is near the screen only: scroll to it.)
     await tester.scrollUntilVisible(find.text('Now playing'), 200,
         scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Now playing'));

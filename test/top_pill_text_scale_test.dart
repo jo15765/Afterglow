@@ -3,10 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/tv_top_pill.dart';
 
-/// On Demand's sub-pill is an overlay hung under its anchor slot, shown only
-/// while the remote is in it (owner, 1243): at any system text size (iPad
-/// Dynamic Type, Android font scale) the bar keeps its height when it opens
-/// (nothing under it moves), and the sub-pill shows whole on screen.
 void main() {
   for (final scale in [1.0, 1.5, 3.0]) {
     testWidgets('the sub-pill opens over the page at text scale $scale',
@@ -52,7 +48,7 @@ void main() {
       expect(slot.bottom, lessThanOrEqualTo(720));
       expect(Focus.of(tester.element(find.text('Movies'))).hasFocus, isTrue,
           reason: 'the remote on its selected slot');
-      // Up: back to the anchor, closed.
+
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pumpAndSettle();
       expect(sub, findsNothing);

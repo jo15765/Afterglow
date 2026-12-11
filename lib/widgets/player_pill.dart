@@ -6,43 +6,22 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import 'phone_pill_bar.dart';
 
-/// Phones / tablets, full-screen player (owner, 2026-11-29: "a menu option
-/// bar ... keeping the pill" of the main tabs and Media Hub): the bottom
-/// buttons in the same floating pill ([PhonePillShell], [PhonePillSlot]).
-///
-/// [slots] are the first pill. A [PlayerPillPage] among them is a slot that
-/// swaps the pill for its own (owner: "the more just swaps the first pill
-/// with a new one"): Back first, then the page's slots, sliding sideways
-/// when they don't fit. Android's player buttons ([LabeledIconButton]) and
-/// the iPhone's track buttons draw as pill slots inside it ([inPill]).
 class PlayerPill extends StatefulWidget {
   const PlayerPill({super.key, required this.slots, this.visible = true});
 
   final List<Widget> slots;
 
-  /// False while the player's controls are hidden: the first pill is back
-  /// the next time they show.
   final bool visible;
 
-  /// Slot width: five slots and the pill's edge fit a 390-pt phone.
   static const slotWidth = 70.0;
 
-  /// The narrowest a slot gets so the pill's slots all fit (cillfog,
-  /// 2026-11-29, phone in portrait: the pill was narrower than five 70 px
-  /// slots, the scroll cut into More and the gap after it looked smaller
-  /// than the one before Favourite). Narrower than this, they scroll.
   static const minSlotWidth = 56.0;
 
-  /// Slot width in the centred pill of a phone on its side or a tablet
-  /// ([PlayerPillRow]): room for "Audio & subtitles" at its full size.
   static const wideSlotWidth = 104.0;
 
-  /// True under a [PlayerPill]: a player button draws as a pill slot.
   static bool inPill(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PillScope>() != null;
 
-  /// A slot of the pill: [PhonePillSlot] at [slotWidth], or narrower when
-  /// that lets every slot fit ([minSlotWidth]).
   static Widget slot({
     Key? key,
     required IconData icon,
@@ -70,8 +49,6 @@ class PlayerPill extends StatefulWidget {
   State<PlayerPill> createState() => _PlayerPillState();
 }
 
-/// A slot of the first pill that opens a second one ([slots]). Nothing
-/// when [slots] is empty.
 class PlayerPillPage extends StatelessWidget {
   const PlayerPillPage({
     super.key,
@@ -134,7 +111,7 @@ class _PlayerPillState extends State<PlayerPill> {
     return PhonePillShell(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // The scroll view's 4 px each side.
+
           final room = constraints.maxWidth - 8;
           final width = !room.isFinite || slots.length * most <= room
               ? most
@@ -176,13 +153,6 @@ class _PlayerPillState extends State<PlayerPill> {
   }
 }
 
-/// The player's bottom row on phones / tablets: the badges ([info]) and the
-/// pill. Wide (a phone on its side, a tablet; [wideFrom]): the badges on the
-/// left and the pill in the middle of the screen with wider slots
-/// ([PlayerPill.wideSlotWidth]), at most 62 % of the row (owner, 2026-11-29,
-/// phone on its side: "the pill could be more centered or take up more
-/// space": it sat at the right edge with "Audio & subtitles" shrunk).
-/// Narrow: the badges, then the pill centred under them.
 class PlayerPillRow extends StatelessWidget {
   const PlayerPillRow({
     super.key,
@@ -196,7 +166,6 @@ class PlayerPillRow extends StatelessWidget {
   final Widget pill;
   final double wideFrom;
 
-  /// Space above the badges in the narrow layout.
   final double narrowTopGap;
 
   @override
@@ -214,8 +183,7 @@ class PlayerPillRow extends StatelessWidget {
               ],
             );
           }
-          // The badges and an empty side share what the pill leaves, so
-          // the pill sits in the middle.
+
           return Row(children: [
             Expanded(child: info),
             const SizedBox(width: 8),
@@ -231,7 +199,6 @@ class PlayerPillRow extends StatelessWidget {
       );
 }
 
-/// The widest a [PlayerPill]'s slots get under it ([PlayerPillRow]).
 class _PillRoom extends InheritedWidget {
   const _PillRoom({required this.slotWidth, required super.child});
 
@@ -251,7 +218,6 @@ class _PillScope extends InheritedWidget {
 
   final void Function(String? id) open;
 
-  /// Every slot's width in this pill ([PlayerPill.slot]).
   final double slotWidth;
 
   @override
@@ -259,7 +225,6 @@ class _PillScope extends InheritedWidget {
       slotWidth != oldWidget.slotWidth;
 }
 
-/// A slot at the pill's slot width (its [_PillScope]).
 class _PillSlotBox extends StatelessWidget {
   const _PillSlotBox({super.key, required this.child});
   final Widget child;

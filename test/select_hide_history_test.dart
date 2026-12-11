@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -22,10 +21,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Owner, 2026-11-29: a switch to hide the TV tab's History group, Hide in
-/// hold OK > Select…, and the Select bar says "Hold OK: see options".
-
-/// The TV screen's live column, with hiding done in memory.
 class _Live extends PlaylistManager {
   _Live(StorageService storage) : super(storage, CatalogDatabase());
 
@@ -235,7 +230,6 @@ void main() {
       await settle(tester);
     }
 
-    /// The label of the row the remote is on, if it's a row.
     String? focusedRow() {
       final ctx = FocusManager.instance.primaryFocus?.context;
       if (ctx == null) return null;
@@ -280,7 +274,6 @@ void main() {
       await press(tester);
       expect(row('Liga 2'), findsOneWidget);
 
-      // Hold OK on Liga 2 > Select… (it starts ticked), OK ticks Liga 3.
       await focus(tester, 'Liga 2');
       await hold(tester);
       await tapMenu(tester, 'Select…');
@@ -290,7 +283,6 @@ void main() {
       await press(tester);
       expect(find.textContaining('2 selected'), findsOneWidget);
 
-      // Hold OK = the options, with Hide.
       await hold(tester);
       expect(find.text('Add to Favourites'), findsOneWidget);
       expect(find.text('Add to group…'), findsOneWidget);

@@ -6,11 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../services/app_preferences.dart';
 
-/// Android's video pane shows a spinner until the stream gives a picture,
-/// and while it waits for data. The same over a media_kit picture on a TV
-/// remote (Apple TV: the full-screen player and the guide's preview), where
-/// a stream that opened slowly was plain black (owner, 2026-11-20: both TV
-/// apps must look the same).
 class DesktopBufferingSpinner extends StatefulWidget {
   const DesktopBufferingSpinner({super.key, required this.player});
 
@@ -64,8 +59,6 @@ class _DesktopBufferingSpinnerState extends State<DesktopBufferingSpinner> {
     _subs = const [];
   }
 
-  /// No picture yet, or waiting for data; a stream with sound only counts
-  /// as playing once it has played 2 s.
   bool _isWaiting() {
     final s = widget.player.state;
     if (s.buffering) return true;
@@ -84,9 +77,6 @@ class _DesktopBufferingSpinnerState extends State<DesktopBufferingSpinner> {
       : const SizedBox.shrink();
 }
 
-/// A media_kit picture with [DesktopBufferingSpinner] over it on a TV
-/// remote (Apple TV: Home's mini player, Sports Trak's player); a computer
-/// keeps the plain picture.
 class DesktopVideoWithSpinner extends StatelessWidget {
   const DesktopVideoWithSpinner(
       {super.key, required this.video, required this.player});

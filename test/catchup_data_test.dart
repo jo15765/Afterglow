@@ -89,7 +89,6 @@ void main() {
         return api;
       }
 
-      // 1793097343 = 2026-10-27 10:35:43 UTC.
       final utc = await login({
         'timezone': 'UTC',
         'time_now': '2026-10-27 10:35:43',

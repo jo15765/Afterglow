@@ -10,9 +10,6 @@ import 'package:nox_iptv/utils/group_colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Hold OK on a group > Colour… (owner, 2026-11-25: "a red contour and red
-/// lettering to my Sports group"): saved per playlist and viewer like the
-/// group star, follows a rename, own groups too.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;

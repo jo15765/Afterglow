@@ -10,23 +10,11 @@ import '../widgets/player_controls.dart';
 import 'storage_service.dart';
 import 'vesper_ai/vesper_ai.dart';
 
-/// Apple TV UI tour, for the tvOS workflow only (built with
-/// `--dart-define=VESPER_CI_TOUR=true`; [enabled] is a constant, so the
-/// app itself never contains it). There is no Apple TV to test on: the
-/// tour walks the real app on the simulator and logs `VesperTour: shot
-/// <name>` at each stop, and `tools/tvos/sim_tour.sh` takes a screenshot
-/// for each (owner, 2026-11-19: "We could skip and check the UI").
-///
-/// Sections open through Vesper's own `open` command (the same openers as
-/// the remote); inside a screen the tour presses the remote's keys the way
-/// the Siri Remote reaches Flutter (arrows, Enter = click, Menu = Back).
 class CiTour {
   CiTour._();
 
   static const enabled = bool.fromEnvironment('VESPER_CI_TOUR');
 
-  /// A public free-to-air list (iptv-org), so the screens have channels
-  /// and logos. Only on an empty install; updated without asking.
   static Future<void> seed(StorageService storage) async {
     if (!enabled || storage.getPlaylists().isNotEmpty) return;
     await storage.setPlaylists([
@@ -71,9 +59,7 @@ class CiTour {
     await _key('enter');
     await _wait(8);
     await _shot('full-screen');
-    // The Android TV player's flow: a zap shows the live info bar alone,
-    // OK the bar with star / Play-Pause / Channel schedule (Play / Pause
-    // focused), Down the options row; Multiview is one of its tiles.
+
     await _key('down');
     await _wait(1);
     await _shot('zap-info-bar');
@@ -90,9 +76,7 @@ class CiTour {
     }
     await _wait(1);
     await _shot('options-multiview');
-    // Android's Multiview: the "Before you start" tips first (OK closes
-    // them), this channel on screen 1; Up from it = the header, Right to
-    // Add screen, OK = screen 2 with the live guide open on the left.
+
     await _key('enter');
     await _wait(8);
     await _shot('multiview-tips');
@@ -108,8 +92,7 @@ class CiTour {
     await _key('enter');
     await _wait(3);
     await _shot('multiview-picker');
-    // Back: the guide closes (screen 2 goes again), then leaving Multiview
-    // plays screen 1's channel in full screen again.
+
     await _back();
     await _wait(1);
     await _back();
@@ -174,11 +157,10 @@ class CiTour {
 
   static Future<void> _shot(String name) async {
     _log('shot $name');
-    // sim_tour.sh takes the screenshot when it reads that line.
+
     await _wait(2);
   }
 
-  /// HID usages the Apple TV keyboard path sends (iOS raw key messages).
   static const _keys = {
     'up': 0x52,
     'down': 0x51,
@@ -211,7 +193,6 @@ class CiTour {
         '${_focusedLabel() ?? focus?.debugLabel ?? focus?.context?.widget}');
   }
 
-  /// The text of the focused button (a header's TextButton.icon), if any.
   static String? _focusedText() {
     final context = FocusManager.instance.primaryFocus?.context;
     if (context == null) return null;
@@ -230,12 +211,10 @@ class CiTour {
     return text;
   }
 
-  /// The options row tile that has focus (its label), if one has.
   static String? _focusedLabel() => FocusManager.instance.primaryFocus?.context
       ?.findAncestorWidgetOfExactType<LabeledIconButton>()
       ?.label;
 
-  /// The Siri Remote's Menu: the engine's popRoute.
   static Future<void> _back() async {
     final data =
         const JSONMethodCodec().encodeMethodCall(const MethodCall('popRoute'));

@@ -12,10 +12,6 @@ import '../../widgets/tv_switch_list_tile.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../../l10n/l10n.dart';
 
-/// Settings > Add-ons: Stremio-protocol add-ons, used for subtitles only
-/// (see [AddonService]). The official OpenSubtitles add-on is listed, off,
-/// so turning it on is one press (owner, 2026-10-18); any other subtitle
-/// add-on can be added by its link. Hold OK on an added one to remove it.
 class AddonsScreen extends StatefulWidget {
   const AddonsScreen({super.key});
 
@@ -48,9 +44,6 @@ class _AddonsScreenState extends State<AddonsScreen> {
     super.dispose();
   }
 
-  /// Up/Down out of the link field: EditableText keeps the arrow keys, so
-  /// without this the remote was stuck in it (owner, 2026-10-18; see
-  /// TmdbSettingsScreen._handleApiKeyFieldEscapeKey).
   bool _escapeLinkField(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -71,8 +64,6 @@ class _AddonsScreenState extends State<AddonsScreen> {
     await _service.save(list);
   }
 
-  // A copy: the first time, [_addons] is AddonService's const default list,
-  // and writing into it threw — the switch never turned on.
   Future<void> _toggle(int i, bool on) =>
       _update([..._addons]..[i] = _addons[i].copyWith(enabled: on));
 
@@ -138,8 +129,7 @@ class _AddonsScreenState extends State<AddonsScreen> {
   Widget build(BuildContext context) {
     return SettingsScaffold(
       title: tr('Add-ons'),
-      // Not a lazy ListView: the Add field must exist for the remote to
-      // reach it however many add-ons are listed (see ArchiveSourcesScreen).
+
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -181,7 +171,7 @@ class _AddonsScreenState extends State<AddonsScreen> {
                 focusNode: _linkFocus,
                 readOnly: readOnly,
                 textInputAction: TextInputAction.done,
-                // Lands on Add, never on nothing (see ArchiveSourcesScreen).
+
                 onSubmitted: (_) {
                   _addFocus.requestFocus();
                   _add();

@@ -7,10 +7,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// An adult-style add-on: custom-type movies plus plain "series" shows.
-/// Its shows used to land in the main TV Shows (user report, 2026-10-20);
-/// the whole source now goes under Other, and the per-source switch moves
-/// it either way.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -41,12 +37,11 @@ void main() {
     return ArchiveService(storage);
   }
 
-  // Owner, 2026-11-02: off for every source until the user turns it on.
   test('no source is under Other until the user turns it on', () {
     expect(adult.underOther, isFalse);
     expect(adult.copyWith(otherChoice: true).underOther, isTrue);
     expect(normal.underOther, isFalse);
-    // Stream-only sources never are.
+
     expect(
         const ArchiveSource(
                 manifestUrl: 'https://s.org/manifest.json',
@@ -73,7 +68,7 @@ void main() {
 
     await s.setUnderOther(s.sources.first, true);
     expect(s.sources.first.underOther, isTrue);
-    // Kept through a save/load round trip.
+
     expect(ArchiveSource.fromJson(s.sources.first.toJson()).otherChoice,
         isTrue);
   });

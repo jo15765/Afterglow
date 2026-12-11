@@ -35,24 +35,6 @@ import androidx.media3.session.MediaSession
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * V-Musik's player (owner, 2026-12-04): a media session with its own ExoPlayer, the phone's
- * notification and lock screen, headset / Bluetooth buttons and audio focus (a call pauses it).
- * The screen stays on while a song plays, and leaving the app stops the music (Dart). A car
- * browsing V-Musik is the exception. Video channels keep their own
- * player in the vendored plugin; the app never plays both (Dart's MusicPlayer stops one for the
- * other).
- *
- * Dart owns the queue and mirrors it here ([MusicLink]). Each song is a `vmusik://<videoId>`
- * link with the HLS type; the player asks Dart for the real address when it opens that song
- * ([resolve], YouTubeStreams.resolveAudio: YouTube's audio-only HLS rendition), so a radio of 50
- * songs costs nothing until each one comes up (the next one resolves while the current plays:
- * ExoPlayer prepares it ahead).
- *
- * Android Auto (2026-12-06): the session is a media library the car browses ([MusicCarLibrary]),
- * Dart's lists and requests through MusicLink; with the app closed, V-Musik's own Dart answers
- * ([MusicBrain]).
- */
 @OptIn(UnstableApi::class)
 class MusicService : MediaLibraryService() {
     private var session: MediaLibraryService.MediaLibrarySession? = null
@@ -60,10 +42,8 @@ class MusicService : MediaLibraryService() {
         private set
     private val main = Handler(Looper.getMainLooper())
 
-    /** Each song's loudness levelling (player volume 0-1), from its lookup. */
     private val gains = ConcurrentHashMap<String, Float>()
 
-    /** Settings: level the loudness between songs (YouTube Music's -14 LKFS). */
     var levelling = true
         set(value) {
             field = value
@@ -78,7 +58,7 @@ class MusicService : MediaLibraryService() {
             .setReadTimeoutMs(15_000)
             .setAllowCrossProtocolRedirects(true)
         val songs = ResolvingDataSource.Factory(http) { spec -> resolve(spec) }
-        // V-Musik settings > Sound > Equalizer: in this player's audio sink only (MusicEqualizer.kt).
+
         player = ExoPlayer.Builder(this, MusicRenderers(this, MusicEqualizerProcessor()))
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(songs))
             .setAudioAttributes(
@@ -86,7 +66,7 @@ class MusicService : MediaLibraryService() {
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build(),
-                /* handleAudioFocus= */ true,
+                 true,
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -104,9 +84,7 @@ class MusicService : MediaLibraryService() {
             .setId("vmusik")
             .setSessionActivity(open)
             .build()
-            // Media3 shows the notification (and keeps the service in the foreground while it
-            // plays) only for sessions added to the service; a controller connecting would add it,
-            // but Dart drives the player directly (emulator, 2026-12-04: no notification).
+
             .also { addSession(it) }
         applyOutput()
         (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)
@@ -114,11 +92,6 @@ class MusicService : MediaLibraryService() {
         MusicLink.serviceReady(this)
     }
 
-    /**
-     * V-Musik settings > Sound > Output: the device the viewer picked while it's connected, else
-     * the system's choice (null). Again on every device change: a device that comes back has a new
-     * id, and the old one routes nowhere.
-     */
     fun applyOutput() {
         if (!::player.isInitialized) return
         player.setPreferredAudioDevice(MusicOutputs.find(this, MusicLink.outputKey))
@@ -134,10 +107,6 @@ class MusicService : MediaLibraryService() {
         controllerInfo: MediaSession.ControllerInfo,
     ): MediaLibraryService.MediaLibrarySession? = session
 
-    /**
-     * A car's media browser (Android Auto) binds with the browser action and unbinds when it leaves:
-     * the one sure sign media3 doesn't give for such browsers. Rebinding comes through [onRebind].
-     */
     override fun onBind(intent: Intent?): IBinder? {
         if (intent?.action == BROWSER) MusicBrain.bound(true)
         return super.onBind(intent)
@@ -155,20 +124,11 @@ class MusicService : MediaLibraryService() {
         return true
     }
 
-    /**
-     * Not restarted by Android after its process died: the queue and Dart (which finds each
-     * song's address) are gone with it.
-     */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         return START_NOT_STICKY
     }
 
-    /**
-     * The app swiped away from Recents: its Flutter engine (the queue, the song lookups) goes
-     * with it, so the music stops too. Not with a car browsing V-Musik: V-Musik's own Dart takes
-     * over when the app's goes (MusicLink.disconnect).
-     */
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (MusicBrain.browsing) return
         stopMusic()
@@ -193,7 +153,6 @@ class MusicService : MediaLibraryService() {
         stopSelf()
     }
 
-    /** A `vmusik://` song: Dart finds its address (blocks this loading thread, never the main one). */
     private fun resolve(spec: DataSpec): DataSpec {
         if (spec.uri.scheme != SCHEME) return spec
         val id = spec.uri.host ?: throw IOException("V-Musik: no song id in ${spec.uri}")
@@ -264,10 +223,6 @@ class MusicService : MediaLibraryService() {
         "repeat" to player.repeatMode,
     )
 
-    /**
-     * The queue as this player holds it, for a Dart taking V-Musik over while it plays (the app
-     * opening after the car started music, or V-Musik's own Dart after the app closed).
-     */
     fun queueState(): Map<String, Any?> = state("queue") + mapOf(
         "songs" to (0 until player.mediaItemCount).map { i ->
             val item = player.getMediaItemAt(i)
@@ -285,7 +240,6 @@ class MusicService : MediaLibraryService() {
     companion object {
         const val TAG = "VMusik"
 
-        /** A media browser's bind action (Android Auto's). */
         const val BROWSER = android.service.media.MediaBrowserService.SERVICE_INTERFACE
         const val SCHEME = "vmusik"
         const val EXTRA_OPEN = "vespertv_open"
@@ -293,10 +247,6 @@ class MusicService : MediaLibraryService() {
     }
 }
 
-/**
- * MusicService's renderers: media3's own, with the equalizer among the audio sink's processors
- * (the same sink DefaultRenderersFactory builds otherwise).
- */
 @OptIn(UnstableApi::class)
 private class MusicRenderers(context: Context, private val equalizer: AudioProcessor) :
     DefaultRenderersFactory(context) {

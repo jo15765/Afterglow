@@ -51,29 +51,9 @@ import '../widgets/hub_row_label.dart';
 import '../utils/hub_title_order.dart';
 import '../utils/refined_finish.dart';
 
-/// The Archive tab: classic, public-domain films and series from the
-/// user's own sources (Settings > Archive sources, any server speaking the
-/// Stremio catalog/stream schema). Same shape as Movies/TV Shows — a rail
-/// on the left (Movies / TV Shows, then each catalog as a jump target), a
-/// hero with the focused title's backdrop and description, and one
-/// [PosterCard] row per catalog. Its own page (like Sports Trak), not a
-/// column of TvHomeScreen: nothing here belongs to a playlist.
-///
-/// D-pad: explicit dispatch inside the rows (Up/Down = neighbour row at
-/// its remembered card, Left on the first card = rail), per NOTES.md's
-/// rule that default traversal is unreliable across differently shaped
-/// rows. Both rows and cards are lazy: navigation scrolls an off-screen row
-/// into the viewport before requesting its card's focus. Moving
-/// along a row jumps its own scroll controller to the card first (a card
-/// the list hasn't built can't take focus), and nearing the end of a row
-/// loads its next page. Search and Genre sit in a floating bar at the top
-/// centre (phone tab bar look), for the category picked in the rail — each
-/// of Movies / TV Shows keeps its own search and genre; Up from the first
-/// row reaches it. Search puts the results first.
 class ArchiveScreen extends StatefulWidget {
   const ArchiveScreen({super.key, this.initialQuery});
 
-  /// Vesper's "open Carrie in Media Hub": searched on opening.
   final String? initialQuery;
 
   @override
@@ -84,16 +64,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     with WidgetsBindingObserver, RouteAware {
   ArchiveType _type = ArchiveType.movie;
 
-  /// What's New's spotlight (HubSpotlight) at the top of Movies / TV Shows:
-  /// its titles per type, asked once a page.
   final _spotItems = <ArchiveType, List<ArchiveMeta>>{};
   final _spotAsked = <ArchiveType>{};
   final _spotScope = FocusScopeNode(debugLabel: 'hub-spotlight');
   final _spotPlay = FocusNode(debugLabel: 'hub-spotlight-play');
 
-  /// The spotlight fills the top while the remote is above the rows (rail,
-  /// bar or the spotlight itself); a card in the rows brings the usual hero
-  /// back, Up from the first row the spotlight.
   final _spotUp = ValueNotifier<bool>(true);
   final _railScope = FocusScopeNode(debugLabel: 'archive-rail');
   final _contentScope = FocusScopeNode(debugLabel: 'archive-content');
@@ -115,20 +90,13 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   final _barManageNode = FocusNode(debugLabel: 'archive-bar-manage');
   final _barBackNode = FocusNode(debugLabel: 'archive-bar-back');
 
-  /// The floating bar's row jumps ("Popular", "New"...), by row key.
   final Map<String, FocusNode> _barRowNodes = {};
   final _scroll = ScrollController();
 
-  /// Card focus nodes by row key, created on demand.
   final Map<String, Map<int, FocusNode>> _nodes = {};
 
-  /// Last focused card index per row, so Up/Down lands where you were.
   final Map<String, int> _lastIndex = {};
 
-  /// Continue watching / Recently watched folded away with the eye beside
-  /// their title (owner, 2026-11-11, like the groups' playlists), per
-  /// viewer. A hidden row is just its title line: the eye and how many
-  /// titles it holds.
   late final Set<String> _hiddenRows =
       context.read<StorageService?>()?.getHubHiddenRows() ?? <String>{};
   final Map<String, FocusNode> _eyeNodes = {};
@@ -153,9 +121,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     await context.read<StorageService?>()?.setHubHiddenRows(_hiddenRows);
   }
 
-  /// The tab's rows: the service's, with the collections' tile rows after
-  /// search and Continue watching (Nuvio's home), and the catalogs those
-  /// tiles open left out of the list with their switch on (less clutter).
   List<ArchiveRow> _rowsOf(ArchiveService service, [ArchiveType? type]) {
     final rows = service.rows(type ?? _type);
     final tiles = service.collectionRows(type ?? _type);
@@ -173,10 +138,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     ];
   }
 
-  /// The focused tile (the hero names its collection instead of a year).
   HubFolder? _focusedFolder;
 
-  /// Opens a collection tile's page.
   Future<void> _openFolder(ArchiveRow row, int i) async {
     await Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => HubFolderScreen(
@@ -184,9 +147,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _refreshHistoryProgress();
   }
 
-  /// Hold OK on a tile: Expand catalog (every title of the tile's catalogs
-  /// in one grid), turn its collection off (it leaves the tab; Settings
-  /// > Media Hub sources > Collections turns it back on), or Home.
   Future<void> _tileMenu(ArchiveRow row, int i) async {
     final collection = row.collection;
     if (collection == null) return;
@@ -240,7 +200,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         content: Text(tr(
             '{name} is off. Settings > Media Hub sources > Collections turns it back on.',
             {'name': collection.label}))));
-    // The row is gone: the remote lands on the row that took its place.
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final rows = _rowsOf(context.read<ArchiveService>());
@@ -248,7 +208,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     });
   }
 
-  /// Where tile [i] of a tile row starts (tiles can differ in width).
   static double _tileStart(ArchiveRow row, int i) {
     var x = 0.0;
     for (var k = 0; k < i && k < row.folders.length; k++) {
@@ -259,7 +218,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   final Map<String, (List<HubFolder>, ItemExtentBuilder)> _tileExtents = {};
 
-  /// One extent builder per tile row (see [_extentBuilder]).
   ItemExtentBuilder _tileExtentBuilder(ArchiveRow row) {
     final cached = _tileExtents[row.key];
     if (cached != null && identical(cached.$1, row.folders)) return cached.$2;
@@ -270,7 +228,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     return builder;
   }
 
-  /// Up from a row with an eye lands on its eye first.
   void _focusEye(List<ArchiveRow> rows, int r) {
     final row = rows[r];
     setState(() => _focusedRow = r);
@@ -286,14 +243,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   Timer? _widePreviewTimer;
   (String, int, String)? _expandedCard;
 
-  /// The focused card's backdrop + logo, loaded during the rest so the card
-  /// widens with its picture already drawn ([WideCardArt]).
   WideCardArt? _wideArt;
   Timer? _wideArtTimer;
 
-  /// One per row: bumped when that row's wide card changes, so only the
-  /// row redraws. A screen setState per widen / shrink cost ~450 ms on the
-  /// Homatics, twice per step once cards widen at 0.5 s (card trailers).
   final Map<String, ValueNotifier<int>> _wideTicks = {};
   ValueNotifier<int> _wideTickOf(String rowKey) =>
       _wideTicks.putIfAbsent(rowKey, () => ValueNotifier(0));
@@ -307,10 +259,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _wideTickOf(card.$1).value++;
   }
 
-  /// Settings > Playback > Trailers on Media Hub cards (owner,
-  /// 2026-11-26, after ARVIO): the focused title's trailer, looked up while
-  /// the remote rests on the card ([_armCardTrailer]) and played in it once
-  /// it is wide.
   final _cardTrailer = CardTrailerSlot();
   bool get _cardTrailersOn => CardTrailer.enabledIn(context);
   PageRoute<void>? _previewRoute;
@@ -319,22 +267,13 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   String? _focusedRowKey;
   int _focusedRow = 0;
 
-  /// Bumped on every remote step between cards: the hero, the backdrop and
-  /// the row titles listen to it. A setState per step rebuilt the whole
-  /// screen (every row): 380 ms per Up/Down on the Homatics (2026-11-13).
   final _focusTick = ValueNotifier<int>(0);
   void _focusChanged() => _focusTick.value++;
   ArchiveMeta? _focused;
   String? _focusedLabel;
 
-  /// The focused title is a Jellyfin/Emby/Plex item: its rating is the
-  /// server's community rating, not IMDb's.
   bool _focusedFromServer = false;
 
-  /// Computers: the poster the mouse rests on shows in the hero and the
-  /// backdrop after [_hoverDwell] (owner, 2026-11-19: a small delay, so
-  /// sweeping across a row doesn't swap backdrops on every poster). Off the
-  /// posters, the hero goes back to the selected (focused) title.
   static const _hoverDwell = Duration(milliseconds: 350);
   Timer? _hoverTimer;
   ({
@@ -344,12 +283,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     bool fromServer
   })? _selectedHero;
 
-  /// A click picked this card (row key, index): it goes wide at once
-  /// instead of after the remote's 2 s rest.
   (String, int)? _clickedCard;
 
-  /// Runs for a moment after each key in the rows: the row moving under a
-  /// resting pointer sends hovers the mouse never made.
   Timer? _rowKeyQuiet;
 
   void _showInHero(ArchiveMeta meta,
@@ -385,7 +320,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     });
   }
 
-  /// Computers: drag with the mouse + arrows at both ends.
   Widget _mouseRow(ArchiveRow row, Widget list, {double arrowTop = 0}) {
     if (!isDesktopTarget) return list;
     return DesktopRowScroller(
@@ -399,9 +333,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     );
   }
 
-  /// Computers: a wide card left of card [i] in [row] went back to a
-  /// poster, which slid the cards after it left by the difference (out
-  /// from under the pointer). Scroll back by as much so they stay put.
   void _keepPlaceAfterCollapse(ArchiveRow row, int i, int? wideBefore) {
     if (!isDesktopTarget || wideBefore == null || wideBefore >= i) return;
     final c = _rowScrolls[row.key];
@@ -412,8 +343,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   late final VoidCallback _releaseResumeHint;
 
-  /// Media Hub pages open right now (one can open over another: Vesper,
-  /// Sports Trak). Leaving the last one ends its searches.
   static int _openPages = 0;
   late final ArchiveService _hub;
 
@@ -427,9 +356,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _previewForeground =
         lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _releaseResumeHint = LiveResumeHint.hideWhileMounted();
-    // PopScope's canPop reads _contentScope.hasFocus at build time; moving
-    // focus rows -> rail doesn't rebuild by itself, which left Back stuck
-    // sending focus to the rail forever. Rebuild whenever that flips.
+
     _contentScope.addListener(_onContentFocus);
     _barScope.addListener(_onContentFocus);
     _railScope.addListener(_onRailFocus);
@@ -442,8 +369,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     });
   }
 
-  /// [initialQuery]: movies first, TV shows when no movie matches; focus on
-  /// the first result like the rail's Search.
   Future<void> _searchFor(String query) async {
     final service = context.read<ArchiveService>();
     for (final type in ArchiveType.values) {
@@ -504,20 +429,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   bool _contentHadFocus = false;
 
-  /// The rail is open (icons + labels, over the rows) only while it has
-  /// focus; elsewhere it is a slim strip of icons (owner, 2026-11-01: the
-  /// open pill took too much of the screen).
   bool _railOpen = true;
 
-  /// Icon + both paddings + the label gap: an entry fits even while the
-  /// rail starts to open (labels appear at once, the width animates).
   static const double _railSlim = 80;
-  // 190 (was 240): short entry names, the rail takes less of the screen
-  // (owner photo, 2026-11-19).
+
   static const double _railWide = 190;
 
-  /// Search's pull-out and dialog take the focus: the rail stays open
-  /// behind them instead of closing under the menu.
   bool _railPinned = false;
 
   void _onRailFocus() {
@@ -528,7 +445,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   bool get _narrow => MediaQuery.sizeOf(context).width < 700;
 
-  /// Rows or the floating bar focused: Back goes to the rail first.
   bool get _awayFromRail => _contentScope.hasFocus || _barScope.hasFocus;
 
   void _onContentFocus() {
@@ -541,9 +457,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   @override
   void dispose() {
-    // Back out of the Media Hub = the search ends (owner, 2026-11-24: it
-    // was still there the next time). A title page or the player over the
-    // Media Hub keeps it.
+
     if (--_openPages == 0) {
       for (final type in ArchiveType.values) {
         _hub.clearSearch(type);
@@ -607,7 +521,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   }
 
   FocusNode _node(String rowKey, int i) {
-    // Jumping into a large catalog must not allocate nodes for every earlier item.
+
     return _nodes
         .putIfAbsent(rowKey, () => {})
         .putIfAbsent(i, () => FocusNode(debugLabel: 'archive-card'));
@@ -617,36 +531,24 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       MediaQuery.textScalerOf(context).scale(15) * 1.3 + 20;
   double get _rowExtent => _rowHeaderHeight + _cardRowHeight;
 
-  /// Room between a row's title and its cards for the focused card's zoom
-  /// (its frame and glow draw past the row: [RowSideClip]); without it the
-  /// zoomed poster covered the bottom of the title's letters.
   static const _zoomRoom = 6.0;
   static const _cardRowHeight = PosterCard.height + 16 + _zoomRoom;
 
-  /// A hidden row is only its title line (owner, 2026-11-11: less clutter).
   double _extentOf(ArchiveRow row) =>
       _rowHidden(row) ? _rowHeaderHeight + 6 : _rowExtent;
 
   GlobalKey _rowKey(String key) => _rowKeys.putIfAbsent(key, GlobalKey.new);
 
-  /// The phone slideshow's list item (the rows' list finds it by key).
   static const _phoneSpotKey = ValueKey('hub-phone-spotlight');
 
   ScrollController _rowScroll(String key) =>
       _rowScrolls.putIfAbsent(key, ScrollController.new);
 
-  /// Card slot width in a row: the card, PosterCard's own 6 px padding and
-  /// the row's 4 px each side. Was `width + 8` (PosterCard's padding
-  /// missed): each Right scrolled 12 px short, so the selector crept off
-  /// the right edge after ~15 presses (owner, 2026-10-21).
   static const _cardExtent = PosterCard.width + 12 + 8;
   static const _rowPadding = 20.0;
 
-  /// The focused card's slot when it is drawn wide (Nuvio style, owner
-  /// 2026-11-01): 16:9 backdrop + title logo, same height as a poster.
   static const _wideExtent = PosterCard.wideCardWidth + 12 + 8;
 
-  /// Wide focused cards: TV/desktop widths only (a phone row has no room).
   bool get _wideCards => MediaQuery.sizeOf(context).width >= 700;
 
   bool get _canPreview =>
@@ -655,8 +557,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       _wideCards &&
       ModalRoute.of(context)?.isCurrent != false;
 
-  /// Only the title kept focused for two seconds may occupy a wide slot.
-  /// Validate identity again: a refreshed row may reuse the same index/node.
   int? _wideIndex(ArchiveRow row) {
     final expanded = _expandedCard;
     if (row.collection != null ||
@@ -713,8 +613,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final clicked = _clickedCard;
     _clickedCard = null;
     final wideBefore = _extentBuilders[row.key]?.$1;
-    // The step itself no longer rebuilds the screen ([_focusTick]); a card
-    // that had gone wide shrinks back with its row alone ([_wideTicks]).
+
     if (_clearWidePreview() && mounted) {
       _keepPlaceAfterCollapse(row, i, wideBefore);
     }
@@ -728,23 +627,21 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       return;
     }
     _armCardTrailer(row, i);
-    // Computers: a click opens the card wide at once (owner, 2026-11-19);
-    // the keyboard keeps the remote's 2 s rest.
+
     if (clicked != null && clicked.$1 == row.key && clicked.$2 == i) {
       _setExpanded((row.key, i, id));
       _revealFocusedAfterLayout(row, i);
       return;
     }
     final meta = row.items[i];
-    // The wide card's pictures load during the rest (none for a card the
-    // remote only passes over).
+
     _wideArtTimer = Timer(WideCardArt.warmAfter, () {
       _wideArtTimer = null;
       if (!mounted || !node.hasFocus || _lastIndex[row.key] != i) return;
       _wideArt = WideCardArt.load(context,
           backdrop: meta.backgroundUrl!, logo: meta.logo);
     });
-    // The card, refreshed, if it may still widen.
+
     ArchiveRow? still() {
       if (!mounted ||
           !_canPreview ||
@@ -772,11 +669,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       _revealFocusedAfterLayout(fresh, i);
     }
 
-    // With card trailers on, the card widens after 0.5 s like ARVIO's (its
-    // trailer then plays from 1 s); without them the 2 s rest stays. Either
-    // way only once its backdrop is in (LOG-Y7F953: an empty box first on a
-    // Fire Stick); one that can't load keeps the poster, unless the card's
-    // trailer needs the room.
     _widePreviewTimer =
         Timer(Duration(milliseconds: _cardTrailersOn ? 500 : 2000), () {
       _widePreviewTimer = null;
@@ -796,9 +688,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     });
   }
 
-  /// Looks the focused card's trailer up after a short rest (fast scrolling
-  /// asks nothing), so the file is ready when the card widens; the player
-  /// starts after 1 s on the card ([CardTrailerSlot]).
   void _armCardTrailer(ArchiveRow row, int i) {
     if (!_cardTrailersOn) {
       _cardTrailer.stop();
@@ -826,9 +715,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     });
   }
 
-  /// One extent builder per row, replaced only when that row's wide card
-  /// changes: the varied-extent list sums every slot to lay out, so a new
-  /// closure on each rebuild would re-measure every visible row.
   final Map<String, (int?, ItemExtentBuilder)> _extentBuilders = {};
 
   ItemExtentBuilder _extentBuilder(String key, int? wideAt) {
@@ -840,8 +726,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     return builder;
   }
 
-  /// Reveal before focusing so lazy cards exist; reconcile after layout
-  /// when a previously expanded card collapses or a row reaches its end.
   void _focusCard(ArchiveRow row, int i) {
     _spotUp.value = false;
     final wideBefore = _extentBuilders[row.key]?.$1;
@@ -863,9 +747,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       final start =
           _rowPadding + (tiles ? _tileStart(row, i) : i * _cardExtent);
       if (isDesktopTarget) {
-        // Computers: only bring the card fully into view. The mouse picks
-        // what it can see; moving the pick to the left edge (the TV's way,
-        // below) felt weird there (owner, 2026-11-19).
+
         final width = !tiles && _wideIndex(row) == i ? _wideExtent : slot;
         double? to;
         if (start < pos.pixels + _rowPadding) {
@@ -876,11 +758,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         }
         if (to != null) c.jumpTo(to.clamp(0.0, pos.maxScrollExtent));
       } else if (_wideCards) {
-        // Move the row from the selector's position, showing the upcoming
-        // titles immediately. At the actual end, retain the natural clamp.
+
         c.jumpTo((start - _rowPadding).clamp(0.0, pos.maxScrollExtent));
       } else {
-        // Narrow/touch rows retain their existing minimal-reveal behavior.
+
         double? to;
         if (start - slot < pos.pixels) {
           to = start - slot;
@@ -903,12 +784,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     }
   }
 
-  /// Provider rows ("Popular", "New", "Featured") are translated; a
-  /// source's own catalog names are shown as sent. With a genre picked the
-  /// rows say so: "Popular · Horror".
   String _rowTitle(ArchiveService service, ArchiveRow row) {
     if (row.isSearch) {
-      // Several search rows: name the source(s) each one comes from.
+
       return '${tr('Results for "{query}"', {'query': row.searchQuery})}'
           ' · ${row.labelAt(0)}';
     }
@@ -923,9 +801,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     return genre == null ? title : '$title · ${_genreName(genre)}';
   }
 
-  /// A genre's display name. Genres are ids sent to the source, so they're
-  /// translated under `genre.` keys ("History" alone is watch history);
-  /// one the dictionaries don't know (a source's own) is shown as sent.
   static String _genreName(String genre) {
     if (genre == ArchiveService.otherGenre) return tr('Other');
     final key = 'genre.$genre';
@@ -933,14 +808,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     return s == key ? genre : s;
   }
 
-  /// Genre filter, in the floating bar's style: "All genres" then every
-  /// genre the rows can be narrowed to, as a grid of pills (equal cells, so
-  /// the D-pad moves predictably). Rows that can't be narrowed (the
-  /// provider's "New") hide while a genre is picked.
   Future<void> _pickGenre(ArchiveService service) async {
     final type = _type;
     final current = service.genre(type);
-    final genres = ['', ...service.genres(type)]; // '' = All genres
+    final genres = ['', ...service.genres(type)];
     final narrow = MediaQuery.sizeOf(context).width < 700;
     final picked = await showDialog<String>(
       context: context,
@@ -984,7 +855,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     await _applyGenre(service, picked.isEmpty ? null : picked);
   }
 
-  /// Shows [genre]'s rows (null = all) from the top.
   Future<void> _applyGenre(ArchiveService service, String? genre) async {
     final type = _type;
     setState(() {
@@ -1000,9 +870,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     await service.setGenre(type, genre);
   }
 
-  /// Search for the current category: a field plus that category's recent
-  /// searches as one-press pills (the first focused when there are any, so
-  /// the keyboard doesn't open by itself).
   Future<void> _openSearch(ArchiveService service) async {
     final type = _type;
     final query = await showDialog<String>(
@@ -1038,9 +905,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     }
   }
 
-  /// Search on a wide screen lives in the left rail: it pulls a small menu
-  /// out to its right (Movies / TV Shows), then opens that category's search.
-  /// A category no source can search isn't offered.
   Future<void> _pickSearchType(ArchiveService service) async {
     final types = [
       for (final t in ArchiveType.values)
@@ -1063,8 +927,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         ? types.first
         : await showRollDownMenu<ArchiveType>(
             context,
-            // Beside the button, not under it (the menu sits 8 px below its
-            // anchor's bottom).
+
             anchor: anchor == null
                 ? null
                 : Rect.fromLTWH(anchor.right + 6, anchor.top - 8, 1, 0),
@@ -1140,21 +1003,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  /// What's New's spotlight shows at the top of [_type]: Movies / TV Shows on
-  /// a TV / computer / tablet in the hero's place ([_phoneSpotlightOn]: a
-  /// phone's own place), no search, genre or Newest filter on, and the titles
-  /// loaded.
   bool _spotlightOn(ArchiveService service) =>
       !_phoneLayout &&
-      // Under 520 px high the page builds no hero and no slideshow (a phone
-      // on its side, a short computer window): the keys aimed at a slideshow
-      // that wasn't there and Down / Up / Right did nothing.
+
       MediaQuery.sizeOf(context).height >= 520 &&
       _spotlightAllowed(service);
 
-  /// A phone (owner, 2026-12-01: no slideshow on his phone, so no trailer
-  /// button): the slideshow is the first thing in the rows' list and
-  /// scrolls away with them.
   bool _phoneSpotlightOn(ArchiveService service) =>
       _phoneLayout && _spotlightAllowed(service);
 
@@ -1166,14 +1020,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       !service.newest(_type) &&
       (_spotItems[_type]?.isNotEmpty ?? false);
 
-  /// Settings > Appearance > Movies & TV Shows > What's New slideshow.
   bool get _slideshowOn => context.read<AppPreferences?>()?.hubWhatsNew ?? true;
 
-  /// A phone's slideshow: about four fifths of the width high.
   double get _phoneSpotHeight =>
       ((MediaQuery.sizeOf(context).width - 24) * 0.8).clamp(240.0, 340.0);
 
-  /// Its list item: the slide + [_buildSpotlight]'s padding.
   double get _phoneSpotExtent => _phoneSpotHeight + 20;
 
   void _loadSpotlight(ArchiveService service) {
@@ -1196,8 +1047,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _spotPlay.requestFocus();
   }
 
-  /// Down from the bar / Right from the rail: the spotlight when it is up,
-  /// else the rows as before.
   void _enterContent(ArchiveService service, List<ArchiveRow> rows) {
     if (_spotUp.value && _spotlightOn(service)) {
       _focusSpotlight();
@@ -1208,7 +1057,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     }
   }
 
-  /// Focuses row [r]'s remembered card and scrolls the row into view.
   void _focusRow(List<ArchiveRow> rows, int r) {
     if (rows.isEmpty) return;
     r = r.clamp(0, rows.length - 1);
@@ -1218,8 +1066,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     if (ctx != null) {
       Scrollable.ensureVisible(ctx, alignment: 0.05);
     } else if (_scroll.hasClients) {
-      // Lazy rows have no context yet. Materialize the destination first,
-      // including long jumps from the catalog buttons in the floating bar.
+
       var offset = _phoneSpotlightOn(context.read<ArchiveService>())
           ? _phoneSpotExtent
           : 0.0;
@@ -1228,7 +1075,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       }
       _scroll.jumpTo(offset.clamp(0.0, _scroll.position.maxScrollExtent));
     }
-    // A hidden row has only its eye to land on.
+
     if (_rowHidden(row)) {
       _focusWhenBuilt(_eyeNode(row.key));
       WidgetsBinding.instance.scheduleFrame();
@@ -1237,8 +1084,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusCard(row, i);
     });
-    // Right from a settled rail can leave layout unchanged. A post-frame
-    // callback alone does not arrange a frame to hand focus to the card.
+
     WidgetsBinding.instance.scheduleFrame();
   }
 
@@ -1249,8 +1095,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     }
     if (rows.isEmpty) return KeyEventResult.ignored;
     if (_spotScope.hasFocus) {
-      // Left on Play (one slide, or the first) = the rail; the rest is the
-      // spotlight's own (slides, Up / Down) or the usual traversal.
+
       if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
           _spotPlay.hasFocus) {
         _railScope.requestFocus();
@@ -1303,8 +1148,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     return KeyEventResult.ignored;
   }
 
-  /// Shows open the regular series page (episode cards, Play SxEy);
-  /// movies the Archive movie page.
   void _refreshHistoryProgress() {
     if (!mounted) return;
     setState(() {});
@@ -1329,11 +1172,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _refreshHistoryProgress();
   }
 
-  /// A kids profile opens the sources (or adds a server) with the PIN:
-  /// they decide what it can watch, like Settings.
   Future<void> _openSources() => _openWithPin(const ArchiveSourcesScreen());
 
-  /// Sign in to a Jellyfin/Emby server; its libraries become rows.
   Future<void> _connectMediaServer() => _openWithPin(const MediaServerScreen());
 
   Future<void> _openWithPin(Widget page) async {
@@ -1347,9 +1187,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   Widget build(BuildContext context) {
     PerfDiagnostics.hubBuilds++;
     final service = context.watch<ArchiveService>();
-    // The What's New slideshow switch: the page follows it at once.
+
     context.select<AppPreferences?, bool>((p) => p?.hubWhatsNew ?? true);
-    // Frosted tab bar (phones): the rows run on under the see-through pill.
+
     final frostedOn =
         context.select<AppPreferences?, bool>((p) => FrostedTabBar.on(p));
     final frostedPill = _phoneLayout && frostedOn;
@@ -1362,20 +1202,18 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final spotOn = _spotlightOn(service);
 
     return PopScope(
-      // Back from the rows (or the bar) goes to the rail first, then leaves.
+
       canPop: !_awayFromRail,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_awayFromRail) {
           _railScope.requestFocus();
         } else {
-          // canPop was stale (built while the rows had focus): leave anyway.
+
           Navigator.of(context).pop();
         }
       },
-      // Windows has no remote Back: Esc does what Back does (rows -> rail ->
-      // leave), plus a clickable arrow in the rail (user report: no way
-      // back to the main UI). Same as SportsScreenFrame / SportsBackButton.
+
       child: CallbackShortcuts(
         bindings: {
           if (isDesktop)
@@ -1390,7 +1228,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                 child: ListenableBuilder(
                   listenable: Listenable.merge([_focusTick, _spotUp]),
                   builder: (context, _) {
-                    // The spotlight draws its own picture in its frame.
+
                     if (spotOn && _spotUp.value) {
                       return const SizedBox.shrink();
                     }
@@ -1403,10 +1241,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                         top: 0,
                         right: 0,
                         bottom: 0,
-                        // Nuvio-style: the backdrop runs behind the posters all
-                        // the way down (it stopped in a hard edge above the first
-                        // row, owner 2026-11-02), darkened lower down so the rows
-                        // stay readable.
+
                         left:
                             narrow ? 0 : MediaQuery.sizeOf(context).width * 0.2,
                         child: Stack(fit: StackFit.expand, children: [
@@ -1432,8 +1267,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                 ),
               ),
               SafeArea(
-                // Frosted tab bar: the rows reach the screen's bottom edge
-                // behind the pill; the pill keeps its own safe area.
+
                 bottom: !frostedPill,
                 child: narrow
                     ? Column(
@@ -1459,9 +1293,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                     : Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Open, the rail pushes the hero and rows aside
-                          // (owner, +553: never over the posters); closed,
-                          // they get the room back.
+
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 180),
                             curve: Curves.easeOutCubic,
@@ -1517,9 +1349,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
     return FocusScope(
       node: _railScope,
-      // The old key-handler Focus was itself a directional target: Down
-      // past the final entry could land on its invisible full-rail box.
-      // CallbackShortcuts cannot take focus; arrows visit concrete entries.
+
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
@@ -1528,9 +1358,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
               _enterContent(service, rows),
         },
-        // The same floating glass pill as the top bar (owner, 2026-11-01),
-        // stood up: Search (pulls out Movies / TV Shows), the two
-        // categories, then Refresh and the sources. Closed: icons only.
+
         child: ListView(
           padding: const EdgeInsets.fromLTRB(8, 16, 4, 16),
           children: [
@@ -1592,7 +1420,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                     active: _type == ArchiveType.series,
                     onTap: () => _setType(ArchiveType.series),
                   ),
-                  // TV add-ons' channels (ArchiveSource.isLiveTv).
+
                   if (service.hasLiveTv)
                     _railButton(
                       node: _railLiveNode,
@@ -1600,8 +1428,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                       label: tr('Live TV'),
                       onTap: _openLiveTv,
                     ),
-                  // Movies + TV Shows rows of this viewer's Media Hub
-                  // titles on the watch list.
+
                   _railButton(
                     node: _railWatchListNode,
                     icon: Icons.bookmark_rounded,
@@ -1636,8 +1463,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     );
   }
 
-  /// A rail entry: icon + label while the rail is open, the icon alone
-  /// (label as tooltip, for the mouse) while it is closed.
   Widget _railButton({
     FocusNode? node,
     required IconData icon,
@@ -1657,7 +1482,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         onTap: onTap,
       );
 
-  /// The floating bar's look: dark glass, hairline border, soft shadow.
   static BoxDecoration _glassPill(double radius) => BoxDecoration(
         gradient: LinearGradient(colors: [
           Colors.white.withValues(alpha: 0.10),
@@ -1706,11 +1530,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     if (picked != null && mounted) _setType(picked);
   }
 
-  /// A phone (touch, narrow): one top row (Back, the title, a small
-  /// search, Servers, Refresh) and the TV home's bottom pill (Movies / TV
-  /// Shows / Sources / Sort / Discover). Owner, 2026-11-20: the old
-  /// dropdown + icons, the search row and the empty hero under them hid
-  /// the rows.
   bool get _phoneLayout =>
       _narrow && !(context.read<AppPreferences?>()?.isTelevision ?? false);
 
@@ -1718,7 +1537,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final query = service.searchQuery(_type);
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 4, 4, 4),
-      // The rail's scope: Back from the rows still has somewhere to go.
+
       child: FocusScope(
         node: _railScope,
         child: Row(children: [
@@ -1776,9 +1595,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     );
   }
 
-  /// Sort = the old Menu (genres, Newest, row jumps, Watch list,
-  /// Customize). Discover = More catalogs (an add-on's catalogs kept off
-  /// the home rows), only when there are some for this type.
   Widget _buildPhonePill(ArchiveService service, List<ArchiveRow> rows,
           {bool frosted = false}) =>
       PhonePillBar(
@@ -1811,7 +1627,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         ],
       );
 
-  /// Narrow window (not a phone): the rail's two choices + sources as a row.
   Widget _buildTopBar(ArchiveService service) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
@@ -1823,8 +1638,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-          // One dropdown instead of two chips: on a phone (and with a big
-          // font) the second chip was cut off ("TV Sh…", owner 2026-11-02).
+
           _RailTile(
             focusNode: _firstRailNode,
             icon:
@@ -1861,16 +1675,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     );
   }
 
-  /// Rows that get a jump button in the floating bar: all but search
-  /// results (the lit Search button stands for those).
   List<int> _barRows(List<ArchiveRow> rows) => [
         for (var r = 0; r < rows.length; r++)
           if (!rows[r].isSearch && rows[r].collection == null) r,
       ];
 
-  /// Hold OK (or long-press) on a row's jump button: a small menu rolls
-  /// down under it — Expand catalog (the whole row as a poster grid,
-  /// [ArchiveCatalogScreen], like the IPTV groups' hold menu) or Go to row.
   Future<void> _showRowMenu(List<ArchiveRow> rows, int r) async {
     final row = rows[r];
     final anchorNode = _barRowNode(row.key);
@@ -1906,8 +1715,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         ],
         RollDownMenuItem(
             value: 'hide', icon: Icons.visibility_off, label: tr('Hide row')),
-        // Any row on Home (owner, 2026-11-30): Trakt's watchlist, What's
-        // New, an add-on's catalog...
+
         if (ArchiveService.canShowOnHome(row))
           context.read<ArchiveService>().rowOnHome(row.key)
               ? RollDownMenuItem(
@@ -1949,8 +1757,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         await Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => ArchiveCatalogScreen(
                 type: row.catalog.type, rowKey: row.key, title: title)));
-        // Back lands on the button that opened it, not wherever Flutter's
-        // focus restoration guesses (NOTES.md §10: explicit beats default).
+
         if (mounted && anchorNode.context != null) _focusBarNode(anchorNode);
       case 'row':
         _focusRow(rows, r);
@@ -1962,11 +1769,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   FocusNode _barRowNode(String rowKey) => _barRowNodes.putIfAbsent(
       rowKey, () => FocusNode(debugLabel: 'archive-bar-row'));
 
-  /// A row's jump label: its own title, without the " · Genre" suffix
-  /// (the Genre button shows that).
   String _barRowLabel(ArchiveRow row) => hubRowLabel(row);
 
-  /// The floating bar's buttons, in order (for explicit Left/Right).
   List<FocusNode> _barNodes(ArchiveService service, List<ArchiveRow> rows) => [
         if (service.genres(_type).isNotEmpty) _barGenreNode,
         if (_showMoreCatalogs(service)) _barCatalogsNode,
@@ -1981,17 +1785,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         _barManageNode,
       ];
 
-  /// More catalogs: only when an add-on keeps catalogs of this type off
-  /// the home screen ([ArchiveService.browseOnlyCatalogs]), not while
-  /// searching.
   bool _showMoreCatalogs(ArchiveService service) =>
       service.searchQuery(_type) == null &&
       service.browseOnlyCatalogs(_type).isNotEmpty;
 
-  /// The catalogs an add-on keeps off the home screen (AIOMetadata's Home
-  /// switch off), one button each; OK opens the whole catalog as a grid,
-  /// like Expand catalog (woodbooger, 2026-11-19). The add-on's name is
-  /// added when several add-ons have some.
   Future<void> _pickMoreCatalog(ArchiveService service) async {
     final type = _type;
     final list = service.browseOnlyCatalogs(type);
@@ -2040,13 +1837,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     if (mounted) _refreshHistoryProgress();
   }
 
-  /// The Newest button: only when a source has a release-year catalog, and
-  /// not under Other (custom catalogs have none).
   bool _showNewest(ArchiveService service) =>
       service.genre(_type) != ArchiveService.otherGenre &&
       service.canNewest(_type);
 
-  /// Newest on/off: new releases only (narrowed by the genre, if any).
   Future<void> _toggleNewest(ArchiveService service) async {
     final type = _type;
     setState(() {
@@ -2062,8 +1856,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     await service.setNewest(type, !service.newest(type));
   }
 
-  /// Up into the bar lands on the current row's jump button (else the
-  /// first button).
   void _focusBar() {
     final service = context.read<ArchiveService>();
     final rows = _rowsOf(service);
@@ -2076,8 +1868,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _focusBarNode(current ?? nodes.first);
   }
 
-  /// The bar scrolls sideways when a source has many catalogs: bring the
-  /// newly focused button into view.
   void _focusBarNode(FocusNode node) {
     node.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2088,8 +1878,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     });
   }
 
-  /// The phone pill's Sort: genres, Newest, row jumps, Watch list and
-  /// Customize in one list.
   Future<void> _openPhoneMenu(
       ArchiveService service, List<ArchiveRow> rows) async {
     final movies = _type == ArchiveType.movie;
@@ -2177,11 +1965,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     if (picked != null && mounted) await items[picked].$4();
   }
 
-  /// Genre first, then Newest, search controls and the category's row
-  /// jumps (Popular / New / Featured / Recently watched...), centred at
-  /// the top in a floating pill. D-pad: Left/Right along it (Left past the
-  /// first = rail), Down = the rows. Not on a phone: search is on its top
-  /// row and the rest in the pill's Sort list.
   Widget _buildFloatingBar(ArchiveService service, List<ArchiveRow> rows) {
     final nodes = _barNodes(service, rows);
     if (nodes.isEmpty) return const SizedBox.shrink();
@@ -2226,8 +2009,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Keep Genre within reach before the scrolling row
-                    // jumps, including sources with many catalogs.
+
                     if (hasGenres)
                       _BarButton(
                         focusNode: _barGenreNode,
@@ -2301,8 +2083,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                       _BarButton(
                         focusNode: _barClearNode,
                         icon: Icons.close,
-                        // Wide screens: the rail's Search button no longer
-                        // shows the query, so this one does.
+
                         label: _narrow ? null : '"$query"',
                         tooltip: tr('Clear search'),
                         onTap: () {
@@ -2318,8 +2099,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                         margin: const EdgeInsets.symmetric(horizontal: 6),
                         color: Colors.white24,
                       ),
-                    // Under Other, keep Back to main ahead of its many
-                    // category buttons.
+
                     if (other) ...[
                       _BarButton(
                         focusNode: _barBackNode,
@@ -2410,11 +2190,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     }
 
     final narrow = MediaQuery.sizeOf(context).width < 700;
-    // A phone on its side: wide enough for the TV layout, too short for its
-    // hero (rows were pushed to the bottom edge, owner 2026-11-02).
+
     final short = MediaQuery.sizeOf(context).height < 520;
-    // A phone in portrait: a tap opens the title, nothing ever takes focus,
-    // so the hero was 150 px of black above the rows (owner, 2026-11-20).
+
     final phone = _phoneLayout;
     return FocusScope(
       node: _contentScope,
@@ -2423,10 +2201,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Hero: the focused title, Nuvio style (owner, 2026-11-01):
-            // title logo, one info line with the IMDb rating, 4 lines of
-            // description. Sized so a TV shows one row plus the next one's
-            // top, which tells the user there is more below.
+
             if (!phone && !short && _spotlightOn(service))
               ValueListenableBuilder<bool>(
                 valueListenable: _spotUp,
@@ -2438,12 +2213,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
               _buildHero(narrow, short),
             Expanded(
               child: Builder(builder: (context) {
-                // A phone: the slideshow is item 0, above the rows.
+
                 final lead = phone && _phoneSpotlightOn(service) ? 1 : 0;
                 return ListView.builder(
                   controller: _scroll,
-                  // + a frosted tab bar's height (phones): the last row
-                  // scrolls up above the pill.
+
                   padding:
                       EdgeInsets.only(bottom: 40 + PhonePillInset.of(context)),
                   itemExtentBuilder: (i, _) => i < lead
@@ -2474,9 +2248,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     );
   }
 
-  /// The focused title (Nuvio style, owner 2026-11-01): logo, one info line
-  /// with the IMDb rating, 4 lines of description. Sized so a TV shows one
-  /// row plus the next one's top.
   Widget _buildHero(bool narrow, bool short) => SizedBox(
         height: narrow ? 150 : (short ? 96 : 200),
         child: Padding(
@@ -2549,11 +2320,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         ),
       );
 
-  /// What's New's spotlight in the hero's place, taller: Netflix's framed
-  /// slideshow (owner's photo, 2026-11-29). Play: a movie plays its best
-  /// stream (the picker as on its page), a show opens its page (no episode
-  /// to play yet); More info opens the page.
-  /// [height]: a phone's ([_phoneSpotHeight]); else from the screen.
   Widget _buildSpotlight(ArchiveService service,
       {required bool narrow, double? height}) {
     final source = service.whatsNewSource!;
@@ -2578,8 +2344,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           onPlay: (meta) => meta.type == ArchiveType.series
               ? _open(source, meta)
               : playArchiveTitle(context, source: source, meta: meta),
-          // Play/Pause (a phone: the Trailer button): the slide's trailer
-          // (owner, 2026-11-30 / 12-01: Apple too, CardTrailer.findForSlide).
+
           findTrailer: CardTrailer.canFindForSlides
               ? (meta) => CardTrailer.findForSlide(context, meta, source)
               : null,
@@ -2667,8 +2432,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                     child: ListView.builder(
                   controller: _rowScroll(row.key),
                   scrollDirection: Axis.horizontal,
-                  // The focused tile grows past the row (its top edge was cut,
-                  // owner photo, 2026-11-11): cut at the sides only.
+
                   clipBehavior: Clip.none,
                   padding: const EdgeInsets.fromLTRB(
                       _rowPadding, _zoomRoom, _rowPadding, 0),
@@ -2682,7 +2446,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                       key: ValueKey('collection-tile-${row.key}-$i'),
                       folder: row.folders[i],
                       focusNode: _node(row.key, i),
-                      // A phone has no focus: every tile on screen plays.
+
                       animate:
                           !(context.read<AppPreferences?>()?.isTelevision ??
                                   false) &&
@@ -2725,17 +2489,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                           child: ListView.builder(
                         controller: _rowScroll(row.key),
                         scrollDirection: Axis.horizontal,
-                        // The focused card's zoom draws past the row's top and
-                        // bottom (its top edge was cut flat, LOG-Y7F953 video).
+
                         clipBehavior: Clip.none,
                         padding: const EdgeInsets.fromLTRB(
                             _rowPadding, _zoomRoom, _rowPadding, 0),
-                        // Exact slot width: [_focusCard]'s jump lands where the card
-                        // really is, even far past the built ones (the TV tab's rows
-                        // do the same, see `_categoryRowHeight`). Cards ~5 ahead are
-                        // built early, so Right always finds the next one ready. Always
-                        // a builder (never switching to itemExtent): another sliver type
-                        // would rebuild the cards and drop the focus.
+
                         itemExtentBuilder: _extentBuilder(row.key, wideAt),
                         scrollCacheExtent:
                             const ScrollCacheExtent.pixels(_cardExtent * 5),
@@ -2794,9 +2552,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                                                     ? tr('Continue series')
                                                     : tr('Next episode'))
                                     : null,
-                                // Touch: first tap shows the title in the hero, a second
-                                // opens it, in both orientations (a phone on its side is
-                                // over 700 wide and opened at once, owner 2026-11-02).
+
                                 tapToPreview: Theme.of(context).platform ==
                                         TargetPlatform.android &&
                                     !(context
@@ -2856,8 +2612,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   }
 }
 
-/// The eye beside Continue watching / Recently watched: OK (or a tap)
-/// hides or shows the row's titles.
 class _RowEye extends StatefulWidget {
   const _RowEye({
     super.key,
@@ -2879,15 +2633,11 @@ class _RowEye extends StatefulWidget {
 class _RowEyeState extends State<_RowEye> {
   bool _focused = false;
 
-  /// When the last OK went down on an eye (Send log: what followed it).
   static final _sinceDown = Stopwatch();
 
   static String sinceDown() =>
       _sinceDown.isRunning ? '${_sinceDown.elapsedMilliseconds} ms' : '-';
 
-  /// One OK = one toggle. A held OK repeats ActivateIntent, which opened
-  /// the row and folded it again (owner, +772): the eye swallows repeats.
-  /// Send log `HubEye:` times every OK on the eye.
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (!isActivateKey(event.logicalKey)) return KeyEventResult.ignored;
     if (event is KeyDownEvent) {
@@ -2958,8 +2708,6 @@ class _RowEyeState extends State<_RowEye> {
   }
 }
 
-/// A button of the floating Search / Genre bar: the phone tab bar's pill
-/// look, gold outline when focused, lit when its filter is on.
 class _BarButton extends StatefulWidget {
   const _BarButton({
     this.focusNode,
@@ -2977,17 +2725,13 @@ class _BarButton extends StatefulWidget {
 
   final FocusNode? focusNode;
 
-  /// Hold OK / long-press (a row button's menu); null = no hold action.
   final VoidCallback? onHold;
   final bool autofocus;
 
-  /// Fill the width (grid cells), content centred.
   final bool expand;
 
-  /// With [expand]: content at the start (the rail), not centred.
   final bool alignStart;
 
-  /// The rail's tighter padding.
   final bool dense;
   final IconData icon;
   final String? label;
@@ -3039,8 +2783,7 @@ class _BarButtonState extends State<_BarButton> {
                   size: 20, color: lit ? scheme.primary : Colors.white70),
               if (widget.label != null) ...[
                 const SizedBox(width: 8),
-                // Grid cells and the rail give the label the room that is
-                // left (ellipsis); a lone pill sizes to its text.
+
                 Flexible(
                     child: ConstrainedBox(
                   constraints: BoxConstraints(
@@ -3069,8 +2812,6 @@ class _BarButtonState extends State<_BarButton> {
   }
 }
 
-/// A dialog in the floating bar's style: the same dark gradient pill
-/// shape, rounded, with a title.
 class _FloatingPanel extends StatelessWidget {
   const _FloatingPanel(
       {required this.title, required this.child, this.width = 520});
@@ -3079,12 +2820,6 @@ class _FloatingPanel extends StatelessWidget {
   final Widget child;
   final double width;
 
-  /// One OK = one pick. The Homatics remote sends an OK repeat ~420 ms
-  /// after a press when its release is late, and Flutter turns repeats into
-  /// ActivateIntent: the OK that opened the panel then picked its focused
-  /// entry (owner, +889: More catalogs opened the first catalog on one
-  /// press; the genre picker closed on All genres). A held OK has no use
-  /// here, so the panel swallows activate-key repeats (as `_RowEye` does).
   static KeyEventResult _swallowRepeats(FocusNode node, KeyEvent event) {
     if (event is! KeyRepeatEvent || !isActivateKey(event.logicalKey)) {
       return KeyEventResult.ignored;
@@ -3098,8 +2833,7 @@ class _FloatingPanel extends StatelessWidget {
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      // Not a focus target itself (NOTES.md §10): only sees the keys of
-      // the entries inside.
+
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
@@ -3148,7 +2882,6 @@ class _FloatingPanel extends StatelessWidget {
   }
 }
 
-/// Search box + the category's recent searches. Pops the query to search.
 class _SearchPanel extends StatefulWidget {
   const _SearchPanel({
     required this.title,
@@ -3190,8 +2923,7 @@ class _SearchPanelState extends State<_SearchPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Down from the field = the recent searches (a text field
-              // keeps the arrows otherwise).
+
               CallbackShortcuts(
                 bindings: {
                   if (_recent.isNotEmpty)
@@ -3267,9 +2999,6 @@ class _SearchPanelState extends State<_SearchPanel> {
   }
 }
 
-/// A rail row: same focus look as the detail pages' pills.
-/// The phone top row's search: a small outlined pill (the query and a
-/// clear cross while searching).
 class _PhoneSearchPill extends StatelessWidget {
   const _PhoneSearchPill({
     required this.label,
@@ -3298,7 +3027,7 @@ class _PhoneSearchPill extends StatelessWidget {
           onTap: onTap,
           child: SizedBox(
             height: 36,
-            // A very narrow phone: the magnifier alone.
+
             child: LayoutBuilder(
               builder: (context, box) => box.maxWidth < 80
                   ? const Center(child: Icon(Icons.search, size: 18))
@@ -3351,7 +3080,6 @@ class _RailTile extends StatefulWidget {
   final bool selected;
   final FocusNode? focusNode;
 
-  /// A dropdown arrow after the label (the phone's Movies / TV Shows pick).
   final IconData? trailing;
 
   @override
@@ -3441,15 +3169,12 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/// The hero's title: the title's logo art (Nuvio style), else its name.
 class _HeroTitle extends StatelessWidget {
   const _HeroTitle({super.key, required this.meta, required this.height});
 
   final ArchiveMeta meta;
   final double height;
 
-  /// Logo URLs that failed (MetaHub has no logo for many titles): those
-  /// show the name at once on the next visit instead of retrying.
   static final Set<String> _failed = {};
 
   @override
@@ -3485,7 +3210,6 @@ class _HeroTitle extends StatelessWidget {
   }
 }
 
-/// "Movie • Horror • 2026" plus the rating badge and the source chip.
 class _HeroInfoLine extends StatelessWidget {
   const _HeroInfoLine({
     required this.meta,
@@ -3496,8 +3220,6 @@ class _HeroInfoLine extends StatelessWidget {
   final ArchiveMeta meta;
   final String? sourceLabel;
 
-  /// The rating is IMDb's (add-ons send `imdbRating`); a media server's
-  /// community rating gets a plain star instead.
   final bool imdbRating;
 
   @override

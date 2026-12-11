@@ -14,26 +14,10 @@ import '../utils/hls_playlist.dart';
 import 'playlist_dns.dart';
 import 'playlist_user_agent.dart';
 
-/// A playlist's DNS for the players that look names up themselves: mpv and
-/// AetherEngine on Apple TV / iPhone (owner, 2026-12-05: "Do one and two
-/// completely", two = the DNS choice on Apple). A stream of a playlist with
-/// its own DNS ([PlaylistDns.streamChoiceFor]) opens on a loopback address
-/// the app serves, and the app fetches it from the provider with that DNS
-/// ([PlaylistDns.connectAs]), as Android's StreamDns.java does inside
-/// ExoPlayer: the provider's server, a redirect's host and every segment's.
-///
-/// HLS playlists (an answer starting with `#EXTM3U`) are rewritten so their
-/// variants, segments, keys and init sections come back here too; anything
-/// else streams through as it came (status, headers, ranges). The player's
-/// own request headers go to the provider (User-Agent, Referer, Range...),
-/// the channel's headers filling in any it didn't send. Nothing is kept:
-/// bytes pass straight through.
 class PlaylistDnsRelay {
   PlaylistDnsRelay._();
   static final instance = PlaylistDnsRelay._();
 
-  /// Tests: the relay on this platform (null = only where the players look
-  /// names up themselves: not Android, whose player has StreamDns.java).
   @visibleForTesting
   bool? debugUsed;
 
@@ -41,27 +25,19 @@ class PlaylistDnsRelay {
       debugUsed ??
       (PlaylistDns.instance.installed && !kIsWeb && !Platform.isAndroid);
 
-  /// Bigger than any HLS playlist: an answer past it wasn't one.
   static const _maxPlaylistBytes = 16 << 20;
 
-  /// Sessions kept (Multiview's screens, catch-up, a few zaps back).
   static const _maxSessions = 64;
 
-  /// In every address: another app on the device can't use the relay.
   final String _token = _randomId(16);
   HttpServer? _server;
   Future<HttpServer>? _starting;
 
-  /// Session id -> its playlist and the channel's headers, most recently
-  /// used last.
   final _sessions = <String, _RelaySession>{};
   final Map<String, String> _sessionIds = {};
 
-  /// One client per playlist: its connections stay open between segments.
   final Map<String, HttpClient> _clients = {};
 
-  /// The address [url] (one of [channel]'s streams) opens on: the relay's
-  /// when [channel]'s playlist has its own DNS here, else [url].
   Future<String> urlFor(Channel channel, String url) async {
     if (!used || channel.playlistId.isEmpty) return url;
     if (Channel.isArchiveId(channel.rawId) ||
@@ -79,8 +55,7 @@ class PlaylistDnsRelay {
     if (choice == null) return url;
     try {
       final server = await _ensureServer();
-      // The channel's headers + its playlist's User-Agent
-      // (PlaylistUserAgent): mpv sends the same ones, these fill any gap.
+
       final sid = _sessionFor(channel.playlistId,
           PlaylistUserAgent.instance.channelHeaders(channel));
       debugPrint('PlaylistDnsRelay: a stream opens through the relay '
@@ -94,7 +69,7 @@ class PlaylistDnsRelay {
   }
 
   String _sessionFor(String playlistId, Map<String, String> headers) {
-    // The app's reserved headers (DRM, DNS, tunnel) never go to a provider.
+
     final kept = <String, String>{
       for (final e in headers.entries)
         if (!e.key.toLowerCase().startsWith('x-vespertv-')) e.key: e.value,
@@ -123,9 +98,6 @@ class PlaylistDnsRelay {
     return s;
   }
 
-  /// `http://127.0.0.1:<port>/dns/<token>/<session>/<link>/<file name>`:
-  /// the link base64url, its file name last so a player guessing the format
-  /// from the address (`.m3u8`, `.ts`, `.mkv`) still can.
   String _wrap(int port, String sid, Uri target) {
     final code =
         base64Url.encode(utf8.encode(target.toString())).replaceAll('=', '');
@@ -152,9 +124,7 @@ class PlaylistDnsRelay {
   Future<HttpServer> _serverThatAnswers() async {
     final s = _server;
     if (s != null) {
-      // tvOS / iOS can take a listening socket back while the app is in the
-      // background without the server's stream ending (NetworkShare's
-      // player server, LOG-44HN2X): a relay that doesn't answer is replaced.
+
       int? port;
       try {
         port = s.port;
@@ -200,7 +170,6 @@ class PlaylistDnsRelay {
     ..connectionFactory = (uri, proxyHost, proxyPort) =>
         PlaylistDns.instance.connectAs(playlistId, uri, null);
 
-  /// Request headers the relay doesn't pass on (its own connection's).
   static const _notForwarded = {
     'host',
     'connection',
@@ -215,7 +184,6 @@ class PlaylistDnsRelay {
     'content-length',
   };
 
-  /// Answer headers the relay doesn't pass back.
   static const _notReturned = {
     'connection',
     'keep-alive',
@@ -257,7 +225,7 @@ class PlaylistDnsRelay {
       session.headers.forEach((name, value) {
         if (out.headers[name] == null) out.headers.set(name, value);
       });
-      // The bytes go to the player as they came: no compression asked.
+
       out.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       up = await out.close();
     } catch (e) {
@@ -331,9 +299,7 @@ class PlaylistDnsRelay {
       if (!ended) await res.addStream(_rest(it));
       await res.close();
     } catch (e) {
-      // The player left (zap, Back) or the provider stopped sending: the
-      // upstream connection closes with it (`it.cancel` below), so a
-      // one-connection account is free for the next stream at once.
+
       try {
         await res.close();
       } catch (_) {}
@@ -361,7 +327,6 @@ class PlaylistDnsRelay {
     } catch (_) {}
   }
 
-  /// An answer that starts with `#EXTM3U` (after a BOM / blank lines).
   @visibleForTesting
   static bool startsLikeHls(List<int> bytes) {
     var i = 0;
@@ -386,8 +351,6 @@ class PlaylistDnsRelay {
     return true;
   }
 
-  /// [text] (an HLS playlist fetched from [base]) with every link handed
-  /// to [wrap] ([rewriteHlsPlaylist]).
   @visibleForTesting
   static String rewritePlaylist(
           String text, Uri base, String Function(Uri link) wrap) =>
@@ -401,7 +364,6 @@ class PlaylistDnsRelay {
     ].join();
   }
 
-  /// Tests: the relay's port (starting it).
   @visibleForTesting
   Future<int> debugPort() async => (await _ensureServer()).port;
 

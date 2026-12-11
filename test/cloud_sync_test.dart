@@ -22,7 +22,6 @@ class _MemoryStore implements SyncStore {
   Future<void> save(SyncState? s) async => state = s;
 }
 
-/// One device's synced preferences.
 class _Device implements SyncData {
   _Device(this.values);
   final Map<String, Object?> values;
@@ -45,8 +44,6 @@ class _Device implements SyncData {
 Map<String, Object?> l(List<String> v) => {'t': 'l', 'v': v};
 Map<String, Object?> i(int v) => {'t': 'i', 'v': v};
 
-/// Runs `tools/pair_relay/relay.py` locally (skipped without python) and
-/// syncs two devices through it.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -54,7 +51,7 @@ void main() {
   Directory? vault;
 
   setUpAll(() async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     vault = await Directory.systemTemp.createTemp('sync_vault');
     const port = 18932;
     for (final exe in ['python3', 'python']) {
@@ -65,8 +62,7 @@ void main() {
           'PAIR_PORT': '$port',
           'PAIR_PAGE': 'assets/pair/pair.html',
           'PAIR_VAULT_DIR': vault!.path,
-          // These include legacy requests without device ids; strict mode
-          // is covered separately by the relay unittest suite.
+
           'PAIR_SYNC_REQUIRE_DEVICE': '0',
         });
         break;
@@ -117,18 +113,16 @@ void main() {
     final first = await a.engine.sync();
     expect(first!.pushed, isTrue);
 
-    // B joins with A's secret: lists merge, A's values arrive.
     await b.engine.start(secret);
     await b.engine.sync();
     expect(b.values['fav'], l(['ch1', 'ch9']));
     expect(b.values['pos_ep1'], i(120));
 
-    // A picks up B's favourite; then both change things.
     await a.engine.sync();
     expect(a.values['fav'], l(['ch1', 'ch9']));
     a.values['fav'] = l(['ch1', 'ch9', 'ch2']);
     b.values['pos_ep1'] = i(900);
-    b.values['fav'] = l(['ch9']); // B removed ch1
+    b.values['fav'] = l(['ch9']);
     await a.engine.sync();
     await b.engine.sync();
     await a.engine.sync();
@@ -136,7 +130,6 @@ void main() {
     expect(b.values['fav'], l(['ch9', 'ch2']));
     expect(a.values['pos_ep1'], i(900));
 
-    // Nothing new: a cheap 304, no upload.
     final idle = await a.engine.sync();
     expect(idle!.pushed, isFalse);
     expect(idle.pulled, 0);
@@ -180,11 +173,10 @@ void main() {
         expect(b.values['nox_playlists'], playlists('local'));
         expect(b.values['nox_favorites'], l(['local::live_2']));
         await b.engine.sync(applyNow: StorageService.isLiveSyncKey);
-        // Still held as one migration, including the old key's removal.
+
         expect(b.values['nox_playlists'], playlists('local'));
         expect(b.values['nox_favorites'], l(['local::live_2']));
-        // Starring one here while held adds it; A's live_1 stays (B never
-        // removed it: LOG-CGEYUG lost a whole favourites list this way).
+
         b.values['nox_favorites'] = l(['local::live_2', 'local::live_4']);
         await b.engine.sync(applyNow: StorageService.isLiveSyncKey);
         await a.engine.sync();
@@ -218,8 +210,7 @@ void main() {
     await a.engine.sync();
     await b.engine.start(secret);
     await b.engine.sync();
-    // A changes while B already uploaded on top of A's version: A's
-    // first PUT is stale, it re-fetches and merges.
+
     a.values['x'] = i(5);
     b.values['y'] = i(6);
     await b.engine.sync();
@@ -230,9 +221,6 @@ void main() {
     expect(b.values, {'x': i(5), 'y': i(6)});
   });
 
-  // +609 join on a phone (LOG-9VX59U): the isolate that seals an upload
-  // copied the client's live HTTP connections and threw "object is
-  // unsendable". A request still open on the same client reproduces it.
   test('upload and download while the client has a request open', () async {
     if (relay == null) return markTestSkipped('python not found');
     final client = await SyncClient.forSecret(newSyncSecret());
@@ -292,20 +280,19 @@ void main() {
     await a.engine.sync();
     final r = await b.engine.sync(applyNow: live);
     expect(b.values['fav'], l(['ch1', 'ch2']));
-    expect(b.values['theme'], s('gold')); // held
+    expect(b.values['theme'], s('gold'));
     expect(r!.deferred, 1);
-    // B keeps syncing while held: its old theme is never pushed back.
+
     b.values['fav'] = l(['ch1', 'ch2', 'ch3']);
     await b.engine.sync(applyNow: live);
     await a.engine.sync();
     expect(a.values['theme'], s('red'));
     expect(a.values['fav'], l(['ch1', 'ch2', 'ch3']));
-    // Cold start: the held theme is written.
+
     await b.engine.sync();
     expect(b.values['theme'], s('red'));
     expect(b.store.state!.deferred, isEmpty);
 
-    // Held again, then edited here: the local edit wins.
     a.values['theme'] = s('blue');
     await a.engine.sync();
     await b.engine.sync(applyNow: live);
@@ -329,23 +316,22 @@ void main() {
     await b.engine.start(secret);
     await b.engine.sync();
     expect(b.values['fav'], l(['ch1']));
-    // B can't write 'fav' while it runs (a join's held keys, or a list
-    // its services keep a copy of): A's additions wait for B's launch.
+
     bool none(String k) => false;
     a.values['fav'] = l(['ch1', 'ch2', 'ch3']);
     await a.engine.sync();
     await b.engine.sync(applyNow: none);
     expect(b.values['fav'], l(['ch1']));
-    // Before that launch, B's viewer stars one more channel.
+
     b.values['fav'] = l(['ch1', 'ch9']);
     await b.engine.sync(applyNow: none);
     await a.engine.sync();
-    // Only ch9 is B's change: ch2 and ch3 were never removed on B.
+
     expect(a.values['fav'], l(['ch1', 'ch2', 'ch3', 'ch9']));
-    // B's launch writes the same list.
+
     await b.engine.sync();
     expect(b.values['fav'], l(['ch1', 'ch2', 'ch3', 'ch9']));
-    // And a removal on B still goes through.
+
     b.values['fav'] = l(['ch1', 'ch2', 'ch9']);
     await b.engine.sync();
     await a.engine.sync();
@@ -408,7 +394,6 @@ void main() {
     await b.engine.start(a.store.state!.secret);
     await b.engine.sync();
 
-    // Changed here, nothing new on the server: nothing uploaded yet.
     a.values['fav'] = l(['ch1', 'ch2']);
     final cold = await a.engine.sync(pushLocal: false);
     expect(cold!.pushed, isFalse);
@@ -417,13 +402,11 @@ void main() {
     await b.engine.sync();
     expect(b.values['fav'], l(['ch1']));
 
-    // The next ordinary sync sends it.
     final later = await a.engine.sync();
     expect(later!.pushed, isTrue);
     await b.engine.sync();
     expect(b.values['fav'], l(['ch1', 'ch2']));
 
-    // Something new on the server: a cold sync pulls it (and merges).
     b.values['fav'] = l(['ch1', 'ch2', 'ch3']);
     await b.engine.sync();
     final pulled = await a.engine.sync(pushLocal: false);
@@ -450,7 +433,6 @@ void main() {
     expect(service.status, SyncStatus.on);
     final code = (await service.recoveryCode())!;
 
-    // A second device joins with the recovery code, changes both.
     final other = _Device({});
     await other.engine.start(parseSyncRecoveryCode(code)!);
     await other.engine.sync();
@@ -469,11 +451,10 @@ void main() {
     await service.syncNow();
     expect(storage.getFavorites(), {'p1::ch1', 'p1::ch2'});
     expect(reloaded, {'nox_favorites'});
-    expect(playlistsJson(), contains('"Home"')); // held
-    expect(service.restartNeeded, isTrue); // Sync screen: Restart now
+    expect(playlistsJson(), contains('"Home"'));
+    expect(service.restartNeeded, isTrue);
     service.dispose();
 
-    // Next launch: the sync before the services load writes it.
     final relaunched = CloudSyncService(storage, store: store);
     await relaunched.init();
     await relaunched.syncBeforeLoad();
@@ -501,7 +482,6 @@ void main() {
     await b.engine.sync();
     expect(idsIn(b.values['file:recently_played']), ['old']);
 
-    // B watches an episode, then A watches a movie.
     b.values['file:recently_played'] = history(['ep1', 'old']);
     await b.engine.sync();
     a.values['file:recently_played'] = history(['movie', 'old']);
@@ -510,7 +490,6 @@ void main() {
     await b.engine.sync();
     expect(idsIn(b.values['file:recently_played']), ['movie', 'ep1', 'old']);
 
-    // Android empties B's cache folder: the history comes back, A keeps it.
     b.values.remove('file:recently_played');
     await b.engine.sync();
     expect(idsIn(b.values['file:recently_played']), ['movie', 'ep1', 'old']);
@@ -519,12 +498,12 @@ void main() {
   });
 
   test('a deleted profile history goes away everywhere', () {
-    // Main's file and an existing profile's: kept when missing.
+
     expect(keepHistoryWhenMissing('file:recently_played', {'main'}), isTrue);
     expect(
         keepHistoryWhenMissing('file:recently_played_vp_kid', {'main', 'kid'}),
         isTrue);
-    // Deleted profile: a real removal. Prefs keys never use this rule.
+
     expect(keepHistoryWhenMissing('file:recently_played_vp_kid', {'main'}),
         isFalse);
     expect(keepHistoryWhenMissing('nox_favorites', {'main'}), isFalse);
@@ -602,7 +581,7 @@ void main() {
     expect(service.status, SyncStatus.full);
     expect(store.state, isNull);
     expect(storage.exportForSync(), original);
-    // A different code for the same secret never resets the device budget.
+
     await devices.first.engine.stop(leave: true);
     expect(
         await service.joinWithRecoveryCode(syncRecoveryCode(secret)), isTrue);
@@ -630,14 +609,14 @@ void main() {
       await other.engine.start(secret);
       await other.engine.sync();
     }
-    final fourth = _Device({}); // one past the limit
+    final fourth = _Device({});
     await fourth.engine.start(secret);
     await expectLater(fourth.engine.sync(), throwsA(isA<SyncDeviceLimit>()));
     await service.stop();
     expect(service.status, SyncStatus.off);
     expect(store.state, isNull);
     expect(storage.getFavorites(), {'p::one'});
-    await fourth.engine.sync(); // succeeds only if stop sent the leave request
+    await fourth.engine.sync();
     expect(fourth.values['nox_favorites'], l(['p::one']));
   });
 
@@ -702,10 +681,6 @@ void main() {
     expect(SyncState.fromJson(device.store.state!.toJson())!.deviceId, id);
   });
 
-  // 2026-11-20 (owner, a user's report): TV 2 linked to TV 1's sync, then TV 1
-  // lost its favourites and own groups. TV 2 already had the same playlist
-  // (the welcome screen asks for one), so the join remapped ids and held
-  // everything; with Fast startup no launch ever wrote it.
   Map<String, Object?> s(String v) => {'t': 's', 'v': v};
   Map<String, Object?> playlist(String id) => s(jsonEncode([
         {
@@ -737,7 +712,7 @@ void main() {
     await tv1.engine.start(secret);
     await tv1.engine.sync(applyNow: StorageService.isLiveSyncKey);
     await tv2.engine.start(secret);
-    // Linked from Settings: the app is running.
+
     await tv2.engine.sync(applyNow: StorageService.isLiveSyncKey);
     return (tv1, tv2);
   }
@@ -746,10 +721,9 @@ void main() {
       () async {
     if (relay == null) return markTestSkipped('python not found');
     final (tv1, tv2) = await linkedTvs();
-    expect(tv2.values['nox_favorites'], l([])); // held while it runs
+    expect(tv2.values['nox_favorites'], l([]));
     expect(tv2.store.state!.deferred, isNotEmpty);
 
-    // Next launch: no network at all.
     final saved = cloudTransferBase;
     cloudTransferBase = 'http://127.0.0.1:1';
     final r = await tv2.engine.applyHeld();
@@ -760,10 +734,9 @@ void main() {
     expect(decoded(tv2.values, 'nox_my_groups'),
         containsPair('groups', ['Sports']));
     expect(tv2.store.state!.deferred, isEmpty);
-    // Nothing left to apply: a second launch is a no-op.
+
     expect((await tv2.engine.applyHeld())!.pulled, 0);
 
-    // Both keep syncing; TV 1 keeps everything.
     await tv2.engine.sync(applyNow: StorageService.isLiveSyncKey);
     await tv1.engine.sync(applyNow: StorageService.isLiveSyncKey);
     expect(tv1.values['nox_favorites'], l(['P1::a', 'P1::b', 'P1::c']));
@@ -775,8 +748,7 @@ void main() {
       () async {
     if (relay == null) return markTestSkipped('python not found');
     final (tv1, tv2) = await linkedTvs();
-    // TV 2 shows no favourites yet: its viewer stars one, and the next
-    // sync doesn't get through (Wi-Fi, standby).
+
     tv2.values['nox_favorites'] = l(['P2::z']);
     await expectLater(
         tv2.engine.sync(
@@ -788,7 +760,7 @@ void main() {
     await tv1.engine.sync(applyNow: StorageService.isLiveSyncKey);
     expect(
         tv1.values['nox_favorites'], l(['P1::a', 'P1::b', 'P1::c', 'P1::z']));
-    // TV 2's launch shows the same.
+
     await tv2.engine.applyHeld();
     expect(
         tv2.values['nox_favorites'], l(['P1::a', 'P1::b', 'P1::c', 'P1::z']));
@@ -797,7 +769,7 @@ void main() {
   test('a held own-groups edit adds to the other TV\'s groups', () async {
     if (relay == null) return markTestSkipped('python not found');
     final (tv1, tv2) = await linkedTvs();
-    // TV 2's own groups (still its own, empty copy) get a new group.
+
     tv2.values['nox_my_groups'] = s(jsonEncode({
       'groups': ['Kids'],
       'moves': {'P2::k': 'Kids'},
@@ -835,10 +807,9 @@ void main() {
     await other.engine.sync();
     service.startAutomatic();
     await service.syncNow();
-    expect(playlistsJson(), contains('"Home"')); // held
+    expect(playlistsJson(), contains('"Home"'));
     service.dispose();
 
-    // Fast startup launch: only the offline step runs before the services.
     final relaunched = CloudSyncService(storage, store: store);
     await relaunched.applyHeldBeforeLoad();
     expect(playlistsJson(), contains('Home renamed'));
@@ -866,7 +837,6 @@ void main() {
     await store.save(null);
     expect(store.hasHeld(), isFalse);
 
-    // A state saved by 1.0.71 (no marker yet) is read once.
     final old = File('${dir.path}/old.json')..writeAsStringSync('{}');
     final legacy = FileSyncStore(old.path);
     expect(legacy.hasHeld(), isTrue);

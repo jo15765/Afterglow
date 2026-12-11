@@ -7,17 +7,12 @@ import '../services/epg_service.dart';
 import '../l10n/l10n.dart';
 import 'guide_updating_cue.dart';
 
-/// Shows the current and next program for a channel.
-///
-/// Renders as a compact single-line subtitle inside channel list rows when
-/// [compact] is true, or as a fuller bar above the video player otherwise.
 class EpgGuide extends StatelessWidget {
   const EpgGuide(
       {super.key, required this.channelId, this.compact = false, this.at});
 
   final String channelId;
 
-  /// Catch-up: what was on at this time instead of now.
   final DateTime? at;
   final bool compact;
 

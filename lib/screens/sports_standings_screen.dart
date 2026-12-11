@@ -17,15 +17,6 @@ import '../l10n/l10n.dart';
 import 'sports_my_teams_screen.dart' show SportsGameAction;
 import 'sports_schedule_screen.dart';
 
-/// Conference / league tables for the user's Sports leagues.
-///
-/// D-pad: league chips, then group chips (conferences) when there is more
-/// than one, then the table rows. Up/Down are dispatched explicitly
-/// (NOTES.md §10); inside the table Left/Right flip between groups so a
-/// remote user never has to climb back up to compare conferences.
-///
-/// OK on a team row = Follow / Unfollow (My Teams); hold OK = a menu with
-/// its Schedule (season calendar) and Follow / Unfollow.
 class SportsStandingsScreen extends StatefulWidget {
   const SportsStandingsScreen({
     super.key,
@@ -43,15 +34,12 @@ class SportsStandingsScreen extends StatefulWidget {
   final SportsLeague initialLeague;
   final SportsFollows follows;
 
-  /// Passed on to the Schedule screen (the Sports screen's game actions).
   final bool hideScores;
   final Future<Map<String, List<ChannelMatch>>> Function(List<SportsGame>)?
       matchGames;
   final SportsGameAction? onActivate;
   final SportsGameAction? onMenu;
 
-  /// Opened from My Teams' "+ Add team": the follow hint is spelled out
-  /// above the table instead of the quiet footer.
   final bool addingTeam;
 
   @override
@@ -65,7 +53,6 @@ class SportsStandingColumn {
   final double width;
 }
 
-/// Columns per sport, most important first — narrow screens keep a prefix.
 List<SportsStandingColumn> sportsStandingColumns(SportsLeague league) {
   const l10 = SportsStandingColumn('L10', 'Last Ten Games', width: 54);
   const strk = SportsStandingColumn('STRK', 'streak', width: 54);
@@ -96,8 +83,7 @@ List<SportsStandingColumn> sportsStandingColumns(SportsLeague league) {
   }
   final sport = league.espnPath.split('/').first;
   switch (sport) {
-    // ESPN's cricket table (checked 2026-11-19 on BBL / PSL / CPL / Blast):
-    // no net run rate, only these.
+
     case 'cricket':
       return const [
         SportsStandingColumn('M', 'matchesPlayed'),
@@ -149,7 +135,7 @@ List<SportsStandingColumn> sportsStandingColumns(SportsLeague league) {
         SportsStandingColumn('HOME', 'Home', width: 58),
         SportsStandingColumn('AWAY', 'Road', width: 58),
       ];
-    default: // basketball, baseball
+    default:
       return const [
         SportsStandingColumn('W', 'wins'),
         SportsStandingColumn('L', 'losses'),
@@ -182,9 +168,7 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
   @override
   void initState() {
     super.initState();
-    // Cups ESPN has no table for are left out (see SportsLeague.hasStandings).
-    // Racing tables list drivers, who can't be followed — not offered
-    // when the point is adding a team.
+
     bool usable(SportsLeague l) =>
         l.hasStandings &&
         !(widget.addingTeam &&
@@ -255,8 +239,6 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
     }
   }
 
-  // ---------------------------------------------------------------- focus
-
   void _focusZone(int zone) {
     if (zone == 1 && !_hasGroupBar) zone = 2;
     if (zone == 2 && _group == null) zone = _hasGroupBar ? 1 : 0;
@@ -278,7 +260,6 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
     _keepRowVisible(_row);
   }
 
-  /// Plain offset maths with jumpTo — never animateTo on a list (§10).
   void _keepRowVisible(int i) {
     if (!_scroll.hasClients) return;
     final pos = _scroll.position;
@@ -316,8 +297,6 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
     _setGroup((_groupIndex + delta) % groups, keepRowFocus: true);
   }
 
-  // -------------------------------------------------------------- actions
-
   void _setLeague(SportsLeague league) {
     if (league.id == _league.id) return;
     setState(() {
@@ -337,8 +316,6 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
     }
   }
 
-  /// My Teams holds teams; a driver or constructor has no schedule there,
-  /// and neither has a cricket team ([SportsLeague.hasTeamSchedules]).
   bool get _canFollow =>
       _league.kind == SportsKind.team && _league.hasTeamSchedules;
 
@@ -357,10 +334,9 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Hold OK on a team row: its Schedule, or Follow / Unfollow.
   Future<void> _teamMenu(SportsTeam team) async {
     final league = _league;
-    // Nothing to offer: no schedule, no follow.
+
     if (!league.hasTeamSchedules) return;
     final followed = widget.follows.isFollowed(league.id, team.id);
     final action = await showSportsTeamMenu(context,
@@ -388,8 +364,6 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
     ));
     if (mounted) _focusRow(_row);
   }
-
-  // ---------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
@@ -553,20 +527,18 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
       );
     }
     return LayoutBuilder(builder: (context, constraints) {
-      // Keep as many columns as fit beside a readable team name.
+
       final all = sportsStandingColumns(_league);
       final columns = <SportsStandingColumn>[];
-      var used = 36.0 + 40 + 160; // position + logo + minimum name width
-      // Touch screens (a phone in portrait) keep every column and let the
-      // table scroll sideways instead; a remote can't scroll sideways
-      // (Left/Right switch conference), so TV boxes still drop columns.
+      var used = 36.0 + 40 + 160;
+
       final scrollSideways = !context.read<AppPreferences>().isTelevision;
       for (final c in all) {
         if (!scrollSideways && used + c.width > constraints.maxWidth) break;
         used += c.width;
         columns.add(c);
       }
-      // Slack for the row's own padding/accent bar beyond the estimate.
+
       final tableWidth =
           used + 40 > constraints.maxWidth ? used + 40 : constraints.maxWidth;
       final notes = <String, String>{};
@@ -627,7 +599,7 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
               ),
             ),
             if (notes.isNotEmpty) _Legend(notes: notes),
-            // Icons, not ◀ ▶ characters: Android draws those as emoji.
+
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Wrap(
@@ -712,8 +684,7 @@ class _StandingRow extends StatefulWidget {
 }
 
 class _StandingRowState extends State<_StandingRow> {
-  // Seeded from the node: switching conference keeps the same row node
-  // focused, so no focus-change callback would ever arrive for a new row.
+
   late bool _focused = widget.focusNode.hasFocus;
 
   @override
@@ -752,7 +723,7 @@ class _StandingRowState extends State<_StandingRow> {
           ),
           child: Row(
             children: [
-              // Qualification zone stripe (soccer) — the table's colour key.
+
               Container(
                 width: 4,
                 margin: const EdgeInsets.symmetric(vertical: 6),

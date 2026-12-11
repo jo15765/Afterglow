@@ -160,7 +160,7 @@ void main() {
     await mount(tester);
     score = '1';
     await tick(tester, 30);
-    // The feed has the goal, the stream doesn't show it yet.
+
     expect(find.byKey(const ValueKey('goal-alert')), findsNothing);
     await tick(tester, 20);
     expect(find.byKey(const ValueKey('goal-alert')), findsNothing);
@@ -204,7 +204,7 @@ void main() {
   testWidgets('scorer listed late by the summary still shows on the card',
       (tester) async {
     await setup();
-    // ESPN's summary trails the scoreboard by ~20-30 s (NHL, 2026-11-03).
+
     var goals = <SportsGoal>[];
     GoalsAlertOverlay.debugSummary =
         (_) async => SportsGameSummary(goals: goals);
@@ -214,7 +214,7 @@ void main() {
     await tick(tester, 30);
     expect(find.text('Canadiens scored!'), findsOneWidget);
     expect(find.textContaining('M. Boldy'), findsNothing);
-    // Past the usual 8 s the card waits for the name.
+
     await tick(tester, 10);
     expect(find.text('Canadiens scored!'), findsOneWidget);
     goals = const [
@@ -238,7 +238,7 @@ void main() {
         now: () => time,
         loadGames: (_, __) async =>
             [scoreGame(time, league: 'nfl', home: score)]);
-    // The scoreboard shows the 6; ESPN's play already has the kick (7).
+
     GoalsAlertOverlay.debugSummary =
         (_) async => const SportsGameSummary(scoringPlays: [
               SportsGoal(

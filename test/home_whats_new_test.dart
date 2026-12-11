@@ -20,8 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'native_live_zap_test.dart' show ZapStorage;
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// Owner, 2026-11-29: "add an option to show it on home" (Media Hub's What's
-/// New slideshow).
 class _Hub extends ArchiveService {
   _Hub(super.storage);
 
@@ -106,7 +104,7 @@ void main() {
       (tester) async {
     await open(tester, on: true);
     expect(find.byType(HubSpotlight), findsOneWidget);
-    // Full width: the slideshow spans Home, nothing beside it.
+
     expect(
         tester.getSize(find.byType(HubSpotlight)).width,
         greaterThan(tester.view.physicalSize.width /
@@ -119,14 +117,13 @@ void main() {
         spot.items.map((m) => m.name), ['Film 1', 'Show 1', 'Film 2', 'Show 2'],
         reason: 'films and shows take turns');
 
-    // Down = the rows (the usual hero), Up = the slideshow again.
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(find.byType(HubSpotlight), findsNothing);
     expect(focused(), isNot('home-spotlight-play'));
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(find.byType(HubSpotlight), findsOneWidget);
     expect(focused(), 'home-spotlight-play');
-    // Up again = the profiles; Down from them = the slideshow.
+
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(focused(), 'home profile 0');
     await press(tester, LogicalKeyboardKey.arrowDown);
@@ -148,7 +145,7 @@ void main() {
                       onTap: (_) {}),
                 ]));
     expect(focused(), 'home-spotlight-play');
-    // Slideshow -> profiles -> the pill.
+
     await press(tester, LogicalKeyboardKey.arrowUp);
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(focused(), 'top-pill-Home');
@@ -164,7 +161,6 @@ void main() {
     }
   });
 
-  // Owner, 2026-12-01: the slideshow on phones too ("Yes and a toggle").
   testWidgets('a phone: the slideshow is the first thing in the page',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);

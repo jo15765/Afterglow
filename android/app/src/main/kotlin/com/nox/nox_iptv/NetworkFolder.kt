@@ -29,18 +29,6 @@ import java.util.EnumSet
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/**
- * The network folder (Settings > Recordings): a Windows / NAS share that
- * recordings and downloads can be written to instead of the box's own
- * storage — Fire Sticks have a few GB free. SMB 2/3 through smbj (NTLM,
- * BouncyCastle; smbj skips Kerberos on Android by itself).
- *
- * A recording's path is `smb://host[:port]/share/folder/file.ts`; the
- * credentials are not in it, they live here (app-private prefs). This is a
- * copy: Dart keeps them in recordings.json's settings (Transfer / Backup
- * carry those, StorageService) and sends them on every change because a
- * timed recording may start with the app closed.
- */
 object NetworkFolder {
     private const val TAG = "VesperNetFolder"
     private const val PREFS = "vesper_network_folder"
@@ -54,12 +42,11 @@ object NetworkFolder {
         val password: String,
         val domain: String,
     ) {
-        /** Where files go, as a recording path prefix. */
+
         val base: String
             get() = SCHEME + host + "/" + share + (if (folder.isEmpty()) "" else "/$folder")
     }
 
-    /** A parsed `smb://` path: the share and the path inside it (SMB form). */
     data class Location(val host: String, val port: Int, val share: String, val path: String)
 
     fun isSmb(path: String) = path.startsWith(SCHEME)
@@ -122,7 +109,6 @@ object NetworkFolder {
             .build()
     )
 
-    /** One open share: everything closes together. */
     class Mount(
         private val client: SMBClient,
         private val connection: Connection,
@@ -137,7 +123,6 @@ object NetworkFolder {
         }
     }
 
-    /** Opens [loc]'s share with the saved login ([config] when testing). */
     fun mount(context: Context, loc: Location, config: Config? = null): Mount {
         val c = config ?: load(context)
         val client = client()
@@ -150,8 +135,7 @@ object NetworkFolder {
             val session = try {
                 connection.authenticate(auth)
             } catch (e: Exception) {
-                // A share open to everyone: some NAS refuse "guest" but take
-                // an anonymous login (and the reverse).
+
                 if (c != null && c.user.isNotEmpty()) throw e
                 connection.authenticate(AuthenticationContext.anonymous())
             }
@@ -164,7 +148,6 @@ object NetworkFolder {
         }
     }
 
-    /** Creates every missing folder of [dir] (SMB form, `a\b\c`). */
     fun mkdirs(share: DiskShare, dir: String) {
         var at = ""
         for (part in dir.split('\\').filter { it.isNotEmpty() }) {
@@ -203,7 +186,6 @@ object NetworkFolder {
         }
     }
 
-    /** Free space on [url]'s share. */
     fun free(context: Context, url: String): Long {
         val loc = parse(url) ?: throw java.io.IOException("bad network path")
         mount(context, loc).use { m -> return m.share.shareInformation.callerFreeSpace }
@@ -216,10 +198,6 @@ object NetworkFolder {
         }
     }
 
-    /**
-     * An output stream on [url] (appending, or truncating when not
-     * [append]). Closing it closes the file and the connection.
-     */
     fun output(context: Context, url: String, append: Boolean): OutputStream {
         val loc = parse(url) ?: throw java.io.IOException("bad network path")
         val m = mount(context, loc)
@@ -240,22 +218,14 @@ object NetworkFolder {
         }
     }
 
-    // ------------------------------------------- browsing, details, copying
-
     private val VIDEO = setOf("mkv", "mp4", "m4v", "avi", "ts", "webm", "mov")
     const val DETAILS_DIR = ".vespertv"
 
-    /**
-     * The details file of [url] (title, poster…, written by the device that
-     * saved it): `dir/.vespertv/<name>.json` beside the video, so another
-     * device browsing the folder shows a real card.
-     */
     fun detailsUrl(url: String): String {
         val slash = url.lastIndexOf('/')
         return url.substring(0, slash) + "/" + DETAILS_DIR + "/" + url.substring(slash + 1) + ".json"
     }
 
-    /** Writes [text] to [url] (replacing it), creating its folders. */
     fun writeText(context: Context, url: String, text: String) {
         val loc = parse(url) ?: throw java.io.IOException("bad network path")
         mount(context, loc).use { m ->
@@ -265,7 +235,6 @@ object NetworkFolder {
         }
     }
 
-    /** Writes [details] beside a finished file; never fails the caller. */
     fun writeDetails(context: Context, url: String, details: String?) {
         if (details.isNullOrEmpty() || !isSmb(url)) return
         try {
@@ -275,11 +244,6 @@ object NetworkFolder {
         }
     }
 
-    /**
-     * Every video in the saved folder (and its subfolders, 3 deep), as JSON:
-     * `[{path, name, size, modified, details}]`, details = the `.vespertv`
-     * file's text or absent. Throws when the folder can't be reached.
-     */
     fun list(context: Context): String {
         val config = load(context) ?: throw java.io.IOException("No network folder")
         val loc = parse(config.base) ?: throw java.io.IOException("bad network path")
@@ -333,10 +297,6 @@ object NetworkFolder {
         return out.toString()
     }
 
-    /**
-     * Reads [url] from byte [from] (a copy to this device resuming): the
-     * stream and the file's size. Closing the stream closes the connection.
-     */
     fun input(context: Context, url: String, from: Long): Pair<java.io.InputStream, Long> {
         val loc = parse(url) ?: throw java.io.IOException("bad network path")
         val m = mount(context, loc)
@@ -368,7 +328,6 @@ object NetworkFolder {
         }
     }
 
-    /** Settings' Test button: connect, write a probe, report the space. */
     fun test(context: Context, config: Config): Map<String, Any> = try {
         val loc = parse(config.base) ?: throw java.io.IOException("bad address")
         mount(context, loc, config).use { m ->
@@ -384,7 +343,6 @@ object NetworkFolder {
         mapOf("ok" to false, "error" to describe(e))
     }
 
-    /** A short reason for the user, never the password. */
     fun describe(e: Throwable): String {
         val msg = (e.message ?: "").lowercase()
         return when {
@@ -401,16 +359,10 @@ object NetworkFolder {
         }
     }
 
-    // ------------------------------------------------------------ playback
-
     private var server: ServerSocket? = null
     private val served = ConcurrentHashMap<String, String>()
     private lateinit var appContext: Context
 
-    /**
-     * `http://127.0.0.1:<port>/smb/<token>.<ext>` serving [url] with Range
-     * support: ExoPlayer plays and seeks it like any progressive file.
-     */
     @Synchronized
     fun playUrl(context: Context, url: String): String {
         appContext = context.applicationContext
@@ -505,18 +457,13 @@ object NetworkFolder {
                 }
             }
         } catch (_: Exception) {
-            // Player closed the connection (seek, stop): nothing to do.
+
         } finally {
             try { sock.close() } catch (_: Exception) {}
         }
     }
 }
 
-/**
- * Where a recording or download is written: a local file, or a file in
- * the network folder. [freeBytes] for a network share is re-asked at most
- * once a minute (a round trip to the NAS).
- */
 abstract class RecTarget(val path: String) {
     abstract fun length(): Long
     abstract fun open(append: Boolean): OutputStream

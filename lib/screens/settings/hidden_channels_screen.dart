@@ -8,15 +8,6 @@ import '../../utils/tv_theme.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../l10n/l10n.dart';
 
-/// Individually-hidden live channels for one playlist — the counterpart
-/// to `GroupManagementScreen`'s whole-group hide/show, for a duplicate
-/// feed within an otherwise-wanted group (e.g. the same channel offered
-/// in both HD and HEVC) that hiding the whole group can't target. A
-/// separate, self-contained screen rather than a new tab in
-/// `GroupManagementScreen` — that screen's 4-tab D-pad navigation (Left/
-/// Right tab switching, Up-arrow-to-Done fallback, leave-confirmation)
-/// is already tightly tuned; a flat list with one action per row doesn't
-/// need any of that.
 class HiddenChannelsScreen extends StatelessWidget {
   const HiddenChannelsScreen({super.key, required this.playlistId});
 
@@ -75,7 +66,7 @@ class _HiddenChannelRow extends StatelessWidget {
               ? CachedNetworkImage(
                   imageUrl: channel.logoUrl!,
                   fit: BoxFit.contain,
-                  // A small logo: decoded small, not at the file's size (NOTES.md §10 (6)).
+
                   memCacheWidth: 160,
                   errorWidget: (_, __, ___) => const Icon(Icons.tv))
               : const Icon(Icons.tv),

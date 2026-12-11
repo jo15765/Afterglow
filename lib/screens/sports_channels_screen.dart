@@ -26,7 +26,6 @@ import '../utils/desktop_platform.dart';
 import '../widgets/desktop_video_status.dart';
 import '../widgets/plane_video.dart';
 
-/// Shared all-channel picker: selection is independent of filters and paging.
 class SportsChannelPicker extends StatefulWidget {
   const SportsChannelPicker(
       {super.key,
@@ -232,7 +231,6 @@ class _SportsChannelPickerState extends State<SportsChannelPicker> {
   }
 }
 
-/// Lazy fixed-height rows with explicit remote movement and jump-to scrolling.
 class SportsChannelTiles extends StatefulWidget {
   const SportsChannelTiles(
       {super.key,
@@ -467,13 +465,6 @@ Future<Map<String, List<String>>?> showSportsChannelFilters(
               )));
 }
 
-/// Sports Trak › Channels: the user's sports channels as **network cards**
-/// (every TSN feed and copy behind one "TSN" card) in rows — My lists,
-/// League networks, Sports networks, Regional channels — under a hero that
-/// previews the picked channel. OK previews a card's first channel, OK
-/// again goes full screen; hold OK picks another of its channels or adds
-/// one to a list. Owner, 2026-10-22: the first version was a plain list
-/// ("looks like our Settings"); modelled on a user's photo of another app.
 class SportsChannelsScreen extends StatefulWidget {
   const SportsChannelsScreen(
       {super.key,
@@ -482,7 +473,6 @@ class SportsChannelsScreen extends StatefulWidget {
       required this.onPreview,
       required this.onFullScreen});
 
-  /// Already playing in the Sports hero when Networks opens.
   final Channel? initialPreview;
   final VoidCallback onGames;
   final Future<void> Function(Channel?) onPreview;
@@ -491,14 +481,12 @@ class SportsChannelsScreen extends StatefulWidget {
   State<SportsChannelsScreen> createState() => _SportsChannelsScreenState();
 }
 
-/// One row of cards on the Channels page.
 class _CardRow {
   _CardRow(this.id, this.title, this.cards, {this.list});
   final String id;
   final String title;
   final List<SportsNetworkGroup> cards;
 
-  /// Set for a My lists row.
   final SportsChannelList? list;
 
   int get channelCount => cards.fold(0, (n, g) => n + g.channels.length);
@@ -509,30 +497,20 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
   Channel? _preview;
   Map<String, List<String>> _viewFilters = {};
 
-  /// The card focused last (hero text + backdrop) and its row.
   SportsNetworkGroup? _focused;
 
-  /// Bumped when [_focused] moves: only the hero and the backdrop listen. A
-  /// setState per card step rebuilt every row of cards (frame cost audit,
-  /// 2026-11-13).
   final _focusTick = ValueNotifier<int>(0);
 
-  /// Channels on the page, counted when the rows are built (not per build).
   int _total = 0;
 
-  /// Rows as last built, for the arrow keys.
   List<_CardRow> _rows = const [];
   final Map<String, FocusNode> _cardNodes = {};
   final Map<String, int> _lastColumn = {};
   final Map<String, ScrollController> _rowScrolls = {};
 
-  /// Card width + gap: the lazy rows scroll by this to reach a card.
   static const double _cardStride = _NetworkCard.width + 12;
   final List<FocusNode> _chipNodes = [for (var i = 0; i < 3; i++) FocusNode()];
 
-  /// Rows are rebuilt only when the playlists, filters or lists change
-  /// ([_dirty]), not on every focus move — grouping the whole catalogue on
-  /// each rebuild froze a Fire Stick.
   bool _dirty = true;
   SportsChannelLibrary? _library;
   late final PlaylistManager _playlist;
@@ -609,7 +587,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
                 initialRules: rules,
                 onSaveRules: (value) => rules = value)));
     if (chosen == null || !mounted) return;
-    // Keep temporarily unavailable references without displaying their names.
+
     final missing =
         list?.channels.where((id) => !visible.any((c) => c.id == id)) ??
             <String>[];
@@ -727,21 +705,17 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
                               : field.text.trim()),
                       child: Text(tr('Save')))
                 ]));
-    // Dialog route can still animate with the controller attached.
+
     WidgetsBinding.instance.addPostFrameCallback((_) => field.dispose());
     return result;
   }
 
-  /// The channel OK previews on [g]: the one picked with hold OK, else the
-  /// first ([compareNetworkChannels]: TSN 1 before TSN 2, FHD before 4K).
   Channel _mainOf(SportsNetworkGroup g) {
     final picked = _store.networkPicks[g.id];
     return g.channels
         .firstWhere((c) => c.id == picked, orElse: () => g.channels.first);
   }
 
-  /// Back to Games. What plays is Sports Trak's call ([onGames]): the
-  /// game preview carries back to the Games hero (owner, 2026-10-22).
   void _leave() => widget.onGames();
 
   bool _previewing(SportsNetworkGroup g) =>
@@ -756,8 +730,6 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     await widget.onPreview(c);
   }
 
-  /// Hold OK on a card: its channels (one press = preview it), adding the
-  /// card's channel to a list, and the list's own menu on a My lists row.
   Future<void> _menu(_CardRow row, SportsNetworkGroup g) async {
     final epg = context.read<EpgService>();
     final main = _mainOf(g);
@@ -826,7 +798,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
   }
 
   List<_CardRow> _buildRows(SportsChannelLibrary library) {
-    // Sports channels only (cached per channel), before any filter work.
+
     final filtered = library.channels
         .where((c) =>
             SportsChannelLibrary.category(c).isNotEmpty &&
@@ -862,8 +834,6 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     ].where((r) => r.cards.isNotEmpty || r.list != null).toList();
   }
 
-  // ------------------------------------------------------------ remote
-
   void _focusCard(int row, int column) {
     if (row < 0 || row >= _rows.length) return;
     final r = _rows[row];
@@ -881,7 +851,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
       focus();
       return;
     }
-    // A lazy row hasn't built that card: scroll it into existence first.
+
     final c = _rowScrolls[r.id];
     if (c != null && c.hasClients) {
       c.jumpTo((i * _cardStride - _cardStride)
@@ -892,8 +862,6 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     });
   }
 
-  /// The focused card ([_NetworkCard.onFocus]); rows are lazy, so this
-  /// can't be found by asking every node.
   (int, int)? _position;
 
   (int, int)? _focusedPosition() {
@@ -914,9 +882,6 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     return null;
   }
 
-  /// Explicit arrows (NOTES.md §10: default traversal is unreliable
-  /// across rows of different lengths). Up from the first row reaches the
-  /// header buttons; Down from them comes back.
   void _arrow(int dx, int dy) {
     final chip = _chipNodes.indexWhere((n) => n.hasFocus);
     if (chip >= 0) {
@@ -953,8 +918,6 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     }
   }
 
-  // ------------------------------------------------------------- build
-
   @override
   Widget build(BuildContext context) {
     if (_dirty || _library == null) {
@@ -971,8 +934,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     final library = _library!;
     final total = _total;
     final activeFilters = _viewFilters.values.where((v) => v.isNotEmpty).length;
-    // Back: to Games, never out of Sports Trak (the preview carries over,
-    // see SportsScreen._closeNetworks).
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -1137,8 +1099,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
             Text(tr('Empty list: hold OK on any channel card to add it here.'),
                 style: const TextStyle(fontSize: 13, color: Colors.white38))
           else
-            // Lazy: a big playlist can give hundreds of cards (each with a
-            // logo); building them all at once crashed a Fire Stick.
+
             SizedBox(
               height: _NetworkCard.height + 16,
               child: ListView.builder(
@@ -1180,8 +1141,6 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
   }
 }
 
-/// The top of the Channels page: the preview video (or the focused
-/// network's logo) and what's on.
 class _ChannelsHero extends StatelessWidget {
   const _ChannelsHero(
       {required this.group, required this.channel, required this.previewing});
@@ -1199,7 +1158,7 @@ class _ChannelsHero extends StatelessWidget {
     final now = c == null ? null : epg.getCurrentProgram(c.epgId);
     final next = c == null ? null : epg.getNextProgram(c.epgId);
     final mini = usesMediaKit ? DesktopMiniPlayer.instance.controller : null;
-    // Apple TV: this page shows the guide's channel (never a cover).
+
     if (mini != null) AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
     String hm(DateTime t) => TimeFormat.hm.format(t.toLocal());
     return SizedBox(
@@ -1306,7 +1265,6 @@ class _ChannelsHero extends StatelessWidget {
   }
 }
 
-/// A network's logo, or its name when no channel has one.
 class _CardLogo extends StatelessWidget {
   const _CardLogo({required this.group, required this.height});
   final SportsNetworkGroup group;
@@ -1338,7 +1296,6 @@ class _CardLogo extends StatelessWidget {
   }
 }
 
-/// One network card: logo, name, how many of the user's channels it holds.
 class _NetworkCard extends StatefulWidget {
   const _NetworkCard({
     required this.focusNode,
@@ -1353,7 +1310,6 @@ class _NetworkCard extends StatefulWidget {
   final SportsNetworkGroup group;
   final bool playing;
 
-  /// A My lists card: one channel, so no "N channels" line.
   final bool single;
   final VoidCallback onFocus;
   final VoidCallback onTap;

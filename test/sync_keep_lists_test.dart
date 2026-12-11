@@ -17,10 +17,6 @@ class _MemoryStore implements SyncStore {
   Future<void> save(SyncState? s) async => state = s;
 }
 
-/// One device's synced preferences. [current] = a build with the #29 fix
-/// (the app's own wiring, cloud_sync_service.dart); otherwise an old build
-/// without it. [dropLists] = the old non-Android export that left out
-/// every string list after a restart (fixed in 1.0.74, 5231a10).
 class _Device implements SyncData {
   _Device(this.values, {this.current = true});
   final Map<String, Object?> values;
@@ -81,7 +77,7 @@ void main() {
         'nox_last_channel_id',
         'nox_group_order_1795796151107415_tv',
         'file:recently_played',
-        'nox_hidden_groups', // the old global key
+        'nox_hidden_groups',
       ]) {
         expect(keepSyncListWhenMissing(key, viewers), isFalse, reason: key);
       }
@@ -114,7 +110,7 @@ void main() {
     Directory? vault;
 
     setUpAll(() async {
-      HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+      HttpOverrides.global = null;
       vault = await Directory.systemTemp.createTemp('sync_keep_vault');
       const port = 18947;
       for (final exe in ['python3', 'python']) {
@@ -171,25 +167,22 @@ void main() {
       await mac.engine.sync();
       await tv.engine.sync();
 
-      // The old build restarts: its export loses every list, and its next
-      // sync uploads that as "removed".
       old.dropLists = true;
       await old.engine.sync();
 
       await tv.engine.sync();
       expect(tv.values[hidden], l(['Sports', 'Kids', 'UK']));
       expect(tv.values['nox_favorites'], l(['1795796151107415::ch1']));
-      // TV's upload put them back: the Mac never sees them go.
+
       await mac.engine.sync();
       expect(mac.values[hidden], l(['Sports', 'Kids', 'UK']));
       expect(mac.values['nox_favorites'], l(['1795796151107415::ch1']));
 
-      // A real change still travels: the Mac shows "UK" again.
       mac.values[hidden] = l(['Sports', 'Kids']);
       await mac.engine.sync();
       await tv.engine.sync();
       expect(tv.values[hidden], l(['Sports', 'Kids']));
-      // An emptied list is an empty list, never a missing key.
+
       mac.values[hidden] = l([]);
       await mac.engine.sync();
       await tv.engine.sync();
@@ -212,7 +205,6 @@ void main() {
       await b.engine.sync();
       await a.engine.sync();
 
-      // A's own export loses the list for a moment (a read glitch).
       a.dropLists = true;
       await a.engine.sync();
       a.dropLists = false;
@@ -238,7 +230,6 @@ void main() {
       await b.engine.sync();
       await a.engine.sync();
 
-      // A deletes the kids profile (StorageService.deleteViewerData).
       a.values
         ..remove(kidsHidden)
         ..['nox_viewer_profiles'] = profiles(['main']);

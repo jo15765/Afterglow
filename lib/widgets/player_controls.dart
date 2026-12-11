@@ -53,12 +53,6 @@ import '../services/playback_speed.dart';
 import '../utils/video_fit.dart';
 import 'speed_picker.dart';
 
-/// Renders whatever [PlaybackService] is currently playing.
-///
-/// Purely presentational — it doesn't own a controller or start playback
-/// itself; call `context.read<PlaybackService>().play(channel)` to start
-/// something, and every mounted [VideoPlayerPane] (inline pane, fullscreen
-/// screen, mini-player) reflects the same live video.
 class VideoPlayerPane extends StatelessWidget {
   const VideoPlayerPane(
       {super.key,
@@ -69,45 +63,18 @@ class VideoPlayerPane extends StatelessWidget {
       this.fullScreen = false,
       this.switchButtonFocusNode});
 
-  /// The full-screen player: the radio screen (an audio-only channel)
-  /// drifts and dims there; the previews get a still, compact one.
   final bool fullScreen;
 
-  /// HD / FHD / 4K + frame rate pills in the top-right corner, for the
-  /// small previews (Settings > Interface > Live TV > Quality on the
-  /// preview); the full-screen player has them in its bar.
   final bool showBadges;
 
-  /// How the picture is sized in the pane — the fullscreen player's
-  /// picture button (fit, stretched, crop, zooms). Not clipped here: the
-  /// pane is the whole screen there, the display edge does the cropping (a
-  /// clip on a platform view costs weak boxes a lot).
   final VideoFit fit;
 
   final bool showEpgBar;
 
-  /// [PlayerScreen] renders its own auto-hiding controls overlay (so the
-  /// seek bar can't permanently steal D-pad focus) and just wants the bare
-  /// video here — pass false there.
   final bool showControls;
 
-  /// [PlayerScreen] needs to know when this button has focus (and be able
-  /// to move focus onto/off of it itself) so its own D-pad handling can
-  /// treat it as a third explicit zone alongside its top/bottom bars,
-  /// rather than leaving it to Flutter's directional focus search — that
-  /// search isn't bounded to "the bar you're currently in" the way you'd
-  /// expect, and was confirmed to jump straight from the bottom bar to the
-  /// top bar, skipping this button entirely, once it existed as a third
-  /// focusable thing geometrically between two very differently-shaped
-  /// full-width bars. Null (this pane's small inline preview instances,
-  /// tv_home_screen.dart/home_screen.dart) just falls back to an internal,
-  /// non-autofocusing node — those have no such handling and shouldn't
-  /// steal focus for an errored preview tile anyway.
   final FocusNode? switchButtonFocusNode;
 
-  /// Sizes the video for [fit] (black bars, stretched, cropped or zoomed).
-  /// The same widgets every time, so a new mode never recreates the
-  /// platform view.
   Widget _fit(double ratio, Widget child) => LayoutBuilder(
         builder: (context, c) {
           final w = c.maxWidth;
@@ -128,14 +95,11 @@ class VideoPlayerPane extends StatelessWidget {
     final channel = playback.currentChannel;
     final controller = playback.controller;
 
-    // Mid-switch: the old player is still being released (see
-    // PlaybackService.switching) — loading, not "nothing playing".
     if (controller == null && playback.switching) {
       return const Center(child: CircularProgressIndicator());
     }
     if (channel == null || controller == null) {
-      // play() can refuse before anything starts (a disabled playlist):
-      // say why instead of "Select a channel".
+
       return Center(
           child: Padding(
         padding: const EdgeInsets.all(16),
@@ -145,19 +109,13 @@ class VideoPlayerPane extends StatelessWidget {
     }
 
     if (playback.error != null) {
-      // Reached only once this playlist's own connection attempt *and*
-      // its backup servers (see PlaylistProfile.backupServers) have both
-      // already failed — a manually-linked channel on another playlist
-      // (see PlayerControls.linkedChannel's doc comment) is offered here
-      // front-and-center, since at this point this playlist genuinely has
-      // nothing left to try on its own.
+
       final channelLink =
           context.watch<PlaylistManager>().channelLinkFor(channel);
       final linkedChannel = channelLink == null
           ? null
           : context.read<PlaylistManager>().resolveChannelLink(channelLink);
-      // 48 px sides + width cap: a long message ran past both edges of a
-      // TV with overscan (Formuler photo, 2026-10-21).
+
       return Center(
         child: Container(
           constraints: const BoxConstraints(maxWidth: 1000),
@@ -182,8 +140,7 @@ class VideoPlayerPane extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 12),
-              // Always shown (not collapsed): user reports arrive as a
-              // photo of the TV, and the raw error is what diagnoses them.
+
               Text(tr('Technical details'),
                   style: const TextStyle(fontSize: 12, color: Colors.white70)),
               const SizedBox(height: 4),
@@ -209,19 +166,13 @@ class VideoPlayerPane extends StatelessWidget {
 
         return Column(
           children: [
-            // rawId, not the composite `id` — see
-            // PlaylistManager.knownChannelIdsFor's doc comment.
+
             if (showEpgBar) EpgGuide(channelId: channel.epgId),
             Expanded(
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  // Plain AspectRatio again — the FittedBox-at-native-size
-                  // workaround tried here was for the stock `video_player`
-                  // package's Texture-stretch bug specifically, which is
-                  // exactly what switching to `video_player_hdr`'s
-                  // platform-view rendering is meant to avoid needing a
-                  // workaround for at all.
+
                   _fit(
                     controller.value.aspectRatio == 0
                         ? 16 / 9
@@ -230,23 +181,7 @@ class VideoPlayerPane extends StatelessWidget {
                       aspectRatio: controller.value.aspectRatio == 0
                           ? 16 / 9
                           : controller.value.aspectRatio,
-                      // Keyed to the controller instance — confirmed on
-                      // real hardware as the cause of a frozen frame
-                      // surviving a channel switch: with no key here,
-                      // Flutter sees "same widget type, same position"
-                      // when a new controller replaces the old one and
-                      // tries to update the existing platform view
-                      // element in place instead of tearing it down and
-                      // creating a fresh one. On this device's renderer
-                      // that in-place rebind doesn't actually take — the
-                      // native surface keeps showing whatever the
-                      // previous channel last painted. Same fix shape as
-                      // Group Management's checkbox stale-repaint bug
-                      // earlier this session: force element recreation
-                      // via a changing key instead of relying on an
-                      // in-place update this hardware silently drops.
-                      // Native video surface (beta): a hole the
-                      // SurfaceView behind Flutter shows through.
+
                       child: PlaybackService.drawsNativeSurface(controller)
                           ? NativeVideoHole(
                               // ignore: invalid_use_of_visible_for_testing_member
@@ -256,18 +191,7 @@ class VideoPlayerPane extends StatelessWidget {
                               key: ObjectKey(controller)),
                     ),
                   ),
-                  // A reconnect (either a manual Reload or an automatic
-                  // backup-server retry) used to replace this whole pane
-                  // with a plain `Center` — the frozen last frame has no
-                  // reason to disappear while a fresh connection comes up
-                  // behind it, and a full black takeover read as a crash,
-                  // not a recovery in progress (reported directly: "looks
-                  // less like Windows restart"). A small floating card is
-                  // the same translucent-scrim look the Recall picker
-                  // already uses, just centered over the video instead of
-                  // anchored to the controls bar.
-                  // Radio channels (sound, no video track): logo, name and
-                  // guide instead of the last picture of the channel before.
+
                   Positioned.fill(
                     child: RadioLayer(
                       controller: controller,
@@ -317,8 +241,7 @@ class VideoPlayerPane extends StatelessWidget {
                       child: PlayerControls(
                         controller: controller,
                         title: channel.name,
-                        // rawId, not the composite `id` — see
-                        // PlaylistManager.knownChannelIdsFor's doc comment.
+
                         channelId: channel.epgId,
                         isLive: channel.isLive,
                       ),
@@ -333,16 +256,6 @@ class VideoPlayerPane extends StatelessWidget {
   }
 }
 
-/// Takes an externally-owned [FocusNode] when the caller needs to drive/
-/// observe this button's focus itself (see
-/// [VideoPlayerPane.switchButtonFocusNode]'s doc comment — [PlayerScreen]
-/// is the only such caller) and requests focus for it once this widget is
-/// actually built. A plain `autofocus: true` isn't reliable here: whoever
-/// hosts this pane typically claims focus for its own key handling well
-/// before a stream error (and this button) can exist, so an ambient
-/// autofocus flag has nothing to preempt at that point. Falls back to an
-/// owned, non-autofocusing node when none is supplied, for this pane's
-/// small inline preview instances that have no need for any of this.
 class _SwitchToLinkedChannelButton extends StatefulWidget {
   const _SwitchToLinkedChannelButton(
       {required this.label, required this.onPressed, this.focusNode});
@@ -389,37 +302,22 @@ class _SwitchToLinkedChannelButtonState
   }
 }
 
-/// Translates the handful of raw platform exceptions actually seen in the
-/// wild into something a viewer can act on. Confirmed on real hardware
-/// (a Formuler box) via a `MediaCodecVideoRenderer` error dumping a 4K
-/// HEVC 10-bit HDR (`ColorInfo(BT2020, ..., ST2084 PQ, ..., 10bit)`)
-/// stream's format — the device's decoder reports the format as
-/// supported (`format_supported=YES`) but still fails to actually decode
-/// it. That's a real hardware/driver limitation on that box, not
-/// something `video_player`/Flutter can route around — no amount of app
-/// code makes an incapable decoder chip decode 10-bit HDR. This just
-/// stops surfacing that as a raw stack-trace-shaped string.
 String friendlyPlaybackError(String raw) {
-  // Tuliprox said why it served no stream (X-Tuliprox-Fallback): its words,
-  // plus channels already playing on the server that can be joined.
+
   final reason = tuliproxReasonOf(raw);
   final said = reason == null ? null : tuliproxFallbackMessage(reason);
   if (said != null) return said;
-  // No decoder for the video at all (ExoPlayerEventListener's
-  // [UNSUPPORTED_VIDEO: mime codecs size] tag). Dolby Vision profile 5/7 is
-  // the usual one: profile 8 already plays as HDR10 on a plain HEVC decoder.
+
   if (raw.contains('[UNSUPPORTED_VIDEO: video/dolby-vision')) {
     return tr(
         "This is a Dolby Vision video, and this device can't play this kind of Dolby Vision. Pick a version without DV (HDR10 or SDR) if your source has one.");
   }
-  // ExoPlayerEventListener.restartLooping: kept failing and restarting, and
-  // a fresh reload didn't hold either (PlaybackService._watchRestartLoop).
+
   if (raw.contains('[RESTART_LOOP')) {
     return tr(
         'This stream kept dropping and restarting, so playback was stopped. Try the channel again in a moment, or pick another one.');
   }
-  // ExoPlayer's DRM errors (6000s): the playlist's ClearKey keys are wrong
-  // or old, the license server refused, or the box has no such DRM.
+
   if (raw.contains('ERROR_CODE_DRM_')) {
     return tr(
         "This channel is protected (DRM) and couldn't be unlocked. The keys in your playlist may be out of date, or this device can't play this kind of protection.");
@@ -428,10 +326,10 @@ String friendlyPlaybackError(String raw) {
     return tr(
         'This device\'s video decoder couldn\'t play this stream — likely 4K HDR (HEVC 10-bit). If your provider offers an HD (non-4K) version of this channel or title, try that. If another app plays this stream on this device, please report it with a photo of the technical details below.');
   }
-  // What the link really served (PlaybackService._sniffUnreadable).
+
   final reply = RegExp(r'\[SOURCE_REPLY:(\w+)[^\]]*\] ?(.*)').firstMatch(raw);
   if (reply != null) {
-    // A success status with no body (sniffStream): the server sent nothing.
+
     if (reply[1] == 'empty') {
       return tr(
           'The server sent an empty answer instead of the video. This channel may only play in its own country.');
@@ -473,7 +371,7 @@ String friendlyPlaybackError(String raw) {
     return tr(
         'Couldn\'t reach the provider\'s server. Check your internet connection, or the server may be down.');
   }
-  // Details are printed in full below the message, so only name the code.
+
   final code = RegExp(r'\[(ERROR_CODE_\w+)\]').firstMatch(raw)?.group(1);
   return tr('Playback error:\n{raw}', {'raw': code ?? tr('unknown error')});
 }
@@ -490,9 +388,6 @@ bool _isDnsLookupFailure(String raw) {
       lower.contains('nodename nor servname');
 }
 
-/// Settings > Playback > Player bar / Options row transparency: the alpha
-/// for a background whose alpha at the default 15 % is [base]. 0 % = solid,
-/// 15 % = [base], 100 % = clear.
 double playerMenuAlpha(double base, int transparency) {
   const d = AppPreferences.defaultPlayerMenuTransparency;
   final t = transparency.clamp(0, 100);
@@ -500,12 +395,9 @@ double playerMenuAlpha(double base, int transparency) {
   return base * (100 - t) / (100 - d);
 }
 
-/// [c] at [transparency] ([playerMenuAlpha]).
 Color playerMenuColor(Color c, int transparency) =>
     c.withValues(alpha: playerMenuAlpha(c.a, transparency));
 
-/// The viewer's Player bar / Options row transparency. Read in a build (it
-/// selects; never inside a LayoutBuilder).
 int playerBarTransparency(BuildContext context) {
   try {
     return context.select<AppPreferences, int>((p) => p.playerBarTransparency);
@@ -523,9 +415,6 @@ int playerOptionsTransparency(BuildContext context) {
   }
 }
 
-/// A seek from these controls: through [playback] when it owns [controller]
-/// (a catch-up seek past what's loaded starts a new request, GitHub #31),
-/// else on the controller itself.
 void _seekOn(PlaybackService? playback, VideoPlayerHdrController controller,
     Duration to) {
   if (playback != null && playback.controller == controller) {
@@ -535,10 +424,6 @@ void _seekOn(PlaybackService? playback, VideoPlayerHdrController controller,
   }
 }
 
-/// Bottom-anchored playback controls: play/pause, seek bar, elapsed/total
-/// duration. Rebuilds on every controller tick via [ValueListenableBuilder]
-/// rather than manual `setState` calls. Fullscreen/immersive mode is a
-/// screen-level concern (see [PlayerScreen]), not a control-bar one.
 class PlayerControls extends StatelessWidget {
   const PlayerControls({
     super.key,
@@ -574,160 +459,61 @@ class PlayerControls extends StatelessWidget {
     this.onSchedule,
   });
 
-  /// Remote, live channel: the one bottom info bar ([_buildLiveInfoBar])
-  /// instead of the bar + the info card at the top.
   final bool liveInfoBar;
 
-  /// [liveInfoBar] after OK: ☆ / Play-Pause / Channel schedule at the end
-  /// of the description line. Off (a zap): display only.
   final bool infoBarButtons;
 
-  /// The info bar's Channel schedule button.
   final VoidCallback? onSchedule;
 
-  /// False while the bar is hidden: it shows a still of the player's value
-  /// instead of following it. The position changes every 100 ms, so the
-  /// hidden bar rebuilt and a frame was drawn 10 times a second for as long
-  /// as anything played full screen (frame cost audit, 2026-11-13). Same
-  /// widgets either way: the buttons keep their focus nodes.
   final bool active;
 
   ValueListenable<VideoPlayerHdrValue> get _value =>
       active ? controller : _Still(controller.value);
 
-  /// Phones / tablets, full-screen player (the iPhone player's look, owner
-  /// 2026-11-09): no title (it's in the top bar) and no transport (big
-  /// round buttons in the middle of the picture, [PlayerTouchTransport]).
-  /// The bar keeps elapsed | seek bar | length, then the badges and the
-  /// other buttons at full touch size. TV boxes keep the one-row bar.
   final bool touchLayout;
 
-  /// The full-screen player's bar: kept clear of the system navigation bar
-  /// and cutouts (it sat under a phone's 3-button bar, Pixel 10 Pro XL), and
-  /// laid out on two lines on a portrait phone.
   final bool insetForSystemBars;
 
   final VideoPlayerHdrController controller;
   final String title;
 
-  /// Which EPG programme to check remaining time against — only read
-  /// when [isLive] is true.
   final String channelId;
 
-  /// Whether [controller]'s own `duration`/`position` should be trusted
-  /// at all for the seek bar and skip buttons. Confirmed on real hardware:
-  /// some live HLS streams report a small *nonzero* duration here — the
-  /// length of their current DVR sliding window (e.g. ~60s), not the
-  /// zero/unknown value a clean live stream reports — which made the seek
-  /// bar activate and show a constantly-resetting ~1-minute timer instead
-  /// of staying hidden the way a real live stream's `duration == 0` case
-  /// already did. `video_player_hdr` has no live/VOD signal of its own to
-  /// check instead (its `VideoPlayerHdrValue` has no `isLive` field) — so
-  /// this comes from the caller, which already knows the channel's
-  /// catalog classification (`Channel.isLive`), never from the video
-  /// duration. When true, the seek bar/skip buttons/elapsed-duration text
-  /// are replaced by the current EPG programme's remaining time instead
-  /// (see [_LiveRemainingLabel]) — actually meaningful for a live channel,
-  /// unlike a number that resets every minute.
   final bool isLive;
 
-  /// Null hides the favorite button entirely (the shared inline preview
-  /// panes don't pass these) — [PlayerScreen] is the one caller that does,
-  /// so pressing Down to reveal these controls also surfaces "add to
-  /// favorites" for whatever's playing.
   final bool? isFavorite;
   final VoidCallback? onToggleFavorite;
 
-  /// Null hides the button entirely — a movie or live channel has no
-  /// previous/next *episode* concept (see PlaybackService.previousUpChannel/
-  /// nextUpChannel, both null in that case), and only [PlayerScreen] passes
-  /// these at all, same as [onToggleFavorite] above.
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
 
-  /// Called on every skip-button seek tick (a tap, or each tick of a
-  /// held fast-seek) — reported directly: this bar's own auto-hide timer
-  /// keeps counting down completely untouched by an in-progress fast-
-  /// seek, since nothing about pressing Select on the skip button was
-  /// ever wired to reset it. A hold long enough to be worth doing at all
-  /// (several seconds, easily past the 6s auto-hide) could have the bar
-  /// disappear mid-seek, leaving the user to bring it back and start
-  /// over. [PlayerScreen] wires this to the same reset its own Up/Down
-  /// handling already calls.
   final VoidCallback? onActivity;
 
-  /// Null hides the button entirely — see [Channel.epgIdOverride]'s
-  /// sibling concept, `PlaylistManager.channelLinkFor`: a manually-linked
-  /// equivalent channel on another playlist, always offered here
-  /// (whether or not anything's currently wrong) as a one-press manual
-  /// failover, requested directly for exactly the case a shared/rebranded
-  /// provider outage takes one playlist down but not another. Deliberately
-  /// not automatic — see [VideoPlayerPane]'s own error-state version of
-  /// this same button for why the app can't yet tell a genuine outage
-  /// apart from an ordinary rebuffer on its own.
   final Channel? linkedChannel;
 
-  /// The live channel actually playing — only used to exclude it from its
-  /// own Recall history below. Null hides that button entirely, same
-  /// convention as [onToggleFavorite]/[linkedChannel] — the shared inline
-  /// preview panes don't pass it.
   final Channel? channel;
 
-  /// Whether the secondary ("more") action row — Recall, Reload, audio
-  /// track, linked-channel failover — is currently expanded. Owned by the
-  /// caller (`PlayerScreen`'s `_moreVisible`), same "parent owns bar
-  /// visibility" convention [PlayerScreen] already uses for its own top/
-  /// bottom bars — this widget stays presentational, not stateful.
   final bool showMore;
 
-  /// Reveals/hides the secondary row — null (the default, and what
-  /// `VideoPlayerPane`'s own bare inline construction passes implicitly by
-  /// omission) hides the chevron hint entirely, so a caller that hasn't
-  /// wired this up gets the unchanged single-row layout rather than a
-  /// chevron that does nothing.
   final VoidCallback? onToggleMore;
 
-  /// Opens Multiview with whatever's currently playing already loaded as
-  /// the first cell — lives in the secondary row, gated at the call site
-  /// (live channels and recordings).
-  /// Null hides the button entirely, same convention as every other
-  /// optional action here; kept as a callback rather than this widget
-  /// importing `MultiviewScreen` itself and navigating directly, so this
-  /// file stays navigation-agnostic — [PlayerScreen] owns the actual
-  /// `Navigator.push`.
   final VoidCallback? onOpenMultiview;
 
-  /// [touchLayout]: the Data pool card (Settings > Advanced > Info and tips >
-  /// Data pool display). A remote opens it from the options row's Stream
-  /// info; a phone had no way to (owner, 2026-11-29). Null hides it.
   final VoidCallback? onStreamInfo;
 
-  /// [touchLayout]: the pill's More > Hide overlay / Show overlay, while
-  /// Settings > Data pool overlay is on. Null hides it.
   final VoidCallback? onToggleDataOverlay;
   final bool dataOverlayShown;
 
-  /// [touchLayout]: the pill's More > Game stats, while the live channel
-  /// shows a game Sports Trak knows (a remote has it in the options row).
-  /// Null hides it.
   final VoidCallback? onGameStats;
 
-  /// [touchLayout]: the pill's More > Play on TV (a phone sends what plays
-  /// to a TV, at the same point). Null hides it.
   final VoidCallback? onPlayOnTv;
 
-  /// Play/Pause's node, so the caller can land the remote's focus on it
-  /// when the bar opens (PlayerScreen._focusBottomBar).
   final FocusNode? playFocusNode;
 
-  /// False: the bar keeps only the transport (TV: the actions live in the
-  /// options row instead, owner 2026-11-05).
   final bool showActions;
 
-  /// Build the TV options row (big tiles) instead of the bar.
   final bool optionsRow;
 
-  /// Options-row items before / after the bar's own actions.
   final List<PlayerOption> leadingOptions;
   final List<PlayerOption> trailingOptions;
 
@@ -738,14 +524,10 @@ class PlayerControls extends StatelessWidget {
     return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
   }
 
-  /// Recall, Watch from the start, Reload, tracks, Audio sync, linked
-  /// channel, Multiview: in the bar on phones, in the options row on TV.
   List<Widget> _actionButtons(
           BuildContext context, PlaybackService? playback) =>
       [for (final (_, tile) in _actionTiles(context, playback)) tile];
 
-  /// [_actionButtons] with each one's id, for the viewer's options row
-  /// order (ids are saved: never rename one).
   List<(String, Widget)> _actionTiles(
       BuildContext context, PlaybackService? playback) {
     int? audioDelay;
@@ -768,8 +550,7 @@ class PlayerControls extends StatelessWidget {
             },
           )
         ),
-      // Start over: the programme on now, from
-      // its start (catch-up channels only).
+
       if (isLive && channel != null && channel!.hasCatchup)
         (
           'start_over',
@@ -787,12 +568,7 @@ class PlayerControls extends StatelessWidget {
             },
           )
         ),
-      // Manual recovery for a channel that's silently
-      // stalled (frozen frame, no spinner, no error) — see
-      // PlaybackService.reloadCurrentChannel's doc comment
-      // for why this is a manual button rather than an
-      // automatic watchdog. Live only, same gating as Recall
-      // above.
+
       if (isLive && channel != null)
         (
           'reload',
@@ -806,14 +582,7 @@ class PlayerControls extends StatelessWidget {
             },
           )
         ),
-      // Keyed by stream: the bar stays mounted
-      // across zaps (and a native live zap
-      // keeps the controller), so without a
-      // new key the track lists were read
-      // once per player screen and a later
-      // channel's audio tracks never showed
-      // (CBC Montreal described-video track,
-      // owner 2026-10-26).
+
       (
         'audio',
         _AudioTrackButton(
@@ -826,9 +595,7 @@ class PlayerControls extends StatelessWidget {
             key: ValueKey(Object.hash('subs', controller, channel?.id)),
             controller: controller)
       ),
-      // Every stream, not only multi-track ones: the
-      // sound can be off on any channel (Shield +
-      // soundbar user, 2026-11-05).
+
       (
         'audio_sync',
         LabeledIconButton(
@@ -843,8 +610,7 @@ class PlayerControls extends StatelessWidget {
           },
         )
       ),
-      // Subtitle sync, kept per title (Discord suggestion, owner
-      // 2026-12-05): while picked subtitles show, or the title has a delay.
+
       if (channel != null)
         (
           'subtitle_sync',
@@ -854,10 +620,7 @@ class PlayerControls extends StatelessWidget {
               channel: channel!,
               onActivity: onActivity)
         ),
-      // How far the -/+ buttons jump (Settings > Playback > Player > Skip
-      // buttons) from the player (owner, 2026-11-25). Where they jump:
-      // movies, episodes, catch-up and paused live TV. No "15 s" under it
-      // (owner, 1018): the skip arrows show the number, the menu ticks it.
+
       if (!isLive || playback?.catchup != null || LiveTimeshift.minutes > 0)
         (
           'skip_step',
@@ -871,8 +634,7 @@ class PlayerControls extends StatelessWidget {
             },
           )
         ),
-      // Playback speed (Jfrsn, Discord 2026-12-07), for what isn't live:
-      // movies, episodes, recordings, downloads, catch-up.
+
       if (playback != null &&
           playback.controller == controller &&
           PlaybackSpeed.offeredFor(playback.currentChannel))
@@ -889,8 +651,7 @@ class PlayerControls extends StatelessWidget {
             },
           )
         ),
-      // Sleep timer (owner, 2026-12-04): playback stops after the picked
-      // time or at the end of the programme on now; the tile counts down.
+
       (
         'sleep',
         SleepTimerLabel(
@@ -912,9 +673,7 @@ class PlayerControls extends StatelessWidget {
           ),
         )
       ),
-      // Live buffer (Settings > Playback) from the player: the native player
-      // takes the new reserve at once, so a stalling channel can be tried
-      // with a bigger one without leaving it.
+
       if (isLive && channel != null)
         (
           'buffer',
@@ -943,9 +702,6 @@ class PlayerControls extends StatelessWidget {
     ];
   }
 
-  /// The TV options row (Down from the player bar): the caller's own
-  /// items around the bar's actions, as big icon + label tiles
-  /// ([PlayerOptionsPill], shared with the Apple TV player).
   Widget _buildOptionsRow(BuildContext context) {
     PlaybackService? playback;
     try {
@@ -976,7 +732,7 @@ class PlayerControls extends StatelessWidget {
       sound: _AudioSummary(
           key: ValueKey(Object.hash('sound', controller, channel?.id)),
           controller: controller),
-      // One movable row in the viewer's order (hold OK on a tile).
+
       tiles: [
         ReorderableOptionTiles(
           active: active,
@@ -991,21 +747,8 @@ class PlayerControls extends StatelessWidget {
     );
   }
 
-  /// [liveInfoBar]'s height at 1x (225 px at 1080p on a 2x box), the same
-  /// with or without its buttons; the system-bar inset comes on top.
   static const double liveInfoBarHeight = 112;
 
-  /// One bar for a live channel on the remote (owner's Discord poll,
-  /// 2026-11-17: ~90 % for the bottom). The info card at the top and the
-  /// bar under it showed the name, the times and the progress twice and
-  /// took ~370 px of a 1080p picture. Mockups: dev-notes/player-info-bar.md.
-  /// - Line 1: clock | logo, channel, playlist | programme ... time left,
-  ///   REC, quality / FPS / sound.
-  /// - Line 2: start ─ progress ─ end; on a catch-up channel Up reaches it
-  ///   and Left/Right go back in time ([_LiveTimeline]).
-  /// - Line 3: the description. A zap ([infoBarButtons] off): full width
-  ///   and nothing here takes focus, so Up/Down keep zapping. OK: it
-  ///   shortens and ☆ / Play-Pause / Channel schedule appear at its right.
   Widget _buildLiveInfoBar(BuildContext context) {
     PlaybackService? playback;
     try {
@@ -1050,8 +793,7 @@ class PlayerControls extends StatelessWidget {
           builder: (context, value, _) => LiveInfoBar.playPauseButton(
             playing: value.isPlaying,
             focusNode: playFocusNode,
-            // The service's toggle: pausing a live channel with catch-up
-            // is a timeshift.
+
             onPressed: () {
               onActivity?.call();
               if (playback != null && playback.controller == controller) {
@@ -1068,7 +810,6 @@ class PlayerControls extends StatelessWidget {
     );
   }
 
-  /// "1.5x" beside the badges while the speed isn't 1x.
   List<Widget> _speedTag(PlaybackService? playback) => [
         if (playback != null &&
             playback.controller == controller &&
@@ -1078,7 +819,6 @@ class PlayerControls extends StatelessWidget {
         ],
       ];
 
-  /// Live pause & rewind on: -N / Play-Pause / +N, and LIVE when behind.
   Widget _withTimeshift(PlaybackService? playback, Widget playPause) {
     if (playback == null || playback.controller != controller) {
       return playPause;
@@ -1141,17 +881,16 @@ class PlayerControls extends StatelessWidget {
         builder: (context, value, _) {
           final position = value.position;
           final duration = value.duration;
-          // See [isLive]'s doc comment — never inferred from duration.
+
           final showSeek = !isLive && duration.inMilliseconds > 0;
-          // Not every host provides the service (widget tests).
+
           PlaybackService? playback;
           try {
             playback = context.watch<PlaybackService>();
           } on ProviderNotFoundException {
             playback = null;
           }
-          // A past programme from the live channel's catch-up: programme
-          // jumps, Start and Back to live join the transport.
+
           final session = playback?.catchup;
           final catchup = session != null &&
                   channel != null &&
@@ -1163,16 +902,7 @@ class PlayerControls extends StatelessWidget {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Excluded from D-pad focus always: a focused Slider consumes
-              // Left/Right itself for seeking, ahead of any ancestor
-              // Shortcuts/CallbackShortcuts trying to use those keys for
-              // navigation (e.g. PlayerScreen's "Left always goes back").
-              // Touch/mouse dragging is unaffected — this only removes it
-              // from keyboard/remote focus traversal.
-              // The Slider itself stays out of focus; [ScrubBar] is the
-              // remote's way onto it (Up from the buttons).
-              // Live: the programme on now, how far in, and (catch-up
-              // channels) Left/Right back into catch-up (owner, 2026-11-05).
+
               if (isLive && catchup == null && ownsPlayer && channel != null)
                 _LiveTimeline(
                   channel: channel!,
@@ -1187,22 +917,7 @@ class PlayerControls extends StatelessWidget {
                   duration: duration,
                   onActivity: onActivity,
                 ),
-              // Favorite sits with the transport: alone above the seek bar
-              // it was out of reach of up/down movement within this bar.
-              // One line for every button (owner, 2026-10-18: cleaner than
-              // the old chevron-revealed second row). The situational ones
-              // (Recall, Reload, tracks, failover, Multiview) only in the
-              // fullscreen player — the caller that passes [onToggleMore];
-              // inline previews keep just the transport. Never wraps (a
-              // second line made the bar huge): compact buttons, and the
-              // whole line scales down where it doesn't fit (phone portrait).
-              // One row (owner, 2026-10-18: slimmer): title left, buttons
-              // centred, badges + time right — the two sides share the
-              // leftover width equally so the buttons stay centred.
-              // Portrait phone (full-screen player only): title and time on
-              // one line, the buttons on their own full-width line below —
-              // squeezed into 60% of a portrait width they were tiny
-              // (owner + Discord, 2026-10-28).
+
               LayoutBuilder(builder: (context, box) {
                 final twoLines = insetForSystemBars && box.maxWidth < 600;
                 final titleCell = Expanded(
@@ -1242,10 +957,7 @@ class PlayerControls extends StatelessWidget {
                                   : tr('Add to favorites'),
                               onPressed: onToggleFavorite,
                             ),
-                          // Episode nav — distinct icon shape (skip_previous/next,
-                          // not replay_10/forward_10) so it doesn't read as "seek
-                          // within this episode" the way the buttons either side
-                          // of play/pause already do.
+
                           if (onPrevious != null)
                             RingIconButton(
                               icon: Icons.skip_previous,
@@ -1254,8 +966,7 @@ class PlayerControls extends StatelessWidget {
                             ),
                           if (catchup != null)
                             ..._catchupLeading(context, playback!, catchup),
-                          // Skip/fast-seek only makes sense for VOD — and
-                          // for live with Live pause & rewind on.
+
                           if (!showSeek &&
                               isLive &&
                               ownsPlayer &&
@@ -1284,8 +995,7 @@ class PlayerControls extends StatelessWidget {
                             icon: value.isPlaying
                                 ? Icons.pause
                                 : Icons.play_arrow,
-                            // The service's toggle: pausing a live
-                            // channel with catch-up is a timeshift.
+
                             onPressed: () => ownsPlayer
                                 ? playback!.togglePlayPause()
                                 : value.isPlaying
@@ -1321,8 +1031,7 @@ class PlayerControls extends StatelessWidget {
                             ),
                           if (catchup != null)
                             ..._catchupTrailing(context, playback!, catchup),
-                          // Phones keep them here; the TV remote reaches
-                          // them in the options row (Down from the bar).
+
                           if (onToggleMore != null && showActions)
                             ..._actionButtons(context, playback),
                         ],
@@ -1375,9 +1084,6 @@ class PlayerControls extends StatelessWidget {
     );
   }
 
-  /// [touchLayout]: the phone bar. Badges on the left, buttons on the
-  /// right (a sideways-scrolling row when they don't fit); portrait puts
-  /// the buttons on their own line.
   Widget _buildTouchBar(BuildContext context) {
     final inset = insetForSystemBars
         ? MediaQuery.viewPaddingOf(context)
@@ -1477,8 +1183,6 @@ class PlayerControls extends StatelessWidget {
     );
   }
 
-  /// "Programme · Channel" at the catch-up playhead (the channel alone
-  /// when the guide has no listing then).
   String _catchupTitle(
       BuildContext context, CatchupSession s, Duration position) {
     final on = CatchupSession.programmeAt(
@@ -1487,7 +1191,6 @@ class PlayerControls extends StatelessWidget {
     return on == null ? title : '${on.title} · $title';
   }
 
-  /// The catch-up's programmes and its playhead, read at press time.
   ({List<EpgProgram> list, DateTime at}) _catchupPlace(
       BuildContext context, CatchupSession s) {
     final list = context.read<EpgService>().getPrograms(s.live.epgId);
@@ -1515,7 +1218,7 @@ class PlayerControls extends StatelessWidget {
     onActivity?.call();
     final place = _catchupPlace(context, s);
     final after = CatchupSession.programmeAfter(place.list, place.at);
-    // No later programme known: that's now, so live.
+
     if (after == null) {
       playback.backToLive();
     } else {
@@ -1554,17 +1257,9 @@ class PlayerControls extends StatelessWidget {
         BackToLiveButton(onPressed: () => _catchupLive(playback)),
       ];
 
-  /// [touchLayout]: the player pill's slots (owner, 2026-11-29). The first
-  /// pill holds what a phone reaches for most; Audio & subtitles and More
-  /// swap it for their own ([PlayerPillPage]).
-  /// Live: Favourite, Recent, Audio & subtitles, Info, More.
-  /// Catch-up: LIVE, Previous / Next programme, Audio & subtitles, More.
-  /// Movies / episodes: Favourite, Next episode, Audio & subtitles, Info,
-  /// More. Info = the Data pool card ([onStreamInfo]).
   List<Widget> _pillSlots(BuildContext context, PlaybackService? playback,
       CatchupSession? catchup) {
-    // The bar's actions by id, in their usual order; what isn't placed
-    // below goes to More.
+
     final tiles = <String, Widget>{
       if (onToggleMore != null && showActions)
         for (final (id, tile) in _actionTiles(context, playback)) id: tile,
@@ -1604,8 +1299,7 @@ class PlayerControls extends StatelessWidget {
     final first = <Widget>[];
     final more = <Widget>[];
     if (catchup != null && playback != null) {
-      // Start over on the live channel = the programme on now; catch-up
-      // has its own (the programme at the replay position).
+
       tiles.remove('start_over');
       first.addAll([
         PlayerPill.slot(
@@ -1662,7 +1356,7 @@ class PlayerControls extends StatelessWidget {
         label: tr('Audio & subtitles'),
         slots: audio));
     if (catchup == null && info != null) first.add(info);
-    // First in More: it only shows while a game is on.
+
     if (onGameStats != null) {
       more.add(LabeledIconButton(
           icon: Icons.scoreboard_outlined,
@@ -1698,10 +1392,6 @@ class PlayerControls extends StatelessWidget {
   }
 }
 
-/// Phones / tablets: the full-screen player's big round transport in the
-/// middle of the picture (the iPhone player's look, owner 2026-11-09):
-/// -10 / play-pause / +10 on movies, episodes and catch-up, play-pause
-/// alone on live. Holding -10 / +10 seeks faster, like the bar's.
 class PlayerTouchTransport extends StatelessWidget {
   const PlayerTouchTransport({
     super.key,
@@ -1768,8 +1458,7 @@ class PlayerTouchTransport extends StatelessWidget {
               color: Colors.white,
               tooltip: value.isPlaying ? tr('Pause') : tr('Play'),
               icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
-              // The service's toggle: pausing a live channel with
-              // catch-up is a timeshift.
+
               onPressed: () {
                 onActivity?.call();
                 if (ownsPlayer) {
@@ -1809,12 +1498,6 @@ class PlayerTouchTransport extends StatelessWidget {
   }
 }
 
-/// Catch-up's gold Back to live: the way out of the past, always visible.
-/// A button of the live info bar ([PlayerControls.liveInfoBar]): round
-/// (☆, Play/Pause) or a pill (Channel schedule), an accent ring when
-/// focused. OK acts on the press only: the Homatics remote sends an OK
-/// repeat ~420 ms after a press when the release is late, which would
-/// pause the channel the same OK just opened the bar on.
 class _InfoBarButton extends StatefulWidget {
   const _InfoBarButton({
     required this.onPressed,
@@ -1854,7 +1537,7 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     final focused = _focused;
-    // Focus style Quiet (FocusLook): tint + off-white outline.
+
     final quiet = FocusLook.of(context);
     return Focus(
       focusNode: widget.focusNode,
@@ -1925,7 +1608,6 @@ class BackToLiveButton extends StatelessWidget {
       );
 }
 
-/// Where catch-up is: the playhead's clock time and how far behind live.
 class _CatchupClock extends StatelessWidget {
   const _CatchupClock({required this.session, required this.position});
 
@@ -1950,15 +1632,6 @@ class _CatchupClock extends StatelessWidget {
   }
 }
 
-/// Opens the Recall picker — a bottom sheet listing the last few *live*
-/// channels actually watched before this one (not a program guide, not
-/// catchup/timeshift — a plain "go back to what I was just watching"
-/// shortcut, the same concept as a cable remote's dedicated Recall/Last
-/// button). Built entirely from [PlaybackService.recentlyPlayed], which
-/// every [PlaybackService.play] call already records — no new tracking
-/// needed. Filtered to live entries only ([Channel.isLiveId]) and deduped
-/// by id, since the same underlying list also carries VOD/episode history
-/// for the "Continue Watching" row.
 Future<void> showRecallPicker(BuildContext context, Channel current) async {
   final playback = context.read<PlaybackService>();
   final seen = <String>{current.id};
@@ -1972,12 +1645,7 @@ Future<void> showRecallPicker(BuildContext context, Channel current) async {
 
   await showModalBottomSheet<void>(
     context: context,
-    // Transparent sheet chrome + transparent barrier — the actual visible
-    // panel is the translucent scrim inside _RecallPickerSheet, matching
-    // the Live TV channel list's own floating-over-the-video look
-    // (Colors.black.withValues(alpha: 0.62), see tv_home_screen.dart)
-    // rather than the default opaque modal sheet dimming everything
-    // behind it.
+
     backgroundColor: Colors.transparent,
     barrierColor: Colors.transparent,
     builder: (sheetContext) => _RecallPickerSheet(channels: history),
@@ -2038,15 +1706,6 @@ class _RecallPickerSheet extends StatelessWidget {
   }
 }
 
-/// Replaces the elapsed/duration text for a live channel with something
-/// actually meaningful: how long is left in whatever's currently airing,
-/// from EPG data (`EpgProgram.stop`) — not the video controller's own
-/// duration, which is exactly the number that turned out not to be
-/// trustworthy for live streams (see [PlayerControls.isLive]). Sits
-/// inside the same [ValueListenableBuilder] that already rebuilds on
-/// every video position tick, so "N min left" counts down at the same
-/// cadence for free, no separate timer needed; `context.watch<EpgService>`
-/// additionally keeps it correct across a real EPG data refresh.
 class _LiveRemainingLabel extends StatelessWidget {
   const _LiveRemainingLabel({required this.channelId, this.style});
 
@@ -2070,22 +1729,11 @@ class _LiveRemainingLabel extends StatelessWidget {
   }
 }
 
-/// Real decoded resolution/frame-rate tier, not the channel's (often
-/// aspirational) name — see `video_quality.dart`'s own doc comment for
-/// why this reads the actual selected video track instead. Polls rather
-/// than reacting to an event: `video_player_hdr` doesn't publicly expose
-/// its internal video-track-changed event stream, and polling every few
-/// seconds is more than enough for a cosmetic badge — adaptive-bitrate
-/// switches aren't frequent enough to need anything faster. Hidden
-/// entirely below 1080p or whenever track info isn't available at all,
-/// same "don't show something that can't be trusted" reasoning as
-/// [_AudioTrackButton] hiding for a single-track stream.
 class _QualityBadge extends StatefulWidget {
   const _QualityBadge({required this.controller, this.gold = false});
 
   final VideoPlayerHdrController controller;
 
-  /// [GoldTag]s instead of the glowing pills (the live info bar).
   final bool gold;
 
   @override
@@ -2095,8 +1743,6 @@ class _QualityBadge extends StatefulWidget {
 class _QualityBadgeState extends State<_QualityBadge> {
   String? _label;
 
-  /// The same selected video track's own frame rate, shown as a second
-  /// pill alongside the quality label. Rounded for display.
   int? _frameRate;
   Timer? _timer;
 
@@ -2139,7 +1785,7 @@ class _QualityBadgeState extends State<_QualityBadge> {
       final label =
           qualityLabelForTrack(height: height, width: selected?.width);
       var frameRate = selected?.frameRate?.round();
-      // A .ts stream's track rarely says: the player's measured rate.
+
       if (frameRate == null || frameRate <= 0) {
         frameRate =
             (await DisplayMatch.frameRateOf(widget.controller))?.round();
@@ -2152,8 +1798,7 @@ class _QualityBadgeState extends State<_QualityBadge> {
         });
       }
     } catch (_) {
-      // Not every stream/platform combination reports track info — leave
-      // the badge hidden rather than show something stale/wrong.
+
     }
   }
 
@@ -2168,9 +1813,7 @@ class _QualityBadgeState extends State<_QualityBadge> {
       ]);
     }
     final scheme = Theme.of(context).colorScheme;
-    // Same blended duo-tone glow as poster_card.dart's own focus glow —
-    // one shadow, not two, for the same compositing-cost reason
-    // documented there.
+
     final glowColor = Color.lerp(scheme.primary, scheme.secondary, 0.5)!;
     final frameRate = _frameRate;
     return Row(
@@ -2186,13 +1829,9 @@ class _QualityBadgeState extends State<_QualityBadge> {
   }
 }
 
-/// The live info bar's quality / FPS / sound tags.
 Widget _goldTag(String label) =>
     GoldTag(label: label, fontSize: 12, margin: const EdgeInsets.only(left: 8));
 
-/// Shared small pill style for [_QualityBadge]/[_AudioChannelBadge] —
-/// extracted once a second badge needed the exact same look rather than
-/// duplicating the container/glow decoration a third time.
 class _InfoPill extends StatelessWidget {
   const _InfoPill(this.text, {required this.glowColor});
 
@@ -2227,18 +1866,11 @@ class _InfoPill extends StatelessWidget {
   }
 }
 
-/// Real selected audio channel layout (stereo/5.1/7.1), not the stream's
-/// own advertised label — same "decoded, not aspirational" reasoning as
-/// [_QualityBadge], polling on the same cadence for the same reason (no
-/// track-changed event to react to instead). Hidden for a plain mono/
-/// stereo track (`channelCount <= 2`) — not worth a badge for the common
-/// case — or whenever track info isn't available at all.
 class _AudioChannelBadge extends StatefulWidget {
   const _AudioChannelBadge({required this.controller, this.gold = false});
 
   final VideoPlayerHdrController controller;
 
-  /// A [GoldTag] instead of the glowing pill (the live info bar).
   final bool gold;
 
   @override
@@ -2293,8 +1925,7 @@ class _AudioChannelBadgeState extends State<_AudioChannelBadge> {
       }
       final channels = selected?.channelCount;
       if (!mounted) return;
-      // Dolby Atmos (E-AC-3 JOC, read from the audio frames) beats the
-      // channel count: Atmos is 5.1/7.1 + objects.
+
       final label = DataPoolCard.isAtmos(selected?.codec)
           ? 'ATMOS'
           : channels == null
@@ -2302,8 +1933,7 @@ class _AudioChannelBadgeState extends State<_AudioChannelBadge> {
               : _channelLabel(channels);
       if (label != _label) setState(() => _label = label);
     } catch (_) {
-      // Same "leave it hidden rather than show something stale/wrong"
-      // reasoning as _QualityBadge.
+
     }
   }
 
@@ -2318,15 +1948,6 @@ class _AudioChannelBadgeState extends State<_AudioChannelBadge> {
   }
 }
 
-/// Lets the user pick an audio track — some providers mislabel a stream's
-/// language in its title (confirmed: a title that says "EN" but whose
-/// actual audio track isn't English), and there's no way to tell or fix
-/// that without a picker like this. `video_player_hdr`'s underlying
-/// platform interface already exposes multi-track audio (it wraps
-/// ExoPlayer on Android, which has always supported this internally) —
-/// this is a UI on top of an existing capability, not new plumbing.
-/// Hidden entirely for a stream with only one (or zero known) tracks —
-/// showing a picker with a single, unchangeable option is just noise.
 class _AudioTrackButton extends StatefulWidget {
   const _AudioTrackButton({super.key, required this.controller});
 
@@ -2358,8 +1979,7 @@ class _AudioTrackButtonState extends State<_AudioTrackButton> {
     try {
       final tracks = await widget.controller.getAudioTracks();
       if (mounted) setState(() => _tracks = tracks);
-      // Once per stream, for Send log: what the player actually exposes
-      // (a channel whose audio menu never appears, CBC Montreal 2026-10-26).
+
       if (_tries == 5 && mounted) {
         final channel = context.read<PlaybackService>().currentChannel;
         final url = channel?.url.toLowerCase() ?? '';
@@ -2369,25 +1989,15 @@ class _AudioTrackButtonState extends State<_AudioTrackButton> {
                 '${t.channelCount}ch${t.isSelected ? '*' : ''}]').join(' ')}');
       }
     } catch (_) {
-      // Not every stream/platform combination actually has track info
-      // available even when the capability check passes — leave the
-      // button hidden (_tracks stays null) rather than show a picker
-      // that can't do anything.
+
     }
-    // Loaded once only, the list could be read before the file's header
-    // was (controls shown early): a multi-language movie then never got
-    // the button. Re-read a few times (user report, 2026-10-18) — even
-    // after 2+ tracks: right after a native live zap the old stream's
-    // tracks are still the player's current ones.
+
     if (!mounted || ++_tries > 5) return;
     _retry = Timer(const Duration(seconds: 3), _loadTracks);
   }
 
   static const _noLanguage = noTrackLanguage;
 
-  /// Language and track name ([audioTrackName]), else "Audio n" — then
-  /// codec and channel layout, which is what tells two same-language
-  /// tracks apart.
   String _trackLabel(VideoAudioTrack track, int index) {
     final name = audioTrackName(track.label, track.language);
     return [
@@ -2398,9 +2008,7 @@ class _AudioTrackButtonState extends State<_AudioTrackButton> {
   }
 
   Future<void> _openPicker() async {
-    // Re-fetch right before showing rather than trusting the initState
-    // snapshot — reflects the actual current selection (isSelected) even
-    // if something else changed it since this button first loaded.
+
     List<VideoAudioTrack> tracks;
     try {
       tracks = await widget.controller.getAudioTracks();
@@ -2414,8 +2022,7 @@ class _AudioTrackButtonState extends State<_AudioTrackButton> {
       context: context,
       backgroundColor: const Color(0xFF1A1A1A),
       isScrollControlled: true,
-      // Scrolls past ~5 tracks (a 12-language movie ran off the screen,
-      // owner 2026-10-18). Not lazy: autofocus needs the selected tile built.
+
       builder: (sheetContext) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -2434,8 +2041,7 @@ class _AudioTrackButtonState extends State<_AudioTrackButton> {
                         fontSize: 16),
                   ),
                 ),
-                // TvMenuTile: the app's gold focus look (a plain ListTile
-                // showed Material's pastel fill on TV, owner 2026-10-18).
+
                 for (final (i, track) in tracks.indexed)
                   TvMenuTile(
                     autofocus: track.isSelected,
@@ -2483,10 +2089,6 @@ class _AudioTrackButtonState extends State<_AudioTrackButton> {
   }
 }
 
-/// Subtitles built into the file (MKV/MP4 text tracks) — providers' movie
-/// files often carry 20-30 languages (user report, 2026-10-18). Same shape
-/// as [_AudioTrackButton]: hidden when the file has none. The text is drawn
-/// by PlayerScreen's subtitle overlay (see SubtitleTracks).
 class _SubtitleButton extends StatefulWidget {
   const _SubtitleButton({super.key, required this.controller});
 
@@ -2507,7 +2109,6 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
 
   AddonService get _addons => AddonService(context.read<StorageService>());
 
-  /// Movies/episodes can get subtitles from an add-on (Settings > Add-ons).
   bool get _canSearchOnline {
     final c = _channel;
     return c != null &&
@@ -2527,23 +2128,18 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     super.dispose();
   }
 
-  // The track list only exists once the file's header is read, which can
-  // be after this button is built — retry a few times.
   Future<void> _load() async {
     try {
       final tracks = await SubtitleTracks.list(_playerId);
       if (!mounted) return;
       setState(() => _tracks = tracks);
     } catch (_) {
-      // No player yet: stay hidden.
+
     }
     if (!mounted || ++_tries > 5) return;
     _retry = Timer(const Duration(seconds: 3), _load);
   }
 
-  /// The file's own track name when it has one ("French (France) Full"),
-  /// else the language; "Forced" added unless the name already says it
-  /// (it read "Français · French (France) Forced · Forced").
   String _trackLabel(SubtitleTrack t) {
     if (t.closedCaptions) {
       return tr('Closed captions (CC) — if the channel broadcasts them');
@@ -2588,8 +2184,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
         child: ConstrainedBox(
           constraints: BoxConstraints(
               maxHeight: MediaQuery.of(sheetContext).size.height * 0.8),
-          // Not a lazy ListView: autofocus on the selected language (often
-          // far down a 30-track list) needs its tile built.
+
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -2631,7 +2226,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     final remembered = online
         ? context.read<StorageService>().getOnlineSubtitleLangs()
         : const <String>[];
-    // 'off', 'online', or a SubtitleTrack.
+
     final chosen = await _sheet<Object>(
       tr('Subtitles'),
       (sheet) => [
@@ -2653,8 +2248,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
               selected: external == null && t.selected,
               title: _trackLabel(t),
               result: t),
-        // Languages picked online before, one press each (owner,
-        // 2026-10-18): the first match in that language for this title.
+
         if (online)
           for (final lang in remembered)
             if (external != _langLabel(lang))
@@ -2708,8 +2302,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     if (chosen == 'online') return _searchOnline();
     if (chosen is ({String lang})) return _applyOnlineLang(chosen.lang);
     final track = chosen is SubtitleTrack ? chosen : null;
-    // An episode: the choice carries on to the rest of the series; Off
-    // forgets it (SubtitleTracks.rememberForSeries).
+
     unawaited(SubtitleTracks.rememberForSeries(
         context.read<StorageService>(), _channel,
         kind: track == null ? null : 'embedded',
@@ -2720,7 +2313,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
       await SubtitleTracks.clearExternal(widget.controller);
       await SubtitleTracks.select(id, track);
     } catch (_) {
-      // The stream changed underneath: nothing to select any more.
+
     }
   }
 
@@ -2729,9 +2322,6 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     return code == 'off' ? tr('Off') : languageName(code);
   }
 
-  /// The viewer's preferred subtitle language (also Settings > Playback >
-  /// Audio), set from the player: saved, and applied to this title now
-  /// (its own remembered choice dropped). Not in the file = an add-on's.
   Future<void> _pickPreferred() async {
     final storage = context.read<StorageService>();
     final current = storage.getPreferredSubtitleLanguage();
@@ -2770,7 +2360,6 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     }
   }
 
-  /// Background, colour and font ([SubtitleStyle]); one pick per opening.
   Future<void> _pickStyle() async {
     final prefs = context.read<AppPreferences>();
     final style = prefs.subtitleStyle;
@@ -2814,7 +2403,6 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     }
   }
 
-  /// Extra small / Small / Normal / Large / Extra large ([AppPreferences.subtitleScale]).
   Future<void> _pickSize() async {
     final prefs = context.read<AppPreferences>();
     final current = AppPreferences.subtitleSizeName(prefs.subtitleScale);
@@ -2897,8 +2485,6 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     }
   }
 
-  /// A remembered language: the first match for this title, else the full
-  /// online list to pick from.
   Future<void> _applyOnlineLang(String lang) async {
     final channel = _channel;
     if (channel == null) return;
@@ -2930,10 +2516,6 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
   }
 }
 
-/// The Subtitle sync tile ([showSubtitleDelayAdjuster], kept per title by
-/// [SubtitleDelay]): there while subtitles the viewer picked show on this
-/// player, or while the title has a delay (so it can go back to none), with
-/// the delay under it. Subtitles > Subtitle sync is there either way.
 class _SubtitleSyncButton extends StatelessWidget {
   const _SubtitleSyncButton({
     super.key,
@@ -2982,18 +2564,6 @@ class _SubtitleSyncButton extends StatelessWidget {
   }
 }
 
-/// Manual one-press failover to a linked channel on another playlist —
-/// see [PlayerControls.linkedChannel]'s doc comment. Always shown (not
-/// conditional on anything actually being wrong right now), same
-/// "there whether you need it or not" shape as the skip/next-episode
-/// buttons either side of it. The bare swap icon means nothing on its
-/// own — there's no established icon convention for "cross-playlist
-/// failover" the way there is for play/pause or skip — so this was the
-/// first button to get [LabeledIconButton]'s on-focus label treatment;
-/// every other situational button in the secondary row has it now too.
-/// Options row: the live buffer (Settings > Playback > Live buffer). The
-/// native player takes a new reserve at once, so a channel that keeps
-/// stalling can be tried with a bigger one without leaving it.
 class _LiveBufferButton extends StatefulWidget {
   const _LiveBufferButton({
     required this.controller,
@@ -3005,7 +2575,6 @@ class _LiveBufferButton extends StatefulWidget {
   final VideoPlayerHdrController controller;
   final Channel channel;
 
-  /// The main player (PlaybackService's): only it has a live buffer.
   final bool ownsPlayer;
   final VoidCallback? onActivity;
 
@@ -3062,18 +2631,6 @@ class _LinkedChannelButton extends StatelessWidget {
   }
 }
 
-/// An icon button that explains itself on focus — [IconButton]'s own
-/// `tooltip` doesn't reach anyone driving by D-pad remote (no hover, no
-/// long-press-for-tooltip gesture, so that text only ever reached a
-/// screen reader). Originally built just for [_LinkedChannelButton];
-/// reported directly that revealing `PlayerControls`'s secondary row at
-/// all only solved "I didn't know this existed" and not "I don't know
-/// what this icon does" for every *other* button in it — this is now
-/// shared by all of them (Recall, Reload, audio track, linked-channel)
-/// instead of leaving one explained and the rest bare.
-/// The options row's status line, left side: the channel and the
-/// programme on now ("TSN 1 | NHL Hockey"; catch-up: the programme at the
-/// replay position), or a movie / episode's own title. Owner, 2026-11-06.
 class _OptionsTitle extends StatelessWidget {
   const _OptionsTitle(
       {required this.controller,
@@ -3116,10 +2673,6 @@ class _OptionsTitle extends StatelessWidget {
   }
 }
 
-/// The options row's status line, right side: the playing sound as
-/// "English • Stereo" / "English • Dolby Atmos" (selected audio track's
-/// language and layout, the Android picker's rules). Read every 5 s like the badges; empty while
-/// the stream reports nothing.
 class _AudioSummary extends StatefulWidget {
   const _AudioSummary({super.key, required this.controller});
 
@@ -3160,15 +2713,14 @@ class _AudioSummaryState extends State<_AudioSummary> {
         if (language.isNotEmpty &&
             !_AudioTrackButtonState._noLanguage.contains(language))
           languageName(language),
-        // Atmos (E-AC-3 JOC) the way the ATMOS badge reads it, else the
-        // layout (owner, 2026-11-06: an Atmos channel said "5.1").
+
         DataPoolCard.isAtmos(selected?.codec)
             ? 'Dolby Atmos'
             : DataPoolCard.channelsName(selected?.channelCount),
       ].whereType<String>().where((s) => s.isNotEmpty).join(' • ');
       if (mounted && text != _text) setState(() => _text = text);
     } catch (_) {
-      // No track info for this stream: nothing shown.
+
     }
   }
 
@@ -3181,22 +2733,6 @@ class _AudioSummaryState extends State<_AudioSummary> {
   }
 }
 
-/// The live player's one bottom bar on a TV remote (owner's Discord poll,
-/// 2026-11-17: ~90 % for the bottom). The info card at the top and the bar
-/// under it showed the name, the times and the progress twice and took
-/// ~370 px of a 1080p picture. Mockups: dev-notes/player-info-bar.md.
-/// - Line 1: clock | logo, channel, playlist | programme ... time left,
-///   REC, [badges] (quality / FPS / sound).
-/// - Line 2: [timeline] (start - progress - end; on Android, a catch-up
-///   channel's Up reaches it and Left/Right go back in time).
-/// - Line 3: the description. A zap ([buttons] off): full width and nothing
-///   here takes focus, so Up/Down keep zapping. OK: it shortens and
-///   star / [playPause] / Channel schedule appear at its right.
-///
-/// Android's player ([PlayerControls.liveInfoBar]) and the Apple TV player
-/// (`DesktopPlayerScreen` on a remote) both draw it, with their own
-/// player's badges, timeline and Play / Pause: the two TV players look the
-/// same (owner, 2026-11-20: he guides Apple TV users from his Android box).
 class LiveInfoBar extends StatelessWidget {
   const LiveInfoBar({
     super.key,
@@ -3216,33 +2752,25 @@ class LiveInfoBar extends StatelessWidget {
 
   final String title;
 
-  /// The guide id of [channel] (rawId or a manual override).
   final String epgId;
   final Channel? channel;
 
-  /// Line 1's end: the player's quality / FPS / sound badges.
   final List<Widget> badges;
 
-  /// Line 2.
   final Widget timeline;
 
-  /// Line 3's Play / Pause ([playPauseButton]), shown with [buttons].
   final Widget playPause;
 
-  /// OK: star / Play-Pause / Channel schedule at the end of line 3.
   final bool buttons;
   final bool? isFavorite;
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onSchedule;
   final VoidCallback? onActivity;
 
-  /// Kept clear of the system bars (phones; zero on a TV).
   final EdgeInsets inset;
 
-  /// The start / end times of line 2 (line 3 lines up with them).
   static const timeStyle = TextStyle(color: Colors.white70, fontSize: 13);
 
-  /// Line 3's round button with [child] (Live pause & rewind's -N / +N).
   static Widget roundButton(
           {required String label,
           required VoidCallback onPressed,
@@ -3250,7 +2778,6 @@ class LiveInfoBar extends StatelessWidget {
       _InfoBarButton(
           round: true, label: label, onPressed: onPressed, child: child);
 
-  /// Line 3's text button (Live pause & rewind's LIVE).
   static Widget textButton(
           {required String label,
           required IconData icon,
@@ -3269,7 +2796,6 @@ class LiveInfoBar extends StatelessWidget {
         ]),
       );
 
-  /// Line 3's round Play / Pause.
   static Widget playPauseButton(
           {required bool playing,
           required VoidCallback onPressed,
@@ -3295,15 +2821,23 @@ class LiveInfoBar extends StatelessWidget {
     var playlist = '';
     if (live != null) {
       try {
-        // select: the catalog warm-up notifies up to every 400 ms
-        // (NOTES.md §10 (14)).
+
         playlist = context.select<PlaylistManager, String>(
             (m) => m.playlistNameFor(live.playlistId).trim());
       } on ProviderNotFoundException {
         playlist = '';
       }
     }
-    final program = epg?.getCurrentProgram(epgId);
+    final shown = channel;
+    final guideId = shown?.epgId ?? epgId;
+    final listed = shown == null
+        ? epg?.getCurrentProgram(guideId)
+        : epg?.displayCurrent(guideId, shown.name);
+    final program = shown != null &&
+            listed != null &&
+            !guideTitleFitsChannel(shown.name, listed.title, group: shown.group)
+        ? null
+        : listed;
     const strong = TextStyle(
         color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700);
     const dim = TextStyle(color: Colors.white70, fontSize: 13);
@@ -3328,7 +2862,7 @@ class LiveInfoBar extends StatelessWidget {
             child: CachedNetworkImage(
                 imageUrl: logo,
                 fit: BoxFit.contain,
-                // Decoded small (NOTES.md §10 (6)).
+
                 memCacheWidth: 160,
                 errorWidget: (_, __, ___) => const SizedBox.shrink()),
           ),
@@ -3350,9 +2884,13 @@ class LiveInfoBar extends StatelessWidget {
         divider(),
         Expanded(
           child: program == null
-              // "Loading guide…" while a full guide update runs.
-              ? NoGuideDataText(
-                  loading: epg?.loadingGuide,
+              ? Text(
+                  shown == null
+                      ? noGuideDataLabel(epg?.guideLoading ?? false)
+                      : bingeGuideLabel(shown.name, group: shown.group) ??
+                          (epg?.guideLoading == true
+                              ? noGuideDataLabel(true)
+                              : shown.name),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: dim)
@@ -3369,8 +2907,6 @@ class LiveInfoBar extends StatelessWidget {
     const timeStyle = LiveInfoBar.timeStyle;
     final line2 = timeline;
 
-    // Invisible start / end times: the description lines up with the
-    // progress bar above it.
     Widget ghostTime(DateTime t) => Visibility(
         visible: false,
         maintainSize: true,
@@ -3385,8 +2921,7 @@ class LiveInfoBar extends StatelessWidget {
         const SizedBox(width: 10),
       ],
       Expanded(
-        // Two lines (owner photo, +824: one left room beside the buttons);
-        // 2 x 15.6 fits the 38 px line, the bar keeps its height.
+
         child: Text(description,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -3437,7 +2972,7 @@ class LiveInfoBar extends StatelessWidget {
     return Container(
       key: const ValueKey('live-info-bar'),
       height: PlayerControls.liveInfoBarHeight + inset.bottom,
-      // 7 + the 1 px top border.
+
       padding: EdgeInsets.fromLTRB(
           20 + inset.left, 7, 20 + inset.right, 8 + inset.bottom),
       decoration: BoxDecoration(
@@ -3459,11 +2994,6 @@ class LiveInfoBar extends StatelessWidget {
   }
 }
 
-/// The TV options row's look (Down from the player bar): the Media Hub top
-/// menu's glass pill with round icon tiles ([LabeledIconButton] draws as a
-/// tile inside it) and short labels under them, a status line above it
-/// (what is playing on the left, the sound on the right). Android's player
-/// ([PlayerControls.optionsRow]) and the Apple TV player draw it.
 class PlayerOptionsPill extends StatelessWidget {
   const PlayerOptionsPill({
     super.key,
@@ -3477,23 +3007,18 @@ class PlayerOptionsPill extends StatelessWidget {
 
   final List<Widget> tiles;
 
-  /// The status line's left side ([OptionsTitleText]).
   final Widget title;
 
-  /// The LIVE / CATCH-UP pill after [title].
   final bool live;
   final bool catchup;
 
-  /// The status line's right side: the playing sound.
   final Widget? sound;
   final EdgeInsets inset;
 
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    // Options row transparency: the fade behind the row, and the pill gets
-    // a dark fill below 15 % (none at 15 %: its gradient replaced the
-    // colour, the old look) up to solid at 0 %.
+
     final t = playerOptionsTransparency(context);
     final pillFill = Colors.black.withValues(alpha: playerMenuAlpha(0, t));
     return Container(
@@ -3509,20 +3034,16 @@ class PlayerOptionsPill extends StatelessWidget {
           ],
         ),
       ),
-      // 40 at the sides clears TV overscan (the first tile was cut off on
-      // the Formuler's TV).
+
       padding: EdgeInsets.fromLTRB(
           40 + inset.left, 14, 40 + inset.right, 4 + inset.bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Hugs its buttons, centred (owner photo, 2026-11-06); a long
-          // row still scrolls inside the screen width.
+
           Align(
-            // The title line sits on the pill, as wide as it (owner photo,
-            // 2026-11-06): the Stack takes the pill's size, the line floats
-            // in the space reserved above it.
+
             child: Padding(
               padding: const EdgeInsets.only(top: 24),
               child: Stack(
@@ -3552,9 +3073,7 @@ class PlayerOptionsPill extends StatelessWidget {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          // Top-aligned: a tile with a value line (Buffer
-                          // "Off") is taller and, centred, sat higher than
-                          // the rest (owner photo, 2026-11-12).
+
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             ...tiles,
@@ -3606,9 +3125,6 @@ class PlayerOptionsPill extends StatelessWidget {
   }
 }
 
-/// The options row's status line, left side: "TSN 1 | NHL Hockey" (the
-/// channel and the programme on now or at the replay position), or a
-/// movie / episode's own title alone.
 class OptionsTitleText extends StatelessWidget {
   const OptionsTitleText({super.key, required this.name, this.programme});
 
@@ -3645,8 +3161,6 @@ class OptionsTitleText extends StatelessWidget {
   }
 }
 
-/// One tile of the TV options row that the player screen adds itself
-/// (Channels list, Channel schedule, Sources, Fill, Data pool, Search).
 class PlayerOption {
   const PlayerOption(
       {required this.icon,
@@ -3655,8 +3169,6 @@ class PlayerOption {
       this.detail,
       this.id});
 
-  /// Its place in the viewer's options row order
-  /// ([ReorderableOptionTiles]); [label] when null.
   final String? id;
 
   final IconData icon;
@@ -3665,8 +3177,6 @@ class PlayerOption {
   final VoidCallback onPressed;
 }
 
-/// Under the options row, [LabeledIconButton]s draw as big tiles (icon
-/// over a label, TiviMate-style) instead of the bar's icon + hover label.
 class _OptionTiles extends InheritedWidget {
   const _OptionTiles({required super.child});
 
@@ -3689,12 +3199,9 @@ class LabeledIconButton extends StatefulWidget {
   final IconData icon;
   final String label;
 
-  /// The options row's one- or two-word name under the round button
-  /// ("Recent", "Multiview"); [label] when null.
   final String? shortLabel;
   final VoidCallback onPressed;
 
-  /// Second line under the label in the options row (e.g. "+150 ms").
   final String? detail;
 
   @override
@@ -3702,11 +3209,7 @@ class LabeledIconButton extends StatefulWidget {
 }
 
 class _LabeledIconButtonState extends State<LabeledIconButton> {
-  // IconButton has no onFocusChange of its own to hook — an explicit
-  // FocusNode passed to it, listened to directly, is the reliable way to
-  // track its real D-pad focus state regardless of that (a second, outer
-  // Focus wrapper risks not being the node the D-pad actually lands on,
-  // since IconButton manages its own internally when none is given).
+
   final FocusNode _focusNode = FocusNode(debugLabel: 'labeled-icon-button');
   bool _focused = false;
 
@@ -3727,13 +3230,9 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
     super.dispose();
   }
 
-  /// The options row's button: a round icon (filled with the accent when
-  /// focused, like the Media Hub top menu's lit buttons) over a short
-  /// label that turns the accent colour too.
   Widget _buildTile(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    // Focus style Quiet (FocusLook): a light tint and an off-white ring
-    // instead of the accent-filled circle and its glow; white label.
+
     final quiet = FocusLook.of(context);
     return InkWell(
       focusNode: _focusNode,
@@ -3797,7 +3296,7 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
 
   @override
   Widget build(BuildContext context) {
-    // Phone player: a slot of the pill (touch only, no focus to show).
+
     if (PlayerPill.inPill(context)) {
       return PlayerPill.slot(
           icon: widget.icon,
@@ -3807,13 +3306,7 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
           onTap: widget.onPressed);
     }
     if (_OptionTiles.of(context)) return _buildTile(context);
-    // Stack, not a Column — a Column makes the label a real sibling of
-    // the icon, growing (and visibly shifting) the whole row every time a
-    // label appears, confirmed directly on real hardware the first time
-    // this pattern was built. Clip.none plus Positioned below means only
-    // the IconButton itself (the sole non-positioned child) sizes this
-    // Stack — the label floats up over the video without the row's own
-    // layout ever knowing it's there.
+
     return Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.bottomCenter,
@@ -3824,13 +3317,7 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
           tooltip: widget.label,
           onPressed: widget.onPressed,
         ),
-        // A negative `bottom` (not just stacked above via normal flow) is
-        // what actually lets this float free of the button's own
-        // footprint — paired with Clip.none above, so it renders over the
-        // video rather than being clipped at the button's edge.
-        // Deliberately quiet (no border, lower opacity, small text) — a
-        // "ghost" hint reads as unfocused decoration, not another solid
-        // control competing with the real button underneath it.
+
         if (_focused)
           Positioned(
             bottom: 44,
@@ -3862,17 +3349,6 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
   }
 }
 
-/// A tap jumps 10 seconds; holding it down keeps seeking in that direction,
-/// accelerating the longer it's held — same "hold to fast-forward" most
-/// video players have. Handles both touch (hold gesture) and D-pad (a
-/// held Select/Enter key) — Flutter has no built-in "key held for N ms"
-/// primitive, so this tracks key down/up timing by hand, the same
-/// technique used for the group-row long-press menu in TvHomeScreen.
-/// The VOD seek bar. Touch/mouse drag it as before; on a remote, Up from
-/// the buttons focuses it and Left/Right scrub a target marker — a tap is
-/// 10 s, jumps grow while the key is held ([ScrubSteps]) — then one seek
-/// lands 700 ms after the last press (or at once on OK). One seek instead
-/// of one per step: each seek re-buffers, and IPTV servers are slow to.
 class ScrubBar extends StatefulWidget {
   const ScrubBar({
     super.key,
@@ -3882,8 +3358,6 @@ class ScrubBar extends StatefulWidget {
     this.onActivity,
   });
 
-  /// The player's seek (Android's controller, the Apple TV player's mpv):
-  /// both TV players share this bar.
   final void Function(Duration to) onSeek;
   final Duration position;
   final Duration duration;
@@ -3899,9 +3373,6 @@ class _ScrubBarState extends State<ScrubBar> {
   final _steps = ScrubSteps();
   Timer? _commit;
 
-  /// The seek just sent: the marker stays on it until the player reports a
-  /// position near it (at most [_landingWait]). Without it the marker went
-  /// back to the old position for a moment, then jumped to the new one.
   Duration? _landing;
   DateTime? _landingSince;
 
@@ -3942,7 +3413,6 @@ class _ScrubBarState extends State<ScrubBar> {
     _steps.reset();
   }
 
-  /// [_landing] while the player hasn't reached it yet, else null.
   Duration? get _landed {
     final landing = _landing;
     if (landing == null) return null;
@@ -3987,17 +3457,14 @@ class _ScrubBarState extends State<ScrubBar> {
       focusNode: _focus,
       onKeyEvent: _onKey,
       onFocusChange: (has) {
-        // Leaving mid-scrub still lands the seek the viewer picked.
+
         if (!has && _target != null) _seek();
         setState(() {});
       },
-      // The target's time floats above the thumb. Beside the bar it took its
-      // width: the whole bar shrank, so one 10 s press moved the thumb back
-      // minutes, and forward again when the seek landed (owner's video,
-      // 2026-11-17).
+
       child: Stack(clipBehavior: Clip.none, children: [
         ExcludeFocus(
-          // 24 px instead of Slider's 48: the bar was too tall.
+
           child: SizedBox(
             height: 24,
             child: SliderTheme(
@@ -4036,9 +3503,6 @@ class _ScrubBarState extends State<ScrubBar> {
   }
 }
 
-/// A seek bar's label floating above it, over the video, at [at] (0 = left
-/// end, 1 = right end; it never runs past either). A direct child of the
-/// bar's Stack: it takes no room, so the bar keeps its width.
 class _FloatingNote extends StatelessWidget {
   const _FloatingNote({required this.at, required this.text, this.color});
 
@@ -4075,11 +3539,6 @@ class _FloatingNote extends StatelessWidget {
   }
 }
 
-/// The live programme's timeline in the player bar: start and end times,
-/// a bar up to now. On a catch-up channel it's a remote target (Up from
-/// the buttons): Left/Right move a time back (growing steps, like
-/// [ScrubBar]), and 700 ms after the last press (or OK) catch-up plays
-/// from there; back to now = live. Without a guide listing it's hidden.
 class _LiveTimeline extends StatefulWidget {
   const _LiveTimeline({
     required this.channel,
@@ -4095,7 +3554,6 @@ class _LiveTimeline extends StatefulWidget {
   final PlaybackService playback;
   final VoidCallback? onActivity;
 
-  /// The bar up to now while not focused (the live info bar: the accent).
   final Color? fill;
   final TextStyle? timeStyle;
 
@@ -4136,15 +3594,11 @@ class _LiveTimelineState extends State<_LiveTimeline> {
     super.dispose();
   }
 
-  /// Live pause & rewind's copy, when it runs: the bar rewinds inside it
-  /// (and past it through catch-up on a catch-up channel).
   TimeshiftState? get _shift {
     final ts = widget.playback.timeshift.value;
     return ts != null && ts.on ? ts : null;
   }
 
-  /// The time on screen: now (the viewer's live: the channel's own delay),
-  /// or behind it in the copy.
   DateTime _playingAt(DateTime now) {
     final ts = _shift;
     return ts == null || ts.atLive ? now : now.subtract(ts.away);
@@ -4265,8 +3719,7 @@ class _LiveTimelineState extends State<_LiveTimeline> {
         );
       }),
     );
-    // The target time and the Catch-up hint float above the bar, like
-    // [ScrubBar]'s: beside it they took its width and moved every point.
+
     final timeStyle = widget.timeStyle ??
         const TextStyle(color: Colors.white70, fontSize: 12);
     final row = Stack(clipBehavior: Clip.none, children: [
@@ -4315,14 +3768,10 @@ class SkipHoldButton extends StatefulWidget {
       required this.onSeek,
       this.iconSize = 28});
 
-  /// +N (forward) or -N; N = [SkipStep.seconds] (Settings > Skip buttons).
   final bool forward;
 
-  /// 28 in the bar; bigger in [PlayerTouchTransport].
   final double iconSize;
 
-  /// Called once with [SkipStep.tap] for a normal tap/click, or
-  /// repeatedly with a growing amount for as long as it's held.
   final void Function(Duration amount) onSeek;
 
   @override
@@ -4337,26 +3786,7 @@ class _SkipButtonState extends State<SkipHoldButton> {
 
   static const _holdInterval = Duration(milliseconds: 400);
 
-  // Reported directly, and confirmed by exactly how it was reproduced —
-  // "even if you'd stop hold, hit stop or hit -10, it would never stop
-  // the ticks": pressing *any other button* moves D-pad focus away from
-  // this one, so the KeyUpEvent this relied on to call _endHold() lands
-  // on whatever's focused now instead — never here. Nothing ever told
-  // this widget's own Timer.periodic to stop, so it kept firing forever,
-  // independent of anything the user did afterward. `_holdTimer` isn't
-  // tied to the widget's own lifecycle either — it survives a rebuild,
-  // and only Flutter calling dispose() (this widget actually being torn
-  // down) would stop it on its own.
-  //
-  // Two backstops, not just one, since the trigger for the stuck state
-  // wasn't really "no way to detect key-up" (that part already worked
-  // for a clean single press) — it was "no *other* signal ever stops an
-  // in-progress hold once focus moves." onFocusChange below closes the
-  // actual gap (losing focus always means losing control over whether
-  // this is still being held, regardless of why); _maxHoldTicks is a
-  // hard ceiling regardless of cause, so a hold can never run away
-  // indefinitely even if some other, not-yet-seen path has the same gap.
-  static const _maxHoldTicks = 50; // 50 * 400ms = 20s of continuous hold
+  static const _maxHoldTicks = 50;
 
   void _startHold() {
     _tick = 0;
@@ -4369,9 +3799,7 @@ class _SkipButtonState extends State<SkipHoldButton> {
         timer.cancel();
         _holdTimer = null;
       }
-      // Accelerates the longer it's held: one step (10 s by default), three
-      // times, then two steps a tick, then three, and so on — not just a
-      // constant fast-seek speed.
+
       widget.onSeek(Duration(seconds: SkipStep.seconds * (1 + _tick ~/ 3)));
     });
   }
@@ -4382,10 +3810,6 @@ class _SkipButtonState extends State<SkipHoldButton> {
     if (!_heldPastTap) widget.onSeek(SkipStep.tap);
   }
 
-  /// Same cleanup as [_endHold], minus the tap-fallback seek — losing
-  /// focus mid-hold isn't a clean release to treat as "was actually just
-  /// a tap," it's an interruption; the only thing that matters here is
-  /// making sure nothing keeps running.
   void _stopHoldOnFocusLoss() {
     _holdTimer?.cancel();
     _holdTimer = null;
@@ -4417,9 +3841,7 @@ class _SkipButtonState extends State<SkipHoldButton> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // Every palette now gets the same contour + gradient-sheen treatment
-    // — see `TvHomeScreen._SelectableRow`'s doc comment for the full
-    // story.
+
     return Focus(
       onKeyEvent: _handleKeyEvent,
       onFocusChange: (f) {
@@ -4433,10 +3855,7 @@ class _SkipButtonState extends State<SkipHoldButton> {
         child: Container(
           padding: const EdgeInsets.all(8),
           decoration: _ringDecoration(context, _focused),
-          // `scheme.tertiary` — a dedicated icon/symbol-glyph accent,
-          // separate from the border/gradient accent (`scheme.primary`)
-          // — see `buildPaletteColorScheme`'s own doc comment for why
-          // (Habs: white contour, blue icons).
+
           child: SkipIcon(
               forward: widget.forward,
               color: _focused
@@ -4449,12 +3868,9 @@ class _SkipButtonState extends State<SkipHoldButton> {
   }
 }
 
-/// The bar's round-button focus look: accent ring, dark sheen and glow, on
-/// at once (no fade). [SkipHoldButton] and [RingIconButton] share it, so the
-/// bar has one focus highlight.
 Decoration _ringDecoration(BuildContext context, bool focused) {
   final scheme = Theme.of(context).colorScheme;
-  // Focus style Quiet (FocusLook): tint + off-white ring, no glow.
+
   if (FocusLook.of(context)) {
     return BoxDecoration(
         shape: BoxShape.circle,
@@ -4493,12 +3909,6 @@ Decoration _ringDecoration(BuildContext context, bool focused) {
       focused: focused);
 }
 
-/// A round bar button (star, previous / next, restart, play / pause) with
-/// [SkipHoldButton]'s focus ring. Stock IconButtons showed Material's faint
-/// grey focus circle, fading in, beside the -10 / +10 rings (owner photos,
-/// 2026-11-19: "two focus highlights is weird, the lighter one is barely
-/// noticeable"). OK acts on the press only: the Homatics remote sends an
-/// OK repeat ~420 ms after a press, which paused and played again.
 class RingIconButton extends StatefulWidget {
   const RingIconButton({
     super.key,
@@ -4513,7 +3923,6 @@ class RingIconButton extends StatefulWidget {
   final String tooltip;
   final VoidCallback? onPressed;
 
-  /// The icon's colour at rest (the star is amber when set).
   final Color color;
   final FocusNode? focusNode;
 
@@ -4527,7 +3936,7 @@ class _RingIconButtonState extends State<RingIconButton> {
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (!isActivateKey(event.logicalKey)) return KeyEventResult.ignored;
     if (event is KeyDownEvent) widget.onPressed?.call();
-    // The repeat and the release too: nothing else may act on them.
+
     return KeyEventResult.handled;
   }
 
@@ -4562,7 +3971,6 @@ class _RingIconButtonState extends State<RingIconButton> {
   }
 }
 
-/// A value that never changes ([PlayerControls.active] off).
 class _Still<T> implements ValueListenable<T> {
   const _Still(this.value);
 
@@ -4576,9 +3984,6 @@ class _Still<T> implements ValueListenable<T> {
   void removeListener(VoidCallback listener) {}
 }
 
-/// Live pause & rewind's -N / +N on the bar and the phone transport: only
-/// while the copy runs ([PlaybackService.timeshift]); presses gather and
-/// land as one jump ([PlaybackService.timeshiftNudge]).
 class TimeshiftSkipButton extends StatelessWidget {
   const TimeshiftSkipButton({
     super.key,
@@ -4596,7 +4001,6 @@ class TimeshiftSkipButton extends StatelessWidget {
   final VoidCallback? onActivity;
   final double iconSize;
 
-  /// The phone transport's dark disc behind the button.
   final bool disc;
   final double gapBefore;
   final double gapAfter;
@@ -4632,7 +4036,6 @@ class TimeshiftSkipButton extends StatelessWidget {
       );
 }
 
-/// LIVE on the bar while Live pause & rewind is behind live.
 class TimeshiftToLiveButton extends StatelessWidget {
   const TimeshiftToLiveButton(
       {super.key, required this.playback, this.onActivity});
@@ -4652,8 +4055,6 @@ class TimeshiftToLiveButton extends StatelessWidget {
       );
 }
 
-/// "−1:23" on the bar while the picture is behind live (Live pause &
-/// rewind), or where the gathered skip presses will land.
 class TimeshiftBehindTag extends StatelessWidget {
   const TimeshiftBehindTag({super.key, required this.playback});
 
@@ -4669,8 +4070,7 @@ class TimeshiftBehindTag extends StatelessWidget {
             if (ts == null || !ts.on) return const SizedBox.shrink();
             final behind = target ?? ts.away;
             if (target == null && ts.atLive) return const SizedBox.shrink();
-            // LIVE where gathered presses will land at live; else how far
-            // behind (a small skip back reads "−0:05", not LIVE).
+
             final landsLive = target != null &&
                 target <= TimeshiftState.liveEdge &&
                 target <= ts.away;

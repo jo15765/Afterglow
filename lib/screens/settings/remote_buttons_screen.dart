@@ -11,10 +11,6 @@ import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_menu_tile.dart';
 
-/// Settings > Backup & devices > Remote buttons ([RemoteButtons]): learn a
-/// remote button (press it), then pick what a short press and a hold do.
-/// Per viewer, on this device only. The full-screen player's arrows are
-/// rows in the Settings list itself ([playerArrowLabel]).
 class RemoteButtonsScreen extends StatefulWidget {
   const RemoteButtonsScreen({super.key});
 
@@ -22,13 +18,11 @@ class RemoteButtonsScreen extends StatefulWidget {
   State<RemoteButtonsScreen> createState() => _RemoteButtonsScreenState();
 }
 
-/// A button's name, translated where it has one.
 String remoteButtonName(int keyId) {
   final (name, fallback) = RemoteButtons.describe(keyId);
   return name == null ? tr('Button {key}', {'key': fallback}) : tr(name);
 }
 
-/// An action's name, translated (Sports Trak is a brand).
 String remoteActionLabel(String? id) {
   final action = RemoteAction.byId(id);
   if (action == null) return tr('Nothing');
@@ -42,10 +36,8 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
   bool _learning = false;
   Timer? _learnTimeout;
 
-  /// Android: [RemoteKeys] (buttons the box keeps); null elsewhere.
   ({bool installed, bool enabled, bool connected, int version})? _boxKeys;
 
-  /// The remote buttons add-on is downloading.
   bool _installing = false;
 
   @override
@@ -56,7 +48,6 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
     _refreshBoxKeys();
   }
 
-  /// Back from Android's settings: it may be on now.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _refreshBoxKeys();
@@ -94,7 +85,7 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
     }
     setState(() => _learning = true);
     _buttons.learning = _learned;
-    // Nothing in 15 s: that button never reaches the app.
+
     _learnTimeout = Timer(const Duration(seconds: 15), () {
       if (!mounted) return;
       setState(_stopLearning);
@@ -109,7 +100,7 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
   void _learned(KeyDownEvent event) {
     final keyId = event.logicalKey.keyId;
     setState(_stopLearning);
-    // Next frame: the key's release is still on its way.
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final existing = _buttons.bindingFor(keyId);
@@ -131,9 +122,6 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
     });
   }
 
-  /// Downloads the "VesperTV remote buttons" add-on (the accessibility
-  /// service, a separate app since 2026-11-24) and hands it to Android's
-  /// installer, like Check for Updates does with VesperTV itself.
   Future<void> _installAddon() async {
     if (_installing) return;
     setState(() => _installing = true);
@@ -147,7 +135,6 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
   void _say(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  /// Picks an action: its id, '' for Nothing, null on Back.
   Future<String?> _pickAction(String title, String? current) {
     return showDialog<String>(
       context: context,
@@ -187,7 +174,6 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
     );
   }
 
-  /// A learned button: change its short press / hold, or forget it.
   Future<void> _edit(RemoteBinding binding) async {
     final name = remoteButtonName(binding.keyId);
     final choice = await showDialog<String>(
@@ -324,8 +310,6 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
   }
 }
 
-/// What to tell the viewer after [RemoteKeys.installAddon]; null when
-/// Android's installer took over.
 String? addonInstallMessage(AddonInstall result) => switch (result) {
       AddonInstall.needsPermission => tr(
           'Allow {app} to install apps on the next screen, then come back and press this again.',
@@ -334,7 +318,6 @@ String? addonInstallMessage(AddonInstall result) => switch (result) {
       AddonInstall.started => null,
     };
 
-/// "Side drawer", "Last channel"... for a [PlayerArrow] action id.
 String playerArrowLabel(String id) => tr(PlayerArrow.actions
     .firstWhere((a) => a.$1 == id, orElse: () => PlayerArrow.actions.last)
     .$2);

@@ -3,13 +3,8 @@
 
 import 'music_models.dart';
 
-/// Reads YouTube Music's own answers (InnerTube, the WEB_REMIX client) into
-/// V-Musik's data. Every reader is lenient: an item it can't read is left
-/// out, never an error (YouTube Music changes its pages often).
-
 const _dot = '•';
 
-/// Every value under [key], anywhere in [json], in document order.
 Iterable<Map> findAll(Object? json, String key) sync* {
   if (json is Map) {
     for (final e in json.entries) {
@@ -62,7 +57,6 @@ String? _pageType(Map run) => _at(run, [
 String? _browseId(Map run) =>
     _at(run, ['navigationEndpoint', 'browseEndpoint', 'browseId']) as String?;
 
-/// The thumbnail closest above [target] px (else the biggest).
 String? bestThumbnail(Object? thumbnails, {int target = 226}) {
   final list = [
     for (final t in (thumbnails as List?) ?? const [])
@@ -77,7 +71,6 @@ String? bestThumbnail(Object? thumbnails, {int target = 226}) {
   return url.startsWith('//') ? 'https:$url' : url;
 }
 
-/// "6:10" / "1:02:03" -> its length.
 Duration? clockDuration(String? text) {
   if (text == null) return null;
   final t = text.trim();
@@ -89,7 +82,6 @@ Duration? clockDuration(String? text) {
   return Duration(seconds: seconds);
 }
 
-/// A byline's runs cut at the " • " separators.
 List<List<Map>> _segments(List<Map> runs) {
   final out = <List<Map>>[[]];
   for (final r in runs) {
@@ -103,7 +95,6 @@ List<List<Map>> _segments(List<Map> runs) {
   return out.where((s) => s.isNotEmpty).toList();
 }
 
-/// The artists in a byline segment (named runs, separators dropped).
 List<MusicArtistRef> _artistsOf(List<Map> segment) => [
       for (final r in segment)
         if (!RegExp(r'^\s*(,|&|and|×|x)\s*$').hasMatch('${r['text'] ?? ''}') &&
@@ -111,12 +102,6 @@ List<MusicArtistRef> _artistsOf(List<Map> segment) => [
           MusicArtistRef('${r['text']}'.trim(), _browseId(r))
     ];
 
-/// A song row (search results, shelves, album / playlist pages).
-///
-/// [searchRow]: search results and suggestions start their line with the
-/// row's kind ("Song", "Video", "Titre"... in the viewer's language),
-/// skipped. [page]: an album page's rows have no picture, album or (often)
-/// artist of their own: the page's are used.
 MusicTrack? trackFromListItem(Map item,
     {bool searchRow = false, MusicPage? page}) {
   final columns = [
@@ -149,12 +134,12 @@ MusicTrack? trackFromListItem(Map item,
           types.contains('MUSIC_PAGE_TYPE_USER_CHANNEL')) {
         artists = _artistsOf(segment);
       } else if (artists.isEmpty && c == 0 && !_isStat(text)) {
-        // An artist without a page of its own ("Song • Artist").
+
         artists = _artistsOf(segment);
       }
     }
   }
-  // Album and playlist pages put the length in a fixed column.
+
   duration ??= clockDuration(runsText(_at(item, [
     'fixedColumns',
     0,
@@ -181,11 +166,8 @@ MusicTrack? trackFromListItem(Map item,
   );
 }
 
-/// "403M plays", "1,2 Mrd. Aufrufe", "2013": numbers, not names.
 bool _isStat(String text) => RegExp(r'^\d').hasMatch(text);
 
-/// YouTube Music's kind of a row's video: ATV = a song (art track), OMV /
-/// UGC = a music video, PODCAST_EPISODE.
 String? videoTypeOf(Map item) {
   for (final w in findAll(item, 'watchEndpoint')) {
     final type = _at(w, [
@@ -198,13 +180,9 @@ String? videoTypeOf(Map item) {
   return null;
 }
 
-/// [videoTypeOf] says a music video (a label's official video or anyone's
-/// upload), not a song's own track.
 bool isMusicVideo(String? type) =>
     type != null && (type.contains('OMV') || type.contains('UGC'));
 
-/// A queue / radio row (the `next` answer); [musicVideoId]: the song's
-/// paired video ([parseQueue]).
 MusicTrack? trackFromPanel(Map v, {String? musicVideoId}) {
   final videoId = v['videoId'];
   if (videoId is! String || videoId.isEmpty) return null;
@@ -253,7 +231,6 @@ MusicCollectionKind? _kindOf(String? pageType, String id) {
   return null;
 }
 
-/// A card (shelves): a song, or an album / playlist / artist.
 Object? itemFromTwoRow(Map t) {
   final title = runsText(t['title']).trim();
   final thumb = bestThumbnail(_at(t, [
@@ -298,20 +275,11 @@ Object? itemFromTwoRow(Map t) {
       thumbnail: thumb);
 }
 
-/// Songs of a search (songs filter) or any page listing song rows.
 List<MusicTrack> parseSongRows(Object? json) => [
       for (final item in findAll(json, 'musicResponsiveListItemRenderer'))
         if (trackFromListItem(item) case final t?) t
     ];
 
-/// A radio / queue (`next`): its songs in order, each once.
-///
-/// Signed in, YouTube Music pairs a song with its music video (its Song /
-/// Video switch): that row is a `playlistPanelVideoWrapperRenderer` with the
-/// song under `primaryRenderer` and the video under `counterpart[0]
-/// .counterpartRenderer` (the shape ytmusicapi reads; signed out never has
-/// one, checked 2026-12-05). The video goes on the song
-/// ([MusicTrack.musicVideoId]), never into the queue as a song of its own.
 List<MusicTrack> parseQueue(Object? json) {
   final videoOf = Map<Map, String>.identity();
   final counterparts = Set<Map>.identity();
@@ -325,7 +293,7 @@ List<MusicTrack> parseQueue(Object? json) {
       counterparts.add(video);
       final id = video['videoId'];
       final type = videoTypeOf(video);
-      // A music video's pair is its song: nothing to watch there.
+
       if (song is Map &&
           id is String &&
           id.isNotEmpty &&
@@ -345,7 +313,6 @@ List<MusicTrack> parseQueue(Object? json) {
   ];
 }
 
-/// A page's rows (home, charts, an artist): carousels and song lists.
 List<MusicShelf> parseShelves(Object? json, {bool carouselsOnly = false}) {
   final out = <MusicShelf>[];
   for (final section in findAll(json, 'sectionListRenderer')) {
@@ -381,8 +348,6 @@ List<MusicShelf> parseShelves(Object? json, {bool carouselsOnly = false}) {
   return out;
 }
 
-/// A carousel entry: a card, a song row, or a row that opens a page (an
-/// artist in Charts' Top artists).
 Object? _cardOrRow(Map x) {
   final card = x['musicTwoRowItemRenderer'];
   if (card is Map) return itemFromTwoRow(card);
@@ -391,8 +356,6 @@ Object? _cardOrRow(Map x) {
   return null;
 }
 
-/// A list row that opens a page (artist, album, playlist), not a song;
-/// [searchRow] as in [trackFromListItem].
 MusicCollection? collectionFromListItem(Map item, {bool searchRow = false}) {
   final browse = _at(item, ['navigationEndpoint', 'browseEndpoint']);
   if (browse is! Map) return null;
@@ -429,7 +392,6 @@ MusicCollection? collectionFromListItem(Map item, {bool searchRow = false}) {
           ['thumbnail', 'musicThumbnailRenderer', 'thumbnail', 'thumbnails'])));
 }
 
-/// Moods & genres' buttons.
 List<MusicCollection> parseMoods(Object? json) => [
       for (final b in findAll(json, 'musicNavigationButtonRenderer'))
         if (_at(b, ['clickCommand', 'browseEndpoint']) case final Map e)
@@ -441,7 +403,6 @@ List<MusicCollection> parseMoods(Object? json) => [
                 params: e['params'] as String?)
     ];
 
-/// The token for a page's / radio's next rows, when it has more.
 String? continuationOf(Object? json) {
   for (final key in const [
     'nextContinuationData',
@@ -456,7 +417,6 @@ String? continuationOf(Object? json) {
   return null;
 }
 
-/// A radio (`next`): its songs, its own id and the token for more.
 MusicRadio parseRadio(Object? json) => MusicRadio(parseQueue(json),
     continuation: continuationOf(json),
     playlistId: findAll(json, 'playlistPanelRenderer')
@@ -465,7 +425,6 @@ MusicRadio parseRadio(Object? json) => MusicRadio(parseQueue(json),
         .firstOrNull,
     paired: findAll(json, 'playlistPanelVideoWrapperRenderer').isNotEmpty);
 
-/// The song's lyrics page on YouTube Music (`MPLYt...`), from `next`.
 String? lyricsBrowseIdOf(Object? json) {
   for (final b in findAll(json, 'browseEndpoint')) {
     final id = b['browseId'];
@@ -474,7 +433,6 @@ String? lyricsBrowseIdOf(Object? json) {
   return null;
 }
 
-/// A lyrics page's text (YouTube Music's own lyrics: plain, not timed).
 ({String text, String? source})? parseLyricsPage(Object? json) {
   for (final shelf in findAll(json, 'musicDescriptionShelfRenderer')) {
     final text = runsText(shelf['description']).trim();
@@ -485,8 +443,6 @@ String? lyricsBrowseIdOf(Object? json) {
   return null;
 }
 
-/// A search's answer ([parseSearch]) and the filter chips' params by
-/// their position (Songs, Videos...: read from the answer, they change).
 MusicSearchResults parseSearch(Object? json) {
   Object? top;
   final topTracks = <MusicTrack>[];
@@ -506,8 +462,7 @@ MusicSearchResults parseSearch(Object? json) {
       artists = <MusicCollection>[],
       playlists = <MusicCollection>[];
   final seen = <String>{};
-  // The mixed search's rows (itemSectionRenderer) start with their kind;
-  // a filtered search's (musicShelfRenderer, "Songs") don't.
+
   for (final key in const ['itemSectionRenderer', 'musicShelfRenderer']) {
     final searchRow = key == 'itemSectionRenderer';
     for (final section in findAll(json, key)) {
@@ -585,7 +540,6 @@ Object? _topResult(Map card) {
       thumbnail: thumb);
 }
 
-/// Words to complete the search with, and quick results (an artist, songs).
 ({List<String> words, List<Object> items}) parseSuggestions(Object? json) {
   final words = <String>[];
   final items = <Object>[];
@@ -601,7 +555,6 @@ Object? _topResult(Map card) {
   return (words: words, items: items);
 }
 
-/// An album, playlist, artist or mood page.
 MusicPage parsePage(Object? json, String id) {
   Map? header;
   String? headerKind;
@@ -660,8 +613,7 @@ MusicPage parsePage(Object? json, String id) {
           ],
     thumbnail: bestThumbnail(thumbs, target: 544),
   );
-  // The song list: a playlist's shelf, else the first shelf of song rows
-  // (an album's songs, an artist's top songs).
+
   Map? songShelf = findAll(json, 'musicPlaylistShelfRenderer').firstOrNull;
   if (songShelf == null) {
     for (final shelf in findAll(json, 'musicShelfRenderer')) {
@@ -712,8 +664,7 @@ MusicPage parsePage(Object? json, String id) {
     thumbnail: shell.thumbnail,
     tracks: tracks,
     shelves: parseShelves(json, carouselsOnly: true),
-    // The song shelf's own last row (a playlist past 100 songs). The section
-    // list's token is not more songs: it loads "Related playlists".
+
     continuation: continuationOf(songShelf),
     radio: radio,
     banner: headerKind == 'musicImmersiveHeaderRenderer' ||
@@ -741,7 +692,6 @@ MusicPage parsePage(Object? json, String id) {
   );
 }
 
-/// More rows of a long playlist ([MusicPage.continuation]).
 ({List<MusicTrack> tracks, String? continuation}) parseMore(Object? json,
     {MusicPage? page}) {
   final seen = <String>{};
@@ -761,13 +711,8 @@ String? _nonEmpty(String text) {
   return t.isEmpty ? null : t;
 }
 
-// --- Signed in (V-Musik settings > YouTube Music account) --------------------
-
-/// The signed-in account: its name, @handle and picture.
 typedef YtmAccountInfo = ({String name, String? handle, String? photo});
 
-/// The account menu's header (`account/account_menu`); null when YouTube
-/// Music answered as signed out (no account header).
 YtmAccountInfo? parseAccountMenu(Object? json) {
   final header = findAll(json, 'activeAccountHeaderRenderer').firstOrNull;
   if (header == null) return null;
@@ -782,8 +727,6 @@ YtmAccountInfo? parseAccountMenu(Object? json) {
   );
 }
 
-/// Whether YouTube Music answered as signed in: its tracking params'
-/// `logged_in` ("1" / "0"), null when the answer doesn't say.
 bool? loggedInOf(Object? json) {
   final services = _at(json, ['responseContext', 'serviceTrackingParams']);
   if (services is! List) return null;
@@ -796,9 +739,6 @@ bool? loggedInOf(Object? json) {
   return null;
 }
 
-/// One of the account's library lists (playlists with Liked Music, saved
-/// albums, followed artists): its cards and rows in order, each once, and
-/// the token for more.
 ({List<Object> items, String? continuation}) parseLibrary(Object? json) {
   final items = <Object>[];
   final seen = <String>{};

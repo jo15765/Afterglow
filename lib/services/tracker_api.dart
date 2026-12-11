@@ -5,22 +5,12 @@ import 'package:http/http.dart' as http;
 
 import '../models/archive_models.dart';
 
-/// App ids from the owner's Trakt / Simkl developer pages (public — they
-/// ship in every app; forks must register their own). Empty = that tracker
-/// isn't set up in this build and its Connect button says so. Neither needs
-/// a secret: the Trakt app (developer.trakt.tv, Production) is a public
-/// client — device sign-in and refresh take the client id alone (checked
-/// against the live API, 2026-10-19) — and the Simkl app is AUTH V2 of type
-/// "TV, devices & command line" (device flow at /oauth2/, no secret).
 const String kTraktClientId = 'tlQvMtQLHSWR4BkAIq5GW-1Wlt3vNR-y3-1EObmeXNo';
 const String kSimklClientId =
     '3a52e9ae19612f2c38d983b9a46538e09dfd767842eb4e112ea4333e799df56f';
 
-/// Must equal the redirect URI registered on developer.trakt.tv (a
-/// Production app needs an https one; the device flow never redirects).
 const String kTraktRedirectUri = 'https://vespertv.app/trakt';
 
-/// The device sign-in did not finish: code expired, denied, or used.
 class TrackerAuthException implements Exception {
   TrackerAuthException(this.reason);
   final String reason;
@@ -28,8 +18,6 @@ class TrackerAuthException implements Exception {
   String toString() => 'TrackerAuthException: $reason';
 }
 
-/// What the TV shows while the viewer signs in on their phone: "go to
-/// [verificationUrl] and enter [userCode]".
 class TrackerDeviceCode {
   const TrackerDeviceCode({
     required this.kind,
@@ -48,13 +36,9 @@ class TrackerDeviceCode {
   final Duration expiresIn;
   final Duration interval;
 
-  /// The page with the code already filled in, when the service offers
-  /// one (Simkl) — the QR code opens it; else [verificationUrl].
   final String? qrUrl;
 }
 
-/// A play reported to Trakt/Simkl: a movie, or an episode of a show, by
-/// IMDb id (Media Hub) and/or TMDB id (IPTV titles from the provider).
 class TrackedItem {
   const TrackedItem.movie(this.imdb, {this.tmdb})
       : season = null,
@@ -62,10 +46,8 @@ class TrackedItem {
   const TrackedItem.episode(this.imdb,
       {this.tmdb, required int this.season, required int this.episode});
 
-  /// The movie's or the show's IMDb id.
   final String? imdb;
 
-  /// The movie's or the show's TMDB id.
   final String? tmdb;
   final int? season;
   final int? episode;
@@ -78,8 +60,6 @@ class TrackedItem {
         if (tmdb != null) 'tmdb': int.tryParse(tmdb!) ?? tmdb,
       };
 
-  /// The body both services' scrobble endpoints take (Simkl copied
-  /// Trakt's format).
   Map<String, dynamic> toBody() => isEpisode
       ? {
           'show': {'ids': ids},
@@ -89,7 +69,6 @@ class TrackedItem {
           'movie': {'ids': ids}
         };
 
-  /// The `/sync/history` (and `/remove`) body for this one item.
   Map<String, dynamic> toHistoryBody() => isEpisode
       ? {
           'shows': [
@@ -113,8 +92,6 @@ class TrackedItem {
         };
 }
 
-/// A movie or episode paused part-way on a tracker (Trakt `/sync/playback`,
-/// Simkl the same): the Media Hub's "Continue watching" and resume points.
 class PausedItem {
   const PausedItem({
     required this.type,
@@ -129,12 +106,9 @@ class PausedItem {
     this.episode,
   });
 
-  /// [ArchiveType.movie], or [ArchiveType.series] for an episode ([title]
-  /// and the ids are then the show's).
   final ArchiveType type;
   final String title;
 
-  /// Percent, 0-100.
   final double progress;
   final DateTime pausedAt;
   final String? imdb;
@@ -145,8 +119,6 @@ class PausedItem {
   final int? episode;
 }
 
-/// A show in Trakt's Up Next ([TrackerApi.fetchUpNext]): part-way through,
-/// [season] x [episode] next.
 class UpNextShow {
   const UpNextShow({
     required this.title,
@@ -167,8 +139,6 @@ class UpNextShow {
   final int? episode;
 }
 
-/// What an account has watched: episodes per show and movies, each keyed
-/// by `imdb:tt…` / `tmdb:123` ([TrackerHistory.keys]), plus [paused].
 class TrackerHistory {
   TrackerHistory({
     Map<String, Set<String>>? episodes,
@@ -178,7 +148,6 @@ class TrackerHistory {
         movies = movies ?? {},
         paused = paused ?? [];
 
-  /// Show key -> watched episodes as `season:number`.
   final Map<String, Set<String>> episodes;
   final Set<String> movies;
   final List<PausedItem> paused;
@@ -192,8 +161,6 @@ class TrackerHistory {
       ? keys(imdb: ids['imdb']?.toString(), tmdb: ids['tmdb']?.toString())
       : const [];
 
-  /// [other] added in (several accounts: watched anywhere counts; a pause
-  /// on both keeps the newer one).
   void merge(TrackerHistory other) {
     other.episodes
         .forEach((k, v) => episodes.putIfAbsent(k, () => <String>{}).addAll(v));
@@ -226,11 +193,6 @@ class TrackerHistory {
       .firstOrNull;
 }
 
-/// Plain HTTP client for Trakt and Simkl, mapped onto the Media Hub: sign in
-/// with a code on the TV (device flow — nothing to type on the remote but
-/// the viewer's phone), their lists as catalogs (posters by IMDb id from
-/// Stremio's public image service, like [ArchiveCatalogProvider]'s rows),
-/// and scrobbling. No state: the login lives on the [ArchiveSource].
 class TrackerApi {
   TrackerApi({http.Client? client}) : _client = client ?? http.Client();
 
@@ -268,9 +230,6 @@ class TrackerApi {
     }
   }
 
-  // ---- sign-in ------------------------------------------------------------
-
-  /// Starts a device sign-in: the code to show on the TV.
   Future<TrackerDeviceCode> startSignIn(TrackerKind k) async {
     final http.Response r;
     if (k == TrackerKind.trakt) {
@@ -280,7 +239,7 @@ class TrackerApi {
               body: jsonEncode({'client_id': kTraktClientId}))
           .timeout(_timeout);
     } else {
-      // Simkl AUTH V2 device flow (RFC 8628). Write scope: scrobbling.
+
       r = await _client
           .post(Uri.parse('$_simkl/oauth2/device'),
               headers: _headers(k),
@@ -300,7 +259,7 @@ class TrackerApi {
       userCode: '${j['user_code']}',
       verificationUrl:
           '${page ?? (k == TrackerKind.trakt ? 'https://auth.trakt.tv/activate' : 'https://simkl.com/pin')}',
-      // Simkl: the page with the code filled in — what the QR code opens.
+
       qrUrl: j['verification_uri_complete']?.toString(),
       deviceCode: '${j['device_code']}',
       expiresIn: Duration(seconds: (j['expires_in'] as num?)?.toInt() ?? 600),
@@ -308,8 +267,6 @@ class TrackerApi {
     );
   }
 
-  /// One poll of a running sign-in: the login once approved, null while
-  /// it's still pending. Throws [TrackerAuthException] when it can't finish.
   Future<TrackerLogin?> pollSignIn(TrackerDeviceCode code) async {
     final trakt = code.kind == TrackerKind.trakt;
     final r = await _client
@@ -330,8 +287,7 @@ class TrackerApi {
     if (r.statusCode == 200 && j is Map && j['access_token'] != null) {
       return _withUser(_login(code.kind, Map<String, dynamic>.from(j)));
     }
-    // Trakt: 400 pending, 429 slow down (404/409/410/418 = never). Simkl:
-    // 400 with authorization_pending / slow_down (expired_token = never).
+
     if (trakt && (r.statusCode == 400 || r.statusCode == 429)) return null;
     final error = j is Map ? j['error']?.toString() : null;
     if (!trakt && (error == 'authorization_pending' || error == 'slow_down')) {
@@ -340,8 +296,6 @@ class TrackerApi {
     throw TrackerAuthException('${code.kind.name} ${r.statusCode} $error');
   }
 
-  /// A token response as a login. Both services' tokens expire (Trakt: a
-  /// day or more, Simkl V2: 7 days) and refresh with the client id alone.
   TrackerLogin _login(TrackerKind kind, Map<String, dynamic> j) {
     final created = (j['created_at'] as num?)?.toInt() ??
         DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -355,7 +309,6 @@ class TrackerApi {
     );
   }
 
-  /// Adds the account's display name (best effort; the login works without).
   Future<TrackerLogin> _withUser(TrackerLogin login) async {
     try {
       final base = login.kind == TrackerKind.trakt ? _trakt : _simkl;
@@ -380,8 +333,6 @@ class TrackerApi {
     }
   }
 
-  /// A fresh token ([login] as is when it has no refresh token — a Simkl
-  /// AUTH V1 login never expires).
   Future<TrackerLogin> refresh(TrackerLogin login) async {
     if (login.refreshToken == null) return login;
     final trakt = login.kind == TrackerKind.trakt;
@@ -403,17 +354,13 @@ class TrackerApi {
     return TrackerLogin(
       kind: fresh.kind,
       accessToken: fresh.accessToken,
-      // Simkl keeps the same refresh token (window extended).
+
       refreshToken: fresh.refreshToken ?? login.refreshToken,
       expiresAtMs: fresh.expiresAtMs,
       userName: login.userName,
     );
   }
 
-  // ---- lists as Media Hub rows --------------------------------------------
-
-  /// The rows an account gets. Ids are `{tracker}.{list}`; names are
-  /// translated where they're shown.
   static List<ArchiveCatalog> catalogsFor(TrackerKind k) => switch (k) {
         TrackerKind.trakt => const [
             ArchiveCatalog(
@@ -465,17 +412,15 @@ class TrackerApi {
           ],
       };
 
-  /// One page of an account list. Simkl lists come whole (page 0 only).
   Future<List<ArchiveMeta>> fetchCatalog(
       TrackerLogin login, ArchiveCatalog catalog,
       {int skip = 0}) async {
     final movies = catalog.type == ArchiveType.movie;
     if (catalog.id.endsWith('.playback')) {
-      // Paused items, newest first: movies as such, episodes as their show
-      // (once per show). IMDb id needed to show and play them here.
+
       if (skip > 0) return const [];
       final paused = await fetchPaused(login);
-      // Trakt's shows: its own Continue Watching (Up Next) + paused ones.
+
       if (login.kind == TrackerKind.trakt &&
           catalog.type == ArchiveType.series) {
         return _traktContinueShows(login, paused);
@@ -518,7 +463,7 @@ class TrackerApi {
     if (r.statusCode == 401) throw TrackerAuthException('401');
     if (r.statusCode != 200) return const [];
     final j = _decode(r);
-    // Trakt: a list of {movie|show: {...}}; Simkl: {movies|shows: [...]}.
+
     final items = j is List
         ? j
         : j is Map
@@ -535,17 +480,8 @@ class TrackerApi {
     ];
   }
 
-  /// At most this many pages of 100 of Trakt's Up Next.
   static const _upNextPages = 10;
 
-  /// Trakt's own Continue Watching for shows (its site and apps since the
-  /// 2025-26 redesign): `/sync/progress/up_next_nitro?intent=continue`, the
-  /// shows the viewer is part-way through with their next episode, Trakt's
-  /// hidden and dropped shows left out. The row used to be only the paused
-  /// episodes (`/sync/playback`): a show whose last episode was watched to
-  /// the end never showed, so it didn't match Trakt (Critical, Discord,
-  /// 2026-12-04). Its page counts are placeholders: pages until an empty
-  /// or short one.
   Future<List<UpNextShow>> fetchUpNext(TrackerLogin login) async {
     final out = <UpNextShow>[];
     final starts = <String>{};
@@ -580,9 +516,6 @@ class TrackerApi {
     return out;
   }
 
-  /// The Trakt ids of the shows the viewer hid from progress or dropped on
-  /// Trakt (`/users/hidden/progress_watched`, `/users/hidden/dropped`):
-  /// Up Next leaves them out, so a paused episode doesn't bring them back.
   Future<Set<String>> _traktHiddenShows(TrackerLogin login) async {
     final out = <String>{};
     for (final path in ['progress_watched', 'dropped']) {
@@ -630,12 +563,6 @@ class TrackerApi {
     return shows;
   }
 
-  /// The Continue watching on Trakt row's shows: Trakt's Up Next ([upNext];
-  /// null = unavailable) and the shows of paused episodes ([paused]; a show
-  /// just started has a paused episode before any watched one), once each,
-  /// latest activity first (Up Next's last watch, the pause). With Up Next
-  /// there, a paused show the viewer hid or dropped on Trakt ([hidden]:
-  /// `trakt:` / `imdb:` ids) stays out, as on Trakt.
   @visibleForTesting
   static List<ArchiveMeta> continueShows(
       List<PausedItem> paused, List<UpNextShow>? upNext,
@@ -678,8 +605,6 @@ class TrackerApi {
             'https://images.metahub.space/background/medium/$imdb/img',
       );
 
-  /// A tracker title as a Media Hub meta, by IMDb id (no IMDb id = left
-  /// out: nothing could play or show it).
   static ArchiveMeta? metaFor(Map<String, dynamic> j, ArchiveType type) {
     final ids = j['ids'];
     final imdb = ids is Map ? ids['imdb']?.toString() : null;
@@ -694,8 +619,6 @@ class TrackerApi {
       backgroundUrl: 'https://images.metahub.space/background/medium/$imdb/img',
     );
   }
-
-  // ---- watched history (read back) ----------------------------------------
 
   Future<Object?> _getJson(TrackerLogin login, String url,
           [Map<String, String>? query]) async =>
@@ -723,16 +646,8 @@ class TrackerApi {
     return r;
   }
 
-  /// At most this many pages of one Trakt list (62,500 items at 250).
   static const _maxPages = 250;
 
-  /// Every page of a Trakt list. Since 2026-07-03 Trakt's watched lists
-  /// (`/sync/watched/{movies,shows}`) answer page 1 of up to 100 items
-  /// when no page is asked for (trakt-api discussion #775): an account
-  /// with more watched titles than that lost the rest. Pages of up to 250
-  /// until Trakt's page count (`X-Pagination-Page-Count`; Trakt may apply a
-  /// smaller limit than asked), an empty page, or a page that starts like
-  /// one already read (an out-of-range page has come back as old data).
   Future<List<Object?>> _traktPages(TrackerLogin login, String url,
       [Map<String, String>? query]) async {
     final out = <Object?>[];
@@ -750,12 +665,6 @@ class TrackerApi {
     return out;
   }
 
-  /// Everything [login] has watched (episodes per show, movies) and its
-  /// paused items. Trakt: `/sync/watched/{shows,movies}` (every page;
-  /// shows with `extended=progress`, the only way they still list their
-  /// seasons since 2026-07-03) + `/sync/playback`;
-  /// Simkl: `/sync/all-items` (`extended=full` for the episodes) +
-  /// `/sync/playback`.
   Future<TrackerHistory> fetchHistory(TrackerLogin login) async {
     final h = TrackerHistory();
     void addShow(Object? show, Object? seasons) {
@@ -776,8 +685,7 @@ class TrackerApi {
         .addAll(TrackerHistory._keysOf(movie is Map ? movie['ids'] : null));
 
     if (login.kind == TrackerKind.trakt) {
-      // Without extended=progress Trakt now leaves the seasons out, so no
-      // episode was ever marked (cillfog, Discord, 2026-11-30).
+
       final shows = await _traktPages(
           login, '$_trakt/sync/watched/shows', {'extended': 'progress'});
       for (final s in shows) {
@@ -807,7 +715,6 @@ class TrackerApi {
     return h;
   }
 
-  /// [login]'s paused movies and episodes, newest first.
   Future<List<PausedItem>> fetchPaused(TrackerLogin login) async {
     final out = <PausedItem>[];
     final playback = login.kind == TrackerKind.trakt
@@ -834,15 +741,14 @@ class TrackerApi {
         trakt: ids['trakt']?.toString(),
         year: owner['year']?.toString(),
         season: isEpisode ? n(episode['season']) : null,
-        // Simkl's docs show both `number` and `episode`.
+
         episode: isEpisode ? n(episode['number'] ?? episode['episode']) : null,
       ));
     }
     out.sort((a, b) => b.pausedAt.compareTo(a.pausedAt));
     if (login.kind == TrackerKind.trakt) {
       final movies = out.where((p) => p.type == ArchiveType.movie);
-      // Send log: what Trakt's paused list held (Continue watching on Trakt
-      // shows movies with an IMDb id only).
+
       debugPrint('TraktPaused: movies ${movies.length} '
           '(${movies.where((p) => p.imdb == null).length} without IMDb), '
           'episodes ${out.length - movies.length} '
@@ -851,8 +757,6 @@ class TrackerApi {
     return out;
   }
 
-  /// Marks [item] watched (or, with [watched] false, unwatched) on
-  /// [login]'s account — the series page's hold-OK toggle. Best effort.
   Future<bool> setWatched(TrackerLogin login, TrackedItem item,
       {required bool watched}) async {
     final base = login.kind == TrackerKind.trakt ? _trakt : _simkl;
@@ -868,7 +772,6 @@ class TrackerApi {
     }
   }
 
-  // ---- scrobbling ----------------------------------------------------------
   Future<bool> setSeasonWatched(
       TrackerLogin login, TrackedItem show, int season, List<int> episodes,
       {required bool watched}) async {
@@ -902,9 +805,6 @@ class TrackerApi {
     }
   }
 
-  /// Tells [login]'s service that [item] started / paused / stopped at
-  /// [progress] percent. A stop at 80 %+ marks it watched (both services).
-  /// Best effort: a failure is only returned, never thrown.
   Future<bool> scrobble(TrackerLogin login, TrackedItem item, String action,
       double progress) async {
     final base = login.kind == TrackerKind.trakt ? _trakt : _simkl;
@@ -919,11 +819,10 @@ class TrackerApi {
           .timeout(_timeout);
       final ok = r.statusCode == 201 ||
           r.statusCode == 200 ||
-          // Trakt answers 409 when the same stop was just sent: fine.
+
           r.statusCode == 409;
       if (action != 'start' || !ok) {
-        // Send log: what the tracker said to a pause / stop (Trakt keeps
-        // no progress under its minimum: a 30 s test saves nothing).
+
         debugPrint('TrackerScrobble: ${login.kind.name} $action '
             '${_what(item)} '
             '${progress.toStringAsFixed(1)} % -> HTTP ${r.statusCode}');
@@ -936,7 +835,6 @@ class TrackerApi {
     }
   }
 
-  /// [item] for the Send log: its ids, never a token.
   static String _what(TrackedItem item) => [
         if (item.imdb != null) item.imdb,
         if (item.imdb == null && item.tmdb != null) 'tmdb ${item.tmdb}',

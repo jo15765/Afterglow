@@ -2,8 +2,6 @@ import '../l10n/l10n.dart';
 import '../models/playlist_profile.dart';
 import 'epg_channel_info.dart';
 
-/// The playlist's own guides (typed, or named by its M3U), then its extra
-/// ones ([PlaylistProfile.guideUrls]).
 List<String> editorGuideUrls(PlaylistProfile profile) => profile.guideUrls;
 
 List<Map<String, String>> editorGuideSources(PlaylistProfile profile) {
@@ -14,7 +12,7 @@ List<Map<String, String>> editorGuideSources(PlaylistProfile profile) {
       {
         'id': '$i',
         'name': main.contains(urls[i])
-            // An M3U can name two guides of its own: "Main guide 2".
+
             ? main.length > 1 && main.indexOf(urls[i]) > 0
                 ? '${tr('Main guide')} ${main.indexOf(urls[i]) + 1}'
                 : tr('Main guide')

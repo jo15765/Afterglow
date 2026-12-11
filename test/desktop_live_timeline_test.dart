@@ -9,10 +9,6 @@ import 'package:nox_iptv/services/live_timeshift.dart';
 import 'package:nox_iptv/utils/skip_step.dart';
 import 'package:nox_iptv/widgets/desktop_live_timeline.dart';
 
-/// The computers / iPhone / Apple TV player's live timeline (the remote
-/// bar's line 2): Up reaches it on a catch-up channel or with Live pause &
-/// rewind on, Left / Right move a target (Skip buttons steps, a held key's
-/// grow), OK plays there, Back / Down / leaving cancel.
 final _cu = Channel(
   id: 'p::cu.ca',
   rawId: 'cu.ca',
@@ -107,7 +103,7 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(scrub.value, now.subtract(const Duration(seconds: 10)));
     expect(find.textContaining('(−0:10)'), findsOneWidget);
-    // Taps: one Skip buttons step each.
+
     now = now.add(const Duration(seconds: 1));
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(scrub.value, DateTime(2026, 11, 28, 20, 29, 40));
@@ -129,7 +125,7 @@ void main() {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pump();
     expect(scrub.value, now.subtract(const Duration(seconds: 10)));
-    // flutter-tvos repeats a held arrow: 2 s of repeats every 250 ms.
+
     final start = now;
     for (var i = 0; i < 8; i++) {
       now = now.add(const Duration(milliseconds: 250));
@@ -138,11 +134,11 @@ void main() {
     }
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pump();
-    // 10 s, then 10 s steps for 1.5 s, 30 s steps after (ScrubSteps).
+
     final back = start.difference(scrub.value!);
     expect(back, greaterThan(const Duration(seconds: 90)));
     expect(back, lessThan(const Duration(seconds: 200)));
-    // Right never goes past now.
+
     for (var i = 0; i < 40; i++) {
       now = now.add(const Duration(milliseconds: 400));
       await press(tester, LogicalKeyboardKey.arrowRight);
@@ -169,17 +165,17 @@ void main() {
     await press(tester, LogicalKeyboardKey.escape);
     expect(scrub.value, isNull);
     expect(timeline.hasFocus, isTrue, reason: 'Back only drops the target');
-    // The player's Back (PopScope) asks the controller first.
+
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(scrub.cancel('Back'), isTrue);
     expect(scrub.cancel('Back'), isFalse);
-    // Down: back to the buttons.
+
     await press(tester, LogicalKeyboardKey.arrowLeft);
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(downs, 1);
     expect(play.hasFocus, isTrue);
     expect(scrub.value, isNull);
-    // Leaving another way (the bar hides): cancelled too.
+
     timeline.requestFocus();
     await tester.pump();
     await press(tester, LogicalKeyboardKey.arrowLeft);

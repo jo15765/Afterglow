@@ -15,10 +15,8 @@ void main() {
     expect(liveBufferShortName(8000), '8 s');
   });
 
-  // Settings > Playback > Live buffer and the player's Buffer button share
-  // this picker: a pick is saved and becomes every new player's default.
   testWidgets('a pick is saved and becomes the default', (tester) async {
-    // The native player's channel (no plugin in tests).
+
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('vespertv/stats'), (_) async => null);
@@ -46,7 +44,6 @@ void main() {
     expect(storage.getLiveBufferMs(), 8000);
     expect(VodBuffering.liveBufferMs, 8000);
 
-    // Cancelling changes nothing.
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(5, 5));

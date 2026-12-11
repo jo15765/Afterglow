@@ -9,7 +9,6 @@ import 'package:nox_iptv/services/network_files.dart';
 import 'package:nox_iptv/services/network_share.dart';
 import 'package:nox_iptv/services/smb/smb2_client.dart';
 
-/// Live part: VESPER_SMB_TEST=host:port (see smb2_client_test.dart).
 final _live = Platform.environment['VESPER_SMB_TEST'];
 
 void main() {
@@ -114,7 +113,7 @@ void main() {
       final http = HttpClient();
       try {
         int at(int i) => (i * 7 + 3) % 251;
-        // The whole file, as a player's first open reads it.
+
         var req = await http.getUrl(Uri.parse(url));
         var res = await req.close();
         expect(res.statusCode, 200);
@@ -126,7 +125,7 @@ void main() {
           expect(body[i], at(i), reason: 'byte $i');
         }
         expect(body.last, at(body.length - 1));
-        // A seek: a range from the middle.
+
         req = await http.getUrl(Uri.parse(url));
         req.headers.set('Range', 'bytes=2500000-2500099');
         res = await req.close();
@@ -136,19 +135,19 @@ void main() {
         body = await res.fold<List<int>>([], (a, b) => a..addAll(b));
         expect(body.length, 100);
         expect(body.first, at(2500000));
-        // A player closing the connection mid-file (a seek) is fine.
+
         req = await http.getUrl(Uri.parse(url));
         req.headers.set('Range', 'bytes=10-');
         res = await req.close();
         final first = await res.first;
         expect(first.first, at(10));
-        // Past the end.
+
         req = await http.getUrl(Uri.parse(url));
         req.headers.set('Range', 'bytes=999999999-');
         res = await req.close();
         expect(res.statusCode, 416);
         await res.drain<void>();
-        // A token nobody was given.
+
         res = await (await http.getUrl(
                 Uri.parse(url.replaceFirst(RegExp(r'smb/\w+'), 'smb/nope'))))
             .close();
@@ -173,7 +172,7 @@ void main() {
     });
 
     test('delete from the guest share', () async {
-      // The Open share is guest: no saved login for it.
+
       final ok = await share.invoke('deleteFile', {
         'path': 'smb://$_live/Open/delete-me.mkv',
       });
@@ -183,8 +182,7 @@ void main() {
 
   test('a player server that stopped answering is noticed (LOG-44HN2X)',
       () async {
-    // tvOS took the listening socket back while the app was in the
-    // background: the next play must not hand the player that address.
+
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final port = server.port;
     server.listen((req) => req.response.close());
@@ -203,9 +201,6 @@ void main() {
       return port;
     }
 
-    // A share nothing answers for: the app's server takes the request,
-    // knows the file and says it couldn't reach the share (502). A dead
-    // address would fail to connect instead.
     late String file;
     setUp(() async =>
         file = 'smb://127.0.0.1:${await deadPort()}/rec/Alertes.mkv');
@@ -258,8 +253,6 @@ void main() {
   });
 }
 
-/// The player server as tvOS leaves it after the background: Dart still
-/// holds an open server, nothing listens on its port any more.
 class _ServerTvosTookBack implements HttpServer {
   _ServerTvosTookBack(this.port);
 

@@ -3,9 +3,6 @@ import '../models/channel.dart';
 import 'archive_service.dart';
 import 'archive_stream_size.dart';
 
-/// A title's available streams, scoped to its playback route and active viewer.
-/// Channel IDs identify episodes, so opening the drawer after Next never offers
-/// the previous episode's files. URLs stay in memory and are never UI labels.
 class ArchivePlaybackSources {
   const ArchivePlaybackSources({
     required this.load,
@@ -30,7 +27,6 @@ class ArchiveSourceSelection {
   final ArchiveStreamOption option;
 }
 
-/// Add-on-advertised format information; never guess from a playback URL.
 List<String> archiveStreamFormats(ArchiveStreamOption option) {
   final text = archiveStreamLabel(
       '${option.stream.name ?? ''} ${option.stream.title ?? ''}');
@@ -65,9 +61,6 @@ String archiveStreamLabel(String text) => text
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 
-/// Locate the playing source after an add-on refreshes its signed links.
-/// Never infer a current row from a shared quality label or another provider.
-/// -1 means there is no unique match; the drawer can retain the known selection.
 int archiveCurrentStreamIndex(
     List<ArchiveStreamOption> options, ArchiveStreamOption? current) {
   if (current == null || current.stream.ytId != null) return -1;

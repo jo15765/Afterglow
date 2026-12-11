@@ -9,16 +9,16 @@ void main() {
     expect(sportsNormalize('ΠΑΝΑΘΗΝΑΪΚΟΣ - ΑΕΚ'), ' panathinaikos aek ');
     expect(sportsNormalize('Λεβαδειακός - Άρης'), ' levadiakos aris ');
     expect(sportsNormalize('Κολοσσός Ρόδου'), ' kolossos rodou ');
-    // Latin text is unchanged.
+
     expect(
         sportsNormalize('GR: Cosmote Sport 1 HD'), ' gr cosmote sport 1 hd ');
   });
 
   test('a feed team name finds its Greek spellings', () {
     final olympiacos = greekTeamFor(sportsNormalize('Olympiacos BC'))!;
-    // The transliterated title's spelling is one of its phrases...
+
     expect(olympiacos.phrases, contains(' olympiakos '));
-    // ...and a Greek stem the guide query can find.
+
     expect('Ολυμπιακός - ΠΑΟΚ'.contains(olympiacos.stems.first), isTrue);
     expect(greekTeamFor(sportsNormalize('Hajduk Split')), isNull);
   });
@@ -49,7 +49,7 @@ void main() {
           club.stems.any('Χάποελ Τελ Αβίβ - Βίρτους Μπολόνια'.contains), isTrue,
           reason: feed);
     }
-    // Every phrase is what sportsNormalize makes of the Greek spelling.
+
     for (final club in greekForeignTeamNames) {
       for (final p in club.phrases) {
         expect(p, startsWith(' '));
@@ -76,7 +76,7 @@ void main() {
     expect(matches('Paris Saint-Germain', 'Παρί Σεν Ζερμέν - Μπαρτσελόνα'),
         isTrue);
     expect(matches('Atlético Madrid', 'Ατλέτικο Μαδρίτης - Λίβερπουλ'), isTrue);
-    // Boston Celtics is not Celtic.
+
     expect(greekTeamFor(sportsNormalize('Celtic'))!.phrases, [' seltik ']);
     for (final (keys, greek) in greekBroadcastNames) {
       for (final k in keys) {

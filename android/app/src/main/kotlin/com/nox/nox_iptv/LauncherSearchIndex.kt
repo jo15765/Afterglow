@@ -7,14 +7,6 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * The launcher's search over VesperTV's own titles (LauncherSearchProvider.kt): what can be tested on
- * the JVM. The index is Dart's (lib/services/launcher_search.dart): `scope.json` (what may be shown),
- * `live.tsv` (the live channels the viewer sees) and `hub.tsv` (Media Hub titles), written while the
- * app runs; movies and shows are read from the catalog database. Matching folds titles the way
- * Dart's TitleSearch does (lib/utils/title_search.dart), so a title found in the app's Search is
- * found here.
- */
 object SearchFold {
     private val separators = Regex("[^\\p{L}\\p{N}]+")
     private val accents = mapOf(
@@ -31,7 +23,6 @@ object SearchFold {
         put('ß', "ss")
     }
 
-    /** Lower case, accents off, every run of anything but letters / digits = one space. */
     fun fold(text: String): String {
         val lower = text.lowercase(Locale.ROOT)
         if (lower.all { it.code < 128 }) {
@@ -57,11 +48,9 @@ object SearchFold {
         return separators.replace(out, " ").trim()
     }
 
-    /** The catalog database's `search_name`: [fold] without spaces. */
     fun key(text: String): String = fold(text).replace(" ", "")
 }
 
-/** One search, ranked like TitleSearch.rankFolded: lower wins, null = no match. */
 class SearchQuery(raw: String) {
     val folded = SearchFold.fold(raw)
     val compact = folded.replace(" ", "")
@@ -69,7 +58,6 @@ class SearchQuery(raw: String) {
     val terms: List<String> = folded.split(' ').filter { it.isNotEmpty() }.distinct()
     val isEmpty get() = compact.isEmpty()
 
-    /** [spaced] = " " + fold(title), [joined] = key(title). */
     fun rank(spaced: String, joined: String): Int? {
         if (isEmpty) return null
         if (joined.startsWith(compact)) return 0
@@ -85,23 +73,22 @@ class SearchQuery(raw: String) {
     }
 }
 
-/** What may go to the launcher, as Dart wrote it (`scope.json`). */
 class SearchScope(
     val live: Boolean,
     val movies: Boolean,
     val shows: Boolean,
     val hub: Boolean,
     val catalogDb: String?,
-    /** Shown playlists, in their order. */
+
     val playlists: List<String>,
     private val hidden: Map<String, Set<String>>,
-    /** A kids profile: only these groups of each playlist. */
+
     private val allowed: Map<String, Set<String>>?,
     private val locks: Map<String, Set<String>>,
     private val adultWords: List<String>,
     val labels: Map<String, String>,
 ) {
-    /** A Movies / TV Shows category of [playlistId] the viewer sees. */
+
     fun allows(playlistId: String, category: String): Boolean {
         if (playlistId !in playlists) return false
         if (allowed != null && allowed[playlistId]?.contains(category) != true) return false
@@ -112,7 +99,6 @@ class SearchScope(
 
     fun label(kind: String): String = labels[kind] ?: ""
 
-    /** A title naming adult content (the same words as the groups'). */
     fun isAdult(title: String): Boolean {
         val upper = title.uppercase(Locale.ROOT)
         return adultWords.any { upper.contains(it) }
@@ -121,7 +107,6 @@ class SearchScope(
     companion object {
         const val VERSION = 1
 
-        /** Null = no index (switched off, never written, or another version's). */
         fun parse(text: String): SearchScope? = try {
             val j = JSONObject(text)
             if (j.optInt("v") != VERSION || !j.optBoolean("on")) {
@@ -157,21 +142,16 @@ class SearchScope(
     }
 }
 
-/** One result row for the launcher. [kind]: live, movie, show or hub. */
 data class SearchHit(
     val kind: String,
     val title: String,
     val image: String?,
     val year: Int?,
-    /** What the app opens: `t` + `id` (or `k` for a Media Hub title) of a vespertv://launcher/find link. */
+
     val target: Pair<String, String>,
     val rank: Int,
 )
 
-/**
- * A tab-separated index file of Dart's: one title per line, `fold \t id \t title \t image [\t year]`
- * (`fold` = " " + the folded title, as [SearchQuery.rank] wants it).
- */
 class SearchLines(text: String) {
     private val spaced: Array<String>
     private val joined: Array<String>
@@ -193,10 +173,9 @@ class SearchLines(text: String) {
 
     val size get() = ids.size
 
-    /** The best [max] matches, best first (file order among equals: Dart's playlist order). */
     fun find(query: SearchQuery, kind: String, idParam: String, max: Int): List<SearchHit> {
         if (query.isEmpty || max <= 0) return emptyList()
-        // Rank 0 first, then 1..3: stop early once [max] of the best ranks are found.
+
         val byRank = Array(4) { ArrayList<Int>() }
         for (i in ids.indices) {
             val r = query.rank(spaced[i], joined[i]) ?: continue
@@ -219,23 +198,20 @@ class SearchLines(text: String) {
 }
 
 object SearchResults {
-    /** Kinds in the order shown among results of the same rank. */
+
     private val kindOrder = listOf("live", "movie", "show", "hub")
 
-    /** Best rank first; among equals live channels, movies, shows, then Media Hub; [limit] in all. */
     fun merge(hits: List<SearchHit>, limit: Int): List<SearchHit> =
         hits.withIndex()
             .sortedWith(compareBy({ it.value.rank }, { kindOrder.indexOf(it.value.kind) }, { it.index }))
             .map { it.value }
             .take(limit)
 
-    /** The same title once per kind (copies across playlists / categories): the first is kept. */
     fun distinct(hits: List<SearchHit>): List<SearchHit> {
         val seen = HashSet<String>()
         return hits.filter { seen.add(it.kind + "\u0000" + SearchFold.key(it.title) + "\u0000" + (it.year ?: 0)) }
     }
 
-    /** A year from a release date (ms), else a "(2021)" in the title. */
     fun yearOf(title: String, releaseMs: Long?): Int? {
         if (releaseMs != null && releaseMs != 0L) {
             val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
@@ -252,10 +228,6 @@ object SearchResults {
         "password", "pass",
     )
 
-    /**
-     * Only plain public pictures go to the launcher (LauncherChannels.safeImage in Dart): a media
-     * server's picture link carries its key, a playlist's can carry its login.
-     */
     fun safeImage(url: String?): String? {
         if (url.isNullOrBlank()) return null
         val uri = try {

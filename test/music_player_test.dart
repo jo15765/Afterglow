@@ -18,7 +18,6 @@ MusicTrack song(String id, {int seconds = 200}) => MusicTrack(
     artists: const [MusicArtistRef('Artist', 'UCartist')],
     duration: Duration(seconds: seconds));
 
-/// Mirrors the queue like the real engines and records every call.
 class FakeEngine implements MusicEngine {
   final calls = <String>[];
   final _events = StreamController<MusicEngineEvent>.broadcast(sync: true);
@@ -152,7 +151,7 @@ void main() {
   });
 
   tearDown(() {
-    // A save timer left running would write into the next test's storage.
+
     player.debugReset();
     MusicPlayer.stopVideo = null;
     MusicPlayer.notice = null;
@@ -278,7 +277,7 @@ void main() {
     engine.emit('tick', position: const Duration(seconds: 45));
     await settle();
     expect(library.plays.map((p) => p.track.videoId), [song('x').videoId]);
-    engine.emit('song', position: Duration.zero); // repeat one: x again
+    engine.emit('song', position: Duration.zero);
     engine.emit('tick', position: const Duration(seconds: 40));
     await settle();
     expect(library.plays.length, 2);
@@ -319,7 +318,7 @@ void main() {
     expect(again.playWhenReady, isFalse);
     expect(engine2.calls, isEmpty, reason: 'nothing plays by itself');
     await again.play();
-    // The album + the radio autoplay added after it.
+
     expect(again.queue.length, player.queue.length);
     expect(engine2.calls.first, 'setQueue ${player.queue.length} 1 42');
   });
@@ -369,8 +368,6 @@ void main() {
         engine.songs.map((s) => s.videoId), player.queue.map((s) => s.videoId));
   });
 
-  // Alpha 1195 review (V3): stop()'s save, 2 s after a profile switch, wrote
-  // the emptied queue under the profile just switched to.
   test("a profile switch keeps the new profile's saved queue", () async {
     await storage.setActiveViewerId('kid');
     await player.playList([song('k1'), song('k2')], from: 'Kid list');
@@ -382,7 +379,7 @@ void main() {
     await player.switchViewer();
     expect(player.debugSavePending, isFalse,
         reason: "stop()'s save would land under the kid's key");
-    // A save before V-Musik opens (a late tick) leaves it alone too.
+
     await player.saveNow();
     expect(storage.getMusicQueue(), isNotNull);
     player.restore();
@@ -390,8 +387,6 @@ void main() {
     expect(player.current!.videoId, song('k1').videoId);
   });
 
-  // Alpha 1195 review (V2): the engines start with levelling on; Off from
-  // the saved settings was never sent.
   test('a new queue gets levelling, repeat and End of this song', () async {
     await storage
         .setMusicSettings(jsonEncode({'autoplay': true, 'levelling': false}));
@@ -408,7 +403,6 @@ void main() {
           'pauseAtEnd false'
         ]));
 
-    // A restored queue's first Play sends them too.
     await player.pause();
     await player.saveNow();
     final engine2 = FakeEngine();
@@ -431,7 +425,6 @@ void main() {
     await settle();
   }
 
-  // Alpha 1195 review (V5): a network drop walked the whole queue.
   test('3 songs failing in a row pause the music', () async {
     final notices = <String>[];
     MusicPlayer.notice = notices.add;
@@ -491,7 +484,6 @@ void main() {
       await library.setSaved(album, true);
       expect(library.isSaved('MPREb_1'), isTrue);
 
-      // Another profile has its own.
       await storage.setActiveViewerId('kid');
       expect(library.liked, isEmpty);
       expect(library.isSaved('MPREb_1'), isFalse);
@@ -507,7 +499,7 @@ void main() {
       await library.notePlay(song('new'));
       expect(library.plays.first.track.videoId, song('new').videoId);
       final weights = recentWeights(library.plays, now);
-      // Three plays four weeks ago (a quarter each) < one play today.
+
       expect(weights[song('old').videoId], closeTo(0.75, 0.01));
       expect(weights[song('new').videoId], closeTo(1, 0.01));
       await library.forgetPlays(song('old').videoId);

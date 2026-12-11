@@ -141,7 +141,7 @@ void main() {
                 matchGames: (_) async => {},
                 onActivate: (_, __) async {},
                 onMenu: (_, __) async {}))));
-    // Team schedules parse on a worker isolate, outside fake test time.
+
     await tester.runAsync(() async {
       for (var i = 0;
           i < 50 &&
@@ -177,8 +177,7 @@ void main() {
     expect(FocusManager.instance.primaryFocus?.debugLabel,
         'myteams-team-${follows.teams.single.key}');
     expect(tester.takeException(), isNull);
-    // A team menu left open across a profile change cannot open the old
-    // viewer's channel editor in the new viewer.
+
     await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
     await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 900));

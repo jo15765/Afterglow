@@ -175,7 +175,7 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.select);
-    // The choice: every airing first, Back returns to the menu.
+
     expect(find.text('Every airing'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.escape);
     expect(find.text('Every airing'), findsNothing);

@@ -6,10 +6,6 @@ import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/tmdb_enrichment_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// cillfog (Discord, 2026-11-26): with a TMDB key, "Refresh what's new now"
-/// put "The Odyssey" (2026)'s poster on "The Navigator: A Medieval Odyssey
-/// (1988)", "Hexed" (2026)'s on "Hexed (1993)" and "Steps" (2026)'s on "The
-/// Fantastic 4: First Steps (2025)": the first catalog search hit won.
 void main() {
   bool same(String name, String title,
           {int? year,
@@ -51,7 +47,7 @@ void main() {
       expect(same('Wicked: For Good - 2025', 'Wicked: For Good', year: 2025),
           isTrue);
       expect(same('Hexed', 'Hexed', year: 2026), isTrue);
-      // A provider a year off (a festival vs a cinema release).
+
       expect(same('Sinners (2024)', 'Sinners', year: 2025), isTrue);
     });
 

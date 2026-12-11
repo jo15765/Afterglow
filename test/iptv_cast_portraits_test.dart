@@ -347,8 +347,6 @@ void main() {
     await tester.pump();
   }
 
-  /// To the portraits' entry: a show's Cast button; a movie page has none
-  /// (Play in external player took its place, 2026-12-03): Down from Play.
   Future<FocusNode> enterCast(WidgetTester tester,
       {required bool series}) async {
     final entry = tester
@@ -484,7 +482,7 @@ void main() {
       await open(tester, series: series, key: false, requests: requested);
       expect(requested, isEmpty);
       expect(find.byType(IptvCastPanel), findsNothing);
-      // A movie's names stay in its header line; only shows keep Cast.
+
       expect(find.widgetWithText(DetailPillButton, 'Cast'),
           series ? findsOneWidget : findsNothing);
       expect(tester.takeException(), null);
@@ -500,7 +498,7 @@ void main() {
         find.widgetWithText(DetailPillButton, tr('Play in external player'));
     ExternalPlayer.onAndroid = () => true;
     await open(tester, series: false);
-    // Never set up: no button (the hold menus still offer it).
+
     expect(external, findsNothing);
     await close(tester);
 

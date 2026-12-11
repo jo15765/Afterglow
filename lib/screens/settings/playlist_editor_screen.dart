@@ -13,15 +13,9 @@ import '../../services/storage_service.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/settings_scaffold.dart';
 
-/// Settings > Playlists & guide > Playlist editor: opens the local editor
-/// page for a phone (QR) or a PC (address + code), plus the quick switches
-/// that are easy with a remote. The server only runs while this screen is
-/// open. See `dev-notes/iptv-editor-plan.md`.
 class PlaylistEditorScreen extends StatefulWidget {
   const PlaylistEditorScreen({super.key});
 
-  /// The editor's server with the guide hooks the page uses (this screen
-  /// and Group Management's "Use your phone").
   static PlaylistEditorServer newServer(BuildContext context) {
     final epg = context.read<EpgService>();
     return PlaylistEditorServer(context.read<PlaylistManager>(),
@@ -41,9 +35,6 @@ class _PlaylistEditorScreenState extends State<PlaylistEditorScreen> {
   late final PlaylistEditorServer _server;
   String? _error;
 
-  /// The QR code and address at the top aren't focusable, so D-pad focus
-  /// coming back up to the first switch didn't scroll them back into view
-  /// (owner, 2026-11-02). The first switch jumps the list to the top.
   final _scroll = ScrollController();
 
   @override
@@ -78,7 +69,7 @@ class _PlaylistEditorScreenState extends State<PlaylistEditorScreen> {
     return SettingsScaffold(
       title: tr('Playlist editor (Test flight)'),
       body: ListView(
-        // Sized to its rows: a floating panel hugs them.
+
         shrinkWrap: true,
         controller: _scroll,
         padding: const EdgeInsets.all(16),

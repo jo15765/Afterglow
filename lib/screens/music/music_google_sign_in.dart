@@ -14,21 +14,12 @@ import '../../l10n/l10n.dart';
 import '../../services/music/ytm_account.dart';
 import 'music_widgets.dart';
 
-/// Google's own sign-in page in a web view, for V-Musik's YouTube Music
-/// account (V-Musik settings, or a TV's "Use your phone" on the phone): the
-/// music.youtube.com cookies once the viewer is signed in, as Metrolist and
-/// other YouTube Music apps take them. The web view keeps nothing: its
-/// cookies (the whole Google session) are wiped as soon as YouTube Music's
-/// are read, and when the page closes.
 class MusicGoogleSignIn extends StatefulWidget {
   const MusicGoogleSignIn({super.key});
 
-  /// Android (phones and TV boxes) and Windows have a web view; Linux
-  /// doesn't (its V-Musik signs in through a phone).
   static bool get supported =>
       !kIsWeb && (Platform.isAndroid || Platform.isWindows);
 
-  /// The cookies, or null when the viewer closed the page.
   static Future<Map<String, String>?> open(BuildContext context) =>
       Navigator.of(context).push<Map<String, String>>(MaterialPageRoute(
           builder: (_) => const MusicGoogleSignIn(),
@@ -39,8 +30,7 @@ class MusicGoogleSignIn extends StatefulWidget {
 }
 
 class _MusicGoogleSignInState extends State<MusicGoogleSignIn> {
-  /// YouTube Music's own Sign in link: Google's sign-in, then back to
-  /// music.youtube.com, where the cookies are read.
+
   static const _start = 'https://accounts.google.com/ServiceLogin'
       '?ltmpl=music&service=youtube&passive=true'
       '&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin'
@@ -57,8 +47,6 @@ class _MusicGoogleSignInState extends State<MusicGoogleSignIn> {
   String? _failed;
   final _closeNode = FocusNode(debugLabel: 'music-sign-in-close');
 
-  /// The page's own focus: on Android every key under it goes to the web
-  /// view (a remote has to reach Google's fields with the D-pad).
   final _pageNode = FocusNode(debugLabel: 'music-sign-in-page');
   static const _webFocus = MethodChannel('vespertv/webview_focus');
 
@@ -83,12 +71,10 @@ class _MusicGoogleSignInState extends State<MusicGoogleSignIn> {
         _environment = await WebViewEnvironment.create(
             settings: WebViewEnvironmentSettings(userDataFolder: _folder));
       }
-      // A clean start: nobody's earlier session in the web view.
+
       await _cookies.deleteAllCookies();
       if (Platform.isAndroid) {
-        // Google turns sign-ins away in browsers built into apps by the web
-        // view's own mark in its name ("; wv"); the same page in Chrome
-        // has none.
+
         final agent = await InAppWebViewController.getDefaultUserAgent();
         _agent = agent
             .replaceAll('; wv', '')
@@ -105,8 +91,6 @@ class _MusicGoogleSignInState extends State<MusicGoogleSignIn> {
     }
   }
 
-  /// On music.youtube.com with a finished sign-in: its cookies, then the web
-  /// view wiped.
   Future<void> _check(WebUri? url) async {
     if (_done || url == null || url.host != 'music.youtube.com') return;
     final List<Cookie> list;
@@ -136,7 +120,6 @@ class _MusicGoogleSignInState extends State<MusicGoogleSignIn> {
     }
   }
 
-  /// The page closed: nothing of the sign-in stays in the web view.
   Future<void> _cleanUp() async {
     if (_cleaned) return;
     _cleaned = true;
@@ -148,7 +131,7 @@ class _MusicGoogleSignInState extends State<MusicGoogleSignIn> {
       await environment.dispose();
     } catch (_) {}
     if (folder == null) return;
-    // WebView2 lets go of its folder a moment later.
+
     await Future<void>.delayed(const Duration(seconds: 2));
     try {
       await Directory(folder).delete(recursive: true);
@@ -163,17 +146,12 @@ class _MusicGoogleSignInState extends State<MusicGoogleSignIn> {
     super.dispose();
   }
 
-  /// A remote never touches the screen, so the web view never had Android's
-  /// focus and the D-pad stayed in Flutter (apple session, alpha 1198 on the
-  /// TV emulator: the arrows only reached the back arrow). The web view on
-  /// top takes the focus (`WebViewFocus.kt`) and the keys pass through
-  /// [_pageNode].
   Future<void> _focusPage() async {
     if (!Platform.isAndroid || _done || !mounted) return;
     _pageNode.requestFocus();
     try {
       await _webFocus.invokeMethod<bool>('focus');
-    } catch (_) {/* An older app: the page still works by touch. */}
+    } catch (_) {}
   }
 
   Future<void> _back() async {
@@ -207,8 +185,7 @@ class _MusicGoogleSignInState extends State<MusicGoogleSignIn> {
           javaScriptEnabled: true,
           userAgent: _agent ?? '',
           thirdPartyCookiesEnabled: true,
-          // Texture composition, as the trailers' web view
-          // (youtube_platform_view.dart): hybrid froze the UI on boxes.
+
           useHybridComposition: false,
           needInitialFocus: true,
           supportMultipleWindows: false,
@@ -231,9 +208,7 @@ class _MusicGoogleSignInState extends State<MusicGoogleSignIn> {
           ? Focus(
               focusNode: _pageNode,
               autofocus: true,
-              // Unhandled for Flutter: FlutterView hands each key on to the
-              // focused web view (its D-pad moves between Google's fields,
-              // OK opens the keyboard). Back still closes through PopScope.
+
               onKeyEvent: (_, __) => KeyEventResult.skipRemainingHandlers,
               child: web,
             )

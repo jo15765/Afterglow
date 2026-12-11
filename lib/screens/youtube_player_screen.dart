@@ -11,8 +11,6 @@ import '../services/device_memory_service.dart';
 import '../utils/app_store.dart';
 import '../widgets/youtube_platform_view.dart';
 
-/// Official YouTube UI only. Deliberately separate from movie history, watched
-/// positions, tracking, Ready-watch and the normal player's up-next queue.
 class YouTubePlayerScreen extends StatefulWidget {
   const YouTubePlayerScreen(
       {super.key,
@@ -63,7 +61,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen>
       await _execute
           ?.call(YouTubeEmbedDocument.command(command))
           .timeout(const Duration(seconds: 2));
-    } catch (_) {/* A closing WebView may already be disposed. */}
+    } catch (_) {}
   }
 
   void _event(Object? value) {
@@ -93,7 +91,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen>
       await (widget.openExternal?.call(_document.externalUrl) ??
           launchUrl(_document.externalUrl,
               mode: LaunchMode.externalApplication));
-    } catch (_) {/* The fallback button stays available. */}
+    } catch (_) {}
   }
 
   void _close() {

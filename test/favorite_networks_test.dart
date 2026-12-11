@@ -44,7 +44,7 @@ void main() {
     await networks.save();
     await picker.setSources('league:nhl', ['p::1']);
     expect(SportsChannelLists(storage).favoriteNetworks, {'tsn'});
-    // Saving favourites also keeps source updates from the other instance.
+
     networks.favoriteNetworks.add('espn');
     await networks.save();
     expect(SportsChannelLists(storage).sources['league:nhl']?['ids'], ['p::1']);
@@ -92,7 +92,7 @@ void main() {
     final restarted = StorageService();
     await restarted.init();
     expect(SportsChannelLists(restarted).favoriteNetworks, ids);
-    // No pruning when a playlist temporarily has no matching channel.
+
     final missing = SportsChannelLists(restarted);
     missing.tags['p::unrelated'] = {
       'Country': ['CA']

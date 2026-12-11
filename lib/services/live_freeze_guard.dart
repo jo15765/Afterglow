@@ -3,9 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-/// What [LiveFreezeGuard] watches: the live player now ([key] = player +
-/// channel, a new key starts over), whether it plays and whether it waits
-/// for data.
 typedef LiveFreezeTarget = ({
   Object player,
   String key,
@@ -13,27 +10,6 @@ typedef LiveFreezeTarget = ({
   bool buffering
 });
 
-/// A live picture stuck while the sound plays on: the stream's timestamps
-/// jumped (a server switched or reopened the source, the provider restarted
-/// its encoder) and ExoPlayer holds every frame (Homatics, owner 2026-11-24:
-/// Sky Sports News 14 s back in time with no switch, Tuliprox refusing a
-/// switch and reopening the old source; only a reload helped).
-///
-/// Polls the player's frame count every second while a live channel plays.
-/// After [stuckFor] without a new frame, with video shown before and at
-/// least a second buffered (data comes, it isn't a stall), it gives
-/// Pause/Play once; still stuck after another [stuckFor], one reload, at
-/// most [maxReloads] per [reloadWindow] (an automatic reload races the
-/// provider's connection limit, see `reloadCurrentChannel`). Never while
-/// paused or waiting for data, before the channel showed a picture or for
-/// audio-only channels.
-///
-/// Also the player stuck waiting while data keeps coming (owner's Homatics,
-/// 2026-11-24, ESPN News 110 s behind live: one track went silent, the
-/// other filled the memory, "Target buffer size reached with less than
-/// 500ms", buffering for good): no new frame for [starvedFor] polls while
-/// [starvedBytes] arrived and under a second is buffered = a reload (same
-/// limit). Android only.
 class LiveFreezeGuard {
   LiveFreezeGuard({
     required this.target,
@@ -49,28 +25,21 @@ class LiveFreezeGuard {
     this.reloadWindow = const Duration(minutes: 5),
   }) : _clock = clock ?? DateTime.now;
 
-  /// The live player to watch, null when nothing should be watched.
   final LiveFreezeTarget? Function() target;
 
-  /// The native player's stats (`rendered`, `height`, `bufferedMs`).
   final Future<Map<Object?, Object?>?> Function(Object player) stats;
 
-  /// Pause/Play on the player.
   final Future<void> Function() nudge;
 
-  /// Reload the channel (same as the player's Reload).
   final Future<void> Function() reload;
 
   final DateTime Function() _clock;
   final Duration interval;
 
-  /// Polls (seconds) without a new frame before acting.
   final int stuckFor;
 
-  /// Polls without a new frame, data arriving, before a reload.
   final int starvedFor;
 
-  /// Network bytes that must arrive meanwhile (it isn't the network).
   final int starvedBytes;
   final int maxReloads;
   final Duration reloadWindow;
@@ -87,7 +56,7 @@ class LiveFreezeGuard {
   final List<DateTime> _reloads = [];
 
   void start() {
-    // The real OS, not defaultTargetPlatform: widget tests run as Android.
+
     if (kIsWeb || !Platform.isAndroid) return;
     _timer ??= Timer.periodic(interval, (_) => unawaited(tick()));
   }
@@ -107,7 +76,6 @@ class LiveFreezeGuard {
     _starvedFromBytes = null;
   }
 
-  /// A reload unless [maxReloads] happened within [reloadWindow].
   Future<bool> _reload(String why) async {
     final now = _clock();
     _reloads.removeWhere((at) => now.difference(at) > reloadWindow);
@@ -141,14 +109,14 @@ class LiveFreezeGuard {
     try {
       m = await stats(t.player);
     } catch (_) {
-      return; // player gone between the check and the call
+      return;
     }
     if (m == null || target()?.key != _key) return;
     final frames = (m['rendered'] as num?)?.toInt();
     if (frames == null) return;
     final last = _lastFrames;
     _lastFrames = frames;
-    // First reading, or the counters started over (a reused player).
+
     if (last == null || frames < last) {
       _stuck = 0;
       _starved = 0;
@@ -209,7 +177,7 @@ class LiveFreezeGuard {
       } else if (_step == 1) {
         _step = await _reload('still stuck after Pause/Play') ? 2 : 3;
       }
-      // Step 2 (reloaded) / 3 (gave up): nothing more until it moves.
+
     } finally {
       _busy = false;
     }

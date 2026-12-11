@@ -33,23 +33,16 @@ import 'music_storage_screen.dart';
 import 'music_widgets.dart';
 import 'spotify_import_screen.dart';
 
-/// Opens V-Musik settings (owner, 2026-12-05: "I also don't see the settings
-/// for Musik"): its sections ([MusicSettingsScreen]).
 Future<void> openMusicSettings(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => const MusicSettingsScreen(),
         settings: const RouteSettings(name: 'music-settings')));
 
-/// Opens the YouTube Music account page right away (a Sign in prompt, the
-/// Library's account tile).
 Future<void> openMusicAccount(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => const MusicAccountScreen(),
         settings: const RouteSettings(name: 'music-settings-account')));
 
-/// Signs this profile in to YouTube Music with Google's page on this device
-/// (phones, computers, "Sign in on this TV"). The name, null when it didn't
-/// happen; says why on screen through [onError].
 Future<YtmSignIn?> signInToYouTubeMusicHere(BuildContext context,
     {required void Function(String why) onError}) async {
   final cookies = await MusicGoogleSignIn.open(context);
@@ -64,10 +57,6 @@ Future<YtmSignIn?> signInToYouTubeMusicHere(BuildContext context,
   }
 }
 
-/// V-Musik settings, in sections (owner, 2026-12-05, with a music app's
-/// settings: "have dedicated sections for settings instead of a plain list
-/// we have now"): the account, Playback, Look, Import from Spotify, Storage
-/// and App, each opening its own page.
 class MusicSettingsScreen extends StatefulWidget {
   const MusicSettingsScreen({super.key});
 
@@ -109,8 +98,7 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
     return MusicSettingsPage(
       title: tr('V-Musik settings'),
       children: [
-        // Apple plays from a V-Musik server (the box's own account, if any):
-        // no sign-in, no import of its own.
+
         if (!kAppStoreBinary)
           MusicSettingsSection(
             autofocus: tv,
@@ -150,8 +138,7 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
           onTap: () =>
               unawaited(_open(const MusicLookScreen(), 'music-settings-look')),
         ),
-        // Everything V-Musik has lives here (owner, 2026-12-05: "almost as
-        // if V-Musik is a standalone app within Vesper").
+
         if (!kAppStoreBinary)
           MusicSettingsSection(
             icon: Icons.move_down,
@@ -167,8 +154,7 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
           onTap: () => unawaited(
               _open(const MusicStorageScreen(), 'music-settings-storage')),
         ),
-        // This device shares its V-Musik with VesperTV on an iPhone, iPad or
-        // Apple TV (dev-notes/vmusik-server.md). Never in an App Store build.
+
         if (!kAppStoreBinary && MusicServer.instance != null)
           MusicSettingsSection(
             icon: Icons.cast_connected_outlined,
@@ -192,7 +178,6 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
   }
 }
 
-/// V-Musik settings > Playback: the sound, and what plays when a list ends.
 class MusicPlaybackSettingsScreen extends StatelessWidget {
   const MusicPlaybackSettingsScreen({super.key});
 
@@ -270,7 +255,6 @@ class MusicPlaybackSettingsScreen extends StatelessWidget {
   }
 }
 
-/// V-Musik settings > App: what VesperTV opens on, and its language.
 class MusicAppSettingsScreen extends StatelessWidget {
   const MusicAppSettingsScreen({super.key});
 
@@ -290,8 +274,7 @@ class MusicAppSettingsScreen extends StatelessWidget {
           initiallyOpen: true,
           autofocus: tv,
           children: [
-            // Owner, 2026-12-09: V-Musik as its own app without a second
-            // APK. V-Musik plays itself here (never Apple's server-only).
+
             if (AppPreferences.musicSupported)
               MusicSettingSwitch(
                 title: tr('Music only'),
@@ -312,8 +295,7 @@ class MusicAppSettingsScreen extends StatelessWidget {
               ),
           ],
         ),
-        // Music only: VesperTV's own Settings (profiles, sync, backups,
-        // updates, language) have no other way in.
+
         if (AppPreferences.musicOnly)
           MusicSettingsCard(
             id: 'app-vespertv',
@@ -349,8 +331,6 @@ class MusicAppSettingsScreen extends StatelessWidget {
   }
 }
 
-/// Music only on / off: asked first, then the app starts again (the live
-/// TV / catalog / guide work is decided at launch, main.dart).
 Future<void> _setMusicOnly(
     BuildContext context, AppPreferences prefs, bool on) async {
   if (on == AppPreferences.musicOnly) return;
@@ -378,7 +358,6 @@ Future<void> _setMusicOnly(
   await restartApp();
 }
 
-/// VesperTV's Settings, behind the same PIN gate as every other way in.
 Future<void> _openVesperSettings(BuildContext context) async {
   final viewers = context.read<ViewerProfileService?>();
   if (viewers != null && !await viewers.requireUnlock(context)) return;
@@ -387,8 +366,6 @@ Future<void> _openVesperSettings(BuildContext context) async {
       MaterialPageRoute<void>(builder: (_) => const SettingsMenuScreen()));
 }
 
-/// V-Musik settings > YouTube Music account: sign in (on this device, or
-/// with a phone for a TV), the history switch, sign out.
 class MusicAccountScreen extends StatefulWidget {
   const MusicAccountScreen({super.key});
 
@@ -399,7 +376,6 @@ class MusicAccountScreen extends StatefulWidget {
 class _MusicAccountScreenState extends State<MusicAccountScreen> {
   final _accounts = YtmAccounts.instance;
 
-  /// Use your phone: the server waiting for the phone, and its QR.
   YtmLinkServer? _server;
   String? _qr;
   bool _busy = false;
@@ -407,8 +383,6 @@ class _MusicAccountScreenState extends State<MusicAccountScreen> {
   final _firstNode = FocusNode(debugLabel: 'music-settings-first');
   final _cancelNode = FocusNode(debugLabel: 'music-settings-cancel');
 
-  /// "Sign in on this TV": the remote comes back to it from Google's page
-  /// (apple session on 1198: nothing showed focus after Back).
   final _hereNode = FocusNode(debugLabel: 'music-settings-here');
 
   @override
@@ -708,9 +682,6 @@ class _MusicAccountScreenState extends State<MusicAccountScreen> {
   }
 }
 
-/// Phone: opened by a TV's "Use your phone" page. Signs in to Google here
-/// and sends the sign-in to that TV over the Wi-Fi; this phone keeps
-/// nothing.
 Future<void> openMusicLinkForTv(NavigatorState navigator, YtmLinkCode code) =>
     navigator.push(MaterialPageRoute(
         builder: (_) => MusicLinkForTvScreen(code: code),

@@ -5,8 +5,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Android's Bookmark key on the Homatics remote arrives as a key Flutter
-/// has no name for (0x11 << 32 | keycode).
 const _bookmarkId = 0x11000000ae;
 const _bookmark = LogicalKeyboardKey(_bookmarkId);
 const _bookmarkPhysical = PhysicalKeyboardKey(0x700a0);
@@ -150,17 +148,17 @@ void main() {
 
   test('a hold on an arrow is saved beside its press, and reset clears it',
       () async {
-    // Owner, 2026-11-21: Left = guide, hold Left = side drawer.
+
     expect(buttons.arrowHold(PlayerArrow.left), 'none');
     await buttons.setArrow(PlayerArrow.left, 'back');
     await buttons.setArrowHold(PlayerArrow.left, 'panel');
     expect(buttons.arrowAction(PlayerArrow.left), 'back');
     expect(buttons.arrowHold(PlayerArrow.left), 'panel');
-    // Owner, 2026-11-30: hold Right = the Sources drawer out of the box.
+
     expect(buttons.arrowHold(PlayerArrow.right), 'opt:live_sources');
     final json = storage.getPlayerArrows();
     expect(RemoteButtons.decodeArrowHolds(json), {PlayerArrow.left: 'panel'});
-    // An older version reads the same JSON: it keeps the press, skips the hold.
+
     expect(RemoteButtons.decodeArrows(json), {PlayerArrow.left: 'back'});
     await buttons.setArrow(PlayerArrow.left, 'panel');
     expect(buttons.isCustomised, isTrue, reason: 'the hold is still set');
@@ -175,12 +173,12 @@ void main() {
       () async {
     expect(buttons.arrowHold(PlayerArrow.right), 'opt:live_sources');
     expect(buttons.isCustomised, isFalse);
-    // Nothing is a choice now: saved, and it sticks.
+
     await buttons.setArrowHold(PlayerArrow.right, 'none');
     expect(buttons.arrowHold(PlayerArrow.right), 'none');
     expect(RemoteButtons.decodeArrowHolds(storage.getPlayerArrows()),
         {PlayerArrow.right: 'none'});
-    // Back to the default: nothing saved.
+
     await buttons.setArrowHold(PlayerArrow.right, 'opt:live_sources');
     expect(storage.getPlayerArrows(), isNull);
     await buttons.setArrowHold(PlayerArrow.right, 'bar');
@@ -197,8 +195,6 @@ void main() {
         {PlayerArrow.up: 'bar'});
   });
 
-  // The side drawer on its Favourites tab (owner, 2026-12-05: "all those
-  // arrows / buttons will have the option"); the defaults stay.
   test('every arrow and hold can open Favourites, kept like the others',
       () async {
     expect(
@@ -224,9 +220,9 @@ void main() {
   test(
       'learned buttons map back to the Android key codes the box service takes',
       () {
-    // Homatics TV button: KEYCODE_GUIDE, a key Flutter names.
+
     expect(RemoteKeys.androidKeyCodes(LogicalKeyboardKey.guide.keyId), [172]);
-    // Homatics YouTube button: KEYCODE_NES_SHORTCUT_04, unnamed.
+
     expect(RemoteKeys.androidKeyCodes(0x1100000000 | 5118), [5118]);
     expect(RemoteKeys.androidKeyCodes(_bookmarkId), [174]);
     expect(RemoteKeys.androidKeyCodes(LogicalKeyboardKey.keyA.keyId),

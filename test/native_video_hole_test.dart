@@ -186,7 +186,7 @@ void main() {
         const Rect.fromLTWH(280, 232.5, 240, 135));
     final full = nextPlayer++;
     late ModalRoute<dynamic> route;
-    // Like PlayerGlideRoute: a plain PageRoute, the page below stays put.
+
     navigator.currentState!
         .push(PageRouteBuilder<void>(pageBuilder: (context, _, __) {
       route = ModalRoute.of(context)!;
@@ -198,7 +198,7 @@ void main() {
     await tester.pumpAndSettle();
     NativeVideoSurface.gliding = route;
     addTearDown(() => NativeVideoSurface.gliding = null);
-    // The native surface trails the glide by two frames.
+
     for (var i = 0; i < 3; i++) {
       tester.binding.scheduleFrame();
       await tester.pump();

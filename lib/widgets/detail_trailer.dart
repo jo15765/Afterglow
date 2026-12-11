@@ -24,8 +24,6 @@ import 'youtube_platform_view.dart';
 import 'detail_header.dart';
 import '../utils/desktop_platform.dart';
 
-/// One opt-in preview per detail route. Never uses the main playback service,
-/// history, tracking, resume positions or the episode queue for its trailer.
 class DetailTrailer extends StatefulWidget {
   const DetailTrailer(
       {super.key,
@@ -40,7 +38,6 @@ class DetailTrailer extends StatefulWidget {
   final Widget child;
   final Future<Uri?> Function(TrailerRequest, List<ArchiveSource>)? resolve;
 
-  /// A YouTube trailer's own files ([YouTubeStreams]); tests pass one.
   final Future<YouTubeTrailerStream?> Function(String videoId)? youtubeStream;
   final YouTubeViewBuilder? youtubeBuilder;
 
@@ -55,17 +52,12 @@ class DetailTrailerState extends State<DetailTrailer>
   var _playerKey = GlobalKey<TrailerVideoState>();
   PageRoute<void>? _route;
 
-  /// What plays: a YouTube trailer's own file when we have it ([_found]
-  /// stays the YouTube link, kept as [_youtubeFallback] in case the file
-  /// won't play), else the trailer link itself.
   Uri? _uri;
   Uri? _found;
   Uri? _youtubeFallback;
   TrailerRequest? _activeRequest;
   bool _picture = false;
 
-  /// YouTube's web player stands in because YouTube's bot check refused
-  /// the file ([YouTubeStreams.botCheck]): it is usually refused there too.
   bool _botFallback = false;
   Future<void>? _pausing;
   bool _foreground = true, _visible = true, _stopped = false, _finished = false;
@@ -119,8 +111,6 @@ class DetailTrailerState extends State<DetailTrailer>
     return _closing = _closing.then((_) => player?.close());
   }
 
-  /// Awaited before movie/episode/manual-trailer startup, including stream
-  /// pickers. Route notifications alone arrive too late for await play().
   Future<void> stop() async {
     _stopped = true;
     _fade.reset();
@@ -136,7 +126,7 @@ class DetailTrailerState extends State<DetailTrailer>
     await closing;
     try {
       await _pausing;
-    } catch (_) {/* A failed live pause must not prevent the selected movie. */}
+    } catch (_) {}
   }
 
   bool _sameTitle(TrailerRequest a, TrailerRequest b) =>
@@ -171,8 +161,7 @@ class DetailTrailerState extends State<DetailTrailer>
     if (_signature == signature) return;
     _signature = signature;
     final generation = ++_generation;
-    // Late year/cast/provider metadata must not reload the same YouTube iframe.
-    // Keep a same-title preview while resolving, then replace only if its URL changes.
+
     final preserve = allowed &&
         _uri != null &&
         _activeRequest != null &&
@@ -192,9 +181,7 @@ class DetailTrailerState extends State<DetailTrailer>
         if (!mounted || generation != _generation) return;
       }
       if (uri == null) return;
-      // A YouTube trailer plays its own file in our player (owner,
-      // 2026-11-26: YouTube's web player took 6-7 s on the Homatics);
-      // the web player stays the fallback.
+
       var play = uri;
       final youtubeId = TrailerLinks.videoId(uri.toString());
       if (youtubeId != null &&
@@ -209,10 +196,9 @@ class DetailTrailerState extends State<DetailTrailer>
           youtubeId != null &&
           widget.youtubeStream == null &&
           YouTubeStreams.instance.botCheck;
-      // Apple TV has no web view for a YouTube one (direct trailers play).
+
       if (isAppleTv && TrailerLinks.videoId(play.toString()) != null) return;
-      // Send log: a Fire TV Stick was closed for low memory right after a
-      // show page's automatic trailer (4K episode just before, 2026-11-16).
+
       final kind = TrailerLinks.videoId(play.toString()) != null
           ? 'youtube'
           : play != uri
@@ -237,19 +223,18 @@ class DetailTrailerState extends State<DetailTrailer>
         });
       }
     } catch (_) {
-      /* Keep existing preview/artwork; never launch another app automatically. */
+
     }
   }
 
   void _finish() {
     if (!mounted || _finished) return;
     _finished = true;
-    // YouTube's player gave up too (an error, or nothing in 20 s): say why.
+
     if (_botFallback && !_picture) tellIfYouTubeBlocked();
     unawaited(_returnToArtwork());
   }
 
-  /// The YouTube file wouldn't play: YouTube's own player, once.
   void _failed() {
     final fallback = _youtubeFallback;
     if (!mounted || fallback == null || _uri == null) return _finish();
@@ -272,7 +257,7 @@ class DetailTrailerState extends State<DetailTrailer>
     try {
       await _fade.reverse().orCancel;
       if (mounted && generation == _generation) await _refresh();
-    } on TickerCanceled {/* Leaving the page cancels the visual transition. */}
+    } on TickerCanceled {}
   }
 
   void _visibility(bool visible) {
@@ -320,8 +305,7 @@ class DetailTrailerState extends State<DetailTrailer>
               _fade.forward();
             },
             youtubeBuilder: widget.youtubeBuilder);
-    // Keep the detail subtree in the same place throughout lookup/playback so
-    // poster, text, scrolling and remote focus never jump to another layout.
+
     return AnimatedBuilder(
         animation: _fade,
         builder: (context, _) {
@@ -333,8 +317,7 @@ class DetailTrailerState extends State<DetailTrailer>
                         child: SizedBox.expand(
                             key: const ValueKey('detail-trailer-video'),
                             child: preview ?? const SizedBox.shrink())))),
-            // Fade a Flutter cover, never the platform video surface itself.
-            // Fractional platform-view opacity can require expensive readback.
+
             Positioned.fill(
                 child: IgnorePointer(
                     child: ColoredBox(
@@ -356,12 +339,6 @@ class DetailTrailerState extends State<DetailTrailer>
   }
 }
 
-/// One trailer in its own player: our player for a file (Android texture /
-/// computers' mpv), YouTube's web player for a YouTube link. Never touches
-/// the main playback service, history or resume positions. Title pages
-/// ([DetailTrailer]), Media Hub's focused card and V-Musik's full-screen
-/// music video (MusicVideoScreen, which drives it through
-/// [TrailerVideoState]'s controls) use it.
 class TrailerVideo extends StatefulWidget {
   const TrailerVideo(
       {super.key,
@@ -375,13 +352,9 @@ class TrailerVideo extends StatefulWidget {
   final VoidCallback onFinished;
   final VoidCallback onPlaying;
 
-  /// The file didn't play (an error before or while playing; also the
-  /// 20 s start timeout). Without it: [onFinished].
   final VoidCallback? onFailed;
   final YouTubeViewBuilder? youtubeBuilder;
 
-  /// How a file's picture fills the box: a trailer behind a page covers it;
-  /// a music video on its own shows all of it ([BoxFit.contain]).
   final BoxFit fit;
   @override
   State<TrailerVideo> createState() => TrailerVideoState();
@@ -405,9 +378,7 @@ class TrailerVideoState extends State<TrailerVideo> {
   void initState() {
     super.initState();
     _timeout = Timer(const Duration(seconds: 20), _failed);
-    // V-Musik: a trailer plays with sound, so the music pauses (owner:
-    // never both). Its player (file or YouTube's) isn't PlaybackService's
-    // and doesn't go through openDesktopStream (alpha 1195 review).
+
     if (MusicPlayer.supported || MusicPlayer.serverOnly) {
       unawaited(MusicPlayer.instance.pauseForVideo());
     }
@@ -433,7 +404,7 @@ class TrailerVideoState extends State<TrailerVideo> {
       } else {
         final controller = _android = VideoPlayerHdrController.networkUrl(
             widget.uri,
-            // YouTube's HD trailers come as an HLS playlist.
+
             formatHint:
                 widget.uri.path.endsWith('.m3u8') ? VideoFormat.hls : null,
             videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
@@ -475,31 +446,22 @@ class TrailerVideoState extends State<TrailerVideo> {
     }
   }
 
-  // Driven from outside by V-Musik's full-screen music video: play / pause,
-  // seek, and where the video is (its song carries on from there). YouTube's
-  // web player (a link, not a file) takes its own commands and doesn't say
-  // where it is.
-
-  /// Where the file is; null before it plays and in YouTube's web player.
   Duration? get position {
     if (!_ready) return null;
     return _android?.value.position ?? _windows?.state.position;
   }
 
-  /// The file's length; null while unknown and in YouTube's web player.
   Duration? get duration {
     if (!_ready) return null;
     final length = _android?.value.duration ?? _windows?.state.duration;
     return length == null || length <= Duration.zero ? null : length;
   }
 
-  /// Whether the file plays (not paused); null in YouTube's web player.
   bool? get playing {
     if (!_ready) return null;
     return _android?.value.isPlaying ?? _windows?.state.playing;
   }
 
-  /// Play / pause (YouTube's web player: its own toggle).
   Future<void> togglePlay() async {
     if (_closed != null) return;
     final android = _android, windows = _windows;
@@ -520,8 +482,6 @@ class TrailerVideoState extends State<TrailerVideo> {
     await _windows?.pause();
   }
 
-  /// [delta] from here, inside the file (YouTube's web player: 10 s back or
-  /// forward, its own step).
   Future<void> seekBy(Duration delta) async {
     if (_closed != null) return;
     if (_document != null) return _web(delta.isNegative ? 'back' : 'forward');
@@ -529,7 +489,6 @@ class TrailerVideoState extends State<TrailerVideo> {
     if (at != null) await seekTo(at + delta);
   }
 
-  /// A place in the file (nothing in YouTube's web player).
   Future<void> seekTo(Duration to) async {
     if (_closed != null || !_ready) return;
     final length = duration;
@@ -544,7 +503,7 @@ class TrailerVideoState extends State<TrailerVideo> {
       await _execute
           ?.call(YouTubeEmbedDocument.command(command))
           .timeout(const Duration(seconds: 2));
-    } catch (_) {/* The web view may be closing. */}
+    } catch (_) {}
   }
 
   Future<void> close() =>
@@ -556,12 +515,11 @@ class TrailerVideoState extends State<TrailerVideo> {
       await _execute
           ?.call(YouTubeEmbedDocument.command('pause'))
           .timeout(const Duration(seconds: 2));
-    } catch (_) {/* Closing view. */}
+    } catch (_) {}
     await _completed?.cancel();
     await _errors?.cancel();
     _android?.removeListener(_androidChanged);
-    // A failed native create can leave the plugin's creation future pending.
-    // Late initialization is already guarded by _closed; never hang Play on it.
+
     await _android?.dispose().timeout(const Duration(seconds: 3));
     final windows = _windows;
     if (windows != null) {
@@ -604,10 +562,6 @@ class TrailerVideoState extends State<TrailerVideo> {
   }
 }
 
-/// YouTube's bot check stopped a trailer ([YouTubeStreams.botCheck]): say
-/// why at the top of the screen, like Tuliprox's busy notice, once per
-/// block. Media Hub cards right away (nothing else is tried there), title
-/// pages once YouTube's own player gave up too.
 void tellIfYouTubeBlocked() {
   if (kAppStoreBinary) return;
   if (!YouTubeStreams.instance.takeBotNotice()) return;

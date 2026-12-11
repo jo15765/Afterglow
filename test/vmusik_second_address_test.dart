@@ -12,32 +12,22 @@ import 'package:nox_iptv/services/music/music_catalog.dart';
 import 'package:nox_iptv/services/music/music_proof.dart';
 import 'package:nox_iptv/services/music/music_server_catalog.dart';
 
-/// A V-Musik server with two addresses (owner, 2026-12-07: the home address
-/// is useless away from home, the Tailscale one works there): the iPhone
-/// moves to whichever answers and proves to be the box (the sign-in never
-/// goes to an address before that), and learns the box's other addresses.
 const _home = 'http://10.0.0.64:8097';
 const _tailscale = 'http://100.101.1.2:8097';
 const _cafe = 'http://203.0.113.9:8097';
 const _token = 'tok-123';
 const _id = 'box-id-1';
 
-/// How an address answers.
 enum _At {
-  /// Gone (no route).
+
   down,
 
-  /// The box, with the proof.
   box,
 
-  /// The box before the proof: /prove = 401, its public id.
   oldBox,
 
-  /// Another device: answers /prove with a wrong HMAC, its own public id
-  /// copying the box's.
   impostor,
 
-  /// Takes the request, never answers.
   silent,
 }
 
@@ -49,10 +39,8 @@ class _Net {
   static const infoV = 2;
   final asked = <String, int>{};
 
-  /// The `t` of every /prove ask.
   final lookups = <String>[];
 
-  /// Addresses the token reached (header or api_key).
   final tokenTo = <String>{};
 
   late final http.Client client = MockClient((request) async {
@@ -203,8 +191,7 @@ void main() {
         serverId: _id,
         proves: true,
         client: net.client);
-    // The like reached the box (silent = it took it): no second like on
-    // the other address. Its 15 s timeout is shortened by fake async.
+
     await expectLater(
         music
             .rate('abcdefghijk', like: true)

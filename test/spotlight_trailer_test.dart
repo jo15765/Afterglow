@@ -10,9 +10,6 @@ import 'package:nox_iptv/widgets/hub_spotlight.dart';
 import 'package:nox_iptv/widgets/top_notice_overlay.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Owner, 2026-11-30 (photo of the TV Shows slideshow): "On the what's new
-/// slide show can our pause/play remote starts the trailer for that movie
-/// or show".
 class _Video extends VideoPlayerPlatform {
   final created = <String>[];
   final calls = <String>[];
@@ -99,7 +96,7 @@ void main() {
             touch: touch,
             trailerFor: trailerFor,
           ),
-          // Somewhere else to put the remote.
+
           const Focus(autofocus: false, child: Text('rows')),
         ]),
       ),
@@ -131,13 +128,12 @@ void main() {
     await tester.pump();
     expect(video.calls, containsAllInOrder(['volume:1.0', 'play']));
 
-    // The slides wait while it plays.
     await tester.pump(HubSpotlight.advanceEvery * 2);
     expect(find.text('Show 1'), findsOneWidget);
 
     await press(tester, LogicalKeyboardKey.mediaPlayPause);
     expect(find.byType(CardTrailer), findsNothing);
-    // The player's own disposal finishes (its position timer).
+
     await tester
         .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump();
@@ -145,10 +141,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  // Owner, 2026-12-01 (Homatics, 1110): "nothing played from either media hub
-  // or home slideshow". His Play / Pause is a learned remote button
-  // (Settings > Remote buttons), which takes the key before the focus tree:
-  // a learned Play / Pause now reaches what the remote is on first.
   testWidgets('a learned Play / Pause button reaches the slideshow',
       (tester) async {
     await pump(tester);
@@ -159,7 +151,7 @@ void main() {
     expect(took, isTrue);
     expect(asked, ['show1']);
     expect(find.byType(CardTrailer), findsOneWidget);
-    // Again = stop, as the remote's own key.
+
     RemoteButtonActions.sendMediaKey(
         LogicalKeyboardKey.mediaPlayPause, PhysicalKeyboardKey.mediaPlayPause);
     await tester.pump();
@@ -189,16 +181,16 @@ void main() {
     await pump(tester);
     await press(tester, LogicalKeyboardKey.mediaPlay);
     expect(find.byType(CardTrailer), findsOneWidget);
-    // Left on Play: the previous slide, without a trailer.
+
     await press(tester, LogicalKeyboardKey.arrowLeft);
-    // Cut, not crossfaded: the trailer (and its sound) goes at once.
+
     await tester.pump(const Duration(milliseconds: 20));
     expect(find.byType(CardTrailer), findsNothing);
     expect(find.text('Show 3'), findsOneWidget);
 
     await press(tester, LogicalKeyboardKey.mediaPlayPause);
     expect(find.byType(CardTrailer), findsOneWidget);
-    // The remote goes to the rows.
+
     await tester.pump(const Duration(milliseconds: 500));
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
@@ -222,7 +214,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  // Owner, 2026-12-01: phones had no way to start it (no Play / Pause).
   testWidgets('a phone: the Trailer button plays it, again stops it',
       (tester) async {
     await pump(tester, touch: true);
@@ -264,7 +255,7 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await pump(tester, touch: true, compact: true, height: 300);
-    // An overflow would fail the test (Flutter reports it as an error).
+
     expect(find.text('Play'), findsOneWidget);
     expect(find.text('More info'), findsOneWidget);
     expect(find.byTooltip('Trailer'), findsOneWidget);

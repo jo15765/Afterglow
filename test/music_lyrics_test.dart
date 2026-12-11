@@ -7,9 +7,6 @@ import 'package:nox_iptv/services/music/music_lyrics.dart';
 import 'package:nox_iptv/services/music/music_models.dart';
 import 'package:nox_iptv/services/music/ytm_client.dart';
 
-/// Lyrics: "no lyrics" is kept for the run only when the services answered
-/// (alpha 1195 review: after both lookups failed, offline, the song never
-/// asked again).
 void main() {
   const song = MusicTrack(
       videoId: 'abcdefghijk',
@@ -28,7 +25,7 @@ void main() {
             ? http.Response('{"code":404}', 404)
             : http.Response('[]', 200);
       }
-      // YouTube Music: a song page with no lyrics tab.
+
       return http.Response(jsonEncode({'contents': {}}), 200);
     }
 

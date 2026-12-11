@@ -106,30 +106,6 @@ import '../services/playlist_user_agent.dart';
 import '../services/playback_speed.dart';
 import '../widgets/speed_picker.dart';
 
-/// A deliberately standalone, Windows-only playback screen — see
-/// `pubspec.yaml`'s media_kit comment for why this exists at all:
-/// `video_player_hdr` (every other platform's player, completely
-/// untouched by this file) has no Windows implementation whatsoever, and
-/// `PlaybackService`/`PlayerScreen`/`PlayerControls`/`mini_player_bar.dart`
-/// are all built directly around that package's own controller/value
-/// shape (buffering state, captions, backup-server retry, Up Next,
-/// position-save timers, the shared-controller-across-presentation-widgets
-/// architecture...). Threading a platform-agnostic abstraction through all
-/// of that is a real, separate project of its own — this screen
-/// deliberately does NOT attempt it. It's a self-contained player: its own
-/// `Player`, its own controls (favorite, reload, recall, skip ±10s,
-/// previous/next episode), no shared state with `PlaybackService` at all.
-/// VOD progress is saved separately through DesktopVodProgress using the same
-/// storage/history as Android. Recall's [_DesktopLiveHistory] remains a local
-/// live-channel list. This screen never calls PlaybackService.play().
-///
-/// Leaving a *live* channel via the back button doesn't stop it — same
-/// "keeps playing in the background" idea as `PlaybackService` already
-/// has for mobile — it hands the running `Player`/`VideoController` off to
-/// [DesktopMiniPlayer] instead of disposing them (see [_handleBack]), and
-/// `DesktopLiveResumeHint` (mounted globally in main.dart) shows a small
-/// clickable pill until it's resumed. A movie or episode has no such
-/// handoff — same as mobile, those just stop on exit.
 class DesktopPlayerScreen extends StatefulWidget {
   const DesktopPlayerScreen({
     super.key,
@@ -146,55 +122,27 @@ class DesktopPlayerScreen extends StatefulWidget {
 
   final Channel channel;
 
-  /// Opens [channel] (a live channel) as catch-up from this time instead
-  /// of live: OK on a past programme in the guide ([DesktopCatchup]).
   final ArchivePlaybackSources? sources;
 
-  /// Every episode of the series this channel belongs to, in order — only
-  /// meaningful (and only ever passed) for a TV show episode, same concept
-  /// as `PlaybackService.setUpNextQueue`. Drives the Previous/Next episode
-  /// buttons; null/empty for a movie or live channel, which have no such
-  /// queue.
   final List<Channel>? queue;
 
-  /// Gives a [queue] episode that has no URL yet (Archive) its stream —
-  /// same role as `PlaybackService.setUpNextQueue`'s `resolve`.
   final Future<Channel?> Function(Channel)? resolveQueued;
 
-  /// Each [queue] episode's season (channel id -> season), when the show
-  /// page knew it: the Episodes list jumps by it.
   final Map<String, int>? queueSeasons;
 
-  /// Set together, only by `DesktopLiveResumeHint` when resuming a
-  /// minimized live channel — reuses the session already playing in the
-  /// background instead of this screen creating (and restarting the
-  /// stream with) a new `Player`. Null for every other caller, which
-  /// always starts a fresh session.
   final Player? existingPlayer;
   final VideoController? existingController;
   final DateTime? catchupAt;
 
-  /// iPhone: the player turns the phone's screen sideways when it opens.
-  /// False for the launch's resume, which nobody tapped (owner, 2026-11-19:
-  /// the app went landscape by itself); Rotate still turns it.
   final bool turnSideways;
 
   @override
   State<DesktopPlayerScreen> createState() => _DesktopPlayerScreenState();
 }
 
-/// Recall's backing history — see [DesktopPlayerScreen]'s doc comment for
-/// why this is separate from `PlaybackService.recentlyPlayed` rather than
-/// reusing it. This run's channels first, then the viewer's saved live
-/// History (`PlaybackService.recentLiveChannels`, which this screen feeds
-/// through `recordWatched`): after a relaunch, Right (last channel) and
-/// Recall did nothing until a second channel had played (Apple TV audit,
-/// 2026-11-28; Android's list survives a restart).
 class _DesktopLiveHistory {
   static final List<Channel> _recent = [];
 
-  /// Whose channels [_recent] holds: a profile switch starts it again
-  /// (Recall never offers another profile's channels).
   static String? _viewer;
 
   static void _forViewer(String viewer) {
@@ -203,7 +151,6 @@ class _DesktopLiveHistory {
     _recent.clear();
   }
 
-  /// For the Send log: channels this run knows before the saved History.
   static int get runCount => _recent.length;
 
   static void record(Channel channel, String viewer) {
@@ -229,67 +176,39 @@ class _DesktopLiveHistory {
 
 class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     implements ChannelNumberTarget {
-  // Not final: a stream AetherEngine can't open goes to a new mpv player
-  // ([_useMpv]).
+
   late Player _player;
   late VideoController _videoController;
 
-  /// AetherEngine's failures for the Automatic engine's switch to mpv.
   StreamSubscription<AetherFailure>? _aetherFailures;
 
-  /// Stops following AetherEngine's video facts ([_noteAetherMeasure]).
   VoidCallback? _aetherInfoOff;
   String? _aetherMeasured;
   bool _switchingEngine = false;
   late Channel _currentChannel;
   bool _controlsVisible = true;
 
-  /// iPhone / iPad: the touch layout ([_touchControls]), landscape on a
-  /// phone, controls that hide by themselves.
   bool get _touch => isIosTarget;
 
-  /// iOS picture-in-picture is on: mpv is stopped and Apple's player has
-  /// the stream (see [_startPip]).
   bool _inPip = false;
   bool _pipStarting = false;
 
-  /// The movie's length when PiP started (mpv's is gone once stopped).
   Duration _pipDuration = Duration.zero;
   Timer? _touchHide;
 
-  /// The picture mode's name over the video right after the touch bar's
-  /// picture button ([_cycleFit]); [_fitPill] keeps it while it fades out.
   bool _fitPillVisible = false;
   VideoFit _fitPill = VideoFit.fit;
   Timer? _fitPillTimer;
 
-  /// Touch seek bar: where the thumb is while a finger drags it (the seek
-  /// happens on release, not on every move).
   double? _dragMs;
   final _fileInfoRequests = ValueNotifier<int>(0);
 
-  /// [PlayerSidePanel] (Last channels / Favourites / My Teams / Live now)
-  /// on a live channel: the left-edge tab or the Left key opens it, Esc / a
-  /// click on the video closes it — Windows has no remote Left (owner,
-  /// 2026-10-18).
   bool _panelOpen = false;
 
-  /// It was opened on its Favourites tab (Apple TV remote: an arrow set to
-  /// Favourites in Settings > Remote).
   bool _panelFavourites = false;
 
-  /// Settings > Playback > Data pool: the card is open (the bar's Data
-  /// pool button or the I key).
   bool _dataPoolOpen = false;
 
-  /// Apple TV remote: the Android TV player's flow and look (owner,
-  /// 2026-11-20: "I don't know how we would make two TV apps that don't
-  /// look the same" - he guides Apple TV users from his Android box). A zap
-  /// shows the live info bar alone ([_tvZapInfo], nothing focused); OK
-  /// shows the bar with its buttons ([_controlsVisible]: [LiveInfoBar] on a
-  /// live channel, the transport bar on a movie / episode / catch-up); Down
-  /// from it, the options row ([_tvOptions], [PlayerOptionsPill]). Up or
-  /// Back there = the bar again; Back on the bar = the picture.
   bool _tvOptions = false;
   bool _tvZapInfo = false;
   final FocusScopeNode _tvBarScope =
@@ -297,58 +216,35 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   final FocusScopeNode _tvOptionsScope =
       FocusScopeNode(debugLabel: 'desktop-player-options');
 
-  /// The bar button that had focus when the options row opened.
   FocusNode? _tvFocusBeforeOptions;
 
-  /// Catch-up on a remote: the channel card's Channel schedule above the
-  /// bar (Up from the bar), like Android's.
   final FocusNode _scheduleChipFocus =
       FocusNode(debugLabel: 'desktop-player-schedule-chip');
 
-  /// Stream info from the options row: the Data pool card for 10 s.
   Timer? _dataPoolTimer;
 
-  /// Remote Fast forward / Rewind (and Left on a movie), Android's: each
-  /// press moves a target ([SkipCue] in the middle; a held key's steps
-  /// grow), one seek 700 ms after the last press. Live with catch-up:
-  /// Rewind = minutes back ([_skipLive]).
   Duration? _skipTarget;
   bool _skipLive = false;
   int _skipSteps = 0;
   final _scrubSteps = ScrubSteps();
   Timer? _skipCommit;
 
-  /// A skip from the bar's buttons, shown for a moment with [SkipCue]
-  /// (owner, Apple TV, Media Hub: "the skips don't have a visual cue unless
-  /// you look at the elapsed time"). Presses close together add up: [_flashFrom]
-  /// is where the first one started.
   Duration? _flashTarget;
   Duration _flashFrom = Duration.zero;
   Timer? _flashTimer;
 
-  /// Remote, movie / episode: Android's error screen when the stream fails
-  /// before it plays (the friendly text + the technical details, links
-  /// left out). Live has DesktopLiveRecovery's reconnects instead.
   String? _tvError;
   StreamSubscription<String>? _errorSubscription;
   Timer? _errorCheck;
 
-  /// Remote: Android's Up Next (Settings > Playback > Up Next): the card
-  /// in the last 45 s ([UpNextBubble]) and, on "early", the next episode
-  /// 30 s before the end. [_upNextDismissed] = the episode whose card was
-  /// closed; [_upNextFrom] = the one that already started its next.
   String? _upNextDismissed;
   String? _upNextFrom;
   StreamSubscription<Duration>? _upNextSubscription;
 
-  /// When the current stream was opened (the card's "Playing for").
   DateTime _openedAt = DateTime.now();
 
-  /// Catch-up of the live channel ([DesktopCatchup]); made on first use.
   DesktopCatchup? _catchupPlayer;
 
-  /// On the app's services, not this screen's context: Back hands it to
-  /// the guide's preview ([DesktopMiniPlayer]) with the player.
   DesktopCatchup get _catchupCtl =>
       _catchupPlayer ??= DesktopCatchup.forApp(_player,
           playlists: context.read<PlaylistManager>(),
@@ -356,18 +252,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           storage: context.read<StorageService>(),
           onLive: _playLiveAgain);
 
-  /// Playing a catch-up programme of [_currentChannel] (still the live
-  /// channel, so history / favourites / rows stay on it).
   bool get _inCatchup => _catchupPlayer?.active ?? false;
 
-  /// This screen's player follows the viewer's playback speed
-  /// ([PlaybackSpeed], Android's rules): every open on it asks for the
-  /// title's speed (`openDesktopStream`). The guide's preview, Multiview and
-  /// trailers stay at 1x.
   void _followSpeed() => followPlaybackSpeed(_player, queue: () => _queue);
 
-  /// What the speed belongs to: the catch-up programme playing, else the
-  /// title. Live TV never has one.
   Channel? get _speedChannel =>
       _inCatchup ? _catchupPlayer?.session?.channel : _currentChannel;
 
@@ -375,9 +263,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   double get _speed => PlaybackSpeed.instance.speedFor(_speedChannel);
 
-  /// The options row's / pill's / bar's Speed (Android's tile `speed`):
-  /// movies, episodes, recordings, downloads and catch-up. mpv's `speed`
-  /// (pitch kept) or AetherEngine's rate, at once.
   Future<void> _pickSpeed() async {
     final channel = _speedChannel;
     if (channel == null || !PlaybackSpeed.offeredFor(channel)) return;
@@ -390,7 +275,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     if (mounted) setState(() {});
   }
 
-  /// "1.5x" beside the badges while the speed isn't 1x.
   Widget _speedTag() => ListenableBuilder(
         listenable: PlaybackSpeed.instance,
         builder: (context, _) {
@@ -403,39 +287,23 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         },
       );
 
-  /// When the live channel was paused: Play after more than 90 s resumes
-  /// from there as catch-up (timeshift, like Android).
   DateTime? _livePausedAt;
 
-  /// Live pause & rewind on this player ([DesktopTimeshift], Settings >
-  /// Playback > Live TV): mpv keeps the live stream behind the picture
-  /// while it plays here (not in catch-up, Multiview or the preview).
   DesktopTimeshift get _timeshift => DesktopTimeshift.of(_player);
 
-  /// A newer Tuliprox source switch ends the watch of an older one.
   int _switchWatchGen = 0;
   bool _timeshiftOn = false;
 
-  /// The remote bar's live timeline ([DesktopLiveTimeline]).
   final _liveScrub = LiveScrubController();
   final FocusNode _liveScrubFocus =
       FocusNode(debugLabel: 'desktop-live-timeline');
 
-  /// Holds the keys while the picture has them; never an arrow's target
-  /// (requestFocus still works). Screen-sized, its centre was nearer than
-  /// the next button: Left from Stop landed here instead of on Multiview
-  /// (Apple TV tour, +915), the bar stayed up with nothing focused.
   final FocusNode _rootFocus =
       FocusNode(debugLabel: 'desktop-player-root', skipTraversal: true);
 
-  /// Enter on a live channel focuses Play / Pause: the keyboard's way into
-  /// the bar, since Up / Down on the picture change channel.
   final FocusNode _playPauseFocus =
       FocusNode(debugLabel: 'desktop-player-play-pause');
 
-  /// Keys that change a live channel from the picture: Up / Page Up / CH+ =
-  /// the channel above in the list, Down / Page Down / CH- = below (same
-  /// directions as Android's player and the guide).
   static final Map<LogicalKeyboardKey, int> _zapKeys = {
     LogicalKeyboardKey.arrowUp: -1,
     LogicalKeyboardKey.pageUp: -1,
@@ -445,12 +313,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     LogicalKeyboardKey.channelDown: 1,
   };
 
-  /// Up / Down on a live channel (a Windows keyboard viewer, 2026-11-14):
-  /// the previous / next channel of the list it was opened from
-  /// ([PlaybackService.zapList], set by the guide), else its own group;
-  /// wraps at either end and skips copies with the same id, like Android's
-  /// `PlayerScreen._zapChannel`. From catch-up it steps from the live
-  /// channel and leaves catch-up.
   void _zapChannel(int step) {
     final current = _currentChannel;
     if (!current.isLive) return;
@@ -478,8 +340,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  // ChannelNumberTarget (Settings > Your provider's channel numbers), like
-  // Android's PlayerScreen.
   @override
   bool get takesNumbers =>
       mounted &&
@@ -491,7 +351,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       !_inPip &&
       !_pipStarting;
 
-  /// The list Up / Down step through ([_zapChannel]).
   @override
   List<Channel> get numberedList {
     final current = _currentChannel;
@@ -512,25 +371,21 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   @override
   void playNumbered(Channel channel) {
-    // Already on it (live): nothing to open again. From catch-up it goes
-    // back to live, like a zap.
+
     if (!_inCatchup && _currentChannel.id == channel.id) return;
     _flashControls();
     unawaited(_switchTo(channel));
   }
 
-  /// Shows the bar (the new channel's name and programme) for 3 s after a
-  /// zap when it was hidden; a bar the viewer opened stays as it was.
   Timer? _zapHud;
   void _flashControls() {
     if (_touch) return;
-    // Remote, live: the info bar alone, nothing in it focused (Android's
-    // zap); a bar or options row the viewer opened stays as it is.
+
     if (_tvRemote && _isLive && !_inCatchup) {
       if (_controlsVisible || _tvOptions) return;
       _zapHud?.cancel();
       setState(() => _tvZapInfo = true);
-      // The CI tour's screenshot comes a few seconds after the key.
+
       _zapHud = Timer(const Duration(seconds: CiTour.enabled ? 12 : 3), () {
         _zapHud = null;
         if (mounted) setState(() => _tvZapInfo = false);
@@ -553,27 +408,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _tvZapInfo = false;
   }
 
-  /// A TV remote (Apple TV), not a mouse and keyboard: the bar hides when
-  /// nothing on it has focus, OK opens it on Play / Pause, and it hides
-  /// again by itself ([_armTvBarIdle]). A computer's bar shows from the
-  /// start and stays. Discord (Apple TV, 2026-11-20): the bar was on screen
-  /// with the picture holding the remote, so every arrow changed channel
-  /// or opened the side panel instead of moving along it.
   bool get _tv => context.read<AppPreferences>().isTelevision;
 
-  /// A TV remote's layout (Apple TV): Android TV's bars, see [_tvOptions].
   bool get _tvRemote => _tv && !_touch;
 
-  /// Remote, live: the info bar shows (a zap, or OK).
   bool get _tvInfoBarShown =>
       _tvRemote && _isLive && !_inCatchup && (_controlsVisible || _tvZapInfo);
 
-  /// Remote: something sits at the bottom (the bar, the info bar, the
-  /// options row).
   bool get _tvChromeShown => _controlsVisible || _tvZapInfo || _tvOptions;
 
-  /// OK on the picture: the bar with Play / Pause focused (the keyboard's
-  /// and the remote's way into it).
   void _showBarFocused() {
     _stopZapHud();
     setState(() {
@@ -586,13 +429,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       }
     });
     _armTvBarIdle();
-    // A game may have started since this channel was looked up.
+
     _checkGame();
   }
 
-  /// Remote: the bar hides 6 s after the last key while it has focus (not
-  /// while a menu from it is open or nothing plays), and the picture takes
-  /// the arrows again.
   Timer? _tvBarIdle;
   void _armTvBarIdle() {
     if (!_tv) return;
@@ -631,12 +471,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _rootFocus.requestFocus();
   }
 
-  /// Game stats (Apple TV's options row, the iPhone pill's More, the
-  /// computers' bar), as Android's PlayerScreen: the game Sports Trak finds
-  /// on the live channel playing ([PlayingGame], shared with the side
-  /// panel's This game). Looked up 3 s after a channel starts (a zap moves
-  /// it on), and again when the bar or the options row opens if that
-  /// lookup is a minute old. No timer runs while nothing changes.
   String? _gameChannelId;
   Timer? _gameLookup;
 
@@ -662,16 +496,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         epg: context.read<EpgService>()));
   }
 
-  /// The game on the channel playing when Game stats shows: live (not a
-  /// catch-up), Sports Trak on.
   PlayingGame? get _statsGame =>
       _isLive && !_inCatchup && !context.read<StorageService>().getSportsOff()
           ? PlayingGame.on(_currentChannel.id)
           : null;
 
-  /// Game stats: the game's stats over the whole picture, see-through
-  /// ([showFullScreenGameStats]). Watch on a channel there plays it, as the
-  /// side panel's This game does (another source becomes the game's pick).
   Future<void> _openGameStats() async {
     final found = _statsGame;
     if (found == null || _sourceDrawerOpen) return;
@@ -707,7 +536,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// Remote: Down from the bar = the options row, on its first tile.
   void _openTvOptions() {
     _tvFocusBeforeOptions = FocusManager.instance.primaryFocus;
     _stopZapHud();
@@ -715,7 +543,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     setState(() {
       _tvOptions = true;
       _controlsVisible = false;
-      // It would sit over the row; Stream info reopens it.
+
       _dataPoolOpen = false;
     });
     _armTvBarIdle();
@@ -733,8 +561,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     });
   }
 
-  /// Remote: the options row is up but nothing in it has focus: its first
-  /// tile takes the remote (the button it came from stays remembered).
   void _focusTvOptions() {
     _armTvBarIdle();
     _tvOptionsScope.requestFocus();
@@ -747,7 +573,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     WidgetsBinding.instance.scheduleFrame();
   }
 
-  /// Remote: Up / Back in the options row = the bar, on the button it left.
   void _closeTvOptions() {
     if (!_tvOptions) return;
     setState(() {
@@ -766,7 +591,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     });
   }
 
-  /// An Up / Down that stays inside the bar (a move that left it is undone).
   bool _tryTvBarMove(TraversalDirection direction) {
     final previous = FocusManager.instance.primaryFocus;
     final moved = previous?.focusInDirection(direction) ?? false;
@@ -775,23 +599,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     return false;
   }
 
-  /// A live channel played here: Recall's list, and the History group /
-  /// the speed test's channels ([PlaybackService.recordWatched]) like
-  /// Android, whose `PlaybackService.play` records every live play, zaps in
-  /// full screen too (they only reached the in-memory list here). Trailers
-  /// and catch-up stay out, as there.
   void _recordLive(Channel channel) {
     _DesktopLiveHistory.record(
         channel, context.read<StorageService>().getActiveViewerId());
     if (!channel.transientPlayback) unawaited(_history.recordWatched(channel));
   }
 
-  /// A Tuliprox source switch: the server splices the new source into the
-  /// open stream while mpv still holds its burst of the old one. Drops
-  /// that queue (or opens the stream again when the new source has its own
-  /// PIDs) and says "Source changed" with the new picture, like Android's
-  /// `watchSourceSwitch` ([DesktopSourceSwitch]). No [name]: a refused
-  /// switch the server undid (no message).
   void _watchServerSwitch(String? name) {
     if (!_isLive || _inCatchup) return;
     final gen = ++_switchWatchGen;
@@ -799,7 +612,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     bool current() =>
         mounted && gen == _switchWatchGen && _currentChannel.id == channel.id;
     final shift = _timeshift.state.value;
-    // Paused, or back in Live pause & rewind's copy: that place is kept.
+
     final behind = !_player.state.playing || (shift != null && !shift.atLive);
     unawaited(DesktopSourceSwitch.watch(
       MpvSwitchPlayer(_player),
@@ -821,7 +634,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     ));
   }
 
-  /// Remote Right on a live channel: the channel watched before it.
   void _lastChannel() {
     final previous = _DesktopLiveHistory.recentExcluding(_currentChannel.id,
         context.read<StorageService>().getActiveViewerId(), _history);
@@ -833,7 +645,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     unawaited(_switchTo(previous.first));
   }
 
-  /// Options row > Stream info: the Data pool card for 10 s (Android's).
   void _showTvDataPool() {
     _dataPoolTimer?.cancel();
     setState(() {
@@ -847,10 +658,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     });
   }
 
-  /// Options row > Search: Back first (a live channel goes on playing in
-  /// the guide's preview), then Search over the guide. Over this player, a
-  /// channel picked in Search would open a second player and a second
-  /// stream on top of this one.
   void _openTvSearch() {
     final navigator = Navigator.of(context);
     final id = _currentChannel.id;
@@ -864,15 +671,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         MaterialPageRoute(builder: (_) => SearchScreen(initialScope: scope))));
   }
 
-  /// Options row > Start over: the programme on now, from its start.
   void _startOver() {
     final now =
         context.read<EpgService>().getCurrentProgram(_currentChannel.epgId);
     if (now != null) unawaited(_startCatchup(now.start));
   }
 
-  /// Catch-up's previous (-1) programme, the one playing from its start
-  /// (0), the next one (1); no later programme known = live.
   void _catchupJump(int step) {
     _armTvBarIdle();
     final at = _catchupCtl.playhead;
@@ -890,8 +694,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     unawaited(_startCatchup(target.start));
   }
 
-  /// The catch-up card's Channel schedule (remote): OK opens the schedule,
-  /// Down / Back go back to the bar.
   KeyEventResult _onScheduleChipKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.select ||
@@ -912,9 +714,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     return KeyEventResult.ignored;
   }
 
-  /// iPhone: the live channel's schedule over the video (Android's info
-  /// card "Channel schedule"): past programmes replay through catch-up,
-  /// the one on now goes back to live, a later one opens its actions.
   bool _scheduleOpen = false;
 
   void _openSchedule() {
@@ -971,8 +770,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// The show's episodes (options row > Episodes, the top bar), as
-  /// Android's player lists them: another episode plays here.
   bool get _hasEpisodeList =>
       !_isLive && _queue.length > 1 && _currentIndex >= 0;
 
@@ -1009,13 +806,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// Live: the playing channel's other sources (quality copies, playlist
-  /// editor fallbacks, the same channel in other playlists, the streams of
-  /// a Dispatcharr channel), as Android's player lists them
-  /// ([liveSourceRows]). This player (iPhone / iPad, Windows, macOS, Linux)
-  /// had none (owner, 2026-11-18: iOS needs the Dispatcharr Sources too).
-  /// The last row adds another source, like Android's (owner, 2026-11-20:
-  /// the Apple TV drawers must have everything Android TV's have).
   Future<void> _openLiveSources() async {
     if (!_isLive || _inCatchup || _sourceDrawerOpen) return;
     final manager = context.read<PlaylistManager>();
@@ -1026,8 +816,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       _tvOptions = false;
     });
     try {
-      // Android's drawer: the last row adds a source (a playlist editor
-      // fallback found by search), then the list opens again with it.
+
       while (mounted && _currentChannel.id == id) {
         final playing = _currentChannel;
         final (:rows, :canAdd) = await liveSourceRows(manager, playing);
@@ -1075,9 +864,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// The playing live channel from another source (same channel, same
-  /// history and favourite: only the stream changes, like Android's
-  /// `PlaybackService.playLiveSource`).
   Future<void> _playLiveSource(Channel source) async {
     final channel = _currentChannel.copyWith(
         url: source.url, httpHeaders: source.httpHeaders);
@@ -1087,24 +873,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     await _openMedia(channel);
   }
 
-  /// True once [_handleBack] has handed the live session to
-  /// [DesktopMiniPlayer] — [dispose] must not also dispose it in that
-  /// case, even though this screen did create it.
   bool _handedOffToMiniPlayer = false;
 
-  /// Forces a fresh re-open whenever a *live* channel's player reports
-  /// `completed` on its own. mpv's native reconnect config (see the
-  /// `demuxer-lavf-o` property set in [initState]) doesn't reliably catch
-  /// every way a live stream can end up here — confirmed directly: a
-  /// clean `lavf: EOF reached` with no reconnect attempt logged
-  /// afterward at all, despite `reconnect_at_eof=1` being set. A live
-  /// channel should never just "complete," so reacting to it here is a
-  /// recovery path this app fully controls, regardless of the exact
-  /// low-level ffmpeg cause.
   StreamSubscription<bool>? _completedSubscription;
 
-  /// The live list's 4K tag ([Real4kChannels]): mpv reports the decoded
-  /// size whenever it changes, channel switches included.
   StreamSubscription<int?>? _heightSubscription;
 
   late final DesktopVodProgress _progress;
@@ -1113,9 +885,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   bool _progressReady = false;
   int _openGeneration = 0;
 
-  /// The live channel last opened here (or taken from the guide's preview):
-  /// a channel change, Multiview or a close that doesn't hand it to the
-  /// mini player ends its Tuliprox stream on the server ([Tuliprox.release]).
   Channel? _tuliproxOpened;
 
   bool get _isLive => _currentChannel.isLive;
@@ -1128,8 +897,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           ? _queue[_currentIndex + 1]
           : null;
 
-  /// Tuliprox gave this channel its busy video or refused it: on a
-  /// computer only the event stream says why (mpv can't read the header).
   void _onTuliproxFallback() {
     final n = Tuliprox.instance.fallbackNotice.value;
     if (n == null ||
@@ -1143,7 +910,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// See PlayerScreen._onTuliproxEvent.
   void _onTuliproxEvent() {
     final n = Tuliprox.instance.eventNotice.value;
     if (n == null || !mounted) return;
@@ -1156,22 +922,20 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Apple TV: this page shows the picture, it never covers it.
+
     AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
   }
 
   @override
   void initState() {
     super.initState();
-    // Apple TV: menus over the playing picture without the costly glass
-    // (GlassBlur.live; each video frame redraws the whole screen there).
+
     if (isAppleTv) GlassBlur.videoScreenOpened();
     _currentChannel = widget.channel;
-    // A keyboard's (or remote's) number keys on a live channel, when
-    // Settings > Your provider's channel numbers is on.
+
     ChannelNumberKeys.instance.register(this);
     if (_tv) {
-      // Remote: the bar shows the channel for 3 s, then the picture.
+
       _controlsVisible = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _flashControls();
@@ -1192,14 +956,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         widget.existingPlayer != null && widget.existingController != null
             ? widget.existingPlayer!
             : null;
-    // A catch-up from the guide's preview comes with its session.
+
     final takenCatchup =
         taken == null ? null : DesktopMiniPlayer.instance.claimCatchup(taken);
-    // AetherEngine for every full screen it plays (owner, 2026-12-03: "aether
-    // should be used in every fullscreen when selected"): the guide's or
-    // Home's live preview (mpv) lets its stream go and this screen opens the
-    // channel with AetherEngine. Back reopens the preview with mpv
-    // ([_handleBack]). A catch-up taken from the preview stays on mpv.
+
     final aetherInstead = taken != null &&
         takenCatchup == null &&
         _currentChannel.isLive &&
@@ -1218,10 +978,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       _player = taken;
       _followSpeed();
       _videoController = widget.existingController!;
-      // Ours now: DesktopMiniPlayer.take emptied the holder, so dispose
-      // tears it down unless Back hands it back. (It was skipped for a
-      // taken player: Stop left the stream playing as sound only, one more
-      // per channel picked after it. Windows user, +798, 2026-11-14.)
+
       final catchup = takenCatchup;
       if (catchup != null) {
         catchup.onLive = _playLiveAgain;
@@ -1229,42 +986,24 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         DesktopLiveRecovery.of(_player).stop();
       } else {
         DesktopLiveRecovery.of(_player).watch(widget.channel);
-        // The preview started it ([DesktopMiniPlayer.play] noted it): a zap
-        // from here ends it on the server like one opened here.
+
         if (widget.channel.isLive) _tuliproxOpened = widget.channel;
       }
     } else {
-      // iPhone / iPad / Apple TV on 18+: AetherEngine when the viewer's
-      // Settings > Playback > Video player allows it (PlayerEngine).
+
       _player = newDesktopPlayer(bigCache: true, aetherFor: _currentChannel);
       _followSpeed();
-      // Best-effort mpv/ffmpeg-level reconnect tuning for a live,
-      // non-seekable TS stream — reconnect_streamed=1 is necessary for
-      // mpv to even attempt recovering a genuinely dropped/reset read
-      // (confirmed via log as `ffmpeg: tcp: ffurl_read returned -138` on
-      // one specific provider), and rw_timeout bounds any single blocked
-      // read/write (including a Range-reconnect attempt hanging forever
-      // on a server that doesn't support it — the *original* bug this
-      // property set replaces a plain reconnect_streamed=0 workaround
-      // for) to a fixed ceiling instead of hanging indefinitely.
-      //
-      // This alone isn't fully reliable, though — confirmed directly: a
-      // clean `lavf: EOF reached` with no reconnect attempt logged
-      // afterward at all, despite reconnect_at_eof=1 being set, meaning
-      // mpv doesn't catch every way a live stream can end up here. The
-      // real safety net is _completedSubscription below, which reacts at
-      // the app level instead of depending on mpv's own reconnect logic.
+
       configureDesktopStreamPlayer(_player, 'player');
       _videoController = desktopVideoController(_player, tag: 'full screen');
-      // The volume / mute set last time (a handed-over mini player
-      // session already has it).
+
       final storage = context.read<StorageService>();
       unawaited(_player.setVolume(
           storage.getDesktopMuted() ? 0 : storage.getDesktopVolume()));
       if (widget.catchupAt case final at? when _currentChannel.isLive) {
         unawaited(_startCatchup(at));
       } else {
-        // The preview's stream first (one connection), then AetherEngine.
+
         final channel = _currentChannel;
         unawaited(previewLetGo.then((_) {
           if (mounted && _currentChannel.id == channel.id) {
@@ -1274,41 +1013,28 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       }
       _applySeriesSubtitles();
     }
-    // A stream taken from the guide's preview or a catch-up start never
-    // goes through _openMedia.
+
     if ((widget.existingPlayer != null && !aetherInstead) ||
         widget.catchupAt != null) {
       _matchDisplay(_currentChannel);
     }
     _timeshift.state.addListener(_onTimeshiftChanged);
-    // Taken from the guide's preview: the stream already plays, mpv keeps
-    // it from now on (measured: the options apply to an open stream).
+
     if (taken != null && !aetherInstead && _isLive && !_inCatchup) {
       unawaited(_armTimeshift(_currentChannel, 'from the preview'));
     }
     if (_isLive && widget.catchupAt == null && !_inCatchup) {
       _recordLive(_currentChannel);
     }
-    // Trakt/Simkl: titles registered by their page, provider movies by
-    // their TMDB id (a no-op otherwise).
+
     if (!_currentChannel.transientPlayback) {
       unawaited(WatchTracker.instance.startedChannel(_currentChannel));
     }
     _siloPlaying();
-    // DesktopPlayerScreen deliberately never calls PlaybackService.play()
-    // (see this class's own doc comment) — meaning nothing on Windows
-    // ever recorded a "last channel" at all, since StorageService
-    // .setLastChannelId is otherwise only ever called from inside
-    // PlaybackService. Confirmed directly: main.dart's own Windows
-    // auto-resume-last-channel (added for exactly this) silently never
-    // found anything to resume into, because this was always null. Only
-    // live channels are recorded, matching main.dart's own "scoped to
-    // live channels only" resume logic — a movie/episode has no "resume
-    // where I left off on launch" concept to begin with.
+
     if (_isLive) {
       context.read<StorageService>().setLastChannelId(_currentChannel.id);
-      // Feeds the TV home's "History" group (live channels only, so
-      // Continue Watching is unaffected).
+
       context.read<PlaybackService>().recordWatched(_currentChannel);
     }
     _progressTimer =
@@ -1316,9 +1042,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _listenToPlayer();
     if (_touch) {
       IosPip.onStopped = _onPipStopped;
-      // Full screen: no status bar. A phone turns sideways, also with its
-      // rotation lock on (owner's iPhone 8: the player stayed portrait);
-      // Rotate in the top bar goes back. Released in dispose.
+
       unawaited(
           SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1333,10 +1057,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// The player's streams this screen follows (again after [_useMpv]).
   void _listenToPlayer() {
     _heightSubscription = _player.stream.height.listen((height) {
-      // A picture: whatever failed before it is over.
+
       if (height != null && _tvError != null && mounted) {
         setState(() => _tvError = null);
       }
@@ -1344,20 +1067,18 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       Real4kChannels.record(
           _currentChannel.id, _player.state.width ?? 0, height);
     });
-    // Live: DesktopLiveRecovery (waits, retries, copies). A movie or
-    // episode that ends early was a cut stream: continue at the position.
+
     _completedSubscription = _player.stream.completed.listen((completed) {
-      // mpv is stopped on purpose while Apple's player has the stream.
+
       if (completed && mounted && !_isLive && !_inPip) _resumeAfterCut();
     });
     _errorSubscription = _player.stream.error.listen(_onPlayerError);
     _upNextSubscription = _player.stream.position.listen(_checkUpNext);
-    // Automatic engine: a stream AetherEngine can't open goes to mpv
-    // (only before its first picture: later trouble is the reconnects').
+
     final aether = aetherOf(_player);
     _aetherFailures = aether?.failures.listen((failure) {
       if (!mounted || aether.firstFrame.value) return;
-      // Catch-up tries its .ts link itself (DesktopCatchup).
+
       if (_inCatchup || !PlayerEngine.shouldFallBack(failure)) return;
       PlayerEngine.noteFailed(_currentChannel);
       unawaited(
@@ -1370,10 +1091,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// What a live channel really plays at on AetherEngine (size, frame
-  /// rate, codec), for the Stream sources drawer's quality tags (mpv's are
-  /// noted by DesktopLiveRecovery; owner, 2026-12-03: his second
-  /// playlist's sources showed none).
   void _noteAetherMeasure(AetherPlayer aether) {
     final v = aether.info.value;
     final h = v?.height;
@@ -1409,9 +1126,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _aetherFailures = null;
   }
 
-  /// The AetherEngine player gives way to a new mpv player in this screen,
-  /// at the same place (a movie) or live: Automatic after a failed open,
-  /// or a channel AetherEngine already failed on this run ([PlayerEngine]).
   Future<void> _useMpv(String why, {Channel? open, Duration? start}) async {
     if (_switchingEngine || !mounted || !isAetherPlayer(_player)) return;
     _switchingEngine = true;
@@ -1429,7 +1143,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     DesktopLiveRecovery.of(old).stop();
     final closed = aetherOf(old)?.closed;
     DesktopLiveRecovery.disposePlayer(old);
-    // One connection: the engine lets go of the stream before mpv asks.
+
     await closed?.timeout(const Duration(seconds: 2), onTimeout: () {});
     if (!mounted) {
       _switchingEngine = false;
@@ -1453,11 +1167,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     await _openMedia(channel, start: at);
   }
 
-  /// iOS picture-in-picture. iOS only floats Apple's own player, so the
-  /// stream moves there: mpv stops first (one provider connection), then
-  /// [IosPip] opens the same link in an AVPlayer and floats it. MKV and
-  /// raw TS can't go there ([IosPip.urlFor] is null): a message instead.
-  /// If Apple's player can't open it, mpv comes back at the same spot.
   Future<void> _startPip() async {
     if (_inPip || _pipStarting) return;
     final channel = _currentChannel;
@@ -1475,7 +1184,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       _pipStarting = true;
       _controlsVisible = false;
     });
-    // No reconnects, no progress saves at 0 while mpv is stopped.
+
     ++_openGeneration;
     _progressReady = false;
     DesktopLiveRecovery.of(_player).stop();
@@ -1484,8 +1193,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       url: url,
       live: live,
       position: position.inMilliseconds / 1000,
-      // A source's own headers (Media Hub), else the playlist's User-Agent
-      // choice, win over ours.
+
       headers: PlaylistUserAgent.withAgent(
           StreamDrm.withoutDrm(
               PlaylistUserAgent.instance.channelHeaders(channel)),
@@ -1506,8 +1214,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     unawaited(_openMedia(channel, start: live ? null : position));
   }
 
-  /// The PiP window closed. Restore (its "back to the app" button): mpv
-  /// takes over again where Apple's player got to. X: stop watching.
   void _onPipStopped(bool restore, double seconds) {
     if (!mounted || !_inPip) return;
     setState(() => _inPip = false);
@@ -1527,7 +1233,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// "Watch here" on the player while PiP floats: back to mpv.
   Future<void> _endPip() async {
     if (!_inPip) return;
     final seconds = await IosPip.stop();
@@ -1540,7 +1245,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         ?.showSnackBar(SnackBar(content: Text(text)));
   }
 
-  /// What the player shows while PiP has the stream.
   Widget _pipNotice() {
     return Stack(children: [
       Positioned(
@@ -1584,7 +1288,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     ]);
   }
 
-  /// Touch: the controls hide 4 s after the last touch while playing.
   void _armTouchHide() {
     _touchHide?.cancel();
     if (!_touch || !_controlsVisible) return;
@@ -1595,9 +1298,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     });
   }
 
-  /// Touch: the next picture mode (Fit, Stretched, Crop, Fit height, Fit
-  /// width, Slight zoom, Cinema zoom: Android's button and setting), named
-  /// over the video for a moment.
   void _cycleFit() {
     final prefs = context.read<AppPreferences>();
     final fit = prefs.videoFit.next;
@@ -1613,15 +1313,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     });
   }
 
-  /// The picture sized for the picture mode like Android's VideoPlayerPane
-  /// ([VideoFit.sizeIn]): the screen edge crops what overflows. Subtitles
-  /// are drawn over the screen, not the picture's box, so Crop or a zoom
-  /// never pushes them off the bottom. The same widgets in every mode, so
-  /// a new mode never recreates the video view.
   Widget _video(AppPreferences prefs) {
     final fit = prefs.videoFit;
-    // AetherEngine draws in its own view behind a hole (AetherVideo); the
-    // subtitles are the app's, from the engine's cues.
+
     if (aetherOf(_player) case final aether?) {
       return Stack(
         fit: StackFit.expand,
@@ -1630,7 +1324,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               player: aether,
               fit: fit,
               why: _isLive ? 'full screen, live' : 'full screen'),
-          // Radio channels: logo, name and guide (mpv's is in PlaneVideo).
+
           Positioned.fill(
               child: DesktopRadioLayer(player: _player, full: true)),
           SubtitleView(
@@ -1644,8 +1338,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Apple TV: mpv draws the picture on the native video plane behind
-        // a hole here, and sizes it for the mode itself (PlaneVideo).
+
         PlaneVideo(
           player: _player,
           fit: fit,
@@ -1662,7 +1355,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 valueListenable: _videoController.rect,
                 builder: (context, rect, _) {
                   final pane = c.biggest;
-                  // Size unknown yet (no frame): the whole screen, fitted.
+
                   final known = rect != null &&
                       rect.width > 1 &&
                       rect.height > 1 &&
@@ -1672,8 +1365,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                   final box =
                       known ? fit.sizeIn(pane, rect.width / rect.height) : pane;
                   _logPictureFit(fit, rect, pane, box);
-                  // Exactly [box], centred: the screen's own size as a
-                  // minimum stretched every mode (FittedPictureBox).
+
                   return FittedPictureBox(
                     size: box,
                     child: Video(
@@ -1690,7 +1382,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             ),
           ),
         ),
-        // Settings: the player's Subtitles menu > size.
+
         SubtitleView(
             controller: _videoController,
             configuration: SubtitleViewConfiguration(
@@ -1702,10 +1394,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   String? _pictureFitLogged;
 
-  /// Send log: the sizes behind the picture, once per change (an iPhone
-  /// user, 2026-11-19: full screen "too wide", not 16:9, in every picture
-  /// mode). `video` is what media_kit reports (mpv's aspect-corrected
-  /// size), `decoded` the stream's own pixels, `box` what's drawn.
   void _logPictureFit(VideoFit fit, Rect? rect, Size pane, Size box) {
     if (!pane.isFinite || !box.isFinite) return;
     String s(double w, double h) => '${w.round()}x${h.round()}';
@@ -1719,8 +1407,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     debugPrint(line);
   }
 
-  /// Touch: landscape <-> portrait, whatever the rotation lock says (the
-  /// Android phone player's Rotate button).
   Future<void> _toggleRotation() async {
     final toLandscape =
         MediaQuery.orientationOf(context) == Orientation.portrait;
@@ -1731,24 +1417,14 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   int _cutRetries = 0;
 
-  /// Skip intro / recap / credits (IntroDB), same watcher as Android.
   final _segments = SkipSegmentWatcher();
 
-  // --- Watch game pill (Settings > Sports Trak > Watch game button) ------
-  // Android's rules: a reminded game started; shown 10 s when it arrives,
-  // then only while the player bar shows; a click switches, it never
-  // switches by itself.
   final _watchFocus = FocusNode(debugLabel: 'desktop-watch-game');
 
-  /// The Skip intro / recap / credits pill, focused by Up from the player
-  /// bar on a remote (Android's `_skipFocus`). It had no focus node here:
-  /// the Siri Remote could never reach it (owner, Apple TV 1106: "I can't
-  /// reach skip intro or outro in any tv shows").
   final _skipFocus = FocusNode(debugLabel: 'desktop-skip');
 
   bool get _skipShowing => _segments.visibleWith(_controlsVisible) != null;
 
-  /// The pill went away under the focus: the picture takes it back.
   void _onSegmentsChanged() {
     if (_skipFocus.hasFocus && !_skipShowing) _rootFocus.requestFocus();
   }
@@ -1771,7 +1447,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     setState(() {});
   }
 
-  /// Once per game: 10 s on screen when the offer arrives.
   void _armWatchTimer() {
     _watchTimer?.cancel();
     final offer = WatchGameOffer.current.value;
@@ -1785,11 +1460,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// What Vesper AI drives while this screen is open.
   late final _control = _ScreenControl(this);
 
-  /// Vesper AI's "stop" and the bar's Stop: closes the player without
-  /// handing a live channel to the mini player.
   void _stopAndClose() {
     if (!mounted) return;
     _catchupPlayer?.dispose();
@@ -1808,22 +1480,17 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         playNext: next == null ? null : () => _switchTo(next));
   }
 
-  /// The real end of a movie or episode: Settings > Playback > Up Next.
-  /// Android's 30-seconds-early countdown has no Windows version, so
-  /// "early" also starts the next episode at the end here.
   void _onEpisodeEnded() {
     final next = _nextEpisode;
     if (next == null) return;
     if (context.read<StorageService>().getUpNextMode() == 'off') return;
-    // Remote: its Up Next card was closed (Android: no next episode then).
+
     if (_tvRemote && _upNextDismissed == _currentChannel.id) return;
     if (_upNextFrom == _currentChannel.id) return;
     debugPrint('DesktopPlayer: episode ended, Up next');
     unawaited(_switchTo(next));
   }
 
-  /// Android's 1.0.53 fix on Windows: a stream that ends well before its
-  /// length reconnects at the position instead of stopping there.
   void _resumeAfterCut() {
     final position = _player.state.position;
     final duration = _player.state.duration;
@@ -1843,16 +1510,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }));
   }
 
-  /// Open at the saved time without briefly playing the beginning first.
-  /// Explicit start is used when switching source files within one title.
-  /// Apple TV: the TV follows this stream's frame rate (Settings >
-  /// Playback > Frame rate, [AppleTvDisplayMatch]); a channel change or a
-  /// new open cancels the ask still waiting for the old stream.
   void _matchDisplay(Channel channel) {
     if (!isAppleTv) return;
-    // GitHub #20 (Apple TV 968: movies closed the app): names the open in
-    // the next session's log if the app ends within 10 s; a frame rate ask
-    // replaces it (AppleTvDisplayMatch).
+
     final opening = AppLog.step('Player: opening '
         '${channel.isLive ? 'a live channel' : 'a movie / episode'} on Apple TV');
     Timer(const Duration(seconds: 10), () => AppLog.stepDone(opening));
@@ -1868,8 +1528,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   Future<void> _openMedia(Channel channel,
       {Duration? start, bool play = true}) async {
-    // A channel AetherEngine already failed on this run, or the viewer
-    // chose mpv since: an mpv player first.
+
     if (isAetherPlayer(_player) &&
         !_switchingEngine &&
         !PlayerEngine.useAetherFor(channel)) {
@@ -1884,9 +1543,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _openedAt = DateTime.now();
     _errorCheck?.cancel();
     if (_tvError != null) setState(() => _tvError = null);
-    // A group locked with the PIN: openDesktopStream refuses it; say why,
-    // as Android's player does, instead of a black picture, and don't let
-    // the live recovery try again.
+
     if (desktopChannelLocked?.call(channel) ?? false) {
       final why = tr(
           'This channel is in a group locked with the PIN. Open the group with the PIN to watch it.');
@@ -1908,7 +1565,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       _tuliproxOpened = channel;
       final resume = start ?? _progress.resumePosition(channel);
       if (start == null) _cutRetries = 0;
-      // Live pause & rewind: mpv's options before the stream opens.
+
       if (channel.isLive) {
         await _armTimeshift(channel, 'open');
         if (!current()) return;
@@ -1920,7 +1577,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       if (channel.isLive) Tuliprox.instance.noteStarted(channel);
       DesktopLiveRecovery.of(_player).watch(channel);
       if (resume == null) {
-        // Trakt/Simkl may only know a fraction until the stream opens.
+
         final duration = _player.state.duration > Duration.zero
             ? _player.state.duration
             : await _player.stream.duration
@@ -1935,7 +1592,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       if (!current() || (!channel.isLive && !_progress.accepts(channel))) {
         return;
       }
-      // Restart and explicit source-switch positions supersede a tracker fraction.
+
       if (_progress.isFraction(channel)) {
         await _progress.storage.clearResumeFraction(channel.id);
       }
@@ -1945,7 +1602,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         unawaited(_history.recordWatched(channel));
       }
     } catch (e) {
-      // Transport URLs can contain credentials; log only the failure type.
+
       debugPrint('Desktop playback open failed: ${e.runtimeType}');
     }
   }
@@ -1956,8 +1613,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         _currentChannel, _player.state.position, _player.state.duration));
   }
 
-  /// A Silo server's play: its heartbeat reads mpv's position until the
-  /// channel changes or the screen closes (a no-op for any other stream).
   void _siloPlaying() {
     final url = _currentChannel.url;
     SiloSessions.instance.playing(url, () {
@@ -1967,13 +1622,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     });
   }
 
-  /// Trakt/Simkl: report mpv's exact position independently of saved progress.
   void _reportStopped() {
-    // A Silo server's play ends here (a no-op for any other stream).
+
     SiloSessions.instance.stopped(_currentChannel.url, _player.state.position);
     if (_currentChannel.transientPlayback) return;
     final state = _player.state;
-    // A Media Hub source's "being downloaded" clip isn't the title.
+
     if (ArchiveReadyWatch.instance.ended(_currentChannel.id, state.duration)) {
       return;
     }
@@ -1994,7 +1648,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     if (_touch) {
       if (_inPip || _pipStarting) unawaited(IosPip.stop());
       if (IosPip.onStopped == _onPipStopped) IosPip.onStopped = null;
-      // The rest of the app turns freely again (with the lock on: portrait).
+
       unawaited(SystemChrome.setPreferredOrientations([]));
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
@@ -2002,7 +1656,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _fileInfoRequests.dispose();
     _progressTimer?.cancel();
     _timeshift.state.removeListener(_onTimeshiftChanged);
-    // Closed here (Stop, an error): the player and its copy file go now.
+
     if (!_handedOffToMiniPlayer) DesktopTimeshift.release(_player);
     _liveScrub.dispose();
     _liveScrubFocus.dispose();
@@ -2016,8 +1670,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _aetherFailures?.cancel();
     _aetherInfoOff?.call();
     _catchupPlayer?.dispose();
-    // The preview took the player: back to 1x there. A show keeps its
-    // speed for its next episode; anything else starts again at 1x.
+
     if (_handedOffToMiniPlayer) stopFollowingPlaybackSpeed(_player);
     PlaybackSpeed.instance.closed();
     _segments.dispose();
@@ -2044,33 +1697,24 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _rootFocus.dispose();
     if (!_handedOffToMiniPlayer) DesktopLiveRecovery.of(_player).stop();
     if (!_handedOffToMiniPlayer) DesktopLiveRecovery.disposePlayer(_player);
-    // Closed without the mini player taking it (Stop, a movie, Back from an
-    // error): its Tuliprox stream ends on the server now, like Android's
-    // PlaybackService.stop.
+
     final opened = _tuliproxOpened;
     if (!_handedOffToMiniPlayer && opened != null) {
       unawaited(Tuliprox.instance.release(opened));
     }
-    // Apple TV: nothing plays on: the TV's own mode back (the preview
-    // that takes a live channel keeps the stream's mode).
+
     if (!_handedOffToMiniPlayer) AppleTvDisplayMatch.reset();
     super.dispose();
   }
 
-  /// A live channel keeps playing in the background instead of stopping —
-  /// see the class doc comment. A movie or episode just pops normally;
-  /// [dispose] tears its `Player` down the same way it always has.
   void _handleBack() {
     if (_sourceBackGuard.blocksBack) return;
-    // Apple's player has the stream: mpv is stopped, nothing to hand to
-    // the mini player. Closing the screen ends PiP (dispose).
+
     if (_inPip || _pipStarting) {
       Navigator.of(context).pop();
       return;
     }
-    // AetherEngine: the guide's preview plays with mpv, so nothing to hand
-    // over. A live channel opens there again once this player let go of
-    // its stream (one connection); a catch-up or a movie just ends.
+
     if (aetherOf(_player) case final aether?) {
       if (_isLive && !_inCatchup) {
         final channel = _currentChannel;
@@ -2082,8 +1726,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       Navigator.of(context).pop();
       return;
     }
-    // Catch-up goes on in the guide's preview, like Android's (the
-    // preview's OK takes it back full screen).
+
     if (_inCatchup) {
       DesktopMiniPlayer.instance.minimize(
           _currentChannel, _player, _videoController,
@@ -2094,8 +1737,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       return;
     }
     if (_isLive) {
-      // The preview keeps no rewind: back to live, the copy stops (a big
-      // copy file is freed by opening the channel again at live).
+
       final player = _player, channel = _currentChannel;
       _liveScrub.cancel('leaving full screen');
       unawaited(_timeshift.leave(reopen: () async {
@@ -2142,23 +1784,16 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _siloPlaying();
     _applySeriesSubtitles();
     if (_isLive && !_inCatchup) _recordLive(channel);
-    // See initState's identical call for why — keeps it current across a
-    // channel switch too, not just the one this screen opened with.
+
     if (_isLive) {
       context.read<StorageService>().setLastChannelId(channel.id);
       context.read<PlaybackService>().recordWatched(channel);
     }
   }
 
-  /// An episode gets the subtitles chosen earlier in its series (same
-  /// memory as Android's, see DesktopSubtitles.applyForSeries), and a
-  /// movie / episode the audio track picked last time or the preferred
-  /// audio language (DesktopAudio.applyRemembered).
   void _applySeriesSubtitles() {
     final playing = _currentChannel;
-    // A live channel's own audio pick comes with every open
-    // (openDesktopStream's desktopLiveAudio): the guide's preview taken
-    // over by full screen never opens here.
+
     if (_isLive) return;
     unawaited(DesktopAudio.applyRemembered(
             context.read<StorageService>(), playing, _player,
@@ -2171,10 +1806,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         .catchError((Object _) => false));
   }
 
-  /// Apple TV: back from the Home screen ([AppleTvComeback]). media_kit
-  /// paused the player and tvOS cut its connection: a live channel opens
-  /// again at live. Not a channel the viewer paused, catch-up, PiP or a
-  /// movie (it waits, paused, for Play).
   AppLifecycleListener? _comeback;
 
   void _onBackOnScreen(Duration away) {
@@ -2213,27 +1844,22 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         PlayerArrow.down => LogicalKeyboardKey.arrowDown,
       };
 
-  /// Settings > Remote > Hold <arrow> (Android's 550 ms): the arrow held,
-  /// its timer, whether the hold ran.
   static const _arrowHoldTime = Duration(milliseconds: 550);
   PlayerArrow? _heldArrow;
   Timer? _arrowHoldTimer;
   bool _arrowHoldRan = false;
   DateTime? _arrowAt;
 
-  /// A live arrow with nothing on screen, as Settings > Remote says
-  /// (Android's PlayerScreen._runArrow; the rows were shown on Apple TV but
-  /// this player had its defaults built in).
   void _runArrow(PlayerArrow arrow) {
     final buttons = RemoteButtons.instance;
     if (buttons.arrowHold(arrow) != PlayerArrow.defaultHold) {
-      // Press or hold is known at the release (or after _arrowHoldTime).
+
       if (_heldArrow != arrow) _startArrowHold(arrow);
       return;
     }
     final action = buttons.arrowAction(arrow);
     debugPrint('RemoteArrow: ${arrow.name} press -> $action');
-    // What it opens must not get the rest of a longer press.
+
     if (action != 'channel_up' && action != 'channel_down') {
       HeldKeySwallow.restOfPress(_arrowKey(arrow));
     }
@@ -2244,7 +1870,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _endArrowHold();
     _heldArrow = arrow;
     _arrowHoldRan = false;
-    // Watches the release only (never handles it).
+
     HardwareKeyboard.instance.addHandler(_onArrowHoldKey);
     _arrowHoldTimer = Timer(_arrowHoldTime, () {
       if (!mounted || _heldArrow != arrow) return;
@@ -2305,22 +1931,18 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       case 'panel':
         _openPanel();
       case 'favourites':
-        // The side drawer on its Favourites tab (Android's PlayerScreen).
+
         _openPanel(favourites: true);
       case 'last':
         _lastChannel();
       case 'bar':
         _showBarFocused();
       case 'back':
-        // Back's own path: the PopScope decides (_handleBack).
+
         unawaited(Navigator.of(context).maybePop());
     }
   }
 
-  /// An options-row tile from an arrow (`opt:<id>`): its action straight
-  /// away where this screen has one, else the row opens and the tile is
-  /// pressed there (Audio, Subtitles, Audio sync, Skip buttons build their
-  /// own sheets). A tile this channel doesn't have does nothing.
   void _pressOptionTile(String id) {
     final live = _isLive && !_inCatchup;
     debugPrint('RemoteArrow: tile $id (live $live, catch-up $_inCatchup)');
@@ -2349,9 +1971,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       case 'stream_info' when context.read<AppPreferences>().dataPool:
         _showTvDataPool();
         return;
-      // Settings > Remote: an arrow set to Show / hide the Data pool
-      // overlay flips it at once (Android's row stays hidden too); through
-      // the options row it opened the row and left it up.
+
       case 'data_overlay' when context.read<AppPreferences>().dataOverlay:
         context.read<AppPreferences>().toggleDataOverlayShown();
         return;
@@ -2380,7 +2000,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     });
   }
 
-  /// Options row > Buffer: the new live buffer applies at the next open.
   Future<void> _pickLiveBuffer() async {
     final channel = _currentChannel;
     final picked = await pickLiveBuffer(context);
@@ -2393,12 +2012,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   int _serverSwitchGen = 0;
 
-  /// Dispatcharr switched the stream on the open connection (an admin's
-  /// Sources pick): the new stream only shows once mpv's buffer of the old
-  /// one has played out (128 MiB on Apple TV, 256 MiB on computers; Android
-  /// waited 29-42 s per pick), so after Dispatcharr's delay the channel
-  /// opens again, held so Dispatcharr keeps the switch. Android:
-  /// `PlaybackService.reconnectAfterServerSwitch`.
   Future<void> _reconnectAfterServerSwitch(
       Duration after, String name, ServerHold hold) async {
     final gen = ++_serverSwitchGen;
@@ -2437,9 +2050,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// Manual reconnect for a stalled live stream — this screen has none of
-  /// `PlaybackService`'s automatic backup-server retry, so a simple
-  /// re-open is the only recovery available.
   void _reload() {
     final channel = _currentChannel;
     unawaited(openDesktopStream(_player, channel).then((_) {
@@ -2449,13 +2059,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }));
   }
 
-  /// The bar's Multiview (Android's player has it, Apple TV didn't:
-  /// Discord, 2026-11-20): the playing channel becomes Multiview's first
-  /// screen. This player lets go of the stream first (one provider
-  /// connection per screen, NOTES.md), and plays the screen that has the
-  /// sound when Multiview closes.
-  /// iPhone: More > Play on TV. A movie / episode goes on at the same point
-  /// on the TV; once it plays there, it pauses here.
   Future<void> _playOnTv(PlayOnTvItem item) async {
     final at = _isLive ? null : _player.state.position.inMilliseconds;
     final answer = await showPlayOnTvSheet(context, item, positionMs: at);
@@ -2476,10 +2079,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     DesktopLiveRecovery.of(_player).stop();
     await _timeshift.disarm('Multiview');
     await _player.stop();
-    // Multiview's screens are this device's streams now, not this player.
+
     forgetDesktopStream(_player);
-    // Multiview's first screen opens this channel again: on a Tuliprox
-    // one-connection account the old stream must be gone first.
+
     final opened = _tuliproxOpened;
     _tuliproxOpened = null;
     if (opened != null) {
@@ -2496,14 +2098,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     if (mounted) _flashControls();
   }
 
-  /// Catch-up from [at] on the same player. Live recovery stops first:
-  /// it would take the finite archive stream for a dead live one.
   Future<void> _startCatchup(DateTime at, {bool toProgrammeEnd = true}) async {
     DesktopLiveRecovery.of(_player).stop();
     _livePausedAt = null;
     _liveScrub.cancel('catch-up');
-    // The archive stream is finite and seekable: no copy file for it (back
-    // to live arms it again through _openMedia).
+
     if (_timeshift.armed) {
       await _timeshift.disarm('catch-up');
       if (!mounted) return;
@@ -2516,7 +2115,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// Catch-up handed back to the live channel.
   Future<void> _playLiveAgain(Channel live) async {
     if (!mounted) return;
     setState(() {});
@@ -2529,7 +2127,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     LogicalKeyboardKey.mediaPause,
   };
 
-  /// Arms Live pause & rewind for [channel] on this player.
   Future<bool> _armTimeshift(Channel channel, String why) =>
       _timeshift.arm(channel,
           why: why,
@@ -2546,18 +2143,14 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     if (on != _timeshiftOn && mounted) setState(() => _timeshiftOn = on);
   }
 
-  /// Live pause & rewind runs on the live channel playing here.
   bool get _liveShift => _timeshiftOn && _isLive && !_inCatchup;
 
-  /// "−1:23" while behind live (or where gathered skips land).
   Widget _timeshiftTag({double? fontSize}) => DesktopTimeshiftTag(
       state: _timeshift.state,
       target: _timeshift.target,
       fontSize: fontSize,
       margin: EdgeInsets.zero);
 
-  /// The computer bar's right end on a live channel: the programme's time
-  /// left, after the "−1:23" tag while Live pause & rewind runs.
   Widget _liveTimeLeft() {
     final left = _LiveRemainingLabel(channelId: _currentChannel.epgId);
     if (!_liveShift) return left;
@@ -2568,7 +2161,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     ]);
   }
 
-  /// The computer / iPhone bar's LIVE while behind live.
   Widget _timeshiftLiveButton() => ValueListenableBuilder<TimeshiftState?>(
         valueListenable: _timeshift.state,
         builder: (context, ts, _) => ts == null || ts.atLive
@@ -2583,8 +2175,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               ),
       );
 
-  /// Remote, line 3 of the live info bar: -N / Play-Pause / +N, and LIVE
-  /// when behind (Android's `_withTimeshift`).
   Widget _tvTimeshiftButtons(Widget playPause) =>
       ValueListenableBuilder<TimeshiftState?>(
         valueListenable: _timeshift.state,
@@ -2596,8 +2186,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           }
 
           const none = SizedBox.shrink();
-          // Fixed slots: Play / Pause keeps its place (and its focus) when
-          // the copy starts or stops.
+
           return Row(mainAxisSize: MainAxisSize.min, children: [
             on
                 ? LiveInfoBar.roundButton(
@@ -2627,7 +2216,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                     icon: Icons.fast_forward,
                     onPressed: () {
                       _armTvBarIdle();
-                      // LIVE goes away at live: focus waits on Play / Pause.
+
                       _playPauseFocus.requestFocus();
                       unawaited(_timeshift.toLive(why: 'LIVE button'));
                     },
@@ -2637,8 +2226,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         },
       );
 
-  /// OK on the remote bar's timeline: what mpv keeps first (past it,
-  /// catch-up on a catch-up channel), else catch-up.
   void _liveScrubGo(DateTime target) {
     _armTvBarIdle();
     final behind = DateTime.now().difference(target);
@@ -2671,8 +2258,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       _catchupCtl.resume();
       return;
     }
-    // Live pause & rewind kept it: Play carries on from the paused frame
-    // (past what's kept: catch-up or the oldest kept moment).
+
     if (_liveShift &&
         _timeshift.resume(live: _currentChannel, pausedAt: pausedAt)) {
       return;
@@ -2698,14 +2284,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       unawaited(_catchupCtl.seekBy(amount));
       return;
     }
-    // Live pause & rewind: inside what mpv keeps (presses gather, one
-    // jump, past it = catch-up on a catch-up channel).
+
     if (_liveShift) {
       _timeshift.nudge(amount, live: _currentChannel);
       return;
     }
     final current = _player.state.position;
-    // Pressed again before the last one landed: from where that one aimed.
+
     final base = _flashTarget ?? current;
     var target = base + amount;
     if (target < Duration.zero) target = Duration.zero;
@@ -2791,14 +2376,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     return h > 0 ? '$h:$m:$s' : '$m:$s';
   }
 
-  /// The player bar, one row like the Android player's (1.0.18): title on
-  /// the left, buttons centred (scaled down to fit, never more than 60 % of
-  /// the width), time on the right; a slim seek bar above it for VOD. Live
-  /// shows what's left of the programme instead of a seek bar — never from
-  /// the stream's own duration (a DVR window looked like a ~30 s file).
-  /// Catch-up's scrub bar: the programme at the playhead in clock times
-  /// (its start .. end), else the request's own length. Seeking past what
-  /// the stream holds asks a new request (DesktopCatchup.seekTo).
   Widget _catchupBar() {
     return StreamBuilder<Duration>(
       stream: _player.stream.position,
@@ -2848,7 +2425,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         final buttons = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Recall goes furthest left: it means *backward*.
+
             if (_isLive && !_inCatchup)
               IconButton(
                 icon: const Icon(Icons.history, color: Colors.white),
@@ -2888,7 +2465,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 tooltip: tr('Sources'),
                 onPressed: _openLiveSources,
               ),
-            // While the channel shows a game Sports Trak knows.
+
             if (_statsGame != null)
               IconButton(
                 icon:
@@ -2902,8 +2479,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 tooltip: tr('Multiview'),
                 onPressed: _openMultiview,
               ),
-            // Back keeps a live channel playing in the guide's preview;
-            // Stop ends it (Windows user, 2026-11-14).
+
             if (_isLive)
               IconButton(
                 icon: const Icon(Icons.stop, color: Colors.white),
@@ -2938,7 +2514,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 icon: const SkipIcon(forward: true, color: Colors.white),
                 onPressed: () => _skip(SkipStep.tap),
               ),
-            // Live pause & rewind behind live: back to now.
+
             if (_liveShift) _timeshiftLiveButton(),
             if (_nextEpisode != null)
               IconButton(
@@ -2953,7 +2529,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 tooltip: tr('Data pool'),
                 onPressed: _toggleDataPool,
               ),
-            // Only while Settings > Data pool overlay is on (owner).
+
             if (context.watch<AppPreferences>().dataOverlay)
               IconButton(
                 icon: Icon(Icons.speed,
@@ -2966,8 +2542,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 onPressed:
                     context.read<AppPreferences>().toggleDataOverlayShown,
               ),
-            // Android's Sleep timer tile: playback stops after the picked
-            // time or at the end of the programme on now.
+
             SleepTimerLabel(
                 builder: (context, left) => IconButton(
                       icon: Icon(
@@ -2978,7 +2553,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                           : sleepTimerTileLabel(left),
                       onPressed: _pickSleepTimer,
                     )),
-            // Android's Speed tile: what isn't live.
+
             if (_speedOffered)
               IconButton(
                 icon: Icon(Icons.slow_motion_video,
@@ -2989,26 +2564,22 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 onPressed: _pickSpeed,
               ),
             DesktopAudioButton(
-                // A new stream is a new track list.
+
                 key: ValueKey('audio-${_currentChannel.id}'),
                 player: _player,
                 channel: _currentChannel),
-            // Live too: a channel's closed captions (CC) go on and off here
-            // (an Apple TV viewer had them on with no way to turn them off).
+
             DesktopSubtitleButton(
-                // A new episode is a new file: fresh track list.
+
                 key: ValueKey(_currentChannel.id),
                 player: _player,
                 channel: _currentChannel),
-            // The TV's own remote sets the volume; the slider would also
-            // keep Left / Right for itself.
+
             if (!_tv) _DesktopVolume(player: _player),
           ],
         );
         final ring = Theme.of(context).colorScheme.primary;
-        // A ring in the theme's colour on the focused button: the default
-        // focus tint was a faint grey circle, invisible over a picture
-        // from the couch.
+
         ButtonStyle focusRing(ButtonStyle? base) =>
             (base ?? const ButtonStyle()).copyWith(
               side: WidgetStateProperty.resolveWith((s) =>
@@ -3144,13 +2715,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     );
   }
 
-  /// Remote (Apple TV): Android TV's bottom bars, see [_tvOptions].
   List<Widget> _tvChrome(PlaylistManager playlist) {
     final liveBar = _isLive && !_inCatchup;
     final barShown = _controlsVisible || (liveBar && _tvZapInfo);
     return [
-      // Catch-up: the channel card above the bar (Channel schedule), like
-      // Android's.
+
       if (_inCatchup && _controlsVisible)
         Positioned(
           top: MediaQuery.paddingOf(context).top + 48,
@@ -3171,7 +2740,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           left: 0,
           right: 0,
           bottom: 0,
-          // A zap: display only, Up / Down keep changing channel.
+
           child: ExcludeFocus(
             excluding: !_controlsVisible,
             child: FocusTraversalGroup(
@@ -3198,7 +2767,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     ];
   }
 
-  /// Remote, live: Android's one bottom bar ([LiveInfoBar]).
   Widget _tvInfoBar(PlaylistManager playlist) => LiveInfoBar(
         title: _currentChannel.name,
         epgId: _currentChannel.epgId,
@@ -3220,8 +2788,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               gold: true),
           _speedTag(),
         ],
-        // Up from the buttons: Left / Right go back in time, OK plays
-        // there (what's kept, then catch-up), Back cancels.
+
         timeline: DesktopLiveTimeline(
           key: ValueKey('tv-timeline-${_currentChannel.id}'),
           channel: _currentChannel,
@@ -3254,8 +2821,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         )),
       );
 
-  /// Remote, movie / episode / catch-up: Android's TV bar (title left,
-  /// transport centred, badges and time right; the progress line above).
   Widget _tvTransportBar(PlaylistManager playlist) {
     return StreamBuilder<bool>(
       stream: _player.stream.playing,
@@ -3404,8 +2969,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Android's scrub bar: Up from the buttons, Left / Right move
-              // a target, one seek.
+
               if (!_isLive || _inCatchup) _tvScrubBar(),
               Row(children: [
                 titleCell,
@@ -3429,8 +2993,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     );
   }
 
-  /// What the remote seeks in: a movie / episode's own length, or the
-  /// catch-up programme at the playhead ([start] = its clock time).
   ({Duration position, Duration duration, DateTime? start})? get _seekRange {
     if (_inCatchup) {
       final ctl = _catchupCtl;
@@ -3454,7 +3016,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     return (position: _player.state.position, duration: duration, start: null);
   }
 
-  /// A seek inside [_seekRange]: catch-up asks the programme's time.
   void _seekTo(Duration to) {
     final range = _seekRange;
     if (range == null) return;
@@ -3465,7 +3026,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
   }
 
-  /// Remote, movie / episode / catch-up: Android's scrub bar ([ScrubBar]).
   Widget _tvScrubBar() => StreamBuilder<Duration>(
         stream: _player.stream.position,
         initialData: _player.state.position,
@@ -3481,7 +3041,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         },
       );
 
-  /// Live rewind: past catch-up's 90 s live edge from the first press.
   static int _liveStepMinutes(int steps) => steps == 0
       ? 2
       : steps < 4
@@ -3490,7 +3049,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               ? 5
               : 15;
 
-  /// See [_skipTarget].
   void _tvSkipKey(int sign, {bool repeat = false}) {
     if (_panelOpen || _scheduleOpen) return;
     final range = _seekRange;
@@ -3506,8 +3064,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               ? range.duration
               : next;
     } else if (_liveShift) {
-      // Live pause & rewind: Android's remote Rewind / FF, Skip buttons
-      // steps (a held key's grow) through the gathered jump.
+
       final step = _scrubSteps.next(repeat: repeat);
       if (step != null) _timeshift.nudge(step * sign, live: _currentChannel);
       _skipCommit?.cancel();
@@ -3545,8 +3102,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _seekTo(target);
   }
 
-  /// See [_tvError]. mpv reports errors it gets past by itself too: only
-  /// one that leaves the movie without a picture 4 s later counts.
   void _onPlayerError(String message) {
     if (!_tvRemote || _isLive || !mounted) return;
     final at = _player.state.position;
@@ -3559,19 +3114,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     });
   }
 
-  /// Error text without the stream's links (they can hold the viewer's
-  /// user name and password, and users post photos of the screen).
   static String _withoutLinks(String raw) => raw.replaceAllMapped(
           RegExp(r'[a-z][a-z0-9+.-]*://\S+', caseSensitive: false), (m) {
         final host = Uri.tryParse(m[0]!)?.host ?? '';
         return host.isEmpty ? '<link>' : '<$host>';
       });
 
-  /// Android's error screen (VideoPlayerPane): what went wrong, then the
-  /// technical details for a photo.
-  /// Settings > Advanced > Data pool overlay in its corner: under the
-  /// touch top bar / the clock at the top, above the player bar at the
-  /// bottom (same lift as the Data pool card).
   Widget _dataOverlay(bool playerClock) {
     final prefs = context.watch<AppPreferences>();
     if (!prefs.dataOverlayVisible) {
@@ -3635,11 +3183,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         ),
       );
 
-  /// Remote, "early" Up Next: the next episode 30 s before the end, like
-  /// Android's PlaybackService.
   void _checkUpNext(Duration position) {
-    // One-off videos (Sports Trak's highlights): the next one only at the
-    // real end ([_onEpisodeEnded]); 30 s early would skip short clips.
+
     if (!mounted || !_tvRemote || _isLive) return;
     if (_currentChannel.transientPlayback) return;
     final next = _nextEpisode;
@@ -3657,9 +3202,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     unawaited(_switchTo(next));
   }
 
-  /// Remote: Android's options row ([PlayerOptionsPill]), same tiles in the
-  /// same order where this player has them (no Buffer: Android's player
-  /// only).
   Widget _tvOptionsRow(PlaylistManager playlist) {
     final prefs = context.watch<AppPreferences>();
     final epg = context.watch<EpgService>();
@@ -3697,9 +3239,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       title: OptionsTitleText(name: _currentChannel.name, programme: programme),
       sound: _TvSoundSummary(
           key: ValueKey('tv-sound-${_currentChannel.id}'), player: _player),
-      // One movable row in the viewer's order (hold OK on a tile), with
-      // Android's tile ids: an order saved on a box means the same here
-      // (it goes with Transfer and sync). Ids are saved: never rename one.
+
       tiles: [
         ReorderableOptionTiles(
           active: _tvOptions,
@@ -3718,7 +3258,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 'live_sources',
                 tile(Icons.swap_horiz, tr('Sources'), _openLiveSources)
               ),
-            // While the channel shows a game Sports Trak knows.
+
             if (stats != null)
               (
                 'game_stats',
@@ -3760,8 +3300,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 tile(Icons.refresh, tr('Reload channel'), _reload,
                     shortLabel: tr('Reload'))
               ),
-            // Android's Sleep timer tile (same id): playback stops after the
-            // picked time or at the end of the programme on now.
+
             (
               'sleep',
               SleepTimerLabel(
@@ -3771,9 +3310,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       _pickSleepTimer,
                       shortLabel: sleepTimerTileLabel(left)))
             ),
-            // Settings > Playback's Live buffer from the player, like
-            // Android's tile (same id): mpv takes it when the stream opens
-            // (openDesktopStream), so a pick reopens the channel.
+
             if (live)
               (
                 'buffer',
@@ -3807,8 +3344,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       ? null
                       : '${delay > 0 ? '+' : '-'}${delay.abs()} ms')
             ),
-            // Android's Subtitle sync tile (same id): mpv's sub-delay, kept
-            // per title.
+
             (
               'subtitle_sync',
               DesktopSubtitleSyncButton(
@@ -3819,8 +3355,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       Icons.subtitles_outlined, tr('Subtitle sync'), open,
                       detail: detail))
             ),
-            // Android's Skip tile: how far the -/+ buttons jump (live
-            // too with Live pause & rewind on, like Android's).
+
             if (!live || LiveTimeshift.minutes > 0)
               (
                 'skip_step',
@@ -3829,7 +3364,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                   if (mounted) setState(() {});
                 }, shortLabel: tr('Skip'))
               ),
-            // Android's Speed tile (same id): what isn't live.
+
             if (_speedOffered)
               (
                 'speed',
@@ -3868,19 +3403,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     );
   }
 
-  /// iPhone / iPad. The computer bar squeezed into a portrait phone was a
-  /// strip of tiny overlapping buttons (owner's iPhone 8, 2026-11-09), and
-  /// Sources only opened with the Right key. Touch gets a phone layout:
-  /// back, title, Sources and Rotate on top; big play/pause and +-10 s in
-  /// the middle; seek bar, badges and the other buttons at full touch size
-  /// along the bottom. No volume slider: the phone has its own buttons.
   List<Widget> _touchControls(PlaylistManager playlist) {
     final seekable = !_isLive || _inCatchup || _liveShift;
     final prefs = context.watch<AppPreferences>();
     final playlistName = _isLive
         ? playlist.playlistNameFor(_currentChannel.playlistId).trim()
         : '';
-    // Any touch on the controls keeps them up another 4 s.
+
     Widget keepUp(Widget child) =>
         Listener(onPointerDown: (_) => _armTouchHide(), child: child);
     final info = Wrap(
@@ -3893,7 +3422,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         _speedTag(),
         if (playlistName.isNotEmpty) GoldTag(label: playlistName),
         if (_liveShift) _timeshiftTag(),
-        // Its Align would take a whole line of the Wrap.
+
         if (_isLive && !_inCatchup)
           IntrinsicWidth(
               child: _LiveRemainingLabel(channelId: _currentChannel.epgId)),
@@ -4036,8 +3565,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               children: [
                 if (_inCatchup) _catchupBar(),
                 if (!_isLive) _touchSeekBar(),
-                // Landscape: badges left, the pill in the middle. Portrait:
-                // the pill gets its own row.
+
                 PlayerPillRow(info: info, pill: buttons, wideFrom: 560),
               ],
             ),
@@ -4054,11 +3582,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     ];
   }
 
-  /// iPhone / iPad: the bottom buttons in the player pill, as on Android
-  /// phones (`PlayerControls._pillSlots`, owner 2026-11-29; play/pause and
-  /// the skips are in the middle of the screen). First pill: Favourite,
-  /// Recent (live) / Next episode / LIVE (catch-up), Audio & subtitles,
-  /// Info (Data pool), More.
   List<Widget> _touchPillSlots(PlaylistManager playlist) {
     final prefs = context.watch<AppPreferences>();
     final live = _isLive && !_inCatchup;
@@ -4084,7 +3607,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               label: tr('Audio'),
               semanticLabel: tr('Audio track'),
               onTap: open)),
-      // Live too: closed captions (CC) on / off.
+
       DesktopSubtitleButton(
           key: ValueKey('pill-subs-${_currentChannel.id}'),
           player: _player,
@@ -4145,14 +3668,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         ? PlayOnTvItems.channel(playlist, _currentChannel)
         : null;
     final more = <Widget>[
-      // First in More, like Android's pill: only while a game is on.
+
       if (_statsGame != null)
         PlayerPill.slot(
             icon: Icons.scoreboard_outlined,
             label: tr('Game stats'),
             onTap: () => unawaited(_openGameStats())),
-      // iPhone: what plays here, on a TV at the same point (Android's
-      // pill has the same slot).
+
       if (tvItem != null)
         PlayerPill.slot(
             icon: Icons.cast,
@@ -4189,7 +3711,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             label: tr('Reload'),
             semanticLabel: tr('Reload channel'),
             onTap: _reload),
-      // Android's Sleep timer tile.
+
       SleepTimerLabel(
           builder: (context, left) => PlayerPill.slot(
               icon: left == null ? Icons.bedtime_outlined : Icons.bedtime,
@@ -4234,8 +3756,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     ];
   }
 
-  /// The Sleep timer's choices; on a live channel also the end of the
-  /// programme on now.
   Future<void> _pickSleepTimer() => showSleepTimerPicker(context,
       programmeEnd: _isLive && !_inCatchup
           ? context
@@ -4244,8 +3764,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               ?.stop
           : null);
 
-  /// Touch: elapsed | seek bar | length. Dragging moves the thumb; the
-  /// seek happens on release (one seek, not one per finger move).
   Widget _touchSeekBar() {
     return StreamBuilder<Duration>(
       stream: _player.stream.position,
@@ -4301,21 +3819,18 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         context.select<AppPreferences, bool>((p) => p.playerClock);
     final size = MediaQuery.sizeOf(context);
     return PopScope(
-      // Every Back (Esc / Backspace via DesktopBackKey, the system's) goes
-      // through _handleBack, so a live channel is handed to the mini player
-      // like the top-left arrow does: a plain pop stopped it. The side
-      // panel and the schedule close first.
+
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop || _sourceBackGuard.blocksBack) return;
-        // A timeline target OK hasn't confirmed: Back drops it first.
+
         if (_liveScrub.cancel('Back')) return;
         if (_scheduleOpen) {
           _closeSchedule();
         } else if (_panelOpen) {
           _closePanel();
         } else if (_tvRemote && _tvOptions && PlayerOptionsOrder.isMoving) {
-          // Back while a tile is being moved: done, the row stays.
+
           PlayerOptionsOrder.endMove();
         } else if (_tvRemote && _tvOptions) {
           _closeTvOptions();
@@ -4324,8 +3839,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         } else if (!_touch &&
             _rootFocus.hasFocus &&
             !_rootFocus.hasPrimaryFocus) {
-          // Arrowing along the bar (Enter put focus there): Back first
-          // returns to the picture, where Up / Down change channel.
+
           _stopZapHud();
           setState(() => _controlsVisible = false);
           _rootFocus.requestFocus();
@@ -4339,13 +3853,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           focusNode: _rootFocus,
           autofocus: true,
           onKeyEvent: (_, event) {
-            // Remote: any key while the bar has focus keeps it up.
+
             if (_tv && event is KeyDownEvent && !_rootFocus.hasPrimaryFocus) {
               _armTvBarIdle();
             }
-            // Remote, Up / Down in the bar or the options row (Android's
-            // flow): Down from the bar = the options row, Up there = the
-            // bar; catch-up: Up from the bar = the card's Channel schedule.
+
             if (_tvRemote &&
                 event is! KeyUpEvent &&
                 !_rootFocus.hasPrimaryFocus &&
@@ -4358,8 +3870,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 return KeyEventResult.handled;
               }
               if (_tvBarScope.hasFocus) {
-                // Live info bar: Up from its buttons = the timeline (on a
-                // catch-up channel or with Live pause & rewind on).
+
                 if (press &&
                     up &&
                     _isLive &&
@@ -4376,7 +3887,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                   if (!up) {
                     _openTvOptions();
                   } else if (_skipShowing && _skipFocus.context != null) {
-                    // The Skip intro / credits pill above the bar (Android).
+
                     _skipFocus.requestFocus();
                   } else if (_watchOffer != null &&
                       _watchFocus.context != null) {
@@ -4388,12 +3899,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 return KeyEventResult.handled;
               }
             }
-            // Remote, the bar or the options row on screen but the picture
-            // holding the remote (its focus came late, or was lost): an
-            // arrow goes into them, never to a zap / Settings > Remote's
-            // arrows (GitHub #37: Down changed channel, the options row and
-            // Multiview were out of reach). The zap's info bar alone keeps
-            // zapping, as on Android.
+
             if (_tvRemote &&
                 event is! KeyUpEvent &&
                 _rootFocus.hasPrimaryFocus &&
@@ -4419,8 +3925,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 return KeyEventResult.handled;
               }
             }
-            // OK on the picture while the Skip intro / credits pill shows:
-            // skip, as on Android (the bar opens with OK otherwise).
+
             if (event is KeyDownEvent &&
                 !_touch &&
                 _rootFocus.hasPrimaryFocus &&
@@ -4446,8 +3951,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                   LogicalKeyboardKey.numpadEnter
                 ].contains(event.logicalKey)) {
               _fileInfoRequests.value++;
-              // A remote has no other way into the bar: OK opens it too
-              // (below).
+
               if (!_tv) return KeyEventResult.handled;
             }
             if (event is KeyDownEvent &&
@@ -4457,11 +3961,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               _openSources();
               return KeyEventResult.handled;
             }
-            // Remote, live, nothing on screen: Settings > Remote's player
-            // arrows and holds (Android's PlayerScreen._runArrow; defaults
-            // Left = side drawer, Right = last channel, Up / Down = zap).
-            // One action per press: a held key's repeats would open a
-            // stream per repeat.
+
             if (_tvRemote &&
                 event is! KeyUpEvent &&
                 _rootFocus.hasPrimaryFocus &&
@@ -4477,29 +3977,27 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 return KeyEventResult.handled;
               }
             }
-            // I = Data pool (when it's on in Settings > Playback).
+
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.keyI &&
                 context.read<AppPreferences>().dataPool) {
               _toggleDataPool();
               return KeyEventResult.handled;
             }
-            // O = hide / show the Data pool overlay (while it's on).
+
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.keyO &&
                 context.read<AppPreferences>().dataOverlay) {
               context.read<AppPreferences>().toggleDataOverlayShown();
               return KeyEventResult.handled;
             }
-            // M = mute / unmute, like most desktop players.
+
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.keyM) {
               _DesktopVolume.toggleMute(context, _player);
               return KeyEventResult.handled;
             }
-            // Space and the keyboard's media keys: play / pause, like most
-            // desktop players (owner, 2026-11-14). Space on a focused bar
-            // button still presses that button.
+
             if (event is KeyDownEvent &&
                 (_mediaKeys.contains(event.logicalKey) ||
                     (event.logicalKey == LogicalKeyboardKey.space &&
@@ -4513,9 +4011,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               }
               return KeyEventResult.handled;
             }
-            // Fast forward / Rewind. A remote (Apple TV): Android's, a target
-            // in the middle and one seek ([_tvSkipKey]). A keyboard: 10 s,
-            // like the bar's buttons (movies, episodes, catch-up).
+
             if (event is! KeyUpEvent &&
                 (event.logicalKey == LogicalKeyboardKey.mediaFastForward ||
                     event.logicalKey == LogicalKeyboardKey.mediaRewind)) {
@@ -4531,11 +4027,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               }
               return KeyEventResult.handled;
             }
-            // Remote, on the picture (Android's arrows): a movie / episode
-            // = Left goes back like Rewind (the Siri Remote has none; owner,
-            // 2026-11-20), Right = its sources (above) or nothing; catch-up
-            // = Left the side panel, Right the last channel; Up / Down on a
-            // movie open the bar like OK.
+
             if (_tv &&
                 event is! KeyUpEvent &&
                 _rootFocus.hasPrimaryFocus &&
@@ -4568,15 +4060,14 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             final zap = _zapKeys[event.logicalKey];
             if (zap != null &&
                 event is! KeyUpEvent &&
-                // Not while arrowing along the player bar's buttons.
+
                 _rootFocus.hasPrimaryFocus &&
                 _isLive &&
                 !_panelOpen &&
                 !_scheduleOpen &&
                 !_inPip &&
                 !_pipStarting) {
-              // One channel per press: a held key's repeats would open a
-              // stream per repeat.
+
               if (event is KeyDownEvent) _zapChannel(zap);
               return KeyEventResult.handled;
             }
@@ -4596,7 +4087,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             }
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.arrowLeft &&
-                // Not while arrowing along the player bar's buttons.
+
                 _rootFocus.hasPrimaryFocus &&
                 _isLive &&
                 !_inCatchup &&
@@ -4618,22 +4109,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               _stopZapHud();
               setState(() => _controlsVisible = !_controlsVisible);
               _armTouchHide();
-              // Game stats (iPhone More, the computers' bar): a game may
-              // have started since this channel was looked up.
+
               if (_controlsVisible) _checkGame();
             },
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // NoVideoControls — Video defaults to its own built-in
-                // AdaptiveVideoControls overlay (play/pause, seek bar, and
-                // its own fullscreen toggle). Left on, that showed up as a
-                // second player bar stacked on top of this screen's own,
-                // and its fullscreen button entered real native-window
-                // fullscreen with no way back to this screen's back
-                // button (which isn't part of that overlay at all) short of
-                // closing the app. This screen's own overlay below is the
-                // only controls surface.
+
                 _video(context.watch<AppPreferences>()),
                 if (!_inPip && !_pipStarting)
                   Positioned(
@@ -4648,8 +4130,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       ),
                     ),
                   ),
-                // Settings > Advanced > Data pool overlay: under the bars and
-                // menus, lifted over them.
+
                 if (!_inPip && !_pipStarting) _dataOverlay(playerClock),
                 DesktopReconnectingBadge(
                     recovery: DesktopLiveRecovery.of(_player)),
@@ -4679,8 +4160,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 if (!_inPip && !_pipStarting)
                   WatchGameButton(
                     offer: _watchOffer,
-                    // Above the player bar while it shows (the touch
-                    // layout's bottom bar is taller).
+
                     bottom: _tvRemote
                         ? (_tvChromeShown
                             ? PlayerControls.liveInfoBarHeight + 8
@@ -4691,16 +4171,14 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                     showUpHint: false,
                     onWatch: _watchGame,
                     focusNode: _watchFocus,
-                    // Down from the pill: back to the bar (it stayed put).
+
                     onDown: _tvRemote ? _showBarFocused : null,
                   ),
-                // While PiP has the stream, mpv is stopped: its controls
-                // would do nothing ([_pipNotice] has Back and Watch here).
+
                 if (_controlsVisible && _touch && !_inPip && !_pipStarting)
                   ..._touchControls(playlist),
                 if (_controlsVisible && !_touch && !_tvRemote) ...[
-                  // Not on a TV: the remote's Back (Menu) does it, and
-                  // Up from the bar landed on it.
+
                   if (!_tv)
                     Positioned(
                       top: 0,
@@ -4753,8 +4231,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       left: 0,
                       top: 0,
                       bottom: 0,
-                      // A remote opens the panel with Left on the picture;
-                      // the tab is a picture of that, not a focus stop.
+
                       child: Center(
                         child: ExcludeFocus(
                             excluding: _tv,
@@ -4814,8 +4291,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       ),
                     ),
                   ),
-                // Live pause & rewind: where gathered skips land (Android's
-                // TimeshiftCue).
+
                 if (_tvRemote && _liveShift)
                   Positioned.fill(
                     child: IgnorePointer(
@@ -4836,7 +4312,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                   Positioned(
                     left: 16,
                     right: 16,
-                    // Above the player bar while it shows.
+
                     bottom: _tvRemote
                         ? (_tvChromeShown
                             ? PlayerControls.liveInfoBarHeight + 8
@@ -4848,7 +4324,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 980),
                         child: GestureDetector(
-                          // A click on the card mustn't hide the bar.
+
                           onTap: () {},
                           child: DesktopDataPoolCard(
                               key: ValueKey('pool-${_currentChannel.id}'),
@@ -4859,11 +4335,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       ),
                     ),
                   ),
-                // Touch: hidden under the top bar's Sources / Rotate.
+
                 if (playerClock && !_inPip && !_pipStarting)
                   PlayerClockPill(
                       top: 6,
-                      // The info bar starts with its own clock.
+
                       visible:
                           !(_touch && _controlsVisible) && !_tvInfoBarShown),
                 if (_currentChannel.mediaFileInfo case final info?)
@@ -4871,12 +4347,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       key: ValueKey('file-info-${_currentChannel.id}'),
                       info: info,
                       requests: _fileInfoRequests,
-                      // Touch: below the top bar's Sources / Rotate.
+
                       top: (_touch ? 64 : 16) +
                           (playerClock && !_touch
                               ? PlayerClockPill.height
                               : 0)),
-                // Touch: the top bar already names the title.
+
                 if (_currentChannel.mediaFileInfo != null && !_touch)
                   MediaTitleCue.forChannel(
                       key: ValueKey('title-cue-${_currentChannel.id}'),
@@ -4890,8 +4366,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                     bottom: 0,
                     width: math.min(PlayerSidePanel.width, size.width * 0.88),
                     child: GestureDetector(
-                      // Clicks on the panel's empty space mustn't reach the
-                      // video's click-to-close.
+
                       onTap: () {},
                       child: PlayerSidePanel(
                         current: _currentChannel,
@@ -4907,8 +4382,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       channel: _currentChannel,
                       at: _inCatchup ? _catchupCtl.playhead : null,
                       onClose: _closeSchedule,
-                      // A programme picked again carries on where it was
-                      // left (CatchupResume).
+
                       onCatchup: (start) {
                         final reopened =
                             CatchupResume.reopen(_currentChannel, start);
@@ -4931,10 +4405,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   }
 }
 
-/// The live-only replacement for the seek bar — same widget/logic as
-/// `PlayerControls`' private `_LiveRemainingLabel` on mobile: how long is
-/// left in whatever's currently airing, from EPG data, not the video
-/// controller's own (untrustworthy, for a live stream) duration.
 class _LiveRemainingLabel extends StatelessWidget {
   const _LiveRemainingLabel({required this.channelId});
 
@@ -4960,10 +4430,6 @@ class _LiveRemainingLabel extends StatelessWidget {
   }
 }
 
-/// Mute button + volume slider at the end of the player bar (Windows user
-/// request, 2026-10-20). Volume and mute are remembered on this PC; mute
-/// is volume 0 on the player, so the slider shows 0 while muted and
-/// unmuting goes back to the saved level.
 class _DesktopVolume extends StatelessWidget {
   const _DesktopVolume({required this.player});
 
@@ -4999,7 +4465,7 @@ class _DesktopVolume extends StatelessWidget {
               tooltip: muted ? tr('Unmute') : tr('Mute'),
               onPressed: () {
                 if (!storage.getDesktopMuted() && volume == 0) {
-                  // Slid down to 0: the button brings the sound back.
+
                   storage.setDesktopVolume(50);
                   player.setVolume(50);
                   return;
@@ -5035,8 +4501,6 @@ class _DesktopVolume extends StatelessWidget {
   }
 }
 
-/// The picture mode's name over the video after the picture button (the
-/// look of PlayerScreen's: a round icon and the name, like Nuvio).
 class _FitPill extends StatelessWidget {
   const _FitPill({required this.fit});
 
@@ -5072,8 +4536,6 @@ class _FitPill extends StatelessWidget {
   }
 }
 
-/// Touch: a big round button in the middle of the video (play/pause,
-/// +-10 s), on a dark disc so it reads on bright pictures.
 class _TouchRoundButton extends StatelessWidget {
   const _TouchRoundButton({
     this.icon,
@@ -5085,7 +4547,6 @@ class _TouchRoundButton extends StatelessWidget {
 
   final IconData? icon;
 
-  /// Drawn instead of [icon] (the skip buttons' [SkipIcon]).
   final Widget? glyph;
   final double size;
   final String tooltip;
@@ -5109,9 +4570,6 @@ class _TouchRoundButton extends StatelessWidget {
   }
 }
 
-/// [DesktopPlayerControl] for the full-screen player: the same steps as its
-/// own buttons (pause keeps the live timeshift rule, seek and Back to live
-/// work inside catch-up, a stream switch keeps the position).
 class _ScreenControl extends DesktopPlayerControl {
   _ScreenControl(this.s);
   final _DesktopPlayerScreenState s;
@@ -5173,9 +4631,6 @@ class _ScreenControl extends DesktopPlayerControl {
   }
 }
 
-/// The Apple TV options row's sound ("English • 5.1"), Android's status
-/// line: the playing track's language (placeholders left out) and its
-/// channel layout.
 class _TvSoundSummary extends StatefulWidget {
   const _TvSoundSummary({super.key, required this.player});
 

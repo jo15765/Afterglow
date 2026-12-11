@@ -39,7 +39,6 @@ import 'stremio_import_screen.dart';
 import 'trackers_screen.dart';
 import '../../utils/refined_finish.dart';
 
-/// What the rail picks: a way to add, a filter of the list, or a tool.
 enum _Pane {
   add,
   all,
@@ -55,21 +54,6 @@ enum _Pane {
   advanced
 }
 
-/// Settings > Media Hub sources (owner, 2026-11-11: like Stremio's and
-/// Nuvio's add-on pages, in the glass of the new Settings). Left, a rail:
-/// Add a source, the filters with their counts, Manage from phone,
-/// Customize Media Hub and Advanced. Right, one row per add-on ([HubEntry]:
-/// sources, the built-in Cinemeta catalog, subtitle add-ons) with its logo,
-/// version, description and what it gives. OK on a row turns it on or off
-/// for this profile; Right (or holding OK) goes to its options: Show under
-/// Other, TV add-on, its link and Remove. The rules the page used to print
-/// at the bottom follow the focused row in the help line.
-///
-/// Same remote pattern as Settings: each column its own [FocusScope], plain
-/// Up/Down inside, only Left/Right between them explicit (NOTES.md §10).
-/// Every row is built (no lazy list) so the remote reaches the last one.
-/// A phone gets the filters as chips over the list; tap a row for its
-/// options, the switch to turn it on or off.
 class ArchiveSourcesScreen extends StatefulWidget {
   const ArchiveSourcesScreen({super.key});
 
@@ -89,7 +73,6 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
   _Pane _selected = _Pane.all;
   bool _inPane = false;
 
-  /// Manage from phone's page, once the link started.
   Future<String?>? _hubLink;
 
   @override
@@ -157,7 +140,6 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
         _ => false,
       };
 
-  /// The focus target Right from the rail lands on.
   void _enterPane() {
     final first = _paneScope.traversalDescendants
         .where((n) => n.canRequestFocus && !n.skipTraversal)
@@ -167,7 +149,6 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
 
   void _backToRail() => _railNode(_selected).requestFocus();
 
-  /// Left goes back to the rail, except inside the link's typed text.
   KeyEventResult _paneKey(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent ||
         event.logicalKey != LogicalKeyboardKey.arrowLeft) {
@@ -184,7 +165,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
     final storage = context.read<StorageService>();
     await HubRemote.setEntryEnabled(
         context.read<ArchiveService>(), AddonService(storage), e, !e.enabled);
-    // Subtitle add-ons aren't in ArchiveService: show their new state too.
+
     if (mounted) setState(() {});
   }
 
@@ -193,7 +174,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
         floating: true);
     if (!mounted) return;
     setState(() {});
-    // Removed: land on its neighbour instead of nowhere.
+
     final service = context.read<ArchiveService>();
     if (_entries(service).every((x) => x.key != e.key)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -234,11 +215,9 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
     );
   }
 
-  // --------------------------------------------------------------- the rail
-
   List<(_Pane, IconData, String)> _railItems(List<HubEntry> entries) {
     int count(_Pane p) => entries.where((e) => _inFilter(p, e)).length;
-    // App Store build: media servers and Trakt / Simkl only (no add-ons).
+
     final addons = !kAppStoreBinary && !appStoreBuild;
     return [
       (_Pane.add, Icons.add_circle_outline, tr('Add a source')),
@@ -255,8 +234,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
         Icons.dashboard_customize_outlined,
         tr('Collections')
       ),
-      // A badge pack pasted in Add a source lands here (owner: "I can't
-      // toggle them off or on, I don't see it in the sources").
+
       if (addons)
         (_Pane.badges, Icons.local_offer_outlined, tr('Stream badges')),
       if (addons) (_Pane.phone, Icons.phonelink, tr('Manage from phone')),
@@ -267,7 +245,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
 
   Widget _rail(List<HubEntry> entries) {
     final items = _railItems(entries);
-    // A filter that emptied (its last server removed): back to All.
+
     if (!items.any((i) => i.$1 == _selected)) _selected = _Pane.all;
     const divider =
         Divider(height: 13, indent: 10, endIndent: 10, color: Colors.white12);
@@ -299,8 +277,6 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
     );
   }
 
-  /// Focus follows the selector: the pane shows the focused entry (the
-  /// wrapper is not itself a focus target, NOTES.md §10).
   Widget _railEntry(_Pane p, IconData icon, String title, int? count) => Focus(
         canRequestFocus: false,
         skipTraversal: true,
@@ -328,8 +304,6 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
           },
         ),
       );
-
-  // --------------------------------------------------------------- the pane
 
   Widget _pane(List<HubEntry> entries) {
     final Widget body = switch (_selected) {
@@ -389,7 +363,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
                   child: Text(
                       tr('No sources here yet. Add one with Add a source.'),
                       style: const TextStyle(color: Colors.white70)))
-              // Non-lazy on purpose: the remote reaches the last row.
+
               : SingleChildScrollView(
                   key: ValueKey(_selected),
                   padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
@@ -414,8 +388,6 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
     );
   }
 
-  /// Manage from phone. The link starts on OK, never just because the
-  /// remote passed over the rail entry.
   Widget _phonePane() {
     final scheme = Theme.of(context).colorScheme;
     if (_hubLink == null) {
@@ -630,10 +602,6 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
         .showSnackBar(SnackBar(content: Text(tr('Media Hub cleared.'))));
   }
 
-  // --------------------------------------------------------------- a phone
-
-  /// The filters as chips over the list: tap a row for its options, the
-  /// switch to turn it on or off.
   Widget _phone(List<HubEntry> entries) {
     final filters = _railItems(entries).where((i) => _isFilter(i.$1)).toList();
     if (!_isFilter(_selected)) _selected = _Pane.all;
@@ -724,9 +692,6 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
   }
 }
 
-// ------------------------------------------------------------- one source
-
-/// Translated names of [HubEntry.tags].
 String _tagLabel(String tag) => switch (tag) {
       'streams' => tr('Streams'),
       'catalogs' => tr('Catalogs'),
@@ -741,7 +706,6 @@ String _tagLabel(String tag) => switch (tag) {
       _ => tag,
     };
 
-/// What its catalogs are, for the help line and the options panel.
 String _catalogSummary(HubEntry e) {
   if (!kAppStoreBinary) {
     if (e.key == HubEntry.cinemetaKey) return tr('Popular · New · Featured');
@@ -754,7 +718,6 @@ String _catalogSummary(HubEntry e) {
   ].join(' · ');
 }
 
-/// The focused row's explanation (the help line under the list).
 String _entryHelp(HubEntry e) {
   final summary = _catalogSummary(e);
   final state = !kAppStoreBinary && e.key == HubEntry.cinemetaKey
@@ -776,7 +739,6 @@ String _entryHelp(HubEntry e) {
   ].join(' · ');
 }
 
-/// The add-on's own logo, or an icon for what it is.
 class _SourceLogo extends StatelessWidget {
   const _SourceLogo({required this.entry, this.size = 44});
 
@@ -828,7 +790,6 @@ class _SourceLogo extends StatelessWidget {
   }
 }
 
-/// Its tags: what it gives.
 class _Tags extends StatelessWidget {
   const _Tags({required this.entry});
 
@@ -864,10 +825,6 @@ class _Tags extends StatelessWidget {
   }
 }
 
-/// One add-on: logo, name and version, its description, tags and switch.
-/// OK (or a tap) turns it on or off; Right goes to its ⋯ button, holding OK
-/// opens its options. [touch] (a phone): a tap opens the options and the
-/// switch turns it on or off.
 class _SourceRow extends StatefulWidget {
   const _SourceRow({
     super.key,
@@ -922,7 +879,7 @@ class _SourceRowState extends State<_SourceRow> {
       widget.node?.requestFocus();
       return KeyEventResult.handled;
     }
-    // Nothing further right: stay on it.
+
     if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
       return KeyEventResult.handled;
     }
@@ -1093,10 +1050,6 @@ class _SourceRowState extends State<_SourceRow> {
   }
 }
 
-// -------------------------------------------------------- its options
-
-/// A source's options: a glass panel over the list on a TV, a page on a
-/// phone. Follows the source live (a switch flips in place).
 class _SourceOptions extends StatefulWidget {
   const _SourceOptions({required this.entryKey});
 
@@ -1159,9 +1112,6 @@ class _SourceOptionsState extends State<_SourceOptions> {
     }
   }
 
-  /// Second address of a V-Musik server: typed here (an IP, a name, with or
-  /// without `http://` and the port: the first address's port is used).
-  /// Empty = none. The box also sends its own when it can.
   Future<void> _editSecondAddress(ArchiveSource source) async {
     final service = context.read<ArchiveService>();
     final messenger = ScaffoldMessenger.of(context);
@@ -1183,7 +1133,7 @@ class _SourceOptionsState extends State<_SourceOptions> {
           SnackBar(content: Text(tr("That isn't a server address."))));
       return;
     }
-    // The typed one first, then the ones the box sent.
+
     await service.setMusicServerAddresses(source.manifestUrl, [
       address,
       for (final a in login.addresses)
@@ -1333,8 +1283,7 @@ class _SourceOptionsState extends State<_SourceOptions> {
               trailing: const SettingValue(),
               onTap: () => _viewUrl(url),
             ),
-          // A V-Musik server (owner, 2026-12-07): its address away from
-          // home, tried when the first one doesn't answer.
+
           if (e.source case final source?
               when source.isMusicServer && source.server != null)
             SettingRow(
@@ -1362,8 +1311,6 @@ class _SourceOptionsState extends State<_SourceOptions> {
   }
 }
 
-/// The Second address dialog: one field, Save / Cancel. Pops the text
-/// (empty = none) or null.
 class _SecondAddressDialog extends StatefulWidget {
   const _SecondAddressDialog({required this.initial});
 
@@ -1436,16 +1383,11 @@ class _SecondAddressDialogState extends State<_SecondAddressDialog> {
       );
 }
 
-// ------------------------------------------------------------- adding
-
-/// Add a source: the link field (several links at once work too), then
-/// every other way to add one.
 class _AddSource extends StatefulWidget {
   const _AddSource({super.key, this.help, this.onManageFromPhone});
 
   final ValueNotifier<String?>? help;
 
-  /// The TV's Manage from phone pane (not on a phone).
   final VoidCallback? onManageFromPhone;
 
   @override
@@ -1458,10 +1400,8 @@ class _AddSourceState extends State<_AddSource> {
   final _addFocus = FocusNode(debugLabel: 'source-add');
   bool _adding = false;
 
-  /// The Profiles row's choice; null = the usual (every regular profile).
   Set<String>? _profiles;
 
-  /// Left stays in the typed text until its start (a keyboard's Left).
   bool get keepsLeft =>
       _linkFocus.hasPrimaryFocus && _link.selection.baseOffset > 0;
 
@@ -1480,8 +1420,6 @@ class _AddSourceState extends State<_AddSource> {
     super.dispose();
   }
 
-  /// Down out of the link field (EditableText keeps the arrow keys — same
-  /// fix as AddonsScreen._escapeLinkField).
   bool _escapeLinkField(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -1507,14 +1445,14 @@ class _AddSourceState extends State<_AddSource> {
       _linkFocus.requestFocus();
       return;
     }
-    // Several links pasted at once (from Nuvio, a notes file…): all of them.
+
     final links = AddonImporter.linksIn(url);
     if (links.length > 1) return _addMany(links);
     final messenger = ScaffoldMessenger.of(context);
     final service = context.read<ArchiveService>();
     final storage = context.read<StorageService>();
     setState(() => _adding = true);
-    // A Nuvio collections file (a .json that isn't a manifest) pasted here.
+
     if (links.isEmpty && HubCollection.isFileLink(url)) {
       String message;
       try {
@@ -1522,7 +1460,7 @@ class _AddSourceState extends State<_AddSource> {
             {'n': await service.importCollections(url)});
         _link.clear();
       } on ArchiveApiException {
-        // Or a Nuvio badge pack (also a .json): Stream badges.
+
         final badges = await StreamBadges.instance.useIfPack(url);
         if (badges != null) _link.clear();
         message = badges == null
@@ -1543,8 +1481,7 @@ class _AddSourceState extends State<_AddSource> {
     try {
       added = await service.addSource(url, profiles: _profiles);
     } on StateError {
-      // Another profile added it (maybe only for itself): on for these
-      // profiles too.
+
       final now = await service.addSourceProfiles([url], _profiles);
       if (now.isNotEmpty) {
         if (!mounted) return;
@@ -1558,8 +1495,7 @@ class _AddSourceState extends State<_AddSource> {
       }
       error = tr('That source is already in the list.');
     } on ArchiveApiException {
-      // Not movies/shows: a subtitles-only add-on (OpenSubtitles v3...)
-      // goes with the subtitle add-ons, like a multi-link paste.
+
       final result = await AddonImporter(service, AddonService(storage))
           .importLinks([url]);
       if (result.subtitles.isNotEmpty || result.alreadyThere.isNotEmpty) {
@@ -1615,8 +1551,6 @@ class _AddSourceState extends State<_AddSource> {
     if (mounted) _addFocus.requestFocus();
   }
 
-  /// "From phone": the Add Playlist QR flow, link kind — the phone pastes
-  /// the long manifest URL, it lands in the field here to check.
   Future<void> _fromPhone() async {
     final link =
         await PhoneLinkScreen.open(context, title: tr('Media Hub sources'));
@@ -1663,7 +1597,7 @@ class _AddSourceState extends State<_AddSource> {
         tr('Jellyfin, Emby or Plex'),
         () => _push(const MediaServerScreen())
       ),
-      // Silo on its own (its own API and sign-in, not its Jellyfin port).
+
       (
         'silo',
         Icons.storage_outlined,

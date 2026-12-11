@@ -12,14 +12,8 @@ import 'ytm_account.dart';
 import 'music_server_catalog.dart';
 import 'music_catalog.dart';
 
-/// An artist the viewer plays a lot: a station of their music.
 typedef MusicStation = ({MusicArtistRef artist, MusicTrack seed, int plays});
 
-/// V-Musik's Home (owner: "Keep it organic with quick picks (based on
-/// history)"): rows made from what this profile played, then YouTube
-/// Music's own signed-out shelves. A profile signed in to YouTube Music
-/// (V-Musik settings) gets the account's own Home instead ([signedIn]): its
-/// Quick picks, Listen again and mixes.
 @immutable
 class MusicHomeData {
   const MusicHomeData({
@@ -32,23 +26,17 @@ class MusicHomeData {
     this.signedIn = false,
   });
 
-  /// Songs that go with what was played lately, not heard in 2 days.
   final List<MusicTrack> quickPicks;
 
-  /// Played most lately.
   final List<MusicTrack> listenAgain;
 
-  /// Played a lot, not for 3 weeks.
   final List<MusicTrack> forgotten;
   final List<MusicStation> stations;
 
-  /// YouTube Music's start page (new and popular music where you are).
   final List<MusicShelf> youtube;
 
-  /// Moods & genres (Relax, Workout...).
   final List<MusicCollection> moods;
 
-  /// [youtube] is the signed-in account's own Home.
   final bool signedIn;
 
   bool get organic =>
@@ -79,24 +67,20 @@ class MusicHome {
 
   final _radios = <String, ({DateTime at, List<MusicTrack> songs})>{};
 
-  /// YouTube Music's Home, and whose ([YtmSignIn.key], '' signed out).
   ({DateTime at, List<MusicShelf> shelves, String owner})? _youtube;
   ({DateTime at, List<MusicCollection> moods})? _moods;
 
-  /// Everything Home shows. Parts YouTube Music didn't answer are empty.
   Future<MusicHomeData> load({bool refresh = false}) async {
     final account = _account();
     final music = _ytm;
-    // Apple: the box's address and this login (another box or profile is
-    // another Home); its profile's account counts as signed in.
+
     final owner = music is ServerMusicCatalog
         ? 'box:${music.base}|${music.token}'
         : account?.key ?? '';
     final youtube = _serviceHome(refresh, owner);
     final moods = _moodList();
     if (account != null || music is ServerMusicCatalog) {
-      // Signed in: the account's own Home (YouTube Music's Quick picks know
-      // all its listening). Rows made here only when that Home didn't come.
+
       final shelves = await youtube;
       if ((account != null || music.signedIn) && shelves.isNotEmpty) {
         return MusicHomeData(
@@ -117,7 +101,7 @@ class MusicHome {
 
   Future<List<MusicShelf>> _serviceHome(bool refresh, String owner) async {
     final kept = _youtube?.owner == owner ? _youtube : null;
-    // The account's Home changes with what it plays: kept 15 minutes.
+
     final keep = owner.isEmpty || (owner.startsWith('box:') && !_ytm.signedIn)
         ? const Duration(hours: 1)
         : const Duration(minutes: 15);
@@ -148,9 +132,6 @@ class MusicHome {
     }
   }
 
-  /// Seeds: the 3 songs played most lately and one more from further down
-  /// (variety); each seed's YouTube Music radio, taken in turns, without
-  /// the seeds and without songs heard in the last 2 days. 20 songs.
   Future<List<MusicTrack>> quickPicks(List<MusicPlay> plays,
       {bool refresh = false}) async {
     if (plays.isEmpty) return const [];
@@ -190,7 +171,6 @@ class MusicHome {
     return out;
   }
 
-  /// [videoId]'s radio (kept 3 h): Radio's "For you" sections.
   Future<List<MusicTrack>> radioFor(String videoId) => _radioOf(videoId);
 
   Future<List<MusicTrack>> _radioOf(String videoId,
@@ -218,7 +198,6 @@ class MusicHome {
   }
 }
 
-/// The songs played most in the last 30 days (recent plays count more).
 List<MusicTrack> listenAgain(List<MusicPlay> plays, DateTime now,
     {int count = 12}) {
   final recent = [
@@ -232,7 +211,6 @@ List<MusicTrack> listenAgain(List<MusicPlay> plays, DateTime now,
   return [for (final id in ids.take(count)) songs[id]!];
 }
 
-/// Played 3 times or more, not in the last 3 weeks: most played first.
 List<MusicTrack> forgottenFavourites(List<MusicPlay> plays, DateTime now,
     {int count = 12}) {
   final counts = <String, int>{};
@@ -254,8 +232,6 @@ List<MusicTrack> forgottenFavourites(List<MusicPlay> plays, DateTime now,
   return [for (final id in ids.take(count)) songs[id]!];
 }
 
-/// The artists played most lately (with their page), each with the song of
-/// theirs played most: a station.
 List<MusicStation> stations(List<MusicPlay> plays, DateTime now,
     {int count = 8}) {
   final weight = <String, double>{};

@@ -36,10 +36,6 @@ class _Target implements MusicSoundTarget {
   Stream<List<MusicOutput>> get outputsChanged => changes.stream;
 }
 
-/// V-Musik settings > Sound > Equalizer and Output (owner, 2026-12-05):
-/// the page works with a TV remote (Left / Right band to band, Up / Down
-/// move a band, OK on chips, hold OK deletes the viewer's preset, Back
-/// leaves) and with touch (drag a band, Save as preset, ✕).
 void main() {
   late MusicSound sound;
   late _Target target;
@@ -61,7 +57,6 @@ void main() {
         saveDelay: Duration.zero);
   }
 
-  /// A home page with the equalizer pushed over it (Back has somewhere to go).
   Future<void> show(WidgetTester tester, Size size) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -166,7 +161,6 @@ void main() {
     final id = sound.savedPresets.single.id;
     expect(find.text('Mine'), findsNWidgets(2), reason: 'chip + switch row');
 
-    // The switch, Reset, then the presets two by two: Mine is the 16th.
     await press(tester, LogicalKeyboardKey.arrowDown, times: 2);
     expect(focused(), 'eq-chip-flat');
     await press(tester, LogicalKeyboardKey.arrowDown, times: 7);
@@ -174,7 +168,6 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focused(), 'eq-chip-$id');
 
-    // A hold: the press, the remote's repeats past HoldToActivate's time.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 700));
     await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
@@ -261,7 +254,6 @@ void main() {
     expect(target.calls, contains('watch true'),
         reason: 'devices are followed while it shows');
 
-    // A USB DAC is plugged in while the list shows.
     target.changes.add([
       speaker,
       buds,

@@ -12,14 +12,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// An M3U line without a tvg-id is known by its place in the file
-/// (`ch_<n>`). MattTheTekie (Discord, 2026-12-06, LOG-5KKYAS: one M3U, 53k
-/// live lines, Japanese channels with no guide id) sorted his Japanese group
-/// A-Z; the provider's next file had lines added above, every `ch_<n>` now
-/// named the channel one line up, and the saved order (and anything else
-/// kept by those ids) landed on other channels: "it completely mixes up the
-/// Japanese and English alphabet ... Some is alphabetized tho". What the
-/// viewer saved now follows its channel.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -43,7 +35,6 @@ class _DirStorage extends StorageService {
   }
 }
 
-/// His group, as the provider lists it: no tvg-id, Xtream-style links.
 const _japan = [
   ('[JAPAN] テレビ朝日', 201),
   ('[JAPAN] TBS', 202),
@@ -87,12 +78,12 @@ void main() {
     });
 
     test('ids follow all at once', () {
-      // Two lines trading places both land right.
+
       expect(
           SavedLiveChannels.followList(
               ['a', 'ch_3', 'ch_4', 'b'], {'ch_3': 'ch_4', 'ch_4': 'ch_3'}),
           ['a', 'ch_4', 'ch_3', 'b']);
-      // Moved onto an id the list still has unmoved: that one keeps its place.
+
       expect(
           SavedLiveChannels.followList(['ch_1', 'x', 'ch_2'], {'ch_1': 'ch_2'}),
           ['x', 'ch_2']);
@@ -163,7 +154,6 @@ void main() {
       await manager.loadPlaylist('p');
     });
 
-    /// A channel by its stream number (the one thing that never moves).
     Channel stream(int n) => manager
         .editorSession('p')!
         .allLiveChannels
@@ -186,8 +176,7 @@ void main() {
 
     test('his A-Z order, favourite, hide, rename and backup follow the lines',
         () async {
-      // The editor's A-Z (localeCompare puts Latin before kana before
-      // kanji), saved as the TV lists the group.
+
       final az = [202, 206, 201, 203, 204, 205];
       await manager
           .setChannelOrder('p', 'JAPAN', [for (final n in az) stream(n).id]);
@@ -210,8 +199,6 @@ void main() {
       ));
       await settle();
 
-      // The provider's next file: a channel without a tvg-id added on top,
-      // so every ch_<n> below names the channel one line up.
       await update(_rows(above: [('CNN', 100, 'NEWS')]));
       expect(stream(203).rawId, isNot('ch_4'), reason: 'the ids did move');
 
@@ -242,7 +229,7 @@ void main() {
       ]);
       await manager.toggleFavorite(stream(202));
       final rows = _rows();
-      // The provider puts テレ東 above TBS: ch_3 and ch_4 trade channels.
+
       final tbs = rows.indexOf('http://x/live/u/pw/202.ts') - 1;
       final swapped = [
         ...rows.sublist(0, tbs),
@@ -260,8 +247,7 @@ void main() {
       await manager.toggleFavorite(stream(204));
       await update(_rows(above: [('CNN', 100, 'NEWS')]));
       expect(favourites(), ['[JAPAN] フジテレビ']);
-      // A device still on the old file: フジテレビ was ch_5 there, which this
-      // list gives テレ東. Its favourite and key arrive through sync.
+
       final old = SavedLiveKey.of(stream(204));
       await storage.setFavorites({'p::ch_5'});
       final keyed = SavedLiveChannels.encode({'p::ch_5': old});
@@ -272,7 +258,7 @@ void main() {
       expect(storage.getFavorites(), {'p::ch_5'},
           reason: 'the same list again: nothing moves');
       expect(keys()['p::ch_5'], old, reason: 'and its identity is kept');
-      // This device's own next load finds フジテレビ where it is.
+
       await update(_rows(above: [('CNN', 100, 'NEWS')]));
       expect(favourites(), ['[JAPAN] フジテレビ']);
     });
@@ -280,8 +266,7 @@ void main() {
     test('a sync on a list first checked with nothing saved moves nothing',
         () async {
       await update(_rows(above: [('CNN', 100, 'NEWS')]));
-      // Nothing saved on this device yet; another device's favourite and its
-      // identity arrive, made on the old file (フジテレビ was ch_5 there).
+
       final old = SavedLiveKey.of(stream(204));
       await storage.setFavorites({'p::ch_5'});
       await storage.setSavedLiveKeys(SavedLiveChannels.encode({'p::ch_5': old}),
@@ -295,8 +280,7 @@ void main() {
     test("an older build's rewrite of the shared key never moves a favourite",
         () async {
       await manager.toggleFavorite(stream(204));
-      // 1.0.74 on another device, on its own file, rewrote the key it shares
-      // with this build to the channel on its line (日テレNEWS24).
+
       await storage.setSavedLiveKeys(
           SavedLiveChannels.encode(
               {stream(204).id: SavedLiveKey.of(stream(205))}),
@@ -316,8 +300,7 @@ void main() {
       await s.saveEdits(PlaylistEdits(names: {stream(203).rawId: 'TV Tokyo'}));
       await settle();
       await write(_rows(above: [('CNN', 100, 'NEWS')]));
-      // The app starts again with no saved copy (Transfer / Restore clear
-      // it, so can the system): it downloads the provider's new file first.
+
       for (final f in temp.listSync()) {
         final name = f.uri.pathSegments.last;
         if (name.endsWith('.m3u') || name.startsWith('catalog.db')) continue;
@@ -343,7 +326,7 @@ void main() {
 
     test("a profile switch never saves one profile's layer as another's",
         () async {
-      // Playlist q's backups name p's lines; each profile has its own.
+
       final qList = File('${temp.path}/q.m3u');
       await qList.writeAsString([
         '#EXTM3U',
@@ -364,14 +347,13 @@ void main() {
         'bbc': [stream(202).id],
       }));
       final mainLayer = storage.getPlaylistEditsJson('q');
-      // Wife: her own favourite on p (テレ東: its line id is the one Main's
-      // backup will name after the move), her own (empty) layer on q.
+
       await storage.setActiveViewerId('wife');
       manager.applyActiveViewer();
       await manager.toggleFavorite(stream(203));
       await storage.setActiveViewerId(AppConstants.mainViewerId);
       manager.applyActiveViewer();
-      // p's file moves while Main is on; Wife looks after.
+
       await update(_rows(above: [('CNN', 100, 'NEWS')]));
       expect(q.edits.fallbacks['bbc'], [stream(202).id]);
       final mainAfter = storage.getPlaylistEditsJson('q');
@@ -399,7 +381,7 @@ void main() {
       await settle();
       final rows = _rows();
       final at = rows.indexOf('http://x/live/u/pw/203.ts');
-      // テレ東 is gone: フジテレビ and the lines below move up one.
+
       await update([...rows.sublist(0, at - 1), ...rows.sublist(at + 1)]);
       expect(
           japan(),
@@ -411,7 +393,7 @@ void main() {
             '[JAPAN] 日テレNEWS24',
           ],
           reason: 'TV Tokyo on no other channel; Fuji keeps its own name');
-      // It comes back: its rename and its place with it.
+
       await update(rows);
       expect(japan(), [
         '[JAPAN] TBS',
@@ -441,9 +423,7 @@ void main() {
 
     test("a device's first check after the update waits for a download",
         () async {
-      // Another device on this build, already on the provider's next file,
-      // starred フジテレビ there (ch_6) and synced it with its identity. This
-      // device still has the old file saved and never checked on this build.
+
       final fuji = SavedLiveKey.of(stream(204));
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('${AppConstants.keySavedLiveGen}_p');
@@ -458,7 +438,7 @@ void main() {
       await settle();
       expect(storage.getFavorites(), {'p::ch_6'},
           reason: 'its saved copy (ch_6 = 日テレNEWS24 there) moves nothing');
-      // Its first download is the file the other device chose on.
+
       await write(_rows(above: [('CNN', 100, 'NEWS')]));
       await again.loadPlaylist('p');
       await settle();
@@ -467,9 +447,7 @@ void main() {
     });
 
     test("a first check on this device's own download follows", () async {
-      // Updated with no saved copy: it downloads the provider's next file
-      // before its first check. Another device on the old file starred
-      // フジテレビ (ch_5 there) and synced it with its identity.
+
       final fuji = SavedLiveKey.of(stream(204));
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('${AppConstants.keySavedLiveGen}_p');

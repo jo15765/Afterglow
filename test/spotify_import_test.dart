@@ -5,9 +5,6 @@ import 'package:nox_iptv/services/music/music_lyrics.dart';
 import 'package:nox_iptv/services/music/music_models.dart';
 import 'package:nox_iptv/services/music/spotify_import.dart';
 
-/// V-Musik's Import from Spotify (owner: Spotify import only, no account):
-/// a public playlist's embed page (real one, 2026-12-04, trimmed), each song
-/// found on YouTube Music.
 void main() {
   test('Spotify links in every shape', () {
     expect(
@@ -35,7 +32,7 @@ void main() {
     expect(list.songs.first.title, 'DtMF');
     expect(list.songs.first.artists, ['Bad Bunny']);
     expect(list.songs.first.length, const Duration(milliseconds: 237117));
-    // "Justice, Tame Impala, SZA..." = five artists.
+
     expect(list.songs[1].artists.first, 'Justice');
     expect(list.songs[1].artists, contains('SZA'));
     expect(
@@ -60,11 +57,9 @@ void main() {
     final real = yt('Get Lucky (feat. Pharrell Williams and Nile Rodgers)',
         'Daft Punk', 370);
     expect(bestMatch(song, [cover, radio, real]), same(real));
-    // A different song isn't taken, whoever sings it.
+
     expect(bestMatch(song, [yt('One More Time', 'Daft Punk', 320)]), isNull);
-    // Same title by someone else: only as YouTube Music's first answer and
-    // within 2 s (artists named differently on the two services).
-    // (The band's own radio edit beats a cover.)
+
     expect(bestMatch(song, [cover, radio]), same(radio));
     expect(bestMatch(song, [yt('Intro', 'Daft Punk', 100), cover]), isNull);
     expect(

@@ -22,9 +22,6 @@ import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The Media Hub tab with a collection (owner, 2026-11-11): a row of
-/// tiles after Continue watching, OK opens the tile's page of catalogs,
-/// and the catalogs it holds leave the tab's rows.
 class _Cache extends ArchiveCache {
   @override
   Future<List<ArchiveMeta>> read(
@@ -40,7 +37,6 @@ class _Cache extends ArchiveCache {
       List<ArchiveMeta> items) async {}
 }
 
-// No pictures: the tiles draw their names (no network images in tests).
 final _file = [
   {
     'id': 'streaming',
@@ -118,7 +114,6 @@ Future<void> _press(WidgetTester tester, LogicalKeyboardKey key) async {
 
 String? get _focused => FocusManager.instance.primaryFocus?.debugLabel;
 
-/// The focused poster's title.
 String? _focusedPoster(WidgetTester tester) => tester
     .widgetList<PosterCard>(find.byType(PosterCard))
     .where((c) => c.focusNode?.hasFocus ?? false)
@@ -159,7 +154,6 @@ void main() {
     expect(find.text('Netflix Movies'), findsNothing,
         reason: 'the tiles hold their catalogs');
 
-    // Rail -> the first row, the tiles.
     await _press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focused, 'archive-card');
     expect(find.text('Streaming · 2 catalogs'), findsOneWidget,
@@ -168,7 +162,6 @@ void main() {
     expect(find.text('Streaming · 1 catalogs'), findsOneWidget);
     await _press(tester, LogicalKeyboardKey.arrowLeft);
 
-    // OK: Netflix's page, its two catalogs, the first title focused.
     await _press(tester, LogicalKeyboardKey.enter);
     expect(find.byType(HubFolderScreen), findsOneWidget);
     expect(find.text('Netflix Movies'), findsOneWidget);
@@ -183,7 +176,6 @@ void main() {
     expect(_focusedPoster(tester), 'nf.movies 1',
         reason: 'back to where it was in that row');
 
-    // Back: the tab again; with the switch off the rows come back.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(HubFolderScreen), findsNothing);
@@ -212,7 +204,6 @@ void main() {
     await _press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focused, 'archive-card');
 
-    // Hold OK on Netflix: the menu, Expand collection first.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 500));
     for (var k = 0; k < 12; k++) {
@@ -224,8 +215,6 @@ void main() {
     expect(find.text('Expand collection'), findsOneWidget);
     await _press(tester, LogicalKeyboardKey.enter);
 
-    // Both Netflix catalogs (movies + shows), each title once, first focused;
-    // Prime Video's catalog isn't in it.
     expect(find.byType(ArchiveCatalogScreen), findsOneWidget);
     expect(find.text('Streaming   ·   Netflix   ·   6 titles'), findsOneWidget);
     final titles = tester
@@ -240,8 +229,6 @@ void main() {
     expect(tester.widget<PosterCard>(find.byType(PosterCard).first).wideStyle,
         isFalse);
 
-    // Movies and shows mixed: All / Movies / TV Shows. Up from the top row
-    // = the selected one (All); Right + OK = Movies only, then TV Shows.
     List<String> shown() => tester
         .widgetList<PosterCard>(find.byType(PosterCard))
         .map((c) => c.title)
@@ -258,14 +245,13 @@ void main() {
     expect(shown(), [for (var i = 0; i < 3; i++) 'nf.shows $i']);
     await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focusedPoster(tester), 'nf.shows 0');
-    // Back to All for the rest of the test.
+
     await _press(tester, LogicalKeyboardKey.arrowUp);
     await _press(tester, LogicalKeyboardKey.arrowLeft);
     await _press(tester, LogicalKeyboardKey.arrowLeft);
     await _press(tester, LogicalKeyboardKey.enter);
     expect(shown().length, 6);
 
-    // Wide cards on: 16:9 cards, as in the IPTV expanded catalog.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     prefs.setWideCards(true);

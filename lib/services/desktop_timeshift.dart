@@ -16,37 +16,6 @@ import 'aether/player_engine.dart' show isAetherPlayer;
 import 'desktop_recorder.dart' show DesktopRecorder;
 import 'live_timeshift.dart';
 
-/// Live pause & rewind on the media_kit player (Windows, Mac, Linux,
-/// iPhone / iPad, Apple TV): Android's "Pause & rewind live TV"
-/// (dev-notes/live-pause.md) with mpv's own demuxer cache instead of a
-/// copy of the stream. Only the full-screen live player arms it (not
-/// catch-up, Multiview or the guide's preview).
-///
-/// What mpv does with these options (measured on the app's Windows libmpv
-/// 0.36 against a local live MPEG-TS and HLS, 2026-11-28):
-/// - `cache=yes` + `demuxer-seekable-cache=yes`: a live stream mpv calls
-///   unseekable (`seekable=no`) still seeks inside what it has cached; a
-///   seek outside it is refused ("Cannot seek in this stream") and the
-///   picture stays where it was.
-/// - `cache-on-disk=yes` + `demuxer-cache-dir` (the app's temporary
-///   folder; media_kit's default leaves the folder empty, so the cache
-///   was memory only, and macOS / iOS sandboxes can't create mpv's own
-///   one): packet data goes to an unlinked temporary file (invisible in
-///   the folder, freed when the stream closes, also after a crash). The
-///   process stayed at ~100 MiB while the file grew ~0.4 MB/s at 3 Mbit/s.
-/// - With the disk cache, `demuxer-max-bytes` / `demuxer-max-back-bytes`
-///   limit the packet index in memory only (~19 KB/s at 25 fps + AAC, so
-///   ~70 MB an hour). `demuxer-donate-buffer=no`: the back buffer can't
-///   borrow the forward limit (128 / 256 MiB), so [indexBytesFor] is what
-///   is kept behind the picture.
-/// - Paused, mpv keeps reading (the forward index limit is hours), so
-///   Play carries on from the paused frame.
-/// - The file is append-only: pruned packets don't give space back. A
-///   long session grows it by the stream's bit rate, hence [budgetBytes]
-///   and the reopen at live past it.
-/// - mpv refuses seeks past the newest keyframe of `seekable-ranges` (HLS:
-///   ~2 s before `cache-end`) and a negative absolute seek counts from the
-///   end: [MpvKeptRange] clamps every target inside the range.
 class DesktopTimeshift {
   DesktopTimeshift(this.mpv,
       {DateTime Function()? clock,
@@ -61,16 +30,12 @@ class DesktopTimeshift {
 
   static final _byPlayer = Expando<DesktopTimeshift>('DesktopTimeshift');
 
-  /// The timeshift of [player] (created on first use; follows the player
-  /// from full screen to the guide's preview and back).
   static DesktopTimeshift of(Player player) =>
       _byPlayer[player] ??= DesktopTimeshift(isAetherPlayer(player)
-          // AetherEngine keeps the channel itself (AetherTimeshiftMpv).
+
           ? AetherTimeshiftMpv(player)
           : PlayerTimeshiftMpv(player));
 
-  /// The full-screen player closes with [player]: timers stop, nothing is
-  /// sent to mpv any more (the file goes with the player).
   static void release(Player player) {
     final t = _byPlayer[player];
     if (t == null) return;
@@ -81,22 +46,17 @@ class DesktopTimeshift {
     unawaited(sweepLeftovers());
   }
 
-  /// Not Android (its player has `Timeshift.java`) and not the web.
   static bool get supported => !kIsWeb && !Platform.isAndroid;
 
   final TimeshiftMpv mpv;
   final DateTime Function() _clock;
 
-  /// Where the picture is in what mpv keeps, null while off (Android's
-  /// [TimeshiftState]: the bar's tag, -N / +N, LIVE, the timeline).
   final state = ValueNotifier<TimeshiftState?>(null);
 
-  /// While skip presses gather: how far behind live the picture will land.
   final target = ValueNotifier<Duration?>(null);
 
   MpvKeptRange? _range;
 
-  /// The last read of mpv's cache.
   MpvKeptRange? get range => _range;
 
   bool _armed = false;
@@ -107,7 +67,6 @@ class DesktopTimeshift {
   int _budget = 0;
   int _leaveLimit = 0;
 
-  /// mpv's values before the first arm, set back by [disarm].
   Map<String, String>? _before;
   Future<Map<String, String>>? _beforeRead;
   Timer? _poll;
@@ -121,39 +80,24 @@ class DesktopTimeshift {
   Duration? _nudgeFrom;
   Duration _nudgeDelta = Duration.zero;
 
-  /// mpv's read-ahead at live: how far the newest packet is ahead of the
-  /// picture while the viewer hasn't paused or gone back. Apple TV, 1055
-  /// (owner's photo): channels opened at "-0:11", LIVE too: a server sends
-  /// the first seconds at once and mpv keeps reading ahead (7-18 s in
-  /// LOG-4WVKHF). Behind live as shown = mpv's minus this.
   Duration _slack = Duration.zero;
 
-  /// The viewer paused or went back since the channel opened or LIVE.
   bool _shifted = false;
   StreamSubscription<PlayerLog>? _logs;
   bool _memoryNoted = false;
   Future<void> Function(DateTime at)? _onCatchup;
   void Function(String why)? _onRestart;
 
-  /// A copy file mpv couldn't write (storage full): no arming for a while.
   static DateTime? _storageFailedAt;
   static const storageBackoff = Duration(minutes: 10);
   static bool _swept = false;
 
-  /// Tests: forgets a storage failure.
   @visibleForTesting
   static void resetStorageFailure() => _storageFailedAt = null;
   static final _said = <String, DateTime>{};
 
   Duration get _window => Duration(minutes: _minutes);
 
-  // ------------------------------------------------------------ arming
-
-  /// Arms [channel]'s full-screen playback (before its stream opens, or on
-  /// a stream already playing: mpv starts the file from then on). Returns
-  /// whether it's on. [catchup] plays the live channel from a time (past
-  /// what's kept on a catch-up channel), [restart] opens the stream again
-  /// at live (the copy file outgrew [budgetBytes], or storage failed).
   Future<bool> arm(Channel channel,
       {required String why,
       required Future<void> Function(DateTime at) catchup,
@@ -192,8 +136,7 @@ class DesktopTimeshift {
           'free on the cache disk)');
       return false;
     }
-    // mpv's own values, read once per player before anything is set (two
-    // quick zaps must not read each other's): what [disarm] puts back.
+
     final fresh = _beforeRead == null;
     try {
       final keys = [
@@ -209,7 +152,7 @@ class DesktopTimeshift {
         await mpv.set(e.key, e.value);
       }
       if (gen != _gen) return false;
-      // What mpv took: an option this libmpv doesn't know is ignored.
+
       final missed = <String>[];
       for (final e in options.entries) {
         final got = await mpv.get(e.key);
@@ -255,10 +198,6 @@ class DesktopTimeshift {
   Future<Map<String, String>> _read(List<String> keys) async =>
       {for (final k in keys) k: await mpv.get(k)};
 
-  /// Back to mpv's values from before (the guide's preview, catch-up,
-  /// Multiview). `cache-on-disk=no` in any case: the open stream stops
-  /// writing its file at once (measured), its packets go to memory again,
-  /// and the file is freed when the stream closes.
   Future<void> disarm(String why) async {
     if (!_armed) return;
     _armed = false;
@@ -271,7 +210,7 @@ class DesktopTimeshift {
     _onRestart = null;
     final restore = {
       for (final e in (_before ?? const <String, String>{}).entries)
-        // An empty folder is a value; an empty number was never read.
+
         if (e.value.isNotEmpty || e.key == 'demuxer-cache-dir') e.key: e.value,
       'cache-on-disk': 'no',
     };
@@ -287,10 +226,6 @@ class DesktopTimeshift {
         ' (freed when this stream closes) · mpv ${restore.entries.map((e) => '${e.key}=${_show(e.key, e.value)}').join(' ')}');
   }
 
-  /// Full screen hands the stream to the guide's preview: behind live goes
-  /// back to live first (the preview has no LIVE button), then [disarm]. A
-  /// big copy file ([leaveLimitBytes]) is freed by opening the channel
-  /// again at live through [reopen].
   Future<void> leave({required Future<void> Function() reopen}) async {
     if (!_armed) return;
     final r = _range;
@@ -327,15 +262,12 @@ class DesktopTimeshift {
     _clearNudge();
   }
 
-  // ------------------------------------------------------- reading mpv
-
   void _startPoll() {
     _poll?.cancel();
     _poll =
         Timer.periodic(const Duration(seconds: 1), (_) => unawaited(readNow()));
   }
 
-  /// Reads mpv's cache state now (the 1 s poll; tests call it directly).
   Future<void> readNow() async {
     if (!_armed || _reading) return;
     _reading = true;
@@ -420,9 +352,6 @@ class DesktopTimeshift {
     });
   }
 
-  // ------------------------------------------------------ pause / play
-
-  /// The viewer paused the live channel.
   void notePause() {
     if (!_armed) return;
     _pausedAt = _clock();
@@ -432,10 +361,6 @@ class DesktopTimeshift {
         'behind live (kept ${r == null ? '?' : _hms(r.available)})');
   }
 
-  /// Play after a pause: inside what's kept = carries on from the paused
-  /// frame; past it (paused longer than the setting's minutes) = catch-up
-  /// from the pause on a catch-up channel (Android), else the oldest kept
-  /// moment. False when nothing is known yet (the caller plays as before).
   bool resume({required Channel live, DateTime? pausedAt}) {
     final r = _range;
     final at = pausedAt ?? _pausedAt;
@@ -467,12 +392,6 @@ class DesktopTimeshift {
     await mpv.play();
   }
 
-  // ------------------------------------------------------- skip / jump
-
-  /// A skip press: [delta] back (negative) or ahead. Presses gather for
-  /// 700 ms ([target] shows where they land), then one jump, like
-  /// Android's `PlaybackService.timeshiftNudge`. On a catch-up channel the
-  /// target can go past what's kept (catch-up then plays it).
   void nudge(Duration delta, {required Channel live}) {
     final s = state.value;
     if (!_armed || s == null) return;
@@ -495,7 +414,7 @@ class DesktopTimeshift {
       final t = target.value;
       _clearNudge();
       if (t == null) return;
-      // Already live and staying there: no seek (it only rebuffered).
+
       if (t == Duration.zero && !_shifted) {
         target.value = null;
         return;
@@ -511,8 +430,6 @@ class DesktopTimeshift {
     _nudgeDelta = Duration.zero;
   }
 
-  /// The picture to [behindLive] behind live: inside what's kept, else
-  /// catch-up on a catch-up channel, else the oldest kept moment.
   Future<void> goTo(Duration behindLive,
       {required Channel live, required String why}) async {
     _clearNudge();
@@ -522,8 +439,7 @@ class DesktopTimeshift {
       debugPrint('Timeshift: $why ignored (nothing kept yet)');
       return;
     }
-    // [behindLive] as the viewer sees it: mpv's read-ahead ([_slack]) on
-    // top, so LIVE lands where a fresh open plays, buffer and all.
+
     final landing = r.landing(behindLive + _slack, hasCatchup: live.hasCatchup);
     _shifted = behindLive > const Duration(milliseconds: 500);
     switch (landing.kind) {
@@ -543,13 +459,11 @@ class DesktopTimeshift {
     }
   }
 
-  /// LIVE: the newest moment kept, playing.
   Future<void> toLive({required String why}) async {
     final live = _channel;
     if (!_armed || live == null) return;
     target.value = null;
-    // Already live: nothing to jump to (1055, LOG-BKABS4: LIVE at live
-    // seeked to the newest keyframe and the picture waited for data).
+
     if (!_shifted) {
       _clearNudge();
       if (!mpv.playing) await mpv.play();
@@ -588,11 +502,6 @@ class DesktopTimeshift {
     });
   }
 
-  // -------------------------------------------------------------- disk
-
-  /// The app's temporary folder + `vesper_timeshift` (the macOS / iOS /
-  /// tvOS sandboxes allow it; mpv's own default folder failed there).
-  /// The first call of the process deletes what a killed app left.
   static Future<Directory?> cacheDir() async {
     final base = await _baseDir();
     final dir = Directory('${base.path}${Platform.pathSeparator}'
@@ -609,8 +518,6 @@ class DesktopTimeshift {
     return dir;
   }
 
-  /// Deletes copy files left in the folder (mpv unlinks its file at once,
-  /// so normally there are none; an open one can't be deleted on Windows).
   static Future<void> sweepLeftovers() async {
     try {
       final base = await _baseDir();
@@ -619,9 +526,6 @@ class DesktopTimeshift {
     } catch (_) {}
   }
 
-  /// Linux: the app's cache folder (`~/.cache/...`, a Flatpak's own), not
-  /// `/tmp`, which is memory (tmpfs) on Fedora / Arch: a copy of several GiB
-  /// there would sit in RAM (review of the Apple TV merge, 2026-11-30).
   static Future<Directory> _baseDir() async {
     if (Platform.isLinux) {
       try {
@@ -655,8 +559,6 @@ class DesktopTimeshift {
     }
   }
 
-  /// Free bytes on the disk holding [path], -1 when unknown. Windows:
-  /// GetDiskFreeSpaceExW; macOS / Linux / iOS / tvOS: statvfs.
   static int freeBytes(String path) {
     if (Platform.isWindows) return DesktopRecorder.diskSpace(path).$1;
     if (!(Platform.isMacOS || Platform.isLinux || Platform.isIOS)) return -1;
@@ -669,14 +571,13 @@ class DesktopTimeshift {
       try {
         if (statvfs(p, buf) != 0) return -1;
         final data = buf.asTypedList(512).buffer.asByteData();
-        // Both: f_bsize, f_frsize (unsigned long) first. Darwin's block
-        // counts are 32-bit (f_bavail at 24), 64-bit Linux's 64-bit (at 32).
+
         final frsize = data.getUint64(8, Endian.host);
         final avail = Platform.isLinux
             ? data.getUint64(32, Endian.host)
             : data.getUint32(24, Endian.host);
         final free = frsize * avail;
-        // Garbage (a wrong layout) reads as unknown.
+
         return frsize > 0 && frsize <= (1 << 24) && free < (1 << 50)
             ? free
             : -1;
@@ -689,9 +590,6 @@ class DesktopTimeshift {
     }
   }
 
-  // ----------------------------------------------------------- helpers
-
-  /// One line per [key] a second at most (held keys, repeated mpv lines).
   static void _say(String key, String line) {
     final now = DateTime.now();
     final last = _said[key];
@@ -706,9 +604,6 @@ class DesktopTimeshift {
       key == 'demuxer-cache-dir' && value.isNotEmpty ? shortDir(value) : value;
 }
 
-// ------------------------------------------------------------ pure parts
-
-/// What a device gets ([budgetBytes], [leaveLimitBytes]).
 enum DesktopDeviceKind { computer, phone, appleTv }
 
 DesktopDeviceKind get deviceKind => isAppleTv
@@ -726,10 +621,6 @@ String desktopDeviceKindName(DesktopDeviceKind k) => switch (k) {
 const _gib = 1024 * 1024 * 1024;
 const _mib = 1024 * 1024;
 
-/// The mpv options for [minutes] kept with the copy file in [dir]. A
-/// forward limit ([forwardNow], `demuxer-max-bytes`: the index ahead of the
-/// picture with the disk cache) under [indexBytesFor] is raised to it: an
-/// iPhone's 32 MiB would stop reading a paused channel after ~25 min.
 Map<String, String> optionsFor(
     {required int minutes, required String dir, int? forwardNow}) {
   final index = indexBytesFor(minutes);
@@ -744,15 +635,8 @@ Map<String, String> optionsFor(
   };
 }
 
-/// The packet index kept behind the picture (memory; the data is on
-/// disk): 2 MiB a minute, ~1.7x the ~70 MB an hour measured at 25 fps +
-/// AAC, room for 50/60 fps and several audio tracks. At least 16 MiB.
 int indexBytesFor(int minutes) => math.max(16 * _mib, minutes * 2 * _mib);
 
-/// How big the copy file may grow before the channel opens again at live
-/// (null = not enough free space to arm). Apple TV 6 GiB (32 GB models),
-/// iPhone 3 GiB, computers 16 GiB; never more than the free space minus a
-/// reserve (4 GiB computers, 2 GiB others) when it is known.
 int? budgetBytes(
     {required int free,
     required DesktopDeviceKind kind,
@@ -764,26 +648,19 @@ int? budgetBytes(
   };
   if (free < 0) return most;
   final room = free - reserve;
-  // Only Windows' free space is proven; elsewhere a low reading only
-  // shrinks the limit (to 1 GiB), never turns it off.
+
   if (room < _gib) return windows ? null : _gib;
   return math.min(most, room);
 }
 
-/// The copy file's limit on this device in whole GB, for Settings' text
-/// (free space can lower it: [budgetBytes]).
 int copyLimitGb([DesktopDeviceKind? kind]) =>
     budgetBytes(free: -1, kind: kind ?? deviceKind, windows: false)! ~/ _gib;
 
-/// A copy file bigger than this is freed when full screen hands the
-/// stream to the guide's preview (by opening it again at live).
 int leaveLimitBytes(DesktopDeviceKind kind) =>
     kind == DesktopDeviceKind.computer ? 4 * _gib : _gib;
 
 enum TimeshiftLimit { keep, restartAtLive, restartNow }
 
-/// Past [budget]: open again at live when the picture is at live and
-/// playing (a short reload); a quarter more = now, wherever it is.
 TimeshiftLimit limitAction(
     {required int fileBytes,
     required int budget,
@@ -796,7 +673,6 @@ TimeshiftLimit limitAction(
 
 enum CacheTrouble { write, create }
 
-/// mpv's words for a copy file it can't write (storage full) or create.
 CacheTrouble? cacheTrouble(String prefix, String text) {
   final t = text.toLowerCase();
   if (prefix.startsWith('ffmpeg') || !t.contains('cache')) return null;
@@ -809,13 +685,11 @@ CacheTrouble? cacheTrouble(String prefix, String text) {
   return null;
 }
 
-/// mpv prints numbers its own way ("yes" / "no", bytes as integers).
 bool sameValue(String asked, String got) =>
     asked.trim() == got.trim() ||
     (double.tryParse(asked) != null &&
         double.tryParse(asked) == double.tryParse(got));
 
-/// `<temp>/vesper_timeshift`: the folder without the user's home.
 String shortDir(String path) {
   final parts = path.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty);
   final tail = parts.length <= 2 ? parts : parts.skip(parts.length - 2);
@@ -826,9 +700,6 @@ enum TimeshiftLandingKind { live, inRange, oldest, catchup }
 
 enum TimeshiftResume { play, catchup, fromOldest }
 
-/// What mpv keeps of the live stream around the picture, in mpv's stream
-/// time (`time-pos`, seconds from the open), read from
-/// `demuxer-cache-state`.
 @immutable
 class MpvKeptRange {
   const MpvKeptRange({
@@ -842,8 +713,6 @@ class MpvKeptRange {
     this.forwardBytes = 0,
   });
 
-  /// [json] = `demuxer-cache-state` as mpv prints it, null when it holds
-  /// no seekable range yet.
   static MpvKeptRange? parse(String json,
       {required Duration position, required Duration window}) {
     Object? m;
@@ -865,7 +734,7 @@ class MpvKeptRange {
       if (s != null && e != null && e >= s) ranges.add((s, e));
     }
     if (ranges.isEmpty) return null;
-    // The range the picture is in; else the newest one.
+
     var pick = ranges.last;
     for (final r in ranges) {
       if (position >= r.$1 - const Duration(seconds: 1) &&
@@ -891,40 +760,29 @@ class MpvKeptRange {
     );
   }
 
-  /// The picture (`time-pos`).
   final Duration position;
 
-  /// The oldest seek point mpv keeps (a keyframe).
   final Duration start;
 
-  /// The newest seek point: mpv refuses seeks past it.
   final Duration seekEnd;
 
-  /// The newest packet (`cache-end`): "now" in stream time.
   final Duration newest;
 
-  /// The setting's minutes.
   final Duration window;
 
-  /// The copy file (null = no file: memory only).
   final int? fileBytes;
   final int indexBytes;
   final int forwardBytes;
 
-  /// Seeks land a little after the oldest keyframe (pruning moves it).
   static const startMargin = Duration(milliseconds: 500);
 
-  /// ... and a little before the newest seek point.
   static const endMargin = Duration(milliseconds: 100);
 
-  /// LIVE: the newest point mpv can seek to.
   Duration get liveSeek {
     final s = seekEnd - endMargin;
     return s < start ? start : s;
   }
 
-  /// The oldest moment offered: what mpv keeps, at most the setting's
-  /// minutes behind the newest packet.
   Duration get oldest {
     var o = start + startMargin;
     final byWindow = newest - window;
@@ -932,8 +790,6 @@ class MpvKeptRange {
     return o > liveSeek ? liveSeek : o;
   }
 
-  /// The picture is somewhere mpv keeps (a jump in the stream's times or
-  /// a fresh open can leave it outside for a moment).
   bool get inSync =>
       position >= start - const Duration(seconds: 5) &&
       position <= newest + const Duration(seconds: 5);
@@ -952,7 +808,6 @@ class MpvKeptRange {
 
   bool get atLive => behind <= TimeshiftState.liveEdge;
 
-  /// Android's state for the bar's widgets.
   TimeshiftState get state => TimeshiftState(
       on: true,
       behind: behind,
@@ -960,8 +815,6 @@ class MpvKeptRange {
       window: window,
       memoryOnly: fileBytes == null);
 
-  /// [state] with mpv's read-ahead at live ([slack]) taken off: the
-  /// picture as far behind the newest packet as a fresh open is "live".
   TimeshiftState shown(Duration slack) {
     Duration less(Duration d) {
       final v = d - slack;
@@ -976,9 +829,6 @@ class MpvKeptRange {
         memoryOnly: fileBytes == null);
   }
 
-  /// Where [behindLive] behind live lands (Android's `_timeshiftLand`):
-  /// near live = LIVE; more than 5 s past what's kept on a catch-up
-  /// channel = catch-up; past it otherwise = the oldest kept moment.
   ({TimeshiftLandingKind kind, Duration seekTo}) landing(Duration behindLive,
       {required bool hasCatchup}) {
     if (behindLive <= TimeshiftState.liveEdge) {
@@ -996,8 +846,6 @@ class MpvKeptRange {
     );
   }
 
-  /// Every seek stays inside what's kept and is never negative (mpv
-  /// counts a negative absolute seek from the end).
   Duration clampSeek(Duration t) {
     var s = t;
     if (s < oldest) s = oldest;
@@ -1005,9 +853,6 @@ class MpvKeptRange {
     return s.isNegative ? Duration.zero : s;
   }
 
-  /// Play after a pause (Android's `togglePlayPause`): the paused frame is
-  /// still kept = play; else catch-up (a catch-up channel) or the oldest
-  /// kept moment.
   TimeshiftResume resumeAfterPause({required bool hasCatchup}) {
     if (!inSync || position >= oldest - const Duration(seconds: 1)) {
       return TimeshiftResume.play;
@@ -1015,7 +860,6 @@ class MpvKeptRange {
     return hasCatchup ? TimeshiftResume.catchup : TimeshiftResume.fromOldest;
   }
 
-  /// The 10 s Send-log line's middle part.
   String describe() => '${_hms(available)} of ${window.inMinutes} min '
       '(${_sec(start)}-${_sec(newest)} s, seek end ${_sec(seekEnd)} s), '
       'behind ${_hms(behind)}, copy ${_size(fileBytes ?? -1)}'
@@ -1023,8 +867,6 @@ class MpvKeptRange {
       '${_size(indexBytes)} (ahead ${_size(forwardBytes)})';
 }
 
-/// Live pause & rewind through mpv: the calls [DesktopTimeshift] makes
-/// (a fake in tests).
 abstract class TimeshiftMpv {
   Future<String> get(String name);
   Future<void> set(String name, String value);
@@ -1035,7 +877,6 @@ abstract class TimeshiftMpv {
   Stream<PlayerLog> get logs;
 }
 
-/// [TimeshiftMpv] on a media_kit [Player].
 class PlayerTimeshiftMpv implements TimeshiftMpv {
   PlayerTimeshiftMpv(this.player);
   final Player player;

@@ -36,9 +36,6 @@ void main() {
     'SKY SPORTS F1',
   ];
 
-  // The probe word only skips names that can't have the key: the result is
-  // the same as comparing every channel's key (the Sources drawer, owner
-  // 2026-11-16: seconds on a box).
   test('copiesOf finds exactly the channels with the same copy key', () {
     final pool = [for (final (i, n) in names.indexed) _c(i, n)];
     for (final channel in pool) {

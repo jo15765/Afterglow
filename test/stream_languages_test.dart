@@ -22,11 +22,11 @@ void main() {
     expect(streamLanguagesOf('🗣 English | Russian').codes, {'en', 'ru'});
     expect(streamLanguagesOf('Movie.2012.TRUEFRENCH.1080p').codes, {'fr'});
     expect(streamLanguagesOf('Movie.2012.iTA.ENG.1080p').codes, {'it', 'en'});
-    // Subtitles aren't audio.
+
     expect(streamLanguagesOf('Movie.2012.VOSTFR.1080p').codes, isEmpty);
     expect(streamLanguagesOf('Movie 1080p Multi Subs').multi, isFalse);
     expect(streamLanguagesOf('Movie 1080p Eng Subs').codes, isEmpty);
-    // Ordinary words and titles aren't languages.
+
     expect(streamLanguagesOf('La Vie en Rose 2007 1080p').codes, isEmpty);
     expect(streamLanguagesOf('It 2017 1080p de luxe').codes, isEmpty);
   });
@@ -59,8 +59,7 @@ void main() {
     });
 
     test('a file with English among other languages counts as English', () {
-      // The Batman (owner, 2026-11-09): the largest file with English
-      // audio, not the largest English-only one.
+
       final multi = _option('Torrentio\n4k DV',
           'Avengers 2160p Remux 🗣 English | Russian | Ukrainian 💾 77.3 GB');
       const prefs = ArchivePlaybackPreferences(audioLanguage: 'en');
@@ -75,7 +74,7 @@ void main() {
       const prefs = ArchivePlaybackPreferences(appLanguage: 'en');
       expect(prefs.ranked([dub, hd, english]), [english, hd, dub]);
       const french = ArchivePlaybackPreferences(appLanguage: 'fr');
-      // Untagged isn't French, but isn't "only another language" either.
+
       expect(french.ranked([hd, english]), [english, hd]);
     });
 

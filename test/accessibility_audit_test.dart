@@ -20,9 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'wide_guide_back_test.dart' show GuidePlaylist, GuideEpg;
 
-/// Big-text phone audit (vision-impaired user, 2026-11-02): the main phone
-/// screens at ~320 dp wide with the largest font must lay out without
-/// overflow, and every tap target must have a TalkBack label.
 void main() {
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -115,7 +112,7 @@ void main() {
           FlutterError.onError = previous;
         }
         if (e.key == 'home') {
-          // Phone: walk into the TV tab's group and its channel list.
+
           for (final label in ['TV', 'Test group']) {
             final f = find.text(label);
             if (f.evaluate().isEmpty) continue;

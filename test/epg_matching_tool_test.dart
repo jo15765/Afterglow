@@ -17,7 +17,6 @@ import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The TV side of an AI-app request: answers the confirm, records it.
 class _Host implements VesperHost {
   bool answer = true;
   final questions = <String>[];
@@ -39,7 +38,6 @@ class _Host implements VesperHost {
   void showMessage(String text) {}
 }
 
-/// Cache files in a temp folder instead of path_provider's.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -174,7 +172,7 @@ void main() {
       {'n': 1, 'name': 'Main guide', 'host': 'guide.example', 'channels': 5}
     ]);
     expect('$r', isNot(contains('secret')));
-    // The divider row is left out; ESPN has guide data.
+
     expect(home['live_channels'], 6);
     expect(home['without_guide'], 5);
   });
@@ -213,7 +211,6 @@ void main() {
     });
     expect(manager.editorSession('p')!.autoPairedEpgOverrides, hasLength(4));
 
-    // The viewer then fixes one link by hand: undo leaves it.
     await manager.editorSession('p')!.setEpgIdOverride('x5', 'docs.us');
     final undone =
         await run({'action': 'undo', 'change_id': done['change_id']});
@@ -268,7 +265,6 @@ void main() {
     expect(manager.profiles.firstWhere((p) => p.id == 'p').extraEpgUrls,
         [_otherGuide]);
 
-    // Undo takes the borrowed guide away again.
     await run({'action': 'undo'});
     expect(links('p'), isEmpty);
     expect(

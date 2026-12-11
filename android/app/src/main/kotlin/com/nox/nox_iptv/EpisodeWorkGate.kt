@@ -1,6 +1,5 @@
 package com.nox.nox_iptv
 
-/** A foreground visit permanently invalidates a running worker's lease. */
 class EpisodeWorkGate {
     @Volatile var foreground = false
         private set

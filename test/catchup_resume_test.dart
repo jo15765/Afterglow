@@ -11,8 +11,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/time_format.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Catch-up resume (CatchupResume): where each programme was left, what
-/// counts as watched, and that it stays on this device.
 void main() {
   final live = Channel(
     id: 'p::cbc.ca',
@@ -66,7 +64,7 @@ void main() {
     final reopened = CatchupResume.reopen(live, news.start);
     expect(reopened.at, at);
     expect(reopened.notice, 'Resumed at ${TimeFormat.hm.format(at.toLocal())}');
-    // Another programme on the channel starts at its start.
+
     final other = CatchupResume.reopen(live, film.start);
     expect(other.at, film.start);
     expect(other.notice, isNull);
@@ -77,19 +75,19 @@ void main() {
     CatchupResume.note(live.id, news, DateTime.utc(2026, 11, 30, 18, 20),
         leaving: true);
     expect(CatchupResume.placeFor(live.id, news.start), isNotNull);
-    // Watched to its last two minutes: watched, gone.
+
     CatchupResume.note(live.id, news, DateTime.utc(2026, 11, 30, 18, 58, 30),
         leaving: true);
     expect(CatchupResume.placeFor(live.id, news.start), isNull);
-    // Under a minute in: nothing to come back to.
+
     CatchupResume.note(live.id, news, DateTime.utc(2026, 11, 30, 18, 0, 40),
         leaving: true);
     expect(CatchupResume.placeFor(live.id, news.start), isNull);
-    // The last 5 % of a long programme counts as watched too.
+
     CatchupResume.note(live.id, film, DateTime.utc(2026, 11, 30, 20, 55),
         leaving: true);
     expect(CatchupResume.placeFor(live.id, film.start), isNull);
-    // Catch-up that caught up with live: the rest played live.
+
     now = DateTime.utc(2026, 11, 30, 19, 32);
     CatchupResume.note(live.id, film, DateTime.utc(2026, 11, 30, 19, 30),
         leaving: true);
@@ -125,8 +123,7 @@ void main() {
   test('stopped at the end of its programme: that one is watched', () {
     CatchupResume.note(live.id, news, DateTime.utc(2026, 11, 30, 18, 40),
         leaving: true);
-    // Paused 2 min past the guide's end (the grace): the next programme
-    // gets no place, the one it was started on is done.
+
     CatchupResume.noteSession(
         session(DateTime.utc(2026, 11, 30, 18, 40), until: news.stop),
         guide,
@@ -134,7 +131,7 @@ void main() {
         leaving: true);
     expect(CatchupResume.placeFor(live.id, news.start), isNull);
     expect(CatchupResume.placeFor(live.id, film.start), isNull);
-    // Keep playing (no stop point): the next programme is being watched.
+
     CatchupResume.noteSession(session(DateTime.utc(2026, 11, 30, 18, 40)),
         guide, DateTime.utc(2026, 11, 30, 19, 25),
         leaving: true);
@@ -157,7 +154,7 @@ void main() {
   test('old places go, and at most 150 are kept', () {
     CatchupResume.note(live.id, news, DateTime.utc(2026, 11, 30, 18, 30),
         leaving: true);
-    // 16 days later another programme is noted: the old place is dropped.
+
     now = now.add(const Duration(days: 16));
     for (var i = 0; i < 160; i++) {
       final start = DateTime.utc(2026, 12, 9).add(Duration(hours: i));
@@ -173,7 +170,7 @@ void main() {
     expect(CatchupResume.placeFor(live.id, news.start), isNull);
     final raw = jsonDecode(storage.getCatchupPlaces()!) as Map;
     expect(raw.length, CatchupResume.maxPlaces);
-    // The newest are the ones kept.
+
     expect(
         CatchupResume.placeFor(live.id,
             DateTime.utc(2026, 12, 9).add(const Duration(hours: 159))),

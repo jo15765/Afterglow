@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 final _disp = SyncServer.dispatcharrAt('https://disp.example.com:9191',
     apiKey: 'key-1', user: 'nox');
 
-/// Settings > Sync with Settings > Dispatcharr signed in.
 class _Sync extends CloudSyncService {
   _Sync(super.storage);
   SyncStatus state = SyncStatus.on;
@@ -23,7 +22,6 @@ class _Sync extends CloudSyncService {
   ({SyncServer from, SyncServerRefused why})? back;
   final moves = <SyncServer?>[];
 
-  /// What the next [moveTo] throws.
   SyncServerRefused? refuseMove;
 
   @override

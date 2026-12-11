@@ -9,7 +9,6 @@ import 'sports_channel_matcher.dart';
 import 'sports_networks.dart';
 import 'storage_service.dart';
 
-/// References only: never copies stream URLs or changes groups/favourites.
 class SportsChannelList {
   SportsChannelList(
       {required this.id,
@@ -75,13 +74,8 @@ class SportsChannelLists {
   late Set<String> _savedFavorites;
   final List<SportsChannelList> lists = [];
 
-  /// Network card ids ([SportsNetworkGroup.id]) favourited with hold OK:
-  /// their own first row on the Networks page.
   final Set<String> favoriteNetworks = {};
 
-  /// The channel picked for a network card with hold OK (card id ->
-  /// channel id): what OK on the card plays. Was kept only while the page
-  /// was open, so it was forgotten on every visit (user report, 2026-10-23).
   final Map<String, String> networkPicks = {};
   final Map<String, Map<String, List<String>>> tags = {};
   final Map<String, Map<String, dynamic>> sources = {};
@@ -105,9 +99,7 @@ class SportsChannelLists {
       };
 
   Future<void> save() {
-    // Networks, list editors and game-source pickers hold separate snapshots.
-    // A save must not overwrite a section this caller never edited. Favourites
-    // merge per id so independent additions/removals survive an older picker.
+
     final current = SportsChannelLists(storage, viewerId: _viewerId)._data();
     final local = _data();
     for (final key in ['lists', 'picks', 'tags', 'sources']) {
@@ -160,10 +152,6 @@ class SportsChannelLists {
           ...(sources[key]?['ids'] as List? ?? []).cast<String>(),
       };
 
-  /// Puts each game's added sources ([sourcesFor], at most 8, found in
-  /// [live]) into its [matches] entry (keyed by
-  /// [SportsChannelPicks.eventKey]) and orders it by the viewer's
-  /// preferences: what Sports Trak's cards and the player's left drawer show.
   void mergeAddedSources(
       Iterable<SportsGame> games,
       Map<String, List<ChannelMatch>> matches,
@@ -188,7 +176,6 @@ class SportsChannelLists {
   }
 }
 
-/// One Channels card: a network and the user's channels of it.
 class SportsNetworkGroup {
   SportsNetworkGroup(this.id, this.name, this.network);
   final String id;
@@ -196,8 +183,6 @@ class SportsNetworkGroup {
   final SportsNetwork? network;
   final List<Channel> channels = [];
 
-  /// The network's own logo, else the first channel with a logo (providers
-  /// mostly share one per brand).
   String? get logoUrl =>
       network?.logoUrl ??
       channels
@@ -239,9 +224,7 @@ class SportsChannelLibrary {
     }.entries) {
       if (RegExp(e.value).hasMatch(text)) sports.add(e.key);
     }
-    // A network counts for the sports it carries: every sport for TSN,
-    // ESPN, Sportsnet… (the hockey filter missed them all — owner,
-    // 2026-10-22), only its own for NHL Network.
+
     if (network != null) {
       for (final sport in network.sports ?? kChannelSports) {
         if (!sports.contains(sport)) sports.add(sport);
@@ -274,7 +257,7 @@ class SportsChannelLibrary {
   }
 
   bool accepts(Channel c, Map<String, List<String>> filters) {
-    // No filter set: skip building every channel's tags.
+
     if (filters.values.every((v) => v.isEmpty)) return true;
     final tags = tagsFor(c);
     return filters.entries.every((e) =>
@@ -290,23 +273,16 @@ class SportsChannelLibrary {
                     : v == 'Unknown')));
   }
 
-  /// The Channels row [c] sits in ('' = not a sports channel). Cached per
-  /// channel object, like [sportsNetworkOf].
   static String category(Channel c) =>
       _category[c] ??= switch (sportsNetworkOf(c)?.kind) {
         SportsNetworkKind.league => 'League networks',
         SportsNetworkKind.regional => 'Regional channels',
         SportsNetworkKind.sports => 'Sports networks',
-        // No known network (often a whole "Sports" group of event
-        // feeds): their own last row, so Sports networks stays networks.
+
         null => MultiviewSports.isSports(c) ? 'Other sports channels' : '',
       };
   static final _category = Expando<String>('sportsCategory');
 
-  /// [channels] as network cards for [row] (a [category] name): every TSN
-  /// feed and copy in one "TSN" card, ordered by [compareNetworkChannels].
-  /// A sports channel of no known network gets a card of its own (its
-  /// quality copies together). Cards with more channels first, then A–Z.
   static List<SportsNetworkGroup> groups(Iterable<Channel> channels,
       {required String row}) {
     final byId = <String, SportsNetworkGroup>{};
@@ -333,8 +309,6 @@ class SportsChannelLibrary {
     return out;
   }
 
-  /// "US| ESPN NEWS FHD" -> "ESPN NEWS": the region tag and quality words
-  /// off, for a card of no known network.
   static String _displayName(String name) {
     final noTag = name.replaceFirst(RegExp(r'^[^:|]{1,6}[:|]\s*'), '');
     final clean = noTag

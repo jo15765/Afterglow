@@ -1,17 +1,7 @@
 part of 'vesper_tools.dart';
 
-// `collections`: the Media Hub's collections for an AI (owner, 2026-11-11,
-// a user's idea: add / remove catalogs in our collections from the
-// connector). Rows of tiles imported from a Nuvio collections file
-// (Settings > Media Hub sources > Collections); each tile opens a page of
-// catalogs from the viewer's own add-ons (AIOMetadata). The AI arranges
-// them; it can't make new catalogs: those are set up on the add-on's own
-// page (AIOMetadata's Catalogs), then Refresh Media Hub lists them here.
-
-/// A catalog's key for the AI: `type:id` ("movie:tmdb.top").
 String _catalogKey(ArchiveCatalog c) => '${c.wire}:${c.id}';
 
-/// The collection named [name] (its name, emoji or not, or its id).
 HubCollection _collectionNamed(List<HubCollection> list, String name) {
   if (name.isEmpty) {
     throw VesperToolError('Which collection? Give collection (list shows '
@@ -28,8 +18,6 @@ HubCollection _collectionNamed(List<HubCollection> list, String name) {
   throw VesperToolError('No collection "$name" (list shows them).');
 }
 
-/// The tile named [tile] in [collection] (or in any collection when
-/// [collection] is empty: it must be the only tile of that name).
 (HubCollection, HubFolder) _tileNamed(
     List<HubCollection> list, String collection, String tile) {
   if (tile.isEmpty) throw VesperToolError('Which tile? Give tile.');
@@ -207,7 +195,6 @@ final _collectionsTool = VesperTool(
       throw VesperToolError('This profile cannot change collections.');
     }
 
-    /// The installed catalogs behind [keys] ("movie:tmdb.top" or an id).
     List<(ArchiveSource, ArchiveCatalog)> catalogsOf(Object? keys) {
       if (keys is! List || keys.isEmpty) {
         throw VesperToolError('Give catalogs: keys from the catalogs action.');

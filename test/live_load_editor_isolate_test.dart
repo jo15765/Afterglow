@@ -12,11 +12,6 @@ import 'package:nox_iptv/utils/channel_name_matching.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// A saved Xtream live list is read on an isolate at launch, and since
-/// 2026-11-19 the playlist editor layer is applied there too (LOG-PJTTML: a
-/// 57k-channel list froze a Homatics for 5.5 s on the main thread, and a
-/// key press then had Android close the app). The result must be the one
-/// the main thread would have worked out.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -92,7 +87,6 @@ void main() {
 
     await session.ensureLiveChannelsLoaded();
 
-    // The same edits on the main thread, on fresh copies.
     final expected = [
       for (final c in source) Channel.fromJson(c.toJson()),
     ];
@@ -103,7 +97,7 @@ void main() {
         [for (final c in expected) c.name]);
     expect(session.liveChannels.last.name, 'ITV One');
     expect(session.liveChannels.first.name, 'SKY SPORTS MAIN EVENT FHD');
-    // Its copy keys came along: Combine playlists finds them remembered.
+
     expect(channelCopyKey('SKY SPORTS MAIN EVENT FHD'),
         channelCopyKey('SKY SPORTS MAIN EVENT HD'));
   });

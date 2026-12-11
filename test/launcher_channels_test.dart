@@ -188,7 +188,7 @@ void main() {
       expect([for (final t in teams) (t as Map)['score']], ['1', '2']);
       expect(card.toMap()['live'], isTrue);
       expect(card.toMap()['v'], card.version);
-      // The channel's logo if the picture can't be drawn.
+
       expect(card.image, 'https://logo.example/tsn.png');
     });
 

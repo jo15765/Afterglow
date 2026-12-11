@@ -5,14 +5,6 @@ import 'hd_network_image.dart';
 import 'hold_to_activate.dart';
 import '../utils/refined_finish.dart';
 
-/// Shared pieces of the series and movie detail pages
-/// (`SeriesDetailScreen`, `MovieDetailScreen`): the pill buttons, metadata
-/// chips, the fanart backdrop and the side poster — one look for both.
-
-/// The app's standard focus look (see `_SelectableRow` in tv_home_screen):
-/// black -> accent -> black diagonal sheen, `scheme.primary` border and a
-/// soft glow. [selected] is the quieter persistent marker (active season,
-/// favorited), [emphasized] the primary action's resting tint.
 BoxDecoration detailFocusDecoration(
   ColorScheme scheme, {
   required bool focused,
@@ -57,10 +49,6 @@ BoxDecoration detailFocusDecoration(
   );
 }
 
-/// The closest of [nodes] on the next wrapped button row below (`down`) or
-/// above the focused one, or null when it is already on the last / first
-/// row. The detail pages' action rows are a `Wrap` with explicit D-pad
-/// handling, so Up/Down must pick the row themselves.
 FocusNode? detailNodeInRow(List<FocusNode> nodes, {required bool down}) {
   final current = nodes.where((n) => n.hasFocus).firstOrNull;
   if (current == null || current.context == null) return null;
@@ -71,7 +59,7 @@ FocusNode? detailNodeInRow(List<FocusNode> nodes, {required bool down}) {
     if (n == current || n.context == null) continue;
     final r = n.rect;
     final dy = down ? r.center.dy - from.bottom : from.top - r.center.dy;
-    if (dy <= 0) continue; // same row or the wrong way
+    if (dy <= 0) continue;
     final dx = (r.center.dx - from.center.dx).abs();
     if (dy < bestDy - 1 || (dy <= bestDy + 1 && dx < bestDx)) {
       best = n;
@@ -115,8 +103,6 @@ class DetailPillButton extends StatefulWidget {
 class _DetailPillButtonState extends State<DetailPillButton> {
   bool _focused = false;
 
-  /// The label's width in bold (focused): the label always takes at least
-  /// this, so focusing never widens the pill.
   double _boldWidth(BuildContext context, String label, double s) {
     final painter = TextPainter(
       text: TextSpan(
@@ -159,8 +145,7 @@ class _DetailPillButtonState extends State<DetailPillButton> {
           if (f) widget.onFocused?.call();
         },
         child: Container(
-          // + the border's growth (1.2 -> 2.5) when not focused, so focus
-          // never changes the pill's size (see the label's Stack below).
+
           padding: EdgeInsets.symmetric(
             horizontal: (label == null ? 9 : (widget.compact ? 14 : 18)) * s +
                 (_focused ? 0 : 1.3),
@@ -178,10 +163,7 @@ class _DetailPillButtonState extends State<DetailPillButton> {
                 Icon(widget.icon, size: 20 * s, color: iconColor),
               if (widget.icon != null && label != null) SizedBox(width: 6 * s),
               if (label != null)
-                // Always as wide as the bold (focused) label: a focused
-                // pill that grew pushed its neighbour to the next row of
-                // the Wrap (uzumaki, Fire TV, German: Trailer focused sent
-                // Merkliste down, so Right / Down never reached it).
+
                 Flexible(
                     child: ConstrainedBox(
                   constraints:
@@ -253,11 +235,6 @@ class DetailMetaChip extends StatelessWidget {
   }
 }
 
-/// Fanart, darkened toward the text side and faded into the black page.
-/// Plain gradients only — no blur (weak Fire Sticks). Without a landscape
-/// image it's just a faint accent wash (the poster shows beside the title).
-/// HD via [HdNetworkImage]: decode capped at the box's physical width
-/// (max 1920 on Android).
 class DetailBackdrop extends StatelessWidget {
   const DetailBackdrop({super.key, required this.url, required this.fadeLeft});
 
@@ -333,7 +310,6 @@ class DetailBackdrop extends StatelessWidget {
   }
 }
 
-/// The side poster shown when there is no landscape backdrop.
 class DetailPoster extends StatelessWidget {
   const DetailPoster({super.key, required this.url, required this.width});
 
@@ -363,8 +339,6 @@ class DetailPoster extends StatelessWidget {
   }
 }
 
-/// Keeps the existing readability gradients but replaces static artwork only
-/// while a trailer fades in behind the detail content.
 class DetailTrailerBackdrop extends InheritedWidget {
   const DetailTrailerBackdrop(
       {super.key,

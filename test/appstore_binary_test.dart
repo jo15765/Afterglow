@@ -13,22 +13,13 @@ import 'package:nox_iptv/l10n/pt.dart';
 import 'package:nox_iptv/l10n/uk.dart';
 import 'package:nox_iptv/utils/app_store.dart';
 
-/// App Review rejected Apple TV 921 / 929 (Guideline 2.5.19, 2026-11-24) for
-/// torrent / debrid code in the binary. App Store builds leave that code and
-/// its texts out (`kAppStoreBinary`): a text that names those services lives
-/// in a language's Streams map, which only the other builds read. The CI
-/// check on the built app (tools/appstore/check_binary.py) is the real proof;
-/// this keeps the maps in order.
 final _services = RegExp(
     r'torrent|debrid|torbox|premiumize|usenet|nzb|easynews|stremio|'
     r'strem\.io|aiostreams|cinemeta|infohash|magnet:|youtubei',
     caseSensitive: false);
 
-/// V-Musik never names where its music comes from on Apple (owner: "We never
-/// mention YouTube"), and there is no Spotify import there.
 final _musicServices = RegExp(r'youtube|spotify', caseSensitive: false);
 
-/// The trailers' player on iPhone is YouTube's embedded one, and says so.
 const _trailerTexts = {
   'YouTube playback needs Android System WebView or Microsoft Edge WebView2.',
   'YouTube could not play this video ({code}).',
@@ -46,11 +37,6 @@ const _languages = {
   'pt': (kPt, kPtStreams),
 };
 
-/// The texts allowed in the Streams maps: the ones that name a torrent /
-/// debrid / usenet / add-on service, YouTube or Spotify (App Store builds
-/// never read those maps). Any other text there is English on iPhone / Apple TV: 46 of
-/// them were (Dispatcharr DVR, the guide-update pill, Play on TV),
-/// appended at a file's end, which is inside the Streams map.
 const _streamsAllowed = {
   'Catalogs from Cinemeta',
   'Posters and episode details may still use Cinemeta when this is off.',
@@ -79,7 +65,7 @@ const _streamsAllowed = {
   'Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).',
   'Opening the usenet file…',
   'New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta\'s catalog.',
-  // V-Musik's account and import, and Android-only YouTube texts.
+
   'On Fire TV sticks, a trailer that needs YouTube\'s own player plays full screen.',
   'On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.',
   'Off: to use buttons like TV, YouTube or Prime, turn on "{name}" in Android\'s Accessibility settings.',
@@ -193,9 +179,6 @@ void main() {
     });
   }
 
-  // Afterglow TV fork: US English only (FORK.md). Requesting another
-  // language resolves to en_US, so every string stays in English; the
-  // dictionaries above are compiled in but never selected.
   test('fork build stays in US English whatever is requested', () async {
     await L10n.apply('fr');
     expect(L10n.code, 'en');

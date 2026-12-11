@@ -4,8 +4,6 @@ import '../../services/phone_pairing_service.dart';
 import '../../widgets/phone_pair_panel.dart';
 import '../../widgets/settings_scaffold.dart';
 
-/// The QR page behind "From phone" for one pasted value (add-on link, poster
-/// pattern, API key); pops with what the phone sent.
 class PhoneLinkScreen extends StatefulWidget {
   const PhoneLinkScreen(
       {super.key, required this.title, this.kind = PairingKind.link})
@@ -19,10 +17,9 @@ class PhoneLinkScreen extends StatefulWidget {
   final String title;
   final PairingKind kind;
 
-  /// Shows the page; the value the phone sent, or null.
   static Future<String?> open(BuildContext context,
           {required String title, PairingKind kind = PairingKind.link}) =>
-      // A glass panel over the form it fills (TV box / computer).
+
       openSettingsPage<String>(
           context, (_) => PhoneLinkScreen(title: title, kind: kind),
           floating: true);
@@ -37,8 +34,7 @@ class _PhoneLinkScreenState extends State<PhoneLinkScreen> {
   @override
   void initState() {
     super.initState();
-    // The panel's only focusable control; without it the remote has
-    // nothing focused (NOTES.md §10).
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _toggleFocus.requestFocus();
     });

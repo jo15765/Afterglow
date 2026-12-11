@@ -16,12 +16,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// uzumaki (Fire TV, Discord 2026-11-21): "When I select a group, no channel
-/// is selected". OK on a group must land on the new group's first channel
-/// whatever the old list looked like, in the list guide and the Timeline,
-/// and never pass through the old group's rows on the way (on the Homatics
-/// the old list's row 0 took focus and the new group opened with nothing
-/// focused: owner photo, same day).
 class _Groups extends PlaylistManager {
   _Groups(StorageService storage) : super(storage, CatalogDatabase());
 
@@ -130,7 +124,6 @@ void main() {
     return texts.evaluate().map((e) => (e.widget as Text).data).join('|');
   }
 
-  /// Every row that had focus on the way, by its texts.
   Future<List<String?>> pickGroup(WidgetTester tester, String group) async {
     await focusText(tester, group);
     final path = <String?>[];
@@ -194,7 +187,7 @@ void main() {
     final primary = FocusManager.instance.primaryFocus;
     expect(primary?.debugLabel, isNot('group-row'),
         reason: 'focus stayed on the group');
-    // .last: the description above the guide names it too.
+
     final row = tester.getRect(find.text('Liga 1').last);
     expect(primary!.rect.top, lessThan(row.bottom));
     expect(primary.rect.bottom, greaterThan(row.top),

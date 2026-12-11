@@ -20,8 +20,6 @@ import 'glass_menu.dart';
 import 'top_notice_overlay.dart';
 import 'tv_menu_tile.dart';
 
-/// A highlight as the players take it: a one-off video (no history,
-/// resume or Trakt), no playlist behind it.
 const highlightRawPrefix = 'arc_vod_hl_';
 
 bool isHighlightChannel(Channel? c) =>
@@ -41,8 +39,6 @@ Channel highlightChannel(SportsGame game, GameHighlight h, String url) {
       transientPlayback: true);
 }
 
-/// [list] as channels to play from [index]: every video's link at once
-/// (NHL's are signed: asked for now). Null when [index]'s didn't come.
 Future<(List<Channel>, int)?> highlightChannels(
     SportsGame game, List<GameHighlight> list, int index) async {
   final service = GameHighlights.instance;
@@ -60,9 +56,6 @@ Future<(List<Channel>, int)?> highlightChannels(
   return start == null ? null : (channels, start);
 }
 
-/// Sports Trak > a finished game > Highlights (owner, 2026-12-04, from
-/// Nuvio One's list): the game's videos; OK plays one and the ones after it
-/// follow, in the full-screen player.
 Future<void> showGameHighlights(BuildContext context, SportsGame game) async {
   final picked = await showGlassMenu<(List<Channel>, int)>(
     context: context,
@@ -73,7 +66,6 @@ Future<void> showGameHighlights(BuildContext context, SportsGame game) async {
       context, picked.$1, picked.$2);
 }
 
-/// Tests: what OK on a video does instead of opening a player.
 @visibleForTesting
 Future<void> Function(BuildContext context, List<Channel> channels, int start)?
     debugPlayHighlights;
@@ -94,7 +86,7 @@ Future<void> playHighlightChannels(
   if (!context.mounted) return;
   await Navigator.of(context)
       .push(PlayerPageRoute(builder: (_) => PlayerScreen(channel: channel)));
-  // Back on Sports Trak: no highlight left playing behind it.
+
   if (isHighlightChannel(playback.currentChannel)) await playback.stop();
   playback.setUpNextQueue(null);
 }
@@ -112,10 +104,8 @@ class _HighlightsMenuState extends State<_HighlightsMenu> {
   late final Future<List<GameHighlight>> _list =
       GameHighlights.instance.forGame(widget.game);
 
-  /// The video being opened (its links asked for).
   int? _opening;
 
-  /// Thumbnails only for the first ones: an MLB game has ~60 clips.
   static const _thumbnails = 24;
 
   Future<void> _open(List<GameHighlight> list, int index) async {

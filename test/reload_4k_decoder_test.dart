@@ -12,10 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Reload on a 4K channel (owner, LOG-PSBGV7, 2026-11-21): the Homatics'
-/// chip has one 4K HEVC decoder, so a second player started beside the
-/// first failed (NO_MEMORY) and the error screen showed. The old player now
-/// goes first on 4K; HD still builds the new one before dropping the old.
 final _channel = Channel(
     id: 'p::espn4k.us',
     rawId: 'espn4k.us',
@@ -41,7 +37,6 @@ class _Platform extends VideoPlayerPlatform {
   Future<void> dispose(int id) async {}
 }
 
-/// Logs when each player starts and is closed, in [events].
 class _FakePlayer extends VideoPlayerHdrController {
   _FakePlayer(String url, this.name, this.events, this.videoSize)
       : super.networkUrl(Uri.parse(url));
@@ -110,7 +105,7 @@ void main() {
     await playback.reloadCurrentChannel();
     expect(playback.currentChannel?.id, _channel.id);
     expect(playback.error, isNull);
-    // The first play's history save runs on its own: let it land.
+
     await Future<void>.delayed(const Duration(milliseconds: 200));
     await playback.stop();
     playback.dispose();

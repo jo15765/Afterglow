@@ -1,10 +1,5 @@
 part of 'vesper_tools.dart';
 
-// now_playing and player on a computer (owner, 2026-11-10: Windows up to
-// par with Android). The player there is media_kit, reached through
-// [DesktopPlayerControl] (full screen, else the mini player); the answers
-// have the same shape as Android's.
-
 Future<Map<String, Object?>> _desktopNowPlaying(
     VesperToolbox box, Map<String, Object?> args) async {
   final p = DesktopPlayerControl.current;
@@ -39,8 +34,6 @@ Future<Map<String, Object?>> _desktopNowPlaying(
   return out;
 }
 
-/// The Data pool's numbers from mpv: picture, HDR, audio, bitrate, buffer,
-/// dropped frames over ~1.5 s.
 Future<Map<String, Object?>> _desktopQuality(DesktopPlayerControl p) async {
   final player = p.player;
   final first = await DesktopStreamStats.read(player);
@@ -162,7 +155,7 @@ Future<Map<String, Object?>> _desktopPlayer(
     case 'channel_up':
     case 'channel_down':
       final ch = p.channel;
-      // "Next" during a show means its next episode.
+
       final episode =
           action == 'channel_up' ? p.nextEpisode : p.previousEpisode;
       if (!ch.isLive && episode != null) {
@@ -191,7 +184,6 @@ String _desktopAudioName(mk.AudioTrack t, int index) {
   return name.isEmpty ? 'Audio ${index + 1}' : name;
 }
 
-/// [pickAudioTrack]'s rules for mpv's tracks.
 mk.AudioTrack? _desktopPickAudio(
     List<mk.AudioTrack> tracks, String language, String selectedId) {
   final same =
@@ -252,7 +244,7 @@ Future<Map<String, Object?>> _desktopSetAudioTrack(VesperToolbox box,
   }
   final viewer = box.storage.getActiveViewerId();
   if (picked.id != selected) await p.player.setAudioTrack(picked);
-  // Remembered like a pick in the player's Audio button.
+
   if (box.storage.getActiveViewerId() == viewer &&
       DesktopPlayerControl.current?.player == p.player &&
       p.channel.id == channel.id) {
@@ -308,8 +300,7 @@ Future<Map<String, Object?>> _desktopSetSubtitles(VesperToolbox box,
   final tracks = DesktopSubtitles.embedded(player);
 
   Future<Map<String, Object?>> embedded(mk.SubtitleTrack? track) async {
-    // Same as the player's Subtitles button: an episode's choice carries on
-    // to the rest of the series; Off is remembered.
+
     await SubtitleTracks.rememberForSeries(storage, channel,
         kind: track == null ? null : 'embedded',
         lang: track?.language,
@@ -348,7 +339,6 @@ Future<Map<String, Object?>> _desktopSetSubtitles(VesperToolbox box,
       same.firstOrNull;
   if (track != null) return embedded(track);
 
-  // Not in the file: the first match from the viewer's subtitle add-ons.
   if (!_onlineSubtitles(box, channel)) {
     throw VesperToolError('No ${languageName(code)} subtitles in this file'
         '${AddonService.supports(channel) ? ', and no subtitle add-on is '
@@ -376,7 +366,6 @@ Future<Map<String, Object?>> _desktopSetSubtitles(VesperToolbox box,
   };
 }
 
-/// Media Hub's "what is playing" on a computer: its sources and streams.
 Future<(Channel, ArchivePlaybackSources, List<ArchiveStreamOption>)>
     _desktopPlayingHub() async {
   final p = DesktopPlayerControl.current;
@@ -393,8 +382,6 @@ Future<(Channel, ArchivePlaybackSources, List<ArchiveStreamOption>)>
   return (p.channel, sources, options);
 }
 
-/// [_awaitStart] on a computer: [id] plays in a player with a length (or
-/// playing) within [mediaHubStartWait].
 Future<Map<String, Object?>> _desktopAwaitStart(String id) async {
   final until = DateTime.now().add(mediaHubStartWait);
   while (DateTime.now().isBefore(until)) {

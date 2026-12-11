@@ -1,12 +1,6 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// Run manually: flutter test test/benchmarks/epg_slice_benchmark.dart
-// The launch's / 15-minute "on in the next hours" slice
-// (EpgDatabase.programmesBetween) on a guide like the owner's work Fire
-// Stick (LOG-XDMFCK, 2026-12-08: 6,092 channels, 239k programmes, `epg
-// soon` 20.7 s at launch and 7-14 s every 15 minutes). PC timings: compare
-// the ways, never a substitute for the box's Send log.
+
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -30,7 +24,7 @@ void main() {
     for (var c = 0; c < 6092; c += 100) {
       final batch = db.batch();
       for (var ch = c; ch < math.min(c + 100, 6092); ch++) {
-        // ~40 programmes a channel: 1 day back, 7 days ahead, 1-6 h long.
+
         var at = now - 24 * _hour + r.nextInt(_hour);
         while (at < now + 7 * 24 * _hour) {
           final len = (1 + r.nextInt(6)) * _hour;
@@ -104,7 +98,7 @@ void main() {
           'SELECT channel_id, start, descr FROM programme '
               'WHERE stop > ? AND stop < ? AND start <= ?',
           [now, maxStop, now]);
-      // A later page as the code asks it.
+
       final mid = await db.rawQuery(
           'SELECT stop, start, channel_id FROM programme WHERE stop > ? AND '
           'stop < ? AND start < ? ORDER BY stop, start, channel_id '

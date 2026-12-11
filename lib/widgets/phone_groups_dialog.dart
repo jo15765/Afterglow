@@ -8,14 +8,6 @@ import '../services/app_preferences.dart';
 import '../services/playlist_editor_server.dart';
 import 'mode_button.dart';
 
-/// Group Management > **Use your phone** (and Add Playlist's "Choose on
-/// your phone"): a QR code that opens the playlist editor on the phone,
-/// straight on this playlist's Groups page ([kind]: Live TV / Movies / TV
-/// Shows), where groups are hidden, shown and moved; each Save groups there
-/// shows here at once (owner, 2026-11-29: "a QR code when a playlist is
-/// being added / inside the group management ... sort with your phone
-/// before even saving the playlist"). The server belongs to Group
-/// Management and keeps running after this closes, until that page does.
 class PhoneGroupsDialog extends StatelessWidget {
   const PhoneGroupsDialog({
     super.key,
@@ -28,14 +20,11 @@ class PhoneGroupsDialog extends StatelessWidget {
 
   final PlaylistEditorServer server;
 
-  /// [PlaylistEditorServer.start], once per Group Management.
   final Future<void> started;
   final String playlistId;
 
-  /// 'tv' / 'vod' / 'series': the Group Management tab it opened from.
   final String kind;
 
-  /// Add Playlist's step: Confirm on the TV still saves the playlist.
   final bool adding;
 
   @override
@@ -45,9 +34,7 @@ class PhoneGroupsDialog extends StatelessWidget {
     const big = TextStyle(fontSize: 22, fontWeight: FontWeight.w700);
     return AlertDialog(
       title: Text(tr('Sort the groups on your phone')),
-      // Scrolls inside a fixed width: AlertDialog's own scrolling asks the
-      // QR code's intrinsic height, which its LayoutBuilder can't give
-      // (same as the Trakt connect window).
+
       content: SizedBox(
         width: 600,
         child: SingleChildScrollView(

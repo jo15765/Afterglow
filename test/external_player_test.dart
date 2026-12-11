@@ -59,7 +59,6 @@ void main() {
     player.reset();
   });
 
-  /// The Kotlin side: [check] / [open] answers (a throw = its error).
   void mockBridge(
       {Object? Function(MethodCall call)? check,
       Object? Function(MethodCall call)? open,
@@ -91,9 +90,9 @@ void main() {
       for (final c in [
         _movie,
         _episode,
-        // M3U movie: an ordinary tvg-id, typed by its group.
+
         _ch('ch_12', url: 'http://m3u.example/film.mp4', onDemand: true),
-        // Media Hub title.
+
         _ch('arc_vod_tt123', url: 'https://debrid.example/file.mkv'),
       ]) {
         expect(handled(c, ExternalPlayerMode.vod), isTrue, reason: c.rawId);
@@ -107,7 +106,7 @@ void main() {
           url:
               'http://provider.example/timeshift/u/p/60/2026-12-03:20-00/1.ts');
       expect(ExternalPlayer.kindOf(catchup), ExternalPlayKind.live);
-      // Its link comes when it plays.
+
       final hubLive = _ch('hublive_abc', url: '');
       expect(ExternalPlayer.kindOf(hubLive), ExternalPlayKind.live);
       expect(handled(hubLive, ExternalPlayerMode.live), isTrue);
@@ -164,7 +163,7 @@ void main() {
       'Referer': 'https://site.example/',
       'User-Agent': 'Afterglow TV/1.0',
     });
-    // The channel's own agent wins, whatever its case.
+
     final own = _ch('b', headers: {'user-agent': 'Provider/2'});
     expect(ExternalPlayer.headersFor(own, userAgent: 'Afterglow TV/1.0'),
         {'user-agent': 'Provider/2'});
@@ -181,12 +180,12 @@ void main() {
       expect(storage.getExternalPlayerApp(), 'org.videolan.vlc');
       expect(storage.getExternalPlayerAppLabel(), 'VLC');
       expect(storage.externalPlayerAppChosen(), isTrue);
-      // Ask each time: chosen, no app name.
+
       await storage.setExternalPlayerApp('');
       expect(storage.getExternalPlayerApp(), isNull);
       expect(storage.getExternalPlayerAppLabel(), isNull);
       expect(storage.externalPlayerAppChosen(), isTrue);
-      // Back to never set.
+
       await storage.setExternalPlayerApp(null);
       expect(storage.externalPlayerAppChosen(), isFalse);
     });
@@ -274,7 +273,7 @@ void main() {
     test('a build without the bridge plays here, no notice', () async {
       player.attach(storage, null);
       await storage.setExternalPlayerMode('all');
-      // No handler at all = MissingPluginException.
+
       expect(await player.handOff(_live), isFalse);
       expect(TopNotice.current.value, isNull);
     });
@@ -287,7 +286,7 @@ void main() {
       await storage.setLastPosition(_movie.id, 60000);
       mockBridge(
           check: (_) => null,
-          // VLC: extra_position / extra_duration, read into one shape.
+
           open: (_) => {'code': -1, 'position': 125000, 'duration': 5400000});
       expect(await player.handOff(_movie), isTrue);
       final open = calls.last;
@@ -336,7 +335,7 @@ void main() {
       player.attach(storage, null);
       await storage.setExternalPlayerMode('all');
       await storage.setExternalPlayerApp('org.videolan.vlc', label: 'VLC');
-      // VlcProgressWatch followed VLC's session (no activity result).
+
       mockBridge(
           check: (_) => null,
           open: (_) => {
@@ -350,8 +349,6 @@ void main() {
       expect(storage.getLastDuration(_movie.id), 5246000);
       expect(TopNotice.current.value, isNull);
 
-      // VLC turned Afterglow TV away (no storage access): the place stays, the
-      // notice says why, once; never for live channels.
       mockBridge(
           check: (_) => null, open: (_) => {'code': null, 'vlc': 'refused'});
       expect(await player.handOff(_live), isTrue);
@@ -382,10 +379,10 @@ void main() {
       player.attach(storage, null);
       expect(storage.getExternalPlayerMode(), 'off');
       mockBridge(check: (_) => null, open: (_) => {'code': -1});
-      // Off: the automatic path leaves it here...
+
       expect(await player.handOff(_movie), isFalse);
       expect(calls, isEmpty);
-      // ...the viewer's pick goes.
+
       expect(await player.handOff(_movie, force: true), isTrue);
       expect(calls.map((c) => c.method), ['check', 'open']);
 
@@ -435,21 +432,21 @@ void main() {
     test('the tile shows once the feature is in use, for streams it takes',
         () async {
       bool shows(Channel c) => ExternalPlayer.showsPlayerButton(c, storage);
-      // Never set: no tile (Open in external player still in hold menus).
+
       expect(shows(_live), isFalse);
       expect(ExternalPlayer.inUse(storage), isFalse);
-      // Ask each time, chosen.
+
       await storage.setExternalPlayerApp('');
       expect(shows(_live), isTrue);
       expect(shows(_movie), isTrue);
-      // An app.
+
       await storage.setExternalPlayerApp('org.videolan.vlc', label: 'VLC');
       expect(shows(_episode), isTrue);
-      // Automatic on, no app chosen.
+
       await storage.setExternalPlayerApp(null);
       await storage.setExternalPlayerMode('live');
       expect(shows(_movie), isTrue);
-      // Never for a stream that stays here, never off Android.
+
       final drm = _ch('rtp1',
           url: 'https://rtp.example/live.mpd',
           headers: {StreamDrm.headerKey: '{"system":"clearkey"}'});
@@ -457,7 +454,7 @@ void main() {
       expect(shows(_ch('rec_1', url: '/storage/rec.ts')), isFalse);
       ExternalPlayer.onAndroid = () => false;
       expect(shows(_live), isFalse);
-      // The instance form reads the attached storage.
+
       ExternalPlayer.onAndroid = () => true;
       expect(player.showsPlayerButtonFor(_live), isFalse);
       player.attach(storage, null);
@@ -527,7 +524,7 @@ void main() {
       expect(
           rows().map((r) => r.id), ['external_player_app', 'external_player']);
       final app = rows().first;
-      // Never set: "Not set", nothing ticked.
+
       expect(app.valueLabel, 'Not set');
       expect(app.options.map((o) => o.label), ['Ask each time', 'VLC']);
       expect(app.options.any((o) => o.value == app.selected), isFalse);
@@ -536,7 +533,6 @@ void main() {
       expect(auto.selected, 'off');
       expect(auto.options.map((o) => o.value), ['off', 'live', 'vod', 'all']);
 
-      // Picking Ask each time = chosen (the player's tile shows).
       await tester.runAsync(() async {
         app.onPick('');
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -545,10 +541,9 @@ void main() {
       await pump(tester);
       expect(rows().first.valueLabel, 'Ask each time');
       expect(rows().first.help, isNot(contains('storage access')));
-      // Still there with automatic Off (Off = only per stream now).
+
       expect(rows().map((r) => r.id), contains('external_player_app'));
 
-      // VLC chosen: its help says what VLC needs (place + sound).
       await tester.runAsync(() async {
         rows().first.onPick('org.videolan.vlc');
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -577,8 +572,6 @@ void main() {
     expect(await player.loadApps(), isEmpty);
   });
 
-  // Afterglow TV fork: US English only (FORK.md); strings stay as
-  // written whatever language is requested.
   test('new strings stay in US English', () async {
     await L10n.apply('fr');
     for (final s in [

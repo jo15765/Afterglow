@@ -20,10 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Remote fast-forward / rewind in the channel list and the Timeline guide:
-/// 10 channels at a time. Preview on highlight shows where the cursor
-/// stopped (it plays the highlighted channel).
-/// The groups-column test: 25 groups instead of one.
 var manyGroups = false;
 
 final _all = [
@@ -189,21 +185,17 @@ void main() {
     await tester.pump();
   }
 
-  /// The preview wait (0.8 s) and then the play itself.
   Future<void> settle(WidgetTester tester) async {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
   }
 
-  /// Stops playback inside the test body: live playback's own timers
-  /// (resolution check, periodic save) must be gone before it ends.
   Future<void> finish(WidgetTester tester) async {
     await playback.stop();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 20));
   }
 
-  /// Tabs -> groups -> the first channel, then the wait.
   Future<void> intoChannels(WidgetTester tester) async {
     await key(tester, LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
@@ -211,8 +203,6 @@ void main() {
     await settle(tester);
   }
 
-  /// A remote key, then a quarter second of frames: the jump moves one
-  /// row per frame.
   Future<void> jump(WidgetTester tester, LogicalKeyboardKey k) async {
     await tester.sendKeyEvent(k);
     for (var i = 0; i < 15; i++) {
@@ -231,7 +221,7 @@ void main() {
       expect(playback.currentChannel?.id, _all[10].id);
       await jump(tester, LogicalKeyboardKey.mediaFastForward);
       expect(playback.currentChannel?.id, _all[20].id);
-      // Past the end: stops on the last channel.
+
       await jump(tester, LogicalKeyboardKey.mediaFastForward);
       expect(playback.currentChannel?.id, _all[29].id);
       await jump(tester, LogicalKeyboardKey.mediaRewind);
@@ -260,7 +250,6 @@ void main() {
     });
   }
 
-  /// The name shown in the focused row.
   String? focusedText(WidgetTester tester) {
     final context = FocusManager.instance.primaryFocus?.context;
     if (context == null) return null;
@@ -276,7 +265,7 @@ void main() {
     await pumpHome(tester, viewMode: 'live', focusPreview: false);
     await key(tester, LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    // Past Favourites / History / ... to the first real group.
+
     for (var i = 0;
         i < 8 && !(focusedText(tester) ?? '').contains('Group');
         i++) {

@@ -6,11 +6,6 @@ import '../l10n/l10n.dart';
 import '../services/app_preferences.dart';
 import '../services/audio_delay.dart';
 
-/// The Audio sync adjuster (player bar button and Settings > Playback >
-/// Audio > Audio delay). One focus target: Left/Right change the delay by
-/// [AudioDelay.stepMs] (holding repeats), OK or Back closes. Every change
-/// applies at once to the playing stream, so the viewer lines it up by eye.
-/// Touch: the - / + / Reset buttons, which never take D-pad focus.
 Future<void> showAudioDelayAdjuster(BuildContext context) {
   return showDialog<void>(
     context: context,
@@ -27,7 +22,7 @@ class _AudioDelayDialog extends StatefulWidget {
 }
 
 class _AudioDelayDialogState extends State<_AudioDelayDialog> {
-  /// Key repeats of the arrow being held (0 on a fresh press).
+
   int _repeats = 0;
 
   void _change(int direction, {int by = AudioDelay.stepMs}) {
@@ -54,7 +49,7 @@ class _AudioDelayDialogState extends State<_AudioDelayDialog> {
       Navigator.of(context).pop();
       return KeyEventResult.handled;
     }
-    // Up/Down stay here: nothing else in the dialog takes focus.
+
     if (key == LogicalKeyboardKey.arrowUp ||
         key == LogicalKeyboardKey.arrowDown) {
       return KeyEventResult.handled;

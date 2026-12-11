@@ -6,8 +6,6 @@ import '../services/storage_service.dart';
 import '../services/vesper_ai/watch_list.dart';
 import 'detail_header.dart';
 
-/// The Watch list button on a movie / show page (IPTV and Media Hub): puts
-/// [item] on the viewer's watch list, or takes it off again.
 class WatchListButton extends StatefulWidget {
   const WatchListButton({
     super.key,
@@ -30,7 +28,7 @@ class _WatchListButtonState extends State<WatchListButton> {
   @override
   void initState() {
     super.initState();
-    // The list can also change from Vesper AI or a phone while open.
+
     WatchList.instance.changes.addListener(_changed);
   }
 

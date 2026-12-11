@@ -6,19 +6,9 @@ import 'package:flutter/foundation.dart';
 
 import 'device_memory_service.dart';
 
-/// Let's Encrypt's root certificates for Android 7.0, which lacks them.
-///
-/// Android added ISRG Root X1 in 7.1.1 (SDK 25) and ISRG Root X2 in 14. On a 7.0
-/// device (the app's minimum, e.g. 2015 Sony Bravia TVs) every HTTPS link whose
-/// certificate comes from Let's Encrypt fails the TLS handshake: channel logos,
-/// movie / show posters, add-ons. Flutter's HTTP client trusts the device's own
-/// root store, so the images stayed blank while other apps (with their own
-/// roots) showed them (Discord, 2026-11-26). The Android side of the player gets
-/// the same two roots from `res/xml/network_security_config.xml`.
 class ExtraRootCerts {
   ExtraRootCerts._();
 
-  /// ISRG Root X1 (RSA, valid to 2035).
   static const isrgRootX1 = '''-----BEGIN CERTIFICATE-----
 MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAwTzELMAkGA1UE
 BhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2VhcmNoIEdyb3VwMRUwEwYDVQQD
@@ -47,7 +37,6 @@ JEiU0Zsnvgc/ubhPgXRR4Xq37Z0j4r7g1SgEEzwxA57demyPxgcYxn/eR44/KJ4EBs+lVDR3veyJ
 m+kXQ99b21/+jh5Xos1AnX5iItreGCc=
 -----END CERTIFICATE-----''';
 
-  /// ISRG Root X2 (ECDSA, valid to 2040).
   static const isrgRootX2 = '''-----BEGIN CERTIFICATE-----
 MIICGzCCAaGgAwIBAgIQQdKd0XLq7qeAwSxs6S+HUjAKBggqhkjOPQQDAzBPMQsw
 CQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJuZXQgU2VjdXJpdHkgUmVzZWFyY2gg
@@ -63,8 +52,6 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
 /q4AaOeMSQ+2b1tbFfLn
 -----END CERTIFICATE-----''';
 
-  /// SHA-256 of each certificate as Let's Encrypt publishes it
-  /// (https://letsencrypt.org/certificates/).
   static const fingerprints = {
     'ISRG Root X1':
         '96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6',
@@ -77,12 +64,8 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
     'ISRG Root X2': isrgRootX2,
   };
 
-  /// Only devices without ISRG Root X1 (before Android 7.1.1). On newer ones the
-  /// roots are already there, and adding one twice throws
-  /// CERT_ALREADY_IN_HASH_TABLE.
   static bool neededOn(int sdk) => sdk > 0 && sdk < 25;
 
-  /// SHA-256 of [pem]'s certificate (DER), to check a copy is the real one.
   static String sha256Of(String pem) {
     final body = pem
         .replaceAll('-----BEGIN CERTIFICATE-----', '')
@@ -91,7 +74,6 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
     return sha256.convert(base64.decode(body)).toString();
   }
 
-  /// Adds the roots to [context]; returns the ones it took.
   static List<String> addTo(SecurityContext context) {
     final added = <String>[];
     for (final e in certificates.entries) {
@@ -105,7 +87,6 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
     return added;
   }
 
-  /// At startup, before any HTTPS request (Android only).
   static Future<void> installIfNeeded() async {
     if (!Platform.isAndroid) return;
     final sdk = await DeviceTypeService.sdkInt();

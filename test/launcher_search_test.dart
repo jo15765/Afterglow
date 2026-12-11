@@ -18,9 +18,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The TV launcher's search (LauncherSearch + LauncherSearchProvider.kt):
-/// what goes into its index, what a picked result opens, and that hidden,
-/// PIN-locked and adult groups never go out.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -127,7 +124,7 @@ void main() {
       expect(scope.allows('p', 'XXX VOD'), isFalse);
       expect(scope.allows('p', '|AR| +18'), isFalse);
       expect(scope.allows('p', 'Adultos'), isFalse);
-      // A playlist off for this profile (or removed).
+
       expect(scope.allows('r', 'MOVIES'), isFalse);
     });
 
@@ -205,7 +202,7 @@ void main() {
       expect([for (final h in kept) h.key], ['hs:1']);
       expect(kept.single.meta.name, 'Big Buck Bunny');
       expect(kept.single.year, 2008);
-      // No picture of its own: Cinemeta's by IMDb id.
+
       expect(kept.single.image, contains('tt1254207'));
       expect(LauncherSearch.keptHubTitles(hub, null), isEmpty);
       expect(LauncherSearch.keptHubTitles(null, const {}), isEmpty);
@@ -311,8 +308,7 @@ void main() {
 
     test('the index holds what the viewer sees, nothing hidden or locked',
         () async {
-      // The PIN opened the locked group in this run: still not out, the
-      // launcher is used after VesperTV is left.
+
       manager.openGroupLock('p', 'VAULT');
       await LauncherSearch.instance.refresh(force: true);
       expect(liveTitles(), ['TSN 1', 'CNN', 'Cartoon Club']);
@@ -345,7 +341,7 @@ void main() {
       final live = await open({'t': 'live', 'id': idOf('CNN')});
       expect(live?.channel?.name, 'CNN');
       expect(live?.channel?.isLive, isTrue);
-      // Locked, even opened with the PIN; hidden; adult.
+
       manager.openGroupLock('p', 'VAULT');
       expect(await open({'t': 'live', 'id': idOf('Vault One')}), isNull);
       expect(await open({'t': 'live', 'id': 'p::gone'}), isNull);
@@ -382,7 +378,7 @@ void main() {
       await LauncherSearch.instance.refresh(force: true);
       expect(liveTitles(), ['Cartoon Club']);
       final scope = jsonDecode(file('scope.json')) as Map<String, Object?>;
-      // The adult group never, even when allowed.
+
       expect(scope['allowed'], {
         'p': ['KIDS']
       });

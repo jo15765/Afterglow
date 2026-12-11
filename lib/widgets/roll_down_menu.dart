@@ -9,7 +9,6 @@ import 'ink_layer.dart';
 import '../utils/refined_finish.dart';
 import 'tv_canvas.dart';
 
-/// One choice in a [showRollDownMenu].
 class RollDownMenuItem<T> {
   const RollDownMenuItem({
     required this.value,
@@ -28,27 +27,17 @@ class RollDownMenuItem<T> {
   final String label;
   final String? subtitle;
 
-  /// Marked (gold, check) and focused first — "you are here".
   final bool selected;
 
-  /// Greyed (e.g. a playlist hidden here) — still pickable.
   final bool dimmed;
 
-  /// A second, smaller button at the row's right end, reached with Right
-  /// (a `›` until focused, then its label) — e.g. Hide / Show a playlist.
   final RollDownMenuAction<T>? action;
 
-  /// Shown at the row's end, after the label (not focusable): e.g. a
-  /// playlist's connections in use (`ConnectionBadge`).
   final Widget? trailing;
 
-  /// Hold OK (long press on touch) on the row pops this instead of [value]
-  /// (the TV home's More: a tab moved there gets its own hold menu, "Move
-  /// to tabs"). Null = a hold is a press.
   final T? holdValue;
 }
 
-/// See [RollDownMenuItem.action]; picking it pops [value].
 class RollDownMenuAction<T> {
   const RollDownMenuAction(
       {required this.value, required this.icon, required this.label});
@@ -58,22 +47,12 @@ class RollDownMenuAction<T> {
   final String label;
 }
 
-/// The on-screen rect of [context]'s widget, for [showRollDownMenu]'s
-/// `anchor`; null when it isn't laid out.
 Rect? rollDownAnchorOf(BuildContext? context) {
   final box = context?.findRenderObject();
   if (box is! RenderBox || !box.hasSize) return null;
   return overlayRectOf(context!, box);
 }
 
-/// A small menu in the floating bar's black-and-gold look that unrolls from
-/// under [anchor] (Media Hub row buttons, the groups column's Playlists
-/// row). Pops the picked item's value, or null on Back / a tap outside.
-/// [centered]: centred under the anchor (a bar button); otherwise its left
-/// edge lines up with the anchor's (a column row). Held-OK repeats from the
-/// press that opened it are swallowed ([SwallowHeldActivate]).
-/// [focusValue]: the item the remote starts on (else the selected one, else
-/// the first).
 Future<T?> showRollDownMenu<T>(
   BuildContext context, {
   required Rect? anchor,
@@ -83,15 +62,13 @@ Future<T?> showRollDownMenu<T>(
   double width = 280,
   T? focusValue,
 }) {
-  // The glass is the page frozen and blurred once (GlassFrost), not a live
-  // blur redone on every frame of the reveal and every step.
+
   final frost = GlassFrost.capture(context);
   return frost.during(showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    // No full-screen dimming over Multiview's videos: one more layer
-    // for a GPU already busy putting them on screen (GlassBlur.motion).
+
     barrierColor: GlassBlur.live ? Colors.black38 : Colors.transparent,
     transitionDuration: GlassBlur.motion(const Duration(milliseconds: 200)),
     pageBuilder: (ctx, animation, _) => frost.scope(SwallowHeldActivate(
@@ -191,8 +168,7 @@ class _RollDownMenu<T> extends StatelessWidget {
                                     color: Colors.white60,
                                     fontWeight: FontWeight.w600)),
                           ),
-                          // Non-lazy: every item has a context, so focus can
-                          // reach any of them (a long list scrolls).
+
                           Flexible(
                             child: SingleChildScrollView(
                               child: Column(
@@ -276,8 +252,7 @@ class _RollDownMenuButtonState extends State<_RollDownMenuButton> {
     final item = widget.item;
     final lit = _focused || item.selected;
     final dim = item.dimmed && !_focused;
-    // Its own layer and Material: a step (ink + the 150 ms fade) redraws
-    // this row, not the whole menu over Multiview's moving tiles.
+
     final onHold = widget.onHold;
     final row = RepaintBoundary(
         child: Material(
@@ -343,15 +318,13 @@ class _RollDownMenuButtonState extends State<_RollDownMenuButton> {
                 ),
               ),
             )));
-    // Held OK: the row's own menu ([RollDownMenuItem.holdValue]).
+
     return onHold == null
         ? row
         : HoldToActivate(onTap: widget.onTap, onHold: onHold, child: row);
   }
 }
 
-/// [RollDownMenuItem.action]'s button: a `›` that opens into its label
-/// while focused, so a row reads "Playlist ›" and Right shows "Hide".
 class _RollDownActionButton extends StatefulWidget {
   const _RollDownActionButton(
       {required this.icon, required this.label, required this.onTap});
@@ -383,9 +356,7 @@ class _RollDownActionButtonState extends State<_RollDownActionButton> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Touch / mouse: the action's own icon (an eye says "hide"; a
-            // bare › didn't, owner 2026-10-20). Remote: a › that opens into
-            // icon + label when Right reaches it.
+
             Icon(
                 _focused || !context.read<AppPreferences>().isTelevision
                     ? widget.icon

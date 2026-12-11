@@ -15,16 +15,11 @@ import 'playlist_manager.dart';
 import 'storage_service.dart';
 import 'xtream_api_service.dart';
 
-/// Wires [EpisodeAlerts] to the app: how a followed show's newest episode is
-/// found (IPTV: the provider's own episode list, so "available" means it
-/// can be played here; Media Hub: the show's metadata, aired episodes only)
-/// and how Android shows a system notification.
 class EpisodeAlertLookup {
   EpisodeAlertLookup(this.storage, this.playlist, this.archive);
 
   final StorageService storage;
 
-  /// No PlaylistManager init, catalogs or SQLite in the headless engine.
   EpisodeAlertLookup.background(this.storage, this.archive) : playlist = null;
 
   final PlaylistManager? playlist;
@@ -54,7 +49,7 @@ class EpisodeAlertLookup {
     final result = foreground != null
         ? await foreground.loadSeriesEpisodes(series)
         : await _backgroundEpisodes(show);
-    // Playlist disabled or not loaded yet: no answer (not "no episodes").
+
     if (result.episodes.isEmpty) return null;
     final pairs = <(int, int)>[];
     (int, int)? best;
@@ -105,7 +100,7 @@ class EpisodeAlertLookup {
               .getSeriesEpisodes(show.seriesId!, show.title);
           if (result.episodes.isNotEmpty) return result;
         } catch (_) {
-          /* Try a configured backup, without printing credentials. */
+
         }
       }
     }
@@ -153,7 +148,6 @@ class EpisodeAlertLookup {
         count: pairs);
   }
 
-  /// A schedule only counts when it is after the newest available episode.
   static EpisodeAiring? _after(EpisodeAiring? next, (int, int)? best) {
     if (next == null || best == null) return next;
     final s = next.season, e = next.episode;
@@ -161,7 +155,6 @@ class EpisodeAlertLookup {
     return compareEpisode(s, e, best.$1, best.$2) > 0 ? next : null;
   }
 
-  /// Stable across engine/process restarts; String.hashCode is not a disk id.
   static int notificationId(String showKey) {
     var hash = 0x811c9dc5;
     for (final unit in showKey.codeUnits) {
@@ -183,8 +176,6 @@ class EpisodeAlertLookup {
     });
   }
 
-  /// Android 13+ asks for the notification permission once, when the viewer
-  /// first taps Notify me.
   static Future<void> requestPermission() async {
     if (!Platform.isAndroid) return;
     try {

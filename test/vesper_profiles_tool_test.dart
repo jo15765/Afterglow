@@ -44,7 +44,6 @@ class _Host implements VesperHost {
   void showMessage(String text) {}
 }
 
-/// The TV's profiles and PIN pad: [pinAnswer] is what the viewer "types".
 class _Profiles implements VesperProfileControl {
   _Profiles(this.list);
   final List<ViewerProfile> list;
@@ -244,7 +243,7 @@ void main() {
         {'action': 'allow_groups', 'profile': 'Emma', 'contains': 'kids'});
     expect(yes['changed'], 2, reason: '$yes');
     expect(storage.getShownGroupsFor('vp1', 'p'), {'KIDS', 'Kids Cartoons'});
-    // Main's own view is untouched.
+
     expect(storage.getShownGroups('p'), isEmpty);
   });
 

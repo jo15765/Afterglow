@@ -10,14 +10,6 @@ import 'playlist_edits.dart';
 import 'playlist_user_agent.dart';
 import '../utils/desktop_platform.dart';
 
-/// Opt-in playlist-editor stream test: opens ONE stream for a few seconds
-/// and reads what it really is (resolution, frame rate, codec) without a
-/// decoder. HLS: the master playlist's `RESOLUTION`/`FRAME-RATE` (often no
-/// video bytes at all), else the first segment. MPEG-TS: the video PID's
-/// SPS (H.264 / HEVC) + PES timestamps for the frame rate.
-///
-/// Callers run it strictly one stream at a time (see
-/// `PlaylistEditorServer._runProbe`); providers often allow 1 connection.
 class StreamProbe {
   StreamProbe({http.Client? client}) : _client = client ?? http.Client();
 
@@ -26,7 +18,6 @@ class StreamProbe {
   static const _readLimit = 600 * 1024;
   static const _readTime = Duration(seconds: 6);
 
-  /// Statuses that mean "stop the whole test, the provider is refusing us".
   static bool isRefusal(ProbeResult r) =>
       !r.ok &&
       (r.error == 'HTTP 401' ||
@@ -37,7 +28,7 @@ class StreamProbe {
 
   Future<ProbeResult> probe(Channel channel) async {
     final now = DateTime.now();
-    // The channel's headers + its playlist's User-Agent (PlaylistUserAgent).
+
     final headers = PlaylistUserAgent.instance.channelHeaders(channel);
     try {
       final first = await _read(Uri.parse(channel.url), headers);
@@ -76,7 +67,7 @@ class StreamProbe {
     String? codec;
     String? audioCodec;
     String? bestVariant;
-    // Audio renditions' CHANNELS ("6", "16/JOC"): the most speakers.
+
     int? audioChannels;
     for (final line in lines) {
       if (!line.startsWith('#EXT-X-MEDIA') || !line.contains('TYPE=AUDIO')) {
@@ -123,7 +114,7 @@ class StreamProbe {
       }
     }
     if (bestH != null) {
-      // 16 is Atmos (JOC) over 5.1 in Apple's spelling: shown as 5.1.
+
       final ch = audioChannels == 16 ? 6 : audioChannels?.clamp(1, 8);
       return ProbeResult(
           ok: true,
@@ -141,7 +132,7 @@ class StreamProbe {
             final n => '$n.0',
           });
     }
-    // A media playlist (or a master without RESOLUTION): read a segment.
+
     var media = text;
     var mediaUri = base;
     if (bestVariant != null) {
@@ -190,7 +181,7 @@ class StreamProbe {
       }, cancelOnError: true);
       await done.future;
       timer.cancel();
-      // Closes the provider connection right away.
+
       await sub.cancel();
     } else {
       unawaited(res.stream.listen((_) {}).cancel());
@@ -212,9 +203,6 @@ class StreamProbe {
     return true;
   }
 
-  // ------------------------------------------------------------- MPEG-TS
-
-  /// Null when [bytes] isn't MPEG-TS.
   @visibleForTesting
   static ProbeResult? parseTs(Uint8List bytes, DateTime at) {
     var start = -1;
@@ -229,8 +217,7 @@ class StreamProbe {
     int? videoPid;
     var videoType = 0;
     var pmtRead = false;
-    // Audio tracks: pid -> the kind [_audioOf] reads (Discord, 2026-11-19:
-    // "add audio probe to test ... 5.1 preferred over 2.0").
+
     final audioKind = <int, int>{};
     final audioEs = <int, BytesBuilder>{};
     final es = BytesBuilder(copy: false);
@@ -246,7 +233,7 @@ class StreamProbe {
       if (off >= p + 188) continue;
       if (pid == 0 && pusi && pmtPid == null) {
         final t = off + 1 + bytes[off];
-        // First program in the PAT.
+
         for (var k = t + 8; k + 4 <= t + 3 + _secLen(bytes, t) - 4; k += 4) {
           final prog = (bytes[k] << 8) | bytes[k + 1];
           if (prog != 0) {
@@ -274,7 +261,7 @@ class StreamProbe {
           k += 5 + esLen;
         }
       } else if (audioKind.containsKey(pid)) {
-        // The first few frames of each audio track, from a PES start.
+
         var o = off;
         if (pusi &&
             o + 9 < p + 188 &&
@@ -312,7 +299,7 @@ class StreamProbe {
         }
       }
     }
-    // The richest audio track (most speakers; the first on a tie).
+
     ({String codec, String? layout, int? channels})? audio;
     for (final e in audioKind.entries) {
       final data = audioEs[e.key]?.takeBytes() ?? Uint8List(0);
@@ -346,17 +333,12 @@ class StreamProbe {
     );
   }
 
-  /// Kinds of audio track [audioFrom] reads.
   static const kindMpegAudio = 1,
       kindAdts = 2,
       kindLatm = 3,
       kindDolby = 4,
       kindDts = 5;
 
-  /// The audio kind of a PMT entry ([type] + its descriptors in
-  /// [from]..[to]), or null for anything that isn't audio. DVB carries
-  /// Dolby and DTS as private data (0x06) marked by a descriptor; ATSC by
-  /// their own stream types.
   static int? _audioKind(int type, Uint8List b, int from, int to) {
     switch (type) {
       case 0x03 || 0x04:
@@ -386,9 +368,6 @@ class StreamProbe {
     return null;
   }
 
-  /// Codec, speaker layout (`5.1`) and speaker count (with the LFE) from the
-  /// first frame headers of one audio track; layout and count null when
-  /// the header doesn't say (LATM, DTS) or no frame was found.
   @visibleForTesting
   static ({String codec, String? layout, int? channels})? audioFrom(
       int kind, Uint8List d) {
@@ -400,7 +379,7 @@ class StreamProbe {
           final len =
               ((d[i + 3] & 0x03) << 11) | (d[i + 4] << 3) | (d[i + 5] >> 5);
           if (len < 7) continue;
-          // The next frame must follow, when it's in the bytes read.
+
           final next = i + len;
           if (next + 2 <= d.length &&
               (d[next] != 0xFF || (d[next + 1] & 0xF6) != 0xF0)) {
@@ -441,12 +420,12 @@ class StreamProbe {
           int acmod, lfe;
           String codec;
           if (bsid > 10 && bsid <= 16) {
-            // E-AC-3: acmod and lfeon right after fscod / numblkscod.
+
             codec = 'E-AC-3';
             acmod = (d[i + 4] >> 1) & 0x07;
             lfe = d[i + 4] & 0x01;
           } else if (bsid <= 8) {
-            // AC-3 BSI: acmod, mix levels that depend on it, then lfeon.
+
             codec = 'AC-3';
             final bits = _Bits(Uint8List.sublistView(d, i + 6));
             try {
@@ -484,7 +463,7 @@ class StreamProbe {
     final gap = gaps[gaps.length ~/ 2];
     final fps = 90000 / gap;
     if (fps < 10 || fps > 130) return null;
-    // A field-coded 25i stream reports 50 PES per second, as viewers count it.
+
     return (fps * 100).roundToDouble() / 100;
   }
 
@@ -527,7 +506,7 @@ class StreamProbe {
   static (int, int) _avcSps(Uint8List b) {
     final r = _Bits(b);
     final profile = r.u(8);
-    r.u(16); // constraint flags + level
+    r.u(16);
     r.ue();
     if (const {100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135}
         .contains(profile)) {
@@ -586,7 +565,7 @@ class StreamProbe {
     r.u(4);
     final subLayers = r.u(3);
     r.u(1);
-    // profile_tier_level: general part = 88 bits + level 8.
+
     r.skip(88);
     r.u(8);
     final profilePresent = <bool>[];
@@ -651,8 +630,6 @@ class _Bits {
   }
 }
 
-/// Safety checks before a stream test starts, shown in the warning.
 typedef ProbeGate = ({int? maxConnections, int? activeConnections});
 
-/// Where the probe can't run (a Windows desktop works too: plain HTTP).
 bool get streamProbeSupported => !kIsWeb && (Platform.isAndroid || usesMediaKit);

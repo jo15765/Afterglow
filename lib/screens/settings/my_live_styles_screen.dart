@@ -15,19 +15,11 @@ import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'phone_link_screen.dart';
 
-/// Where a viewer brings in live styles of their own (`MyLiveStyles`;
-/// owner, 2026-11-27): a link to a style file or the style text, typed,
-/// pasted (computers) or sent from the phone; their styles listed below,
-/// OK = remove. Opened from the gallery (Colour… > Live styles… > Your own
-/// styles…) and Settings > Appearance > Look > Your live styles.
 class MyLiveStylesScreen extends StatefulWidget {
   const MyLiveStylesScreen({super.key});
 
-  /// The format and a starter file, on the site.
   static const howToUrl = 'vespertv.app/styles/make.html';
 
-  /// Small on purpose (owner: "not too big ... TV only"): a TV can't open a
-  /// link, a phone or computer can.
   static const qrSize = 96.0;
 
   static Future<void> open(BuildContext context) =>
@@ -60,7 +52,6 @@ class _MyLiveStylesScreenState extends State<MyLiveStylesScreen> {
     super.dispose();
   }
 
-  /// Down out of the field to Import (see `StreamBadgesScreen`).
   bool _downFromField(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -196,7 +187,7 @@ class _MyLiveStylesScreenState extends State<MyLiveStylesScreen> {
                       style: muted,
                     ),
                   ),
-                  // TV only: scan the how-to page with the phone.
+
                   if (context.read<AppPreferences>().isTelevision) ...[
                     const SizedBox(width: 12),
                     Container(

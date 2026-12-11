@@ -6,9 +6,6 @@ import 'package:http/http.dart' as http;
 import '../models/sports.dart';
 import 'cfl_game_stats.dart';
 
-/// The same public JSON used by CFL's scoreboard and stats sites. The
-/// scoreboard is the whole current season, so share one request across
-/// days, My Teams and next-game lookups. No background polling here.
 class CflSource {
   CflSource(this._client, {DateTime Function()? now})
       : _now = now ?? DateTime.now;
@@ -82,7 +79,7 @@ class CflSource {
 
   Future<SportsStandings> standings() async {
     final season = await _season();
-    // Use the scoreboard's season, including during the winter offseason.
+
     final body = await _get(
         Uri.parse('https://api.stats.cfl.ca/standings/${season.year}'));
     return compute(parseCflStandings, (body, season));
@@ -108,12 +105,9 @@ class CflSeason {
   final int year;
   final List<SportsGame> games;
 
-  /// Abbreviations are stable across the two CFL APIs; their numeric team
-  /// ids are different. The same id must work for Follow, picks and REC.
   final Map<String, SportsTeam> teams;
 }
 
-/// Parse off the UI isolate: rounds.json is about 300 KB for a season.
 CflSeason parseCflSeason((String, String) bodies) {
   final rounds = jsonDecode(bodies.$1);
   final metadata = jsonDecode(bodies.$2);
@@ -134,7 +128,7 @@ CflSeason parseCflSeason((String, String) bodies) {
       }
       final home = game['homeSquad'];
       final away = game['awaySquad'];
-      // Playoff placeholders are not games to match or auto-record yet.
+
       if (home is! Map ||
           away is! Map ||
           home['id'] == 0 ||
@@ -260,7 +254,6 @@ CflSeason parseCflSeason((String, String) bodies) {
   return CflSeason(games.last.start.year, games, teams);
 }
 
-/// CFL publishes its own division membership and tiebreak ranking here.
 SportsStandings parseCflStandings((String, CflSeason) args) {
   final json = jsonDecode(args.$1);
   final season = args.$2;
@@ -269,7 +262,7 @@ SportsStandings parseCflStandings((String, CflSeason) args) {
   if (divisions is! Map) throw const FormatException('Invalid CFL standings');
   final groups = <SportsStandingGroup>[];
   for (final entry in divisions.entries) {
-    // CFL also supplies an all-league table; don't duplicate both divisions.
+
     if (entry.key == 'unified' &&
         (divisions.containsKey('east') || divisions.containsKey('west'))) {
       continue;

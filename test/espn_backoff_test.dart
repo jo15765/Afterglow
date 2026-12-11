@@ -7,9 +7,6 @@ import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/services/espn_backoff.dart';
 import 'package:nox_iptv/services/sports_service.dart';
 
-/// ESPN asks us to slow down (2026-11-11): a 429 / 403 pauses every ESPN
-/// request from the device, the screens keep their cached scores, and a
-/// 200 starts the count over.
 void main() {
   final epoch = DateTime(2026, 11, 11, 12);
   late DateTime clock;
@@ -47,7 +44,6 @@ void main() {
     expect(backoff.blocked, isTrue);
     expect(requests, 1);
 
-    // Paused: nothing reaches the network.
     clock = epoch.add(const Duration(seconds: 119));
     expect(await slowDown(), isNotNull);
     expect(requests, 1);
@@ -152,20 +148,15 @@ void main() {
       expect(await service.gameSummary(game), isNull);
       expect(requests, 1, reason: 'no second try during the pause');
 
-      // Paused: even a goal alert's fresh ask stays off the network.
       expect(await service.gameSummary(game, fresh: true), isNull);
       expect(requests, 1);
 
-      // After the pause the game is asked again (a 400 would have marked it
-      // refused for the whole cache window).
       clock = epoch.add(const Duration(seconds: 61));
       reply = () => http.Response('{}', 200);
       await service.gameSummary(game);
       expect(requests, 2);
     });
 
-    // Reddit (vpnify) + Discord (NordVPN), 2026-12-03: ESPN answers 403 to
-    // most VPN servers; Sports Trak said "asked us to slow down" or nothing.
     test('a 403 says ESPN refused the connection (a VPN), not slow down',
         () async {
       reply = () => http.Response('Access Denied', 403);
@@ -184,11 +175,10 @@ void main() {
       final service = SportsService.forTesting(client, backoff: backoff);
       await service.gamesForDay([nhl], DateTime(2026, 11, 11));
       final asked = requests;
-      // Still paused: the 30 s poll stays off the network.
+
       await service.gamesForDay([nhl], DateTime(2026, 11, 12));
       expect(requests, asked);
 
-      // Opened again, still refused: one request, then paused again.
       service.retryIfRefused();
       await service.gamesForDay([nhl], DateTime(2026, 11, 13));
       expect(requests, asked + 1);
@@ -196,7 +186,6 @@ void main() {
       await service.gamesForDay([nhl], DateTime(2026, 11, 14));
       expect(requests, asked + 1, reason: 'one try per opening');
 
-      // The viewer turned the VPN off and opens Sports Trak again.
       reply = () => http.Response('{"events":[]}', 200);
       service.retryIfRefused();
       await service.gamesForDay([nhl], DateTime(2026, 11, 15));
@@ -233,7 +222,6 @@ void main() {
       expect(requests, asked,
           reason: 'while paused no other day is requested either');
 
-      // Once the pause ends the scores load again and the message goes.
       clock = epoch.add(const Duration(seconds: 301));
       reply = () => http.Response('{"events":[]}', 200);
       await service.gamesForDay([nhl], DateTime(2026, 11, 13));

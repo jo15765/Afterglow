@@ -9,9 +9,6 @@ import 'package:nox_iptv/widgets/glass_menu.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Customize Media Hub: Left / Right walk a row's buttons in order (hide,
-/// pin, up, down, rename). Flutter's own search jumped between hide and the
-/// pen only (owner photo, 2026-11-11).
 const _source = ArchiveSource(
   manifestUrl: 'https://example.com/manifest.json',
   name: 'Rows',
@@ -137,7 +134,7 @@ void main() {
     expect(now, same(before));
     final row = now.context!.findAncestorWidgetOfExactType<ListTile>()!;
     expect((row.title as Text).data, 'Row first');
-    // The row (and its focus outline's state) moved, not rebuilt unfocused.
+
     expect(frame(), same(frameBefore));
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();

@@ -8,7 +8,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Records which channel each check asked for; a test build is out.
 class _Updater extends AppUpdateService {
   final channels = <UpdateChannel>[];
 
@@ -64,7 +63,6 @@ void main() {
     expect(find.textContaining('A test build can have new bugs'),
         findsOneWidget);
 
-    // Back to Stable: checked again on that channel.
     await tester.tap(find.text('Stable'));
     await tester.pump();
     await tester.pump();

@@ -24,20 +24,9 @@ import 'sports_channels_screen.dart';
 import '../l10n/l10n.dart';
 import '../utils/refined_finish.dart';
 
-/// Signature of the Sports screen's game actions, so My Teams plays and
-/// picks channels exactly like the game cards do (same picks, same player).
 typedef SportsGameAction = Future<void> Function(
     SportsGame game, List<ChannelMatch> matches);
 
-/// My Teams: followed teams on the left (logo, record, next game), the
-/// focused team's details on the right in its colours — record and standing,
-/// a mini table around it, and its games for the next two weeks (OK =
-/// watch, hold OK = pick the channel, same as the game cards).
-///
-/// Teams are followed from Standings (OK on a row); "+ Add team" opens
-/// it. Hold OK on a team here = Schedule (its season calendar) / Unfollow.
-///
-/// D-pad: two columns with explicit Up/Down/Left/Right (NOTES.md §10).
 class SportsMyTeamsScreen extends StatefulWidget {
   const SportsMyTeamsScreen({
     super.key,
@@ -50,7 +39,6 @@ class SportsMyTeamsScreen extends StatefulWidget {
     this.service,
   });
 
-  /// The user's Sports leagues (for "+ Add team" → Standings).
   final List<SportsLeague> leagues;
   final SportsFollows follows;
   final bool hideScores;
@@ -78,7 +66,7 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
   final Map<String, int> _matchRequests = {};
 
   int _selected = 0;
-  int _zone = 0; // 0 teams, 1 games
+  int _zone = 0;
   int _gameRow = 0;
   final Map<String, FocusNode> _teamNodes = {};
   final Map<String, FocusNode> _gameNodes = {};
@@ -93,7 +81,6 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
           if (sportsLeagueById(t.leagueId) != null) t,
       ];
 
-  /// Team rows + the "+ Add team" row.
   List<String> get _rowKeys => [for (final t in _teams) t.key, _addKey];
 
   FollowedTeam? get _selectedTeam {
@@ -108,8 +95,7 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusTeam(0);
     });
-    // Live scores and "next game" move on; the service's own freshness
-    // window decides whether a tick really hits the network.
+
     _pollTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       if (!_covered && mounted) unawaited(_loadAll());
     });
@@ -128,7 +114,7 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
   @override
   void didPopNext() {
     _covered = false;
-    // Back from Standings (teams may have been added) or the player.
+
     setState(() {
       _selected = _selected.clamp(0, _teams.length);
     });
@@ -150,8 +136,6 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
     super.dispose();
   }
 
-  // ----------------------------------------------------------------- data
-
   Future<void> _loadAll() async {
     await Future.wait([for (final t in _teams) _loadTeam(t)]);
   }
@@ -170,7 +154,7 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
     setState(() {
       _loadingTeams.remove(t.key);
       final schedule = results[0] as SportsTeamSchedule?;
-      // A failed refresh keeps what was shown.
+
       if (schedule != null || !_schedules.containsKey(t.key)) {
         _schedules[t.key] = schedule;
       }
@@ -184,8 +168,6 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
     if (_selectedTeam == t) unawaited(_matchTeam(t));
   }
 
-  /// Channel matches for [t]'s next two weeks. Rerun after every load
-  /// (scores change the game objects; picks may have changed).
   Future<void> _matchTeam(FollowedTeam t, {bool force = false}) async {
     final games = _schedules[t.key]?.upcoming() ?? const <SportsGame>[];
     if (games.isEmpty || (!force && _matching.contains(t.key))) return;
@@ -199,8 +181,6 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
       _matches[t.key] = matches;
     });
   }
-
-  // ---------------------------------------------------------------- focus
 
   FocusNode _teamNode(String key) =>
       _teamNodes[key] ??= FocusNode(debugLabel: 'myteams-team-$key');
@@ -230,7 +210,6 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
     _keepVisible(_gameScroll, _gameRow, _gameRowHeight);
   }
 
-  /// Plain offset maths with jumpTo — never animateTo on a list (§10).
   void _keepVisible(ScrollController c, int i, double extent) {
     if (!c.hasClients) return;
     final pos = c.position;
@@ -274,8 +253,6 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
     if (t != null && !_matches.containsKey(t.key)) unawaited(_matchTeam(t));
   }
 
-  // -------------------------------------------------------------- actions
-
   Future<void> _addTeam() async {
     if (widget.leagues.isEmpty) return;
     await Navigator.of(context).push(MaterialPageRoute(
@@ -292,7 +269,6 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
     ));
   }
 
-  /// Hold OK on a team: Schedule, preferred channel, or Unfollow.
   Future<void> _teamMenu(FollowedTeam t) async {
     final schedule = _schedules[t.key];
     final team = schedule?.team ??
@@ -394,11 +370,9 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
         : (_matches[t.key]?[SportsChannelPicks.eventKey(g)] ??
             const <ChannelMatch>[]);
     await action(g, matches);
-    // A pick may have been made or forgotten.
+
     if (mounted && t != null) unawaited(_matchTeam(t));
   }
-
-  // ---------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
@@ -410,7 +384,7 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
       (context) => Stack(
         children: [
           const Positioned.fill(child: SettingsGradientBackground()),
-          // The selected team's banner (its colour is _Glow's).
+
           if (team != null)
             Positioned.fill(
               child: SportsBackdrop(
@@ -462,8 +436,7 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
                       ),
                       const SizedBox(height: 8),
                       Expanded(
-                        // Phone in portrait: team list on top, details
-                        // below, instead of side by side.
+
                         child: _narrow(context)
                             ? Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -496,7 +469,6 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
     ));
   }
 
-  /// Phone in portrait — see [build].
   static bool _narrow(BuildContext context) =>
       MediaQuery.sizeOf(context).width < 600;
 
@@ -770,9 +742,6 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
   }
 }
 
-// =================================================================== helpers
-
-/// "vs BOS" when [teamId] is at home, "at TOR" away.
 String _opponentLabel(SportsGame g, String teamId) {
   final home = g.home.id == teamId;
   final other = home ? g.away : g.home;
@@ -791,7 +760,6 @@ String _whenLabel(DateTime utc) {
   return '${DateFormat.MMMEd().format(local)} · $time';
 }
 
-/// "W 4-2 vs Bruins" (scores hidden: "Final vs Bruins").
 String _lastGameLabel(SportsGame g, String teamId, bool hideScores) {
   final opponent = _opponentLabel(g, teamId);
   if (hideScores) {
@@ -844,7 +812,6 @@ class _NextGameLine extends StatelessWidget {
   }
 }
 
-/// The focused team's colour washing in from the right, under everything.
 class _Glow extends StatelessWidget {
   const _Glow({required this.color});
   final String? color;
@@ -882,8 +849,6 @@ class _Glow extends StatelessWidget {
   }
 }
 
-/// Shared focus look for both columns: the app's gold sheen when focused,
-/// a faint accent outline for the selected team when focus is elsewhere.
 class _FocusBox extends StatelessWidget {
   const _FocusBox(
       {required this.focused, required this.selected, required this.child});
@@ -1032,8 +997,7 @@ class _GameRowState extends State<_GameRow> {
       child: _FocusBox(
         focused: _focused,
         selected: false,
-        // Two lines: the column is only ~300 px wide on a 1080p TV (owner's
-        // Formuler) — a one-line row cut off the opponent and channel.
+
         child: Row(
           children: [
             SportsLogo(
@@ -1117,7 +1081,6 @@ class _GameRowState extends State<_GameRow> {
   }
 }
 
-/// A few rows of the team's table around its own place (not focusable).
 class _MiniTable extends StatelessWidget {
   const _MiniTable(
       {required this.standings, required this.league, required this.teamId});
@@ -1125,7 +1088,6 @@ class _MiniTable extends StatelessWidget {
   final SportsLeague league;
   final String teamId;
 
-  /// The deciding columns per sport — the full set doesn't fit here.
   List<String> get _stats {
     if (league.isCfl) return const ['wins', 'losses', 'ties', 'points'];
     if (league.soccer) {

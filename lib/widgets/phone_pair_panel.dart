@@ -7,9 +7,6 @@ import '../services/phone_pairing_service.dart';
 import 'live_resume_hint.dart';
 import '../l10n/l10n.dart';
 
-/// The middle pane of Add Playlist > "From my phone": a QR code to scan,
-/// what to do, and a switch to the relay code for a phone that isn't on the
-/// TV's Wi-Fi. Owns one [PhonePairingSession] for as long as it's on screen.
 class PhonePairPanel extends StatefulWidget {
   const PhonePairPanel({
     super.key,
@@ -18,13 +15,8 @@ class PhonePairPanel extends StatefulWidget {
     this.kind = PairingKind.playlist,
   });
 
-  /// [PairingKind.link]: the phone shows one link box instead of the
-  /// playlist form (Settings > Archive sources); [PairingKind.mediaServer]
-  /// a Jellyfin / Emby sign-in. Both are Wi-Fi only (see [PairingKind]).
   final PairingKind kind;
 
-  /// The "Phone not on this Wi-Fi?" button (Cancel for a Wi-Fi-only kind)
-  /// — the screen's Right-arrow target into this pane, and its focus.
   final FocusNode toggleFocusNode;
   final ValueChanged<PairingResult> onResult;
 
@@ -39,7 +31,6 @@ class _PhonePairPanelState extends State<PhonePairPanel> {
   bool _relay = false;
   bool _expired = false;
 
-  /// The "Hold > to resume" pill sat on top of the steps.
   late final VoidCallback _showResumeHint;
 
   @override
@@ -67,8 +58,7 @@ class _PhonePairPanelState extends State<PhonePairPanel> {
     if (!mounted || !identical(_session, session)) return;
     setState(() {
       _starting = false;
-      // No LAN address (unusual) — only the relay can work (not for a
-      // Wi-Fi-only kind: the relay's page has no such form).
+
       if (session.lanUrl == null && !widget.kind.isWifiOnly) _relay = true;
     });
     if (_relay) session.startRelayPolling();
@@ -130,8 +120,7 @@ class _PhonePairPanelState extends State<PhonePairPanel> {
         child: QrImageView(
           data: url,
           size: 196,
-          // A long relay URL needs a denser code; M keeps it scannable
-          // off a TV across the room.
+
           errorCorrectionLevel: QrErrorCorrectLevel.M,
           backgroundColor: Colors.white,
         ),
@@ -267,8 +256,7 @@ class _PhonePairPanelState extends State<PhonePairPanel> {
                   ],
                 )),
         const SizedBox(height: 16),
-        // Wi-Fi-only kinds: no relay code to switch to — the button just
-        // leaves (it's still the screen's focus target, NOTES.md §10).
+
         if (wifiOnly && !_expired)
           OutlinedButton.icon(
             focusNode: widget.toggleFocusNode,

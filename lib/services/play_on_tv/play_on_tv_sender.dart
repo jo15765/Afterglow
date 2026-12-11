@@ -11,8 +11,6 @@ import 'package:http/http.dart' as http;
 import 'play_on_tv_protocol.dart';
 import 'play_on_tv_receiver.dart' show isLocalAddress;
 
-/// A TV the phone can send to: found on the Wi-Fi ([address]), on the sync
-/// ([slot]), or both (same [id]).
 class PlayOnTvTv {
   PlayOnTvTv({
     required this.name,
@@ -30,40 +28,29 @@ class PlayOnTvTv {
   String name;
   String kind;
 
-  /// Its Play on TV id (null: a synced TV whose label doesn't have one, a
-  /// build without Play on TV).
   String? id;
 
-  /// Where its Wi-Fi server answers: found by discovery, or from its sync
-  /// label (tried, maybe stale).
   InternetAddress? address;
   int? port;
 
-  /// Found by the discovery probe just now.
   bool onWifi = false;
 
-  /// Its place on this phone's sync (relay path).
   String? slot;
 
-  /// On this phone's sync (its label, or its Wi-Fi tag matched).
   bool synced;
 
-  /// The relay says VesperTV is open there with Play on TV on.
   bool relayOnline;
   String syncTag;
 
-  /// What it takes, from its Wi-Fi answer or its sync label.
   List<String>? features;
 
   bool get playsMusic => features?.contains(kPlayOnTvMusicFeature) ?? false;
 
-  /// Something can reach it now (a sync TV not open is listed, dimmed).
   bool get reachable => onWifi || relayOnline;
 
   String get key => id ?? slot ?? '${address?.address}:$port';
 }
 
-/// A synced device as Devices on this sync lists it, for [PlayOnTvSender].
 class PlayOnTvSyncedDevice {
   const PlayOnTvSyncedDevice({
     required this.slot,
@@ -82,9 +69,6 @@ class PlayOnTvSyncedDevice {
   final bool online;
 }
 
-/// The phone half of Play on TV: finds TVs (UDP probe on the Wi-Fi + the
-/// sync's devices) and sends a message to one: straight over the Wi-Fi
-/// first, through the relay when that fails and the TV is on the sync.
 class PlayOnTvSender {
   PlayOnTvSender({
     required this.identity,
@@ -100,22 +84,18 @@ class PlayOnTvSender {
 
   final Future<PlayOnTvIdentity> Function() identity;
 
-  /// This phone's name on the TV's "Allow …?" question and notice.
   final String Function() name;
   final Future<PlayOnTvSyncAccess?> Function() syncAccess;
   final Future<List<PlayOnTvSyncedDevice>> Function() syncedDevices;
   final Map<String, String> appHeaders;
   final int discoveryPort;
 
-  /// Where probes go (tests: loopback). Null = broadcast + this phone's
-  /// /24 networks.
   final Future<List<InternetAddress>> Function()? probeTargets;
   final http.Client _client;
   final void Function(String line) log;
 
   static void _print(String line) => debugPrint(line);
 
-  /// TVs on the Wi-Fi: every TV answering the probe within [wait].
   Future<List<PlayOnTvTv>> discover(
       {Duration wait = const Duration(milliseconds: 1500)}) async {
     final found = <String, PlayOnTvTv>{};
@@ -139,7 +119,7 @@ class PlayOnTvSender {
             syncTag: b.syncTag,
             features: b.features)
           ..onWifi = true;
-        // An iPhone's refused broadcast can come back as a socket error.
+
       }, onError: (Object _) {});
       final probe = PlayOnTvBeacon.probe();
       final targets = await (probeTargets ?? _defaultTargets)();
@@ -148,10 +128,9 @@ class PlayOnTvSender {
         try {
           socket.send(probe, t, discoveryPort);
         } catch (_) {
-          // iPhone: broadcasts need an entitlement we don't have; the
-          // sweep's unicast probes still go.
+
         }
-        // A short breath every 32 packets: the send buffer stays free.
+
         if (++sent % 32 == 0) {
           await Future<void>.delayed(const Duration(milliseconds: 4));
         }
@@ -170,9 +149,6 @@ class PlayOnTvSender {
     return found.values.toList();
   }
 
-  /// Broadcast, the subnet broadcasts, and every address of this phone's
-  /// /24 networks (an iPhone can't broadcast; some routers drop
-  /// broadcasts between Wi-Fi and wired).
   static Future<List<InternetAddress>> _defaultTargets() async {
     final out = <InternetAddress>[InternetAddress('255.255.255.255')];
     final List<NetworkInterface> interfaces;
@@ -190,8 +166,7 @@ class PlayOnTvSender {
         nets.add('${b[0]}.${b[1]}.${b[2]}|${b[3]}');
       }
     }
-    // Two networks at most (Wi-Fi + Ethernet; a VPN's is skipped by
-    // isLocalAddress unless private).
+
     for (final net in nets.take(2)) {
       final parts = net.split('|');
       out.add(InternetAddress('${parts[0]}.255'));
@@ -203,8 +178,6 @@ class PlayOnTvSender {
     return out;
   }
 
-  /// The TVs this phone can pick: the Wi-Fi's and the sync's, merged by id.
-  /// [onUpdate] gets the list as each part arrives.
   Future<List<PlayOnTvTv>> targets(
       {void Function(List<PlayOnTvTv>)? onUpdate}) async {
     final byKey = <String, PlayOnTvTv>{};
@@ -223,9 +196,7 @@ class PlayOnTvSender {
           (tv.id == null
               ? null
               : byKey.values.where((t) => t.id == tv.id).firstOrNull) ??
-          // A synced TV whose label doesn't carry its id yet (it started
-          // listening after its last sync) and the Wi-Fi TV of the same
-          // sync with the same name: one TV.
+
           byKey.values
               .where((t) =>
                   t.synced &&
@@ -263,7 +234,7 @@ class PlayOnTvSender {
             log('PlayOnTv: sync devices unavailable (${e.runtimeType})');
             return const <PlayOnTvSyncedDevice>[];
           });
-    // The sync's list first when it's quicker (the probe waits 1.5 s).
+
     unawaited(synced.then((devices) {
       for (final d in devices) {
         if (d.kind != 'tv' && d.kind != 'computer') continue;
@@ -301,8 +272,6 @@ class PlayOnTvSender {
     return result;
   }
 
-  /// Sends [item] to [tv]. [asking] runs when the TV may be asking the
-  /// viewer about this phone (no answer yet over the Wi-Fi, not synced).
   Future<PlayOnTvAnswer> send(PlayOnTvTv tv, PlayOnTvItem item,
       {int? positionMs, VoidCallback? asking}) async {
     final message =
@@ -316,7 +285,7 @@ class PlayOnTvSender {
       }
     }
     final root = access?.relayRoot;
-    // Never sent to a TV that can't play it.
+
     if (item.kind == PlayOnTvKind.music && !tv.playsMusic) {
       return PlayOnTvAnswer(
           !tv.reachable ? PlayOnTvResult.offline : _noMusic(tv.features));
@@ -330,11 +299,9 @@ class PlayOnTvSender {
     return const PlayOnTvAnswer(PlayOnTvResult.unreachable);
   }
 
-  /// Why a TV with [features] gets no music: an older build, or none.
   static PlayOnTvResult _noMusic(List<String>? features) =>
       features == null ? PlayOnTvResult.update : PlayOnTvResult.nomusic;
 
-  /// Null when the Wi-Fi didn't reach the TV (the relay is tried next).
   Future<PlayOnTvAnswer?> _sendLan(
       PlayOnTvTv tv, PlayOnTvMessage message, PlayOnTvSyncAccess? access,
       {VoidCallback? asking}) async {
@@ -352,9 +319,9 @@ class PlayOnTvSender {
     }
     final id = hello['id'], challenge = hello['c'];
     if (id is! String || challenge is! String) return null;
-    // A stale address from an old label: someone else's TV answered.
+
     if (tv.id != null && tv.id != id) return null;
-    // What it takes now, from the TV itself.
+
     if (message.item.kind == PlayOnTvKind.music) {
       final features = playOnTvFeatures(hello['f']);
       if (!(features?.contains(kPlayOnTvMusicFeature) ?? false)) {
@@ -385,7 +352,7 @@ class PlayOnTvSender {
             key, message.toJson(), PlayOnTvAad.lan('pair', id, challenge)),
       };
     }
-    // Not on the TV's sync: it may ask the viewer first (up to a minute).
+
     final hint = sync || asking == null
         ? null
         : Timer(const Duration(milliseconds: 1500), asking);
@@ -427,7 +394,7 @@ class PlayOnTvSender {
       if (res.statusCode == 409 && why == 'offline') {
         return const PlayOnTvAnswer(PlayOnTvResult.offline);
       }
-      // The TV took it and gave no answer in time.
+
       if (res.statusCode == 504) {
         return const PlayOnTvAnswer(PlayOnTvResult.failed);
       }

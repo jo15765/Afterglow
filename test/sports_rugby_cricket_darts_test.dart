@@ -68,7 +68,7 @@ void main() {
     expect(game.isEventOnly, isTrue);
     expect(game.title, 'Players Championship 33');
     expect(game.end, isNotNull);
-    // Still Nov 4 in the Americas (was 8 pm on Nov 3 in New York).
+
     expect(game.start, DateTime.utc(2026, 11, 4, 4));
   });
 }

@@ -4,9 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/services/sports_db_source.dart';
 
-/// Elite Ice Hockey League, UK (a user via the owner, 2026-12-02). ESPN has
-/// none; TheSportsDB 4381. The events below are the shape TheSportsDB gave
-/// on 2026-12-02.
 void main() {
   List<SportsGame> parse(Map<String, Object?> event) => parseSportsDbEvents((
         jsonEncode({

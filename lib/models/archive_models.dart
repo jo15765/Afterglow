@@ -1,9 +1,3 @@
-/// Data models for the Archive tab: public-domain film/series sources that
-/// speak the Stremio add-on REST schema (`manifest.json`,
-/// `/catalog/{type}/{id}.json`, `/meta/{type}/{id}.json`,
-/// `/stream/{type}/{id}.json`). Any source following that schema works —
-/// the app ships none hard-wired; the user adds the ones they like in
-/// Settings > Archive sources (see `ArchiveService`).
 library;
 
 import 'media_subtitle.dart';
@@ -17,8 +11,6 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-/// The two content types the Archive tab browses. [wire] is the schema's
-/// own `type` string.
 enum ArchiveType {
   movie('movie'),
   series('series');
@@ -32,29 +24,18 @@ enum ArchiveType {
         _ => aliasOf(s),
       };
 
-  /// Another name an add-on gives a standard type: AIOMetadata's display
-  /// type writes "movies" (owner, 2026-11-11: movie tiles listed under
-  /// Other / shows). Read as that type, never as a custom one.
   static ArchiveType? aliasOf(String? s) => switch (s?.trim().toLowerCase()) {
         'movies' => ArchiveType.movie,
         'shows' || 'tv shows' => ArchiveType.series,
         _ => null,
       };
 
-  /// Where a source's own catalog/meta of type [s] is browsed: movie and
-  /// series as such, any other type ("tv", "channel", custom ones) under
-  /// Movies, played like a movie. Null when there's no type at all.
   static ArchiveType? bucketFor(String? s) {
     final t = s?.trim() ?? '';
     return t.isEmpty ? null : fromWire(t) ?? ArchiveType.movie;
   }
 }
 
-/// One catalog a source's manifest lists, e.g. `{type: movie, id: pd_noir,
-/// name: Film Noir}`. Only catalogs that need no `extra` argument (search
-/// or genre are optional or absent) can be shown as plain rows. Catalogs
-/// requiring only search are kept for searching, with [searchOnly] true.
-/// An optional genre is the Extras genre filter.
 class ArchiveCatalog {
   const ArchiveCatalog({
     required this.type,
@@ -75,56 +56,28 @@ class ArchiveCatalog {
   final String id;
   final String name;
 
-  /// The add-on catalog a media server library serves: AIOStreams' Jellyfin
-  /// API turns each catalog of a configuration into a library and names it
-  /// in the library's path. Collection tiles find the library by it.
   final String? addonCatalogId;
 
-  /// The add-on's own name for [type] when it uses another one ("movies",
-  /// [ArchiveType.aliasOf]): sent in `/catalog/` requests only, so the
-  /// add-on gets the type its manifest declared.
   final String? requestType;
 
-  /// Not for the home screen: the add-on requires a genre to list it, as
-  /// AIOMetadata does for catalogs set to "not in home" (Stremio's board
-  /// skips them). Never a Media Hub row; a collection tile can still show
-  /// it (requested without a genre, which such add-ons answer like Nuvio's
-  /// `genre: None`).
   final bool homeHidden;
 
-  /// The source's own type string when it isn't [type]'s (a custom type
-  /// browsed under Movies, see [ArchiveType.bucketFor]); null otherwise.
   final String? wireType;
 
-  /// The catalog's type for its titles and keys: [wireType] for a custom
-  /// one, else movie / series.
   String get wire => wireType ?? type.wire;
 
-  /// The type sent in `/catalog/{type}/…` requests.
   String get requestWire => wireType ?? requestType ?? type.wire;
 
-  /// Fixed extra arguments sent with every page, e.g. `{genre: 2026}` for
-  /// the provider's "New" row (its `year` catalog requires a year).
   final Map<String, String> extra;
 
-  /// The catalog accepts the schema's `search` extra.
   final bool searchable;
 
-  /// Requires a search term; never request it as an unfiltered browse row.
   final bool searchOnly;
 
-  /// The values its optional `genre` extra offers (the manifest's
-  /// `options`), minus pure years: what the Extras genre filter can ask
-  /// this catalog for. Empty = the row can't be filtered.
   final List<String> genres;
 
-  /// Numeric `genre` options (a year catalog: "2026", "2025"…), kept apart
-  /// from [genres] so they don't show in the genre picker. The Newest
-  /// filter uses them.
   final List<String> years;
 
-  /// This catalog narrowed to [genre] (sent as the `genre` extra), or null
-  /// when it doesn't offer that genre or already fixes its own.
   ArchiveCatalog? withGenre(String genre) =>
       extra.containsKey('genre') || !genres.contains(genre)
           ? null
@@ -143,7 +96,6 @@ class ArchiveCatalog {
               addonCatalogId: addonCatalogId,
             );
 
-  /// [id] plus [extra]: unique per row, used for cache rows and row keys.
   String get slug => extra.isEmpty
       ? id
       : '$id?${[
@@ -164,8 +116,6 @@ class ArchiveCatalog {
         if (addonCatalogId != null) 'addonCatalogId': addonCatalogId,
       };
 
-  /// Reads both a manifest entry (`extra: [{name: search}, …]`) and the
-  /// stored form ([toJson]).
   static ArchiveCatalog? fromJson(Map<String, dynamic> j) {
     final wire = j['type']?.toString().trim();
     final type = ArchiveType.bucketFor(wire);
@@ -216,30 +166,20 @@ class ArchiveCatalog {
   }
 }
 
-/// The public catalog provider that fills the grids for stream-only
-/// sources: add-ons keyed on IMDB ids (`tt…`) that, as the add-on SDK
-/// allows, ship no `/catalog/` or `/meta/` of their own. Posters, titles
-/// and episode lists come from here; only `/stream/` goes to the source.
 class ArchiveCatalogProvider {
   static const baseUrl = 'https://v3-cinemeta.strem.io';
   static const name = 'Cinemeta';
 
-  /// The genres its Popular and Featured catalogs take (its manifest's
-  /// `genre` options; series add three TV-only ones).
   static const movieGenres = [
-    'Action', 'Adventure', 'Animation', 'Biography', 'Comedy', 'Crime', //
+    'Action', 'Adventure', 'Animation', 'Biography', 'Comedy', 'Crime',
     'Documentary', 'Drama', 'Family', 'Fantasy', 'History', 'Horror',
     'Mystery', 'Romance', 'Sci-Fi', 'Sport', 'Thriller', 'War', 'Western',
   ];
   static const seriesGenres = [
     ...movieGenres,
-    'Reality-TV', 'Talk-Show', 'Game-Show', //
+    'Reality-TV', 'Talk-Show', 'Game-Show',
   ];
 
-  /// The rows a stream-only source shows, for the [types] it streams:
-  /// Popular (also the one searched), New (this year's titles — the
-  /// provider's `year` catalog needs the year) and Featured (by rating).
-  /// Names are translated where they're shown.
   static List<ArchiveCatalog> catalogsFor(Iterable<ArchiveType> types,
       {DateTime? now}) {
     final year = '${(now ?? DateTime.now()).year}';
@@ -264,10 +204,6 @@ class ArchiveCatalogProvider {
   }
 }
 
-/// The media servers Settings > Connect a media server speaks to. Emby
-/// is Jellyfin's parent (forked in 2018): same REST API, but different
-/// auth headers and often a `/emby` path (see `MediaServerApi`). Plex and
-/// Silo have their own APIs (`PlexApi`, `SiloApi`).
 enum MediaServerKind {
   jellyfin('Jellyfin'),
   emby('Emby'),
@@ -286,8 +222,6 @@ enum MediaServerKind {
       };
 }
 
-/// The signed-in user of a media-server source: what every request to
-/// that server needs (`MediaServerApi`).
 class MediaServerLogin {
   const MediaServerLogin({
     required this.kind,
@@ -309,38 +243,20 @@ class MediaServerLogin {
   final String userId;
   final String token;
 
-  /// Sent in the auth header; the server ties the token to it.
   final String deviceId;
   final String userName;
 
-  /// Silo only: [token] is a short-lived access token (8 h) that this
-  /// renews (`SiloApi`); the household profile every request acts as, and
-  /// the token that unlocks a PIN profile for this sign-in.
   final String? refreshToken;
   final String? profileId;
   final String? profileName;
   final String? profileToken;
 
-  /// A V-Musik server (a box or computer sharing its V-Musik, answering as
-  /// Jellyfin): Apple's V-Musik tab plays from it, it has no movies or
-  /// shows (dev-notes/vmusik-server.md).
   final bool music;
 
-  /// A V-Musik server's other addresses (`http://host:port`), tried when
-  /// the source's own doesn't answer: the box's Tailscale address for away
-  /// from home (owner, 2026-12-07). The box sends its own
-  /// (`ServerMusicCatalog.info`), the viewer can type one (Media Hub
-  /// sources > the server > Second address).
   final List<String> addresses;
 
-  /// A V-Musik server's id (its `/System/Info/Public` `Id`), kept from the
-  /// sign-in: another address is only used once it is the same box
-  /// (`ServerMusicCatalog`).
   final String? serverId;
 
-  /// The box answers `/VesperMusic/v1/prove` (it proves it knows this
-  /// sign-in without the phone sending it). Once seen, an address that
-  /// can't prove it is never used (no fallback to the public id).
   final bool proves;
 
   MediaServerLogin withAddresses(List<String> addresses) =>
@@ -424,7 +340,6 @@ class MediaServerLogin {
   }
 }
 
-/// The two watch trackers (Settings > Trakt & Simkl, `TrackerApi`).
 enum TrackerKind {
   trakt('Trakt'),
   simkl('Simkl');
@@ -439,8 +354,6 @@ enum TrackerKind {
       };
 }
 
-/// A connected Trakt/Simkl account. Trakt tokens expire ([expiresAtMs],
-/// Simkl V2 after 7 days — both refreshed with the client id alone).
 class TrackerLogin {
   const TrackerLogin({
     required this.kind,
@@ -456,7 +369,6 @@ class TrackerLogin {
   final int? expiresAtMs;
   final String userName;
 
-  /// Expired, or expiring within the hour.
   bool get needsRefresh =>
       refreshToken != null &&
       expiresAtMs != null &&
@@ -486,18 +398,6 @@ class TrackerLogin {
   }
 }
 
-/// A source the user added: its manifest plus whether it's switched on.
-///
-/// A Trakt/Simkl account is a source too ([tracker] set): its catalogs are
-/// the account's lists (watchlist, …) by IMDb id, metas and posters come
-/// from [ArchiveCatalogProvider], and Play asks the stream-only add-ons —
-/// like the provider's own rows. Its plays are also reported back
-/// (`WatchTracker`).
-///
-/// A Jellyfin/Emby server is a source too ([server] set): its
-/// [manifestUrl] is `{apiBase}#{userId}` (one source per server + user),
-/// its catalogs are the user's movie and TV libraries, and every request
-/// goes through `MediaServerApi` instead of the add-on schema.
 class ArchiveSource {
   const ArchiveSource({
     required this.manifestUrl,
@@ -522,9 +422,6 @@ class ArchiveSource {
   final String name;
   final String description;
 
-  /// A V-Musik server (a box sharing its V-Musik): its login's flag, or
-  /// what a build without that flag still keeps after a sync rewrote the
-  /// list (a Jellyfin login, no catalogs, "V-Musik · <user>").
   bool get isMusicServer {
     final login = server;
     if (login == null) return false;
@@ -536,45 +433,26 @@ class ArchiveSource {
 
   final String? logoUrl;
 
-  /// The manifest's `version` (Settings > Media Hub sources shows it).
-  /// Sources saved before it was read get it at their next manifest refresh.
   final String? version;
 
-  /// The manifest's `id` ("aio-metadata"): what a Nuvio collection names
-  /// an add-on by. Like [version], read again at the next manifest refresh.
   final String? addonId;
   final List<ArchiveCatalog> catalogs;
 
-  /// Older saved manifests omitted search-only catalogs; recheck them once.
   final bool searchCatalogsChecked;
 
-  /// Set for a stream-only source: where its [catalogs] and metas are
-  /// fetched from ([ArchiveCatalogProvider.baseUrl]). Null when the source
-  /// serves its own catalogs.
   final String? catalogProviderUrl;
   final bool enabled;
 
-  /// Set for a Jellyfin/Emby server source.
   final MediaServerLogin? server;
 
-  /// Set for a Trakt/Simkl account source.
   final TrackerLogin? tracker;
 
   bool get streamOnly => catalogProviderUrl != null;
 
-  /// Built-in catalog metadata may identify a title but is not an implicitly
-  /// installed YouTube trailer add-on. Only the user's own source supplies media.
   bool get suppliesOwnMetadata => !streamOnly && !listOnly && tracker == null;
 
-  /// An add-on with catalogs of IMDb ids and no streams of its own
-  /// ("Streaming Catalogs": Netflix, Disney+… lists; user request,
-  /// 2026-10-21). Like a tracker's lists: its rows come from its own
-  /// `/catalog/`, metas from [ArchiveCatalogProvider], and Play asks every
-  /// stream-only source.
   final bool listOnly;
 
-  /// Manifest-declared resources accepting IMDb movie/series ids. Old stored
-  /// stream-only sources still have a known stream capability.
   final Map<String, List<String>> imdbResources;
   bool supportsImdb(String resource, String type) =>
       imdbResources[resource]?.contains(type) == true ||
@@ -583,16 +461,8 @@ class ArchiveSource {
           streamOnly &&
           catalogs.any((c) => c.type.wire == type));
 
-  /// The user's "Show under Other" switch (Settings > Media Hub sources):
-  /// true = the whole source only behind the genre filter's Other entry
-  /// (Movies and TV Shows), false = in the main rows. Null = never
-  /// touched: [autoOther] decides.
   final bool? otherChoice;
 
-  /// The default: an add-on serving its own catalogs where any catalog is
-  /// of a custom type (adult add-ons: custom-type movies, plain "series"
-  /// shows — user report, 2026-10-20). Stream-only, server and tracker
-  /// sources never are.
   bool get autoOther =>
       !streamOnly &&
       !listOnly &&
@@ -600,21 +470,10 @@ class ArchiveSource {
       tracker == null &&
       catalogs.any((c) => c.wireType != null);
 
-  /// Browsed only under Other: every one of its rows, search hits and
-  /// Recently watched / Favourites titles.
-  /// Off unless the user turns it on (owner, 2026-11-02: "off for
-  /// everything, on only by the user for sensitive content"). [autoOther]
-  /// was the automatic default before that.
   bool get underOther => otherChoice ?? false;
 
-  /// The user's "TV add-on" switch (Settings > Media Hub sources): true =
-  /// its catalogs are live channels, browsed in Media Hub > Live TV instead
-  /// of Movies / Other. Null = never touched: [autoLiveTv] decides.
   final bool? liveTvChoice;
 
-  /// The default: an add-on serving its own catalogs of Stremio's live
-  /// types, `tv` or `channel` (StremTV; owner, 2026-11-05). Custom types
-  /// (a `sport` add-on of live channels) need the switch.
   bool get autoLiveTv =>
       !streamOnly &&
       !listOnly &&
@@ -622,13 +481,9 @@ class ArchiveSource {
       tracker == null &&
       catalogs.any((c) => c.wire == 'tv' || c.wire == 'channel');
 
-  /// Its catalogs are live channels (Media Hub > Live TV only).
   bool get isLiveTv =>
       server == null && tracker == null && (liveTvChoice ?? autoLiveTv);
 
-  /// The switch is offered for add-ons with their own catalogs of a type
-  /// other than movie/series (`tv`, `sport`…) or already switched: a plain
-  /// movie/series add-on never lists live channels.
   bool get canBeLiveTv =>
       !streamOnly &&
       !listOnly &&
@@ -636,8 +491,6 @@ class ArchiveSource {
       tracker == null &&
       (liveTvChoice != null || catalogs.any((c) => c.wireType != null));
 
-  /// Where its resources live: the manifest URL minus `/manifest.json` (a
-  /// media server: its API base, without the `#userId`).
   String get baseUrl {
     if (server != null) return manifestUrl.split('#').first;
     final u = manifestUrl.trim();
@@ -646,15 +499,10 @@ class ArchiveSource {
         : u.replaceAll(RegExp(r'/+$'), '');
   }
 
-  /// Where `/catalog/` and `/meta/` live: the provider for a stream-only
-  /// source, else the source itself. `/stream/` always uses [baseUrl].
   String get catalogBaseUrl =>
       catalogProviderUrl ??
       (tracker != null ? ArchiveCatalogProvider.baseUrl : baseUrl);
 
-  /// Short stable key for cache rows and channel ids (the manifest URL can
-  /// be long; ids only need to be unique per install).
-  /// sha1, not `hashCode`: it's persisted (cache rows, resume positions).
   String get key => sha1
       .convert(utf8.encode(server?.kind == MediaServerKind.plex
           ? 'plex:${server!.userId}'
@@ -723,9 +571,7 @@ class ArchiveSource {
       logoUrl: j['logo'] as String?,
       version: j['version'] is String ? j['version'] as String : null,
       addonId: j['addonId'] is String ? j['addonId'] as String : null,
-      // A stream-only source's rows are re-derived from its types, so new
-      // provider rows (and next year's "New") reach sources added earlier.
-      // (A tracker's rows are its own lists — kept as stored.)
+
       catalogs: provider == null || j['tracker'] != null
           ? stored
           : ArchiveCatalogProvider.catalogsFor(
@@ -752,8 +598,6 @@ class ArchiveSource {
   }
 }
 
-/// One title in a catalog (the schema's "meta preview"), or the full meta
-/// when it came from `/meta/` (then [videos] is filled for a series).
 class ArchiveMeta {
   const ArchiveMeta({
     required this.id,
@@ -778,18 +622,10 @@ class ArchiveMeta {
     this.popularity,
   }) : originalPosterUrl = posterUrl;
 
-  /// The release date as sent (`released`, ISO 8601: Cinemeta's catalogs
-  /// carry it, upcoming films included); a show's first air date. The
-  /// Coming soon / New tags and the Newest sort read it ([releaseDate]).
   final String? released;
 
-  /// The source's popularity score (`popularity`, Cinemeta's), higher =
-  /// more popular; null when the source sends none.
   final double? popularity;
 
-  /// [released] as a calendar date (the day the source names, whatever the
-  /// time zone), else January 1st of a plain [year] ("2027"); null when
-  /// neither reads.
   DateTime? get releaseDate {
     final r = released;
     if (r != null) {
@@ -800,7 +636,6 @@ class ArchiveMeta {
     return y == null ? null : DateTime(int.parse(y));
   }
 
-  /// Whether [releaseDate] came from a full date (not a bare year).
   bool get hasReleaseDay =>
       released != null && DateTime.tryParse(released!) != null;
 
@@ -808,32 +643,22 @@ class ArchiveMeta {
   final ArchiveType type;
   final String name;
 
-  /// The IMDb id when [id] isn't one (a Jellyfin/Emby item's provider id);
-  /// see [imdb].
   final String? imdbId;
   final List<String> trailers;
   final List<ArchiveStream> trailerStreams;
 
-  /// The title's IMDb id (`tt…`), if known — what Trakt/Simkl are told.
   String? get imdb {
     if (imdbId != null) return imdbId;
     final base = id.split(':').first;
     return RegExp(r'^tt\d+$').hasMatch(base) ? base : null;
   }
 
-  /// The source's own type string when it isn't [type]'s (see
-  /// [ArchiveCatalog.wireType]); null otherwise.
   final String? wireType;
 
-  /// The type sent in `/meta/` and `/stream/` requests.
   String get wire => wireType ?? type.wire;
 
-  /// The source's own poster; [posterUrl] is what to show.
   final String? originalPosterUrl;
 
-  /// The poster to show: the user's custom poster service when one is set
-  /// and this title has the ids it needs ([ArchivePosters]), else the
-  /// source's own.
   String? get posterUrl => ArchivePosters.pattern.isEmpty
       ? originalPosterUrl
       : ArchivePosters.apply(
@@ -844,30 +669,23 @@ class ArchiveMeta {
   static final _tmdbId = RegExp(r'^tmdb:(\d+)');
   final String? backgroundUrl;
 
-  /// The source's title logo (`logo`, a transparent clearlogo); see [logo].
   final String? logoUrl;
 
-  /// The title logo to show in the hero: the source's own, else MetaHub's
-  /// by IMDb id (what Cinemeta's own `logo` points at). May 404: callers
-  /// fall back to the plain title.
   String? get logo =>
       logoUrl ??
       (imdb == null
           ? null
           : 'https://images.metahub.space/logo/medium/$imdb/img');
 
-  /// `releaseInfo` as sources send it: "1931", or "1959-1964" for a series.
   final String? year;
   final String? description;
   final List<String> genres;
   final String? runtime;
 
-  /// `imdbRating` as sent ("8.9"); only on full metas from the provider.
   final String? rating;
   final List<String> cast;
   final List<String> director;
 
-  /// Episodes, only on a series' full meta.
   final List<ArchiveVideo> videos;
 
   static String? _str(Object? v) {
@@ -880,9 +698,6 @@ class ArchiveMeta {
           if (_str(x) case final s?) s,
       ];
 
-  /// [fallbackType]/[fallbackWire] (the catalog's) stand in when the meta
-  /// carries no type. Ids are kept as the source sends them: IMDb `tt…` or
-  /// the source's own.
   static ArchiveMeta? fromJson(Map<String, dynamic> j,
       {ArchiveType? fallbackType, String? fallbackWire}) {
     final id = _str(j['id']);
@@ -933,7 +748,6 @@ class ArchiveMeta {
     );
   }
 
-  /// What the cache stores: the preview fields only (no episode list).
   Map<String, dynamic> toJson({bool includeVideos = false}) => {
         'id': id,
         'type': wire,
@@ -962,8 +776,6 @@ class ArchiveMeta {
       };
 }
 
-/// One episode of a series meta. [id] is what `/stream/series/` takes —
-/// usually `{seriesId}:{season}:{episode}`, but sources may use their own.
 class ArchiveVideo {
   const ArchiveVideo({
     required this.id,
@@ -982,7 +794,6 @@ class ArchiveVideo {
   final String? thumbnailUrl;
   final String? overview;
 
-  /// Air date as sent (usually ISO 8601).
   final String? released;
 
   Map<String, dynamic> toJson() => {
@@ -1013,12 +824,6 @@ class ArchiveVideo {
   }
 }
 
-/// One playable stream from `/stream/`. Only direct http(s) URLs are kept —
-/// YouTube (`ytId`) uses the official embed; direct URLs use the normal
-/// player. Torrent (`infoHash`) and external browser entries are not playable.
-/// A usenet stream (`nzbUrl` + `servers`, Stremio's own usenet streaming) has
-/// no [url]: `UsenetStreams` opens it on the engine and plays its local link.
-/// An App Store build never reads one ([kAppStoreBinary]).
 class ArchiveStream {
   const ArchiveStream(
       {this.url = '',
@@ -1039,17 +844,12 @@ class ArchiveStream {
 
   final String? ytId;
 
-  /// Usenet: the NZB file's link, the usenet servers to read it from
-  /// (`nntps://user:pass@host:563/connections`, from the add-on) and which
-  /// file of the release to play (index, or a name part).
   final String? nzbUrl;
   final List<String> servers;
   final int? fileIdx;
   final String? fileMustInclude;
   bool get isUsenet => !kAppStoreBinary && nzbUrl != null;
 
-  /// What tells this stream apart from the others: its link, or for usenet
-  /// the NZB link and the file in it.
   String get linkKey => kAppStoreBinary || url.isNotEmpty || nzbUrl == null
       ? url
       : 'nzb:$nzbUrl#${fileIdx ?? ''}#${fileMustInclude ?? ''}';
@@ -1062,8 +862,7 @@ class ArchiveStream {
         entry.key.toLowerCase(): entry.value
     };
     final keys = headers.keys.toList()..sort();
-    // Stable file-row keys must not put signed URLs or header credentials in
-    // widget diagnostics. Different authorization still identifies a new link.
+
     return sha256
         .convert(utf8.encode(jsonEncode([
           linkKey,
@@ -1187,14 +986,10 @@ class ArchiveStream {
   final String? fileName;
   final String? videoHash;
 
-  /// The schema's `name`: usually the source plus quality ("My Source 4K").
   final String? name;
 
-  /// The schema's `title` (or `description`): file, size, language… — may
-  /// span several lines.
   final String? title;
 
-  /// `name` + `title` on one line, e.g. "Internet Archive · 512Kb MPEG4".
   String? get label {
     final s = [name, title?.replaceAll(RegExp(r'\s*\n\s*'), ' ')]
         .whereType<String>()
@@ -1202,7 +997,6 @@ class ArchiveStream {
     return s.isEmpty ? null : s;
   }
 
-  /// First subtitle the stream carries, if any (`subtitles[0].url`).
   final String? subtitleUrl;
   final List<MediaSubtitle> subtitles;
   final Map<String, String> requestHeaders;

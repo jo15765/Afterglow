@@ -48,7 +48,7 @@ void main() {
       expect(f.savedByVesper, isTrue);
       expect(f.ready, isFalse);
       expect(f.title, '72 HOURS');
-      // A recording's name: date, title, the base-36 id.
+
       expect(
           _file('2026-11-09_Canadiens_vs_Bruins_m8x2k3abcd.ts').ready, isFalse);
     });
@@ -128,7 +128,7 @@ void main() {
     expect(d['group'], 'Severance');
     expect(d['poster'], 'https://img/sev.jpg');
     expect(d['durationSec'], 3000);
-    // What the other device reads back.
+
     final f = _file('2026-11-10_Severance_S1_E2_dl1_0.mkv', details: d);
     expect(f.title, 'S1 E2');
     expect(f.group, 'Severance');

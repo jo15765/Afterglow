@@ -11,8 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catchup_back_to_now_test.dart' show CuPlaylist, CuStorage, FakePlayer;
 
-/// Playback speed for what isn't live (Jfrsn, Discord 2026-12-07).
-
 class _Player extends FakePlayer {
   _Player(super.url, super.log);
 
@@ -89,7 +87,6 @@ void main() {
       speed.closed();
       expect(speed.playing(movie), 1);
 
-      // Back to the show's page, then the next episode.
       speed.pick(episode1, 2);
       speed.closed();
       expect(speed.playing(episode2), 2);
@@ -193,7 +190,7 @@ void main() {
       await play(
           tester, playback.playCatchup(live, DateTime.utc(2026, 12, 7, 18)));
       await playback.setSpeed(2);
-      // A far skip is a new request.
+
       await play(
           tester, playback.playCatchup(live, DateTime.utc(2026, 12, 7, 19)));
       expect(playerSpeed(), 2);
@@ -205,7 +202,6 @@ void main() {
       await playback.setSpeed(2);
       expect(playerSpeed(), 1);
 
-      // And the catch-up after it starts at 1x again.
       await play(
           tester, playback.playCatchup(live, DateTime.utc(2026, 12, 7, 18)));
       expect(playerSpeed(), 1);
@@ -215,7 +211,7 @@ void main() {
         (tester) async {
       await play(tester, playback.play(_channel('xt_vod_1')));
       await playback.setSpeed(2);
-      // Surround passthrough: the player reports 1x.
+
       stats = {'speed': 1.0, 'dropped': 0, 'rendered': 100};
       await tester.pump(const Duration(seconds: 5));
       await tester.pump();

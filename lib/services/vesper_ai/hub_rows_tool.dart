@@ -1,11 +1,5 @@
 part of 'vesper_tools.dart';
 
-// `hub_rows`: the Media Hub tab's rows for an AI, the same switches as
-// Customize Media Hub (owner, 2026-11-11: "I should be able to tell my
-// an AI app to hide anything I don't want"). Collections (rows of tiles)
-// are the collections tool's.
-
-/// The name a row shows (without the genre the tab may add).
 String _hubRowName(ArchiveRow row) {
   if (row.customTitle != null) return row.customTitle!;
   if (row.isHistory) return 'Recently watched';
@@ -13,7 +7,6 @@ String _hubRowName(ArchiveRow row) {
   return row.title;
 }
 
-/// Movies, shows or both from [args]' `type`.
 List<ArchiveType> _hubRowTypes(Map<String, Object?> args) =>
     switch (_str(args, 'type')) {
       'movies' || 'movie' => const [ArchiveType.movie],
@@ -195,7 +188,7 @@ final _hubRowsTool = VesperTool(
           'down' => 1,
           _ => throw VesperToolError('to: top, bottom, up or down.'),
         };
-        // moveRow takes one step at a time (it re-reads the order).
+
         for (var i = 0; i < steps.abs(); i++) {
           await hub.moveRow(t, row.key, steps.sign);
         }

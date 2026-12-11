@@ -18,41 +18,25 @@ import '../../widgets/tv_dialog_option.dart';
 import 'music_menus.dart' show askMusicName;
 import 'music_widgets.dart';
 
-/// Opens the equalizer (V-Musik settings > Sound).
 Future<void> openMusicEqualizer(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => const MusicEqualizerScreen(),
         settings: const RouteSettings(name: 'music-equalizer')));
 
-/// V-Musik's equalizer (owner, 2026-12-05, from a music app's screenshots):
-/// on / off, the preamp and ten bands as vertical sliders over the curve
-/// they make, Reset to flat, the presets and the viewer's own (Save as
-/// preset; hold OK or long press one of them to delete it).
-///
-/// Touch / mouse: drag a band. Remote / keyboard: Left / Right go band to
-/// band, Up / Down move the band half a dB; Right past the last band goes to
-/// the switch and presets (beside the bands on a TV, under them on a phone,
-/// where Left past the preamp goes up to the switch). Everything is focus
-/// nodes moved by this page's own key handler (NOTES.md §10: Flutter's
-/// direction search wanders between shapes like these).
 class MusicEqualizerScreen extends StatefulWidget {
   const MusicEqualizerScreen({super.key, this.sound});
 
-  /// Tests: a [MusicSound] of their own; else the app's.
   final MusicSound? sound;
 
   @override
   State<MusicEqualizerScreen> createState() => _MusicEqualizerScreenState();
 }
 
-/// The value above a slider and the name under it.
 const _valueHeight = 24.0;
 const _labelHeight = 26.0;
 
-/// The thumb's room at both ends of a track.
 const _thumbRoom = 11.0;
 
-/// Where [db] sits on a track of [height] (+12 at the top).
 double _yOf(double db, double height) {
   const max = MusicSound.maxDb;
   final t = 1 - (db.clamp(-max, max) + max) / (2 * max);
@@ -65,7 +49,6 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
   final _switchNode = FocusNode(debugLabel: 'eq-switch');
   final _resetNode = FocusNode(debugLabel: 'eq-reset');
 
-  /// 0 = the preamp, 1..10 = the bands.
   final _sliderNodes = [
     FocusNode(debugLabel: 'eq-preamp'),
     for (final hz in musicEqBands) FocusNode(debugLabel: 'eq-band-$hz'),
@@ -74,11 +57,8 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
 
   int _lastSlider = 1;
 
-  /// The switch / reset / chip the remote was last on (Right from the bands
-  /// goes back there).
   FocusNode? _lastSide;
 
-  /// This build's layout, for the key handler.
   bool _wide = false;
   bool _tv = false;
   int _columns = 2;
@@ -117,8 +97,6 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
       _chipNodes.putIfAbsent(id, () => FocusNode(debugLabel: 'eq-chip-$id'));
 
   static bool _onScreen(FocusNode? n) => n?.context?.mounted ?? false;
-
-  // --- The remote ------------------------------------------------------------
 
   void _focusSlider(int i) {
     _lastSlider = i.clamp(0, _sliderNodes.length - 1);
@@ -159,7 +137,7 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
     final slider = _sliderNodes.indexWhere((n) => n.hasFocus);
     if (slider >= 0) {
       if (up != 0) {
-        // Up = louder; held, the key repeats.
+
         _nudge(slider, -up);
       } else if (slider + side >= 0 && slider + side < _sliderNodes.length) {
         _focusSlider(slider + side);
@@ -208,14 +186,12 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
       } else if (chip + cols < _chipIds.length) {
         _focusChip(chip + cols);
       } else if (chip ~/ cols < (_chipIds.length - 1) ~/ cols) {
-        _focusChip(_chipIds.length - 1); // the shorter last row
+        _focusChip(_chipIds.length - 1);
       }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
   }
-
-  // --- Presets ---------------------------------------------------------------
 
   Future<void> _save() async {
     final mine = _sound.matchingPreset;
@@ -253,13 +229,11 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
     );
     if (yes != true || !mounted) return;
     _sound.deletePreset(preset);
-    // Its chip is gone: the remote lands on the one in its place.
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _tv) _focusChip(at);
     });
   }
-
-  // --- Layout ----------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -283,8 +257,6 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
     );
   }
 
-  /// TV boxes, computers, tablets on their side: the bands on the left, the
-  /// switch and presets beside them.
   Widget _wideBody(bool tv) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -298,8 +270,7 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
           const SizedBox(width: 18),
           SizedBox(
             width: 340,
-            // Not a lazy list: the remote can only land on chips that are
-            // built (NOTES.md §10).
+
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: 24),
               child: Column(
@@ -317,7 +288,6 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
         ]),
       );
 
-  /// Phones: everything one under the other.
   Widget _tallBody(bool tv) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         child: Center(
@@ -352,7 +322,7 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
   Widget _switchRow() {
     final sound = _sound;
     return Material(
-      // Its own Material: the row's ink and focus show on it.
+
       color: MusicStyle.card,
       borderRadius: BorderRadius.circular(24),
       child: MusicTile(
@@ -417,8 +387,6 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
         child: Text(tr('Presets').toUpperCase(), style: MusicStyle.kicker),
       );
 
-  /// The presets in even columns (Up / Down = a column up or down), then
-  /// Save as preset.
   Widget _presetGrid(bool tv) => LayoutBuilder(builder: (context, c) {
         final width = c.maxWidth;
         final sound = _sound;
@@ -473,7 +441,7 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
                       fontSize: 15,
                       color: selected ? Colors.white : Colors.white70)),
             ),
-            // Touch / mouse: the viewer's preset's ✕ (a remote holds OK).
+
             if (!preset.builtIn && !tv)
               ExcludeFocus(
                 child: IconButton(
@@ -522,7 +490,6 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
     );
   }
 
-  /// The preamp, a gap, the ten bands over the curve they make.
   Widget _bandsCard() {
     final sound = _sound;
     final on = sound.eqOn;
@@ -534,7 +501,7 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
       child: LayoutBuilder(builder: (context, c) {
         const gap = 12.0;
-        // The preamp's column is a little wider: its name is longer.
+
         final col = (c.maxWidth - gap) / 11.6;
         final pre = col * 1.6;
         return Stack(children: [
@@ -592,8 +559,6 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
   }
 }
 
-/// One vertical slider: its value above, its name under, a gold ring with
-/// the remote on it. Drag or tap to set it; the remote's keys are the page's.
 class _BandSlider extends StatefulWidget {
   const _BandSlider({
     required this.node,
@@ -608,7 +573,6 @@ class _BandSlider extends StatefulWidget {
   final double value;
   final String label;
 
-  /// The equalizer is on (off: drawn dimmer; moving it turns it on).
   final bool enabled;
   final VoidCallback onFocus;
   final ValueChanged<double> onChanged;
@@ -774,9 +738,6 @@ class _TrackPainter extends CustomPainter {
       old.focused != focused;
 }
 
-/// The curve the bands make (what the filters do, overlaps included), drawn
-/// behind the sliders: the bands are an octave apart, so octaves from
-/// 31.25 Hz land on the columns' centres.
 class _CurvePainter extends CustomPainter {
   _CurvePainter({required this.bands, required this.color});
 

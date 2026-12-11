@@ -6,9 +6,6 @@ import '../../utils/group_regions.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/tv_menu_tile.dart';
 
-/// Group Management > Countries (owner, 2026-11-11): every country (and
-/// shared prefix) found at the start of the group names, each showing or
-/// hiding all its groups at once. The rows follow the groups' state live.
 Future<void> showGroupRegions(
   BuildContext context, {
   required Listenable listenable,
@@ -29,10 +26,8 @@ class GroupRegionsPanel extends StatefulWidget {
     required this.setHidden,
   });
 
-  /// Notifies when a group is shown or hidden ([PlaylistManager]).
   final Listenable listenable;
 
-  /// The tab's groups of this playlist, with their current hidden state.
   final List<M3uGroup> Function() groups;
 
   final Future<void> Function(List<String> titles, bool hidden) setHidden;
@@ -42,7 +37,7 @@ class GroupRegionsPanel extends StatefulWidget {
 }
 
 class _GroupRegionsPanelState extends State<GroupRegionsPanel> {
-  // The names don't change while this is open; only shown/hidden does.
+
   late final List<GroupRegion> _regions =
       GroupRegions.detect([for (final g in widget.groups()) g.title]);
 
@@ -72,7 +67,7 @@ class _GroupRegionsPanelState extends State<GroupRegionsPanel> {
                   ),
                 ),
                 Flexible(
-                  // Every row built: the remote reaches past the viewport.
+
                   child: SingleChildScrollView(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,8 +87,6 @@ class _GroupRegionsPanelState extends State<GroupRegionsPanel> {
     );
   }
 
-  /// "Keep only UK": hide everything here, then select the countries to
-  /// keep (Discord, 2026-11-18). Always listed, so focus never loses its row.
   Widget _hideAll(BuildContext context, Set<String> hidden) {
     final all = [for (final r in _regions) ...r.titles];
     final anyShown = all.any((t) => !hidden.contains(t));
@@ -105,7 +98,7 @@ class _GroupRegionsPanelState extends State<GroupRegionsPanel> {
           ? tr('Then select the countries to keep.')
           : tr('All hidden. Select the countries to keep.'),
       trailing: const SizedBox.shrink(),
-      // Stays enabled when all are hidden: a disabled row can't keep focus.
+
       onTap: () {
         if (anyShown) widget.setHidden(all, true);
       },
@@ -149,7 +142,7 @@ class _GroupRegionsPanelState extends State<GroupRegionsPanel> {
         color:
             shown == 0 ? Colors.white54 : Theme.of(context).colorScheme.primary,
       ),
-      // All shown = hide them; otherwise show every one.
+
       onTap: () => widget.setHidden(region.titles, shown == total),
     );
   }

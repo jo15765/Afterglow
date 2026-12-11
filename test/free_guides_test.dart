@@ -13,9 +13,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Free guides by country (owner, 2026-11-30): epgshare01's own file list,
-/// the countries a playlist's groups name, and the add -> link -> load ->
-/// remove round trip.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -35,7 +32,6 @@ class _DirStorage extends StorageService {
   }
 }
 
-/// The site's index as nginx lists it (2026-11-30, cut down).
 const _index = '''<html>
 <head><title>Index of /epgshare01/</title></head>
 <body>
@@ -101,8 +97,8 @@ void main() {
     cases.forEach((title, code) =>
         expect(FreeGuides.countryOfGroup(title), code, reason: title));
     for (final none in [
-      'Live | Serie A 🇮🇹', // a flag at the end: a league, not a country
-      'AR | beIN SPORTS', // AR is Arabic in playlists, Argentina at the site
+      'Live | Serie A 🇮🇹',
+      'AR | beIN SPORTS',
       'EN✦ Sky Store Premiere',
       '24/7 | Movies',
       'INTL | 4K UHD 🏆',

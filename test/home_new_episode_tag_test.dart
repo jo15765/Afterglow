@@ -20,8 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'native_live_zap_test.dart' show ZapStorage;
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// Owner + Kal-el23 (Discord, 2026-11-25): no New episodes row; a "Notify me"
-/// show's new episode is a NEW tag on its Continue Watching card.
 void main() {
   testWidgets('a new episode tags the Continue Watching card, no extra row',
       (tester) async {
@@ -35,7 +33,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = ZapStorage();
     await storage.init();
-    // An old saved order still naming the New episodes row.
+
     await storage.setHomeRows([
       'continue',
       'new_episodes',
@@ -74,7 +72,7 @@ void main() {
                 episode: 3,
                 at: now)
             .toJson(),
-        // Watched to the end: no card of its own.
+
         EpisodeNotice(
                 showKey: FollowedShow.iptvKey('p', 8),
                 title: 'Show Eight',
@@ -103,7 +101,7 @@ void main() {
         seriesId: series,
         seriesName: 'Show ${series == 7 ? 'Seven' : 'Nine'}');
     final seven = episode(7, 'S1 E2'), nine = episode(9, 'S1 E3');
-    // Show Nine played last: without the notice it would come first.
+
     for (final c in [seven, nine]) {
       await playback.recordWatched(c);
       await storage.setLastPosition(c.id, 60000);
@@ -122,7 +120,7 @@ void main() {
 
     expect(find.text('New episodes'), findsNothing);
     expect(find.text('Continue Watching'), findsOneWidget);
-    // The row's cards, in order, named by their titles.
+
     final cards = find.byWidgetPredicate(
         (w) => w.runtimeType.toString() == '_HomeCard',
         description: 'Home card');
@@ -143,7 +141,6 @@ void main() {
     Finder inCard(String title, String text) =>
         find.descendant(of: card(title), matching: find.text(text));
 
-    // Newest notice first, then the finished show's, then the others.
     expect(order(), ['Show Seven', 'Show Eight', 'Show Nine']);
     expect(inCard('Show Seven', 'NEW'), findsOneWidget);
     expect(inCard('Show Seven', 'S1 E3 is available'), findsOneWidget);
@@ -152,8 +149,6 @@ void main() {
     expect(inCard('Show Nine', 'Airs tomorrow'), findsOneWidget);
     expect(inCard('Show Nine', 'NEW'), findsNothing);
 
-    // Dismissing the notice (opening the show) takes the tag away and the
-    // card goes back to its place.
     await alerts.dismiss(FollowedShow.iptvKey('p', 7));
     await tester.pumpAndSettle();
     expect(inCard('Show Seven', 'NEW'), findsNothing);

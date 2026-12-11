@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,10 +11,6 @@ import 'package:nox_iptv/widgets/settings_scaffold.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Text under a list's last control (it can't take focus) scrolls into view
-/// when the remote reaches that control: on a TV the last line of
-/// Dispatcharr's and Online subtitles' notes stayed cut at the floating
-/// panel's edge (owner, 2026-12-05).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -102,7 +97,7 @@ void main() {
     Future<void> pumpPanel(WidgetTester tester, Widget page) async {
       DeviceTypeService.television = true;
       addTearDown(() => DeviceTypeService.television = false);
-      // A 1080p TV box: 960 x 540 logical pixels.
+
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);

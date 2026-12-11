@@ -131,7 +131,7 @@ void main() {
     expect(find.text('Current stream'), findsOneWidget);
     expect(find.text('File size: 26.3 GB'), findsOneWidget);
     expect(find.text('Size unknown'), findsOneWidget);
-    // Formats are gold tags (a badge pack would draw its own pictures).
+
     for (final f in ['4K', 'Dolby Vision', 'HDR10+', 'HEVC']) {
       expect(find.widgetWithText(GoldTag, f), findsOneWidget);
     }
@@ -286,13 +286,12 @@ void main() {
     expect(find.text('Current stream'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(chosen, isNull); // Current closes the drawer without restarting.
+    expect(chosen, isNull);
     expect(find.text('Stream sources'), findsNothing);
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(_currentTag, findsOneWidget);
-    // The retained current row is first; moving down selects the first fresh
-    // option, never confuses it with the currently playing source.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     expect(_currentTag, findsOneWidget);
@@ -303,6 +302,5 @@ void main() {
   });
 }
 
-/// The Current stream tag (format tags are GoldTags too).
 final _currentTag = find.byWidgetPredicate(
     (w) => w is GoldTag && w.label == 'Current stream');

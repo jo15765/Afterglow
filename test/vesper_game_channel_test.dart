@@ -16,7 +16,6 @@ import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The TV side of an AI-app request: answers the confirm, records it.
 class _Host implements VesperHost {
   bool answer = true;
   final questions = <String>[];
@@ -150,7 +149,7 @@ void main() {
       () async {
     final r = await box.call('search', {'query': 'nba tv', 'kind': 'live'});
     final nbaTv = (r['live'] as List).first as Map;
-    // "NBA TV" says nothing; its group "US| NBA LEAGUE PASS 4K" does.
+
     expect(nbaTv['quality'], '4K', reason: '$nbaTv');
     final tsn = await box.call('search', {'query': 'tsn 1', 'kind': 'live'});
     expect(((tsn['live'] as List).first as Map).containsKey('quality'), isFalse);

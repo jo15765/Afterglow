@@ -8,10 +8,6 @@ import 'package:nox_iptv/services/cloud_sync.dart';
 import 'package:nox_iptv/services/cloud_sync_service.dart' show isHistoryKey;
 import 'package:nox_iptv/services/sync_merge.dart' show SyncSnapshot;
 
-/// Dispatcharr's App Data as 0.33-0.34 answers it
-/// (apps/accounts/app_data.py + api_views.py): one JSON object per key,
-/// replace-only PUT, 404 `key_not_found`, 413 `value_too_large`, 401
-/// without the API key, the limits on the list route.
 class _FakeDispatcharr {
   _FakeDispatcharr({this.perApp = 128 * 1024});
 
@@ -22,16 +18,12 @@ class _FakeDispatcharr {
   static const prefix = '/api/accounts/users/me/app-data/';
   bool appData = true;
 
-  /// Dispatcharr's Network Access letting this device's network in.
   bool networkAllowed = true;
 
-  /// Runs before a PUT from [who] is stored (the race test).
   Future<void> Function(String who)? beforePut;
 
-  /// Runs before a GET from [who] is answered (the race test).
   Future<void> Function(String who)? beforeGet;
 
-  /// Runs once a PUT from [who] is stored (the race test).
   void Function(String who)? afterPut;
 
   int puts = 0;
@@ -165,8 +157,7 @@ void main() {
     });
 
     test('a build from before Dispatcharr sync drops the note (stays put)', () {
-      // Such a build reads `root` and ignores `dispatcharr`: its root isn't
-      // a web address, so it gives null (= ignores the move note).
+
       final old = {..._server.toJson()}..remove('dispatcharr');
       expect(SyncServer.fromJson(old), isNull);
     });
@@ -211,8 +202,6 @@ void main() {
     a.values['from_a'] = s('a');
     b.values['from_b'] = s('b');
 
-    // B reads before A writes, writes just before A, and reads its write
-    // back only after A's landed on top of it: B must notice and merge.
     final bPut = Completer<void>();
     final aStored = Completer<void>();
     var bWrote = false;
@@ -224,7 +213,7 @@ void main() {
       }
       if (who == 'B' && !bWrote) {
         bWrote = true;
-        // Store B, then let A store on top of it.
+
         scheduleMicrotask(() => bPut.complete());
       }
     };
@@ -292,8 +281,6 @@ void main() {
             .having((e) => e.server, 'server', isNull)
             .having((e) => e.version, 'version', greaterThan(0))));
 
-    // Another device moves the sync to this Dispatcharr again: its data
-    // replaces the marker.
     final b = _Device('B', fake, {'two': s('2')});
     await b.engine.start(secret);
     b.store.state = b.store.state!.copyWith(base: SyncSnapshot.empty);
@@ -330,11 +317,10 @@ void main() {
     final phone = slots.devices.firstWhere((d) => !d.you);
     await client.removeDevice(phone.id);
     await expectLater(b.sync(), throwsA(isA<SyncRemoved>()));
-    // Removing keeps the snapshot: A still syncs.
+
     a.values['three'] = s('3');
     await a.sync();
 
-    // Stop syncing on A takes its row off.
     await a.engine.stop(leave: true, client: a.client);
     expect((fake.only()['d'] as Map), isEmpty);
   });
@@ -350,7 +336,6 @@ void main() {
         throwsA(isA<SyncServerRefused>()
             .having((e) => e.problem, 'problem', SyncServerProblem.signIn)));
 
-    // Network Access keeping this device's network out.
     fake.networkAllowed = false;
     final n = _Device('N', fake, {'one': s('1')});
     await n.engine.start(newSyncSecret(), server: _server);

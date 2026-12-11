@@ -6,31 +6,19 @@ import 'package:flutter/services.dart';
 import '../l10n/l10n.dart';
 import 'glass_menu.dart';
 
-/// One group in [showGroupMultiPick].
 class GroupPickEntry {
   const GroupPickEntry(
       {required this.title, this.detail, this.color, this.checked = false});
 
   final String title;
 
-  /// Its playlist (2+ playlists) or "My groups".
   final String? detail;
 
-  /// The colour it wears now, if any.
   final Color? color;
 
-  /// Ticked when the list opens.
   final bool checked;
 }
 
-/// Ticks several groups (hold OK on a group > Colour… > Select more groups,
-/// owner 2026-11-25: "select a bunch that they want the same color"). One
-/// focus with its own Up / Down (a long list stays lazy: big playlists have
-/// hundreds of groups); OK ticks. The button sits at the top (owner, 1016:
-/// scrolling down a big list to the button at the bottom was a chore):
-/// Right from any group, or Up from the first, then OK = on to the colour.
-/// Back cancels (owner, 1019). Returns the ticked indexes, null = cancelled.
-/// [action] names the button for how many are ticked.
 Future<Set<int>?> showGroupMultiPick(BuildContext context,
         {required String title,
         required String Function(int count) action,
@@ -73,11 +61,9 @@ class _GroupMultiPickState extends State<GroupMultiPick> {
   late int _index =
       widget.start.clamp(0, math.max(0, widget.entries.length - 1));
 
-  /// The group the remote left for the button (Down / Left come back).
   late int _lastRow = _index;
   bool _closing = false;
 
-  /// The button above the list has the remote.
   bool get _onButton => _index < 0;
 
   @override
@@ -131,7 +117,6 @@ class _GroupMultiPickState extends State<GroupMultiPick> {
     Navigator.of(context).pop(Set<int>.of(_ticked));
   }
 
-  /// Back: cancel, nothing coloured.
   void _back() {
     if (_closing) return;
     _closing = true;

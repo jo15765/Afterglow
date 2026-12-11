@@ -7,13 +7,11 @@ import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/media_server_errors.dart';
 import 'package:nox_iptv/services/silo_api.dart';
 
-/// A fake Silo server: answers by method + path, records every request.
 class _Server {
   final requests = <http.Request>[];
   final Map<String, http.Response Function(http.Request)> routes = {};
   var accessToken = 'access-1';
 
-  /// Older tokens the server still takes (not expired yet).
   final stillValid = <String>{};
 
   late final client = MockClient((request) async {
@@ -37,7 +35,6 @@ class _Server {
           headers: {'content-type': 'application/json; charset=utf-8'});
 }
 
-/// A JWT-shaped access token that runs out at [exp].
 String _jwt(DateTime exp) {
   String part(Object o) =>
       base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
@@ -254,8 +251,7 @@ void main() {
     test('start returns the signed link; stop reports the position', () async {
       final play = await api.startPlayback(_source(), link);
       expect(play.url, 'http://silo.test:8090/api/v2/stream/sess-1?st=abc');
-      // Issue #21: servers before 2026-11-14 (and plays no login session
-      // started) refuse the link without the account: 401 on every try.
+
       expect(play.headers['Authorization'], 'Bearer access-1');
       expect(play.headers['X-Profile-Id'], 'p1');
       expect(play.headers['X-Silo-Device-Id'], 'dev');
@@ -268,7 +264,7 @@ void main() {
       expect(stop.method, 'DELETE');
       expect((jsonDecode(stop.body) as Map)['position'], 61);
       expect(SiloSessions.instance.isSilo(play.url), isFalse);
-      // The server's installation id is asked once per server.
+
       await api.startPlayback(_source(), link);
       expect(
           server.requests
@@ -309,7 +305,6 @@ void main() {
       expect(start.headers['Authorization'], 'Bearer access-2');
       SiloSessions.instance.stopped(play.url, Duration.zero);
 
-      // Hours left: no renewal.
       final fresh = SiloApi(server.client);
       final long = _jwt(DateTime.now().add(const Duration(hours: 7)));
       server.stillValid.add(long);
@@ -368,7 +363,7 @@ void main() {
     expect(saved?.token, 'access-2');
     expect(saved?.refreshToken, 'refresh-2');
     expect(saved?.profileId, 'p1');
-    // Later calls use the renewed token without another refresh.
+
     await api.libraries(source);
     expect(server.requests.where((r) => r.url.path.endsWith('/refresh')),
         hasLength(1));

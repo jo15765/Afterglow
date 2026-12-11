@@ -16,19 +16,9 @@ import '../utils/refined_finish.dart';
 import 'data_pool_card.dart';
 import 'desktop_data_pool_card.dart' show DesktopStreamStats;
 
-/// Settings > Advanced > Data pool overlay: the lines the viewer ticked
-/// ([DataOverlayOptions]) in a corner of the full-screen player while a
-/// stream plays, like a game's performance overlay (owner, 2026-11-29):
-/// how fast the provider really sends the stream, what the stream needs,
-/// the data used, the buffer. Download speed turns amber when the provider
-/// stays under what the stream needs ([StreamReading.slow]). Never shows
-/// the server address (users post photos of the screen). Built only while
-/// on: it polls the player once a second.
 class DataPoolOverlay {
   DataPoolOverlay._();
 
-  /// The overlay in [corner] of a player's Stack, [top] / [bottom] from the
-  /// edges (the players lift it over their bars).
   static Widget positioned(
           {required String corner,
           required double top,
@@ -43,19 +33,16 @@ class DataPoolOverlay {
         child: IgnorePointer(child: ExcludeFocus(child: child)),
       );
 
-  /// "12.4 Mbps" / "640 kbps" / "0 kbps".
   static String rate(double bitsPerSecond) => bitsPerSecond >= 1e6
       ? '${(bitsPerSecond / 1e6).toStringAsFixed(1)} Mbps'
       : '${(bitsPerSecond / 1000).round()} kbps';
 
-  /// "850 MB" / "12.3 MB" / "1.24 GB".
   static String amount(int bytes) {
     if (bytes >= 1e9) return '${(bytes / 1e9).toStringAsFixed(2)} GB';
     final mb = bytes / 1e6;
     return '${mb.toStringAsFixed(mb < 100 ? 1 : 0)} MB';
   }
 
-  /// "avc1.640028" / "video/hevc" -> "H.264" / "H.265".
   static String? videoCodec(String? codecs, String? mime) {
     final c = (codecs ?? '').toLowerCase();
     if (c.startsWith('dvh') || c.startsWith('dva')) return 'Dolby Vision';
@@ -75,7 +62,6 @@ class DataPoolOverlay {
   }
 }
 
-/// The overlay's look: a small see-through box of label / value lines.
 class DataPoolOverlayPanel extends StatelessWidget {
   const DataPoolOverlayPanel(
       {super.key,
@@ -85,19 +71,13 @@ class DataPoolOverlayPanel extends StatelessWidget {
       this.size = 100,
       this.fontSize});
 
-  /// Text size in percent of the usual.
   final int size;
 
-  /// The usual text size before [size]; null = the player's (12 on phones,
-  /// 14 elsewhere). Multiview's screens pass a smaller one
-  /// ([MultiviewStreamInfo.fontSizeFor]).
   final double? fontSize;
 
-  /// Null until the first reading.
   final StreamReading? reading;
   final Set<String> items;
 
-  /// 0 = solid black, 100 = text only.
   final int transparency;
 
   List<(String, String, bool)> _lines(StreamReading r) {
@@ -184,8 +164,7 @@ class DataPoolOverlayPanel extends StatelessWidget {
             (MediaQuery.sizeOf(context).shortestSide < 500 ? 12.0 : 14.0)) *
         scale;
     final alpha = (100 - transparency) / 100;
-    // A shadow keeps the text readable over a bright picture when the box
-    // is (nearly) clear.
+
     final shadows = alpha < 0.5
         ? const [Shadow(blurRadius: 3), Shadow(blurRadius: 1)]
         : null;
@@ -226,7 +205,6 @@ class DataPoolOverlayPanel extends StatelessWidget {
   }
 }
 
-/// Android / TV boxes: StatsBridge's numbers for the playing controller.
 class AndroidDataPoolOverlay extends StatefulWidget {
   const AndroidDataPoolOverlay(
       {super.key,
@@ -243,15 +221,11 @@ class AndroidDataPoolOverlay extends StatefulWidget {
   final int transparency;
   final int size;
 
-  /// [DataPoolOverlayPanel.fontSize].
   final double? fontSize;
 
-  /// A movie / episode: Stream needs = the file's average when its size is
-  /// known.
   final bool onDemand;
   final int? fileSizeBytes;
 
-  /// One StatsBridge sample into [meter], read out for the panel.
   static StreamReading read(
       StreamMeter meter, Map<Object?, Object?> m, VideoPlayerHdrValue value,
       {bool onDemand = false, int? fileSizeBytes}) {
@@ -308,8 +282,7 @@ class AndroidDataPoolOverlay extends StatefulWidget {
       totalBytes: bytes,
       needBps: need,
       needSource: source,
-      // Movies / episodes only: a live HLS player also waits between
-      // segments, and a live server can't send ahead anyway.
+
       idle: onDemand && m['loading'] == false,
       connections: m['readAheadOn'] == true ? conns : null,
       bufferedMs: buffered,
@@ -317,7 +290,7 @@ class AndroidDataPoolOverlay extends StatefulWidget {
       audio: audioParts.isEmpty ? null : audioParts.join(' · '),
       dropped: n('dropped'),
       reconnects: (n('reconnects') ?? 0) + (n('loadErrors') ?? 0),
-      // Null from a player without the counter (an older plugin).
+
       rebuffers: n('rebuffers'),
       rebufferMs: n('rebufferMs'),
     );
@@ -366,7 +339,7 @@ class _AndroidDataPoolOverlayState extends State<AndroidDataPoolOverlay> {
       m = await _stats
           .invokeMapMethod<Object?, Object?>('getStats', {'playerId': id});
     } catch (_) {
-      // The player is gone (channel change): the next poll has the new one.
+
     }
     if (!mounted || widget.controller != c || m == null) return;
     if (id != _playerId) {
@@ -386,9 +359,6 @@ class _AndroidDataPoolOverlayState extends State<AndroidDataPoolOverlay> {
       fontSize: widget.fontSize);
 }
 
-/// Computers, iPhone, Apple TV: mpv's own numbers (`cache-speed` is what
-/// the network gives, `video-bitrate` + `audio-bitrate` what the stream
-/// takes).
 class DesktopDataPoolOverlay extends StatefulWidget {
   const DesktopDataPoolOverlay(
       {super.key,
@@ -404,11 +374,9 @@ class DesktopDataPoolOverlay extends StatefulWidget {
   final int transparency;
   final int size;
 
-  /// [DataPoolOverlayPanel.fontSize].
   final double? fontSize;
   final bool onDemand;
 
-  /// One round of mpv properties into [meter], read out for the panel.
   static StreamReading read(StreamMeter meter, Map<String, String> v, int nowMs,
       {bool playing = false,
       double rate = 1,
@@ -507,7 +475,6 @@ class _DesktopDataPoolOverlayState extends State<DesktopDataPoolOverlay> {
     super.dispose();
   }
 
-  /// Only what the ticked lines need: every name is a call into mpv.
   List<String> get _names => [
         'cache-speed',
         'demuxer-cache-duration',
@@ -538,8 +505,7 @@ class _DesktopDataPoolOverlayState extends State<DesktopDataPoolOverlay> {
   Future<void> _poll() async {
     if (_busy) return;
     final native = widget.player.platform;
-    // AetherEngine: what it reports, under mpv's names (no network counters:
-    // the download lines stay empty).
+
     if (native is AetherPlayer) {
       final state = widget.player.state;
       setState(() => _reading = DesktopDataPoolOverlay.read(
@@ -560,7 +526,7 @@ class _DesktopDataPoolOverlayState extends State<DesktopDataPoolOverlay> {
         try {
           values[name] = (await native.getProperty(name)).trim();
         } catch (_) {
-          // Not available for this stream (no video yet, a live stream...).
+
         }
       }
     } finally {
@@ -585,13 +551,6 @@ class _DesktopDataPoolOverlayState extends State<DesktopDataPoolOverlay> {
       fontSize: widget.fontSize);
 }
 
-/// Multiview's Stream info (AMD, Discord suggestion, 2026-12-06: "Option for
-/// stream info when using multiview"): the overlay's ticked lines over one
-/// screen, in the overlay's corner, with that screen's own player's numbers
-/// ([builder] gets the text size: smaller on a smaller screen). It never
-/// takes more room than the screen has (it shrinks to fit) and keeps clear
-/// of the screen's name bar at the top and the sound badge at the bottom
-/// right.
 class MultiviewStreamInfo extends StatelessWidget {
   const MultiviewStreamInfo(
       {super.key,
@@ -599,24 +558,16 @@ class MultiviewStreamInfo extends StatelessWidget {
       required this.builder,
       this.bottomInset = 0});
 
-  /// [DataOverlayOptions.corners].
   final String corner;
   final Widget Function(double fontSize) builder;
 
-  /// Extra room at the bottom: a full screen's bar.
   final double bottomInset;
 
-  /// [bottomInset] while a full screen's bar shows (its buttons are about
-  /// this high above the bottom edge).
   static const barLift = 96.0;
 
-  /// The text size before the viewer's Overlay size: the player's 14 on a
-  /// big screen, down to 9 on a picture-in-picture one (half steps, so a
-  /// screen sliding to its new place doesn't change it every frame).
   static double fontSizeFor(double screenHeight) =>
       ((screenHeight / 24).clamp(9.0, 14.0) * 2).round() / 2;
 
-  /// Room left around the box in a [corner] of a screen.
   static EdgeInsets paddingFor(String corner, {double bottomInset = 0}) {
     final top = DataOverlayOptions.isTop(corner);
     final left = DataOverlayOptions.isLeft(corner);

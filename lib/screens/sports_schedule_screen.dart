@@ -18,18 +18,6 @@ import '../widgets/sports_widgets.dart';
 import 'sports_live_list_screen.dart';
 import 'sports_my_teams_screen.dart' show SportsGameAction;
 
-/// A team's season as a month calendar (hold OK on a team in Standings or
-/// My Teams > Schedule). Each game day shows the opponent's logo and the
-/// time or result; soccer includes its cups ([SportsService.teamSeason]),
-/// a cup game marked with the cup's logo. The selected day's games are
-/// detailed beside the calendar (below it on a phone).
-///
-/// D-pad: the calendar is one focus node with its own arrows (a day each,
-/// a week up/down, crossing into the next/previous month); CH+/CH- or
-/// PgUp/PgDn change month. OK: a finished game = stats, a live one =
-/// watch, an upcoming one = the game menu (reminder, record, channel);
-/// hold OK = the game menu. Without the Sports screen's actions (none
-/// passed) an upcoming game's OK toggles its reminder.
 class SportsScheduleScreen extends StatefulWidget {
   const SportsScheduleScreen({
     super.key,
@@ -46,7 +34,6 @@ class SportsScheduleScreen extends StatefulWidget {
   final SportsLeague league;
   final String teamId;
 
-  /// Shown while the schedule loads (from the Standings row).
   final SportsTeam? team;
   final bool hideScores;
   final Future<Map<String, List<ChannelMatch>>> Function(List<SportsGame>)?
@@ -54,7 +41,6 @@ class SportsScheduleScreen extends StatefulWidget {
   final SportsGameAction? onActivate;
   final SportsGameAction? onMenu;
 
-  /// Tests pass their own; the app uses [SportsService.instance].
   final SportsService? service;
 
   @override
@@ -67,10 +53,8 @@ class _SportsScheduleScreenState extends State<SportsScheduleScreen> {
   bool _loading = true;
   Map<String, List<ChannelMatch>> _matches = const {};
 
-  /// Local midnight of the selected day; the month shown is its month.
   late DateTime _day;
 
-  /// Games by local day (midnight).
   Map<DateTime, List<SportsGame>> _byDay = const {};
 
   static DateTime _dateOf(DateTime t) {
@@ -344,14 +328,14 @@ class _SportsScheduleScreenState extends State<SportsScheduleScreen> {
     final first = DateTime(_day.year, _day.month, 1);
     final daysInMonth = DateTime(_day.year, _day.month + 1, 0).day;
     final firstWeekday =
-        MaterialLocalizations.of(context).firstDayOfWeekIndex; // 0 = Sunday
+        MaterialLocalizations.of(context).firstDayOfWeekIndex;
     final lead = (first.weekday % 7 - firstWeekday) % 7;
     final weeks = ((lead + daysInMonth) / 7).ceil();
     final today = _dateOf(DateTime.now());
     final labels = [
       for (var i = 0; i < 7; i++)
         DateFormat.E()
-            // 2023-01-01 was a Sunday.
+
             .format(DateTime(2023, 1, 1 + (firstWeekday + i) % 7)),
     ];
     return Column(
@@ -466,11 +450,9 @@ class _SportsScheduleScreenState extends State<SportsScheduleScreen> {
   }
 }
 
-/// The opponent of [teamId] in [g].
 SportsTeam _opponent(SportsGame g, String teamId) =>
     g.home.id == teamId ? g.away : g.home;
 
-/// "W 2-1" / "L 0-3" / "D 1-1" for [teamId], null without scores.
 String? _result(SportsGame g, String teamId) {
   final us = g.home.id == teamId ? g.home : g.away;
   final them = _opponent(g, teamId);

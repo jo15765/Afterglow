@@ -75,47 +75,20 @@ import '../widgets/ink_layer.dart';
 import '../widgets/desktop_video_status.dart';
 import '../widgets/plane_video.dart';
 
-/// The Home page (top of the tabs column, or Settings > Startup > Open on:
-/// Home): the viewer's profiles strip, a hero for the focused card, then
-/// rows bringing the app together — today's games, Continue Watching across
-/// playlists and Media Hub, recent and favourite channels, new movies and
-/// shows. Each viewer picks and orders their rows (hold OK on a card,
-/// [HomeRows]). User request (Samiam23, Discord, 2026-10-23); the profiles
-/// strip replaces the tabs column's profile row (owner).
-///
-/// D-pad: explicit dispatch like the Media Hub rows (one handler for the
-/// page, exact card slots, `jumpTo` only — NOTES.md §10).
 class HomeScreen extends StatefulWidget {
   const HomeScreen(
       {super.key, this.embedded = false, this.phoneHeader, this.topPill});
 
-  /// Shown inside the TV home's columns (the portrait phone's Home tab, or
-  /// every content tab hidden), not as a pushed page: no Back arrow, Back
-  /// is the TV home's own.
   final bool embedded;
 
-  /// Portrait phone (embedded): the TV home's title-row buttons. Home then
-  /// draws that row itself: "Home", the profiles beside it (owner,
-  /// 2026-11-13: no strip of their own), these buttons on the right.
   final Widget? phoneHeader;
 
-  /// Settings > Appearance > Look > Main tabs = Top pill: the TV home's pill
-  /// along Home's top too (Home is a page over it). Up from the profiles
-  /// (or the first row without them) reaches it, Down comes back.
   final TopPillSpec? topPill;
 
-  /// The TV home's pill for a Home built without [topPill]: Startup > Open
-  /// on = Home builds Home with the app (and Apple TV builds it again when
-  /// the viewer comes back from the Home screen), before any TV home could
-  /// hand its pill over. Set by the TV home while it's mounted; null = no
-  /// pill (Main tabs = left column, or no TV home).
   static final rootPill = ValueNotifier<TopPillSpec? Function()?>(null);
 
-  /// Narrower than this (a phone), Home has no mini player.
   static const miniPlayerMinWidth = 720.0;
 
-  /// Whether Home shows its mini player: TvHomeScreen then leaves a
-  /// playing live channel running when Home opens instead of parking it.
   static bool showsMiniPlayer(BuildContext context) =>
       context.read<AppPreferences>().homeMiniPlayer &&
       MediaQuery.sizeOf(context).width >= miniPlayerMinWidth;
@@ -124,7 +97,6 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-/// One card on the page, whatever it opens.
 class _HomeItem {
   const _HomeItem({
     required this.key,
@@ -154,33 +126,19 @@ class _HomeItem {
 
   final String key;
 
-  /// A watch list title marked done (Critical, 2026-12-06): a check on the
-  /// card, and hold OK > Mark as not done ([toggleDone] flips it).
   final bool done;
   final Future<void> Function()? toggleDone;
 
-  /// A Continue Watching card's movie / episode: hold OK > Open in external
-  /// player plays it from its saved place.
   final Channel? resume;
 
-  /// A collection tile: hold OK > Expand catalog, every title of its
-  /// catalogs in one grid.
   final Future<void> Function(BuildContext context)? expand;
 
-  /// A collection tile's title logo: the hero shows it instead of the name
-  /// (owner, 2026-11-11: the NETFLIX wordmark, not "Netflix" in text).
   final String? titleLogoUrl;
 
-  /// A collection tile's animated picture, played while the card is
-  /// focused (Nuvio's "focus GIF").
   final String? focusImageUrl;
 
-  /// The live channel the mini player plays when the remote stops on this
-  /// card (a channel, or a game's first matched channel).
   final Channel? preview;
 
-  /// A live channel's logo and what's on now: the hero shows the logo large
-  /// above the programme, the backdrop glows in the logo's colours.
   final String? logoUrl;
   final EpgProgram? programme;
   final String title;
@@ -193,17 +151,13 @@ class _HomeItem {
   final SportsGame? game;
   final Future<void> Function()? removeFromHistory;
 
-  /// Untranslated hold-menu label for [removeFromHistory].
   final String removeLabel;
 
-  /// Top-right corner tag on the card ("NEW", "Airs in 5 days"); gold
-  /// when [tagHighlight].
   final String? tag;
   final bool tagHighlight;
   final Future<void> Function(BuildContext context) open;
 }
 
-/// Poster (movies/shows) or wide (channels, games, Continue Watching).
 enum _CardShape { poster, wide }
 
 class _HomeRow {
@@ -213,11 +167,8 @@ class _HomeRow {
   final _CardShape shape;
   final List<_HomeItem> items;
 
-  /// Unique on the page: the kind's id, or `collection|<id>` for each
-  /// collection row (several rows of [HomeRowKind.collections]).
   final String id;
 
-  /// A collection's own name (not translated); else the kind's title.
   final String? title;
 }
 
@@ -227,44 +178,30 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _gap = 14.0;
   static const _sidePad = 40.0;
 
-  /// A phone's side margin (owner, 2026-11-13: rows started 40 px in; the
-  /// cards a swipe had moved to the edge looked right).
   static const _phonePad = 12.0;
 
   late HomeRows _rowsConfig;
   List<_HomeRow> _rows = const [];
   bool _loading = true;
 
-  /// Bumped per load: an older, slower load never overwrites a newer one.
   int _loadId = 0;
 
-  /// Which zone has the selector: the profiles strip or the rows.
   bool _inProfiles = false;
   int _profileIndex = 0;
   int _row = 0;
   final Map<String, int> _cardIndex = {};
   _HomeItem? _focused;
 
-  /// Bumped by a remote step between cards: the backdrop, the hero, the mini
-  /// player's name and the row titles listen to it. A setState per step
-  /// rebuilt every row of the page (frame cost audit, 2026-11-13; same fix as
-  /// Media Hub's +762).
   final _focusTick = ValueNotifier<int>(0);
 
-  /// Settings > Appearance > Home > What's New on Home: Media Hub's spotlight
-  /// (HubSpotlight) in the hero's place while the remote is above the rows
-  /// (profiles, the spotlight itself); a card brings the hero back.
   final _spotScope = FocusScopeNode(debugLabel: 'home-spotlight');
   final _spotPlay = FocusNode(debugLabel: 'home-spotlight-play');
   final _spotUp = ValueNotifier<bool>(true);
   List<ArchiveMeta> _spotItems = const [];
   bool _spotAsked = false;
 
-  /// Fades the page out and back in around a profile switch.
   bool _switching = false;
 
-  /// False until the remote moves the selector: a slower row appearing
-  /// above (Today's games) then takes it, so the page starts at the top.
   bool _userMoved = false;
 
   final _pageScroll = ScrollController();
@@ -274,22 +211,13 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<FocusNode> _profileNodes = [];
   final _addProfileNode = FocusNode(debugLabel: 'home add profile');
 
-  /// The Settings gear left of the first profile (owner, 2026-11-25:
-  /// "a little gear icon for a setting shortcut"). Profile index -1. Only
-  /// on the profiles row that has it ([_gearShown], set each build): the
-  /// phone rows keep their own menu button.
   final _settingsNode = FocusNode(debugLabel: 'home settings');
   bool _gearShown = false;
   final _emptyFocus = FocusNode(debugLabel: 'home empty');
 
-  /// The top pill's own focus scope ([HomeScreen.topPill]).
   final _pillScope = FocusScopeNode(debugLabel: 'home-top-pill');
   bool _pillFocused = false;
 
-  /// Up at Home's top: the top pill when there is one.
-  /// This Home's pill: the one it was opened with, else the mounted TV
-  /// home's. Never inside the TV home's own columns ([embedded]): its pill
-  /// is already above.
   TopPillSpec? get _pill =>
       widget.topPill ??
       (widget.embedded ? null : HomeScreen.rootPill.value?.call());
@@ -300,24 +228,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return true;
   }
 
-  /// The TV home under this Home came or went (a profile switch remounts
-  /// it): its pill with it.
   void _rootPillChanged() {
     if (!mounted || widget.topPill != null) return;
-    // The TV home sets it in its initState, during a build (a profile switch
-    // remounts it under this Home): rebuild after that frame.
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
     });
     WidgetsBinding.instance.scheduleFrame();
   }
 
-  /// Down from the top pill: the profiles (else the first row).
   void _leavePill() => _focusProfiles();
   bool _profilesHidden = false;
   Timer? _hubProgressRefresh;
 
-  /// The viewer's Home wallpaper (Settings > Interface > Tabs), if any.
   Uint8List? _wallpaper;
 
   Future<void> _loadWallpaper() async {
@@ -326,13 +249,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() => _wallpaper = bytes);
   }
 
-  // --- Mini player (Settings > Interface > Tabs, per viewer) ---------------
-  // The live channel card the remote stops on plays at the top right, by
-  // the TV guide's Preview on highlight rules: only after a remote move,
-  // once the remote has rested [_miniDelay] on the card (holding Right past
-  // 20 channels opens one stream, not 20), and History only once it has
-  // played [_miniHistoryAfter]. Focus landing on a card by itself (Home
-  // opening, Back from full screen) never changes what plays.
   static const _miniDelay = Duration(milliseconds: 800);
   static const _miniHistoryAfter = Duration(seconds: 10);
   static final _navKeys = {
@@ -346,18 +262,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _miniTimer;
   Timer? _miniHistory;
 
-  /// Turned off (Play/Pause, Stop, hold OK > Stop mini player): resting on
-  /// a card plays nothing until OK or Play/Pause plays one (owner, 2026-11-09: it
-  /// came back on the next highlight). Kept for the app run, across Home
-  /// visits; a channel playing in it again (back from full screen, from
-  /// the TV tab) turns it back on.
   static bool _miniOff = false;
 
   EpisodeAlerts? _episodeAlerts;
   bool? _continueApart;
 
-  /// A check found a new episode (or a follow changed): redraw the two
-  /// Continue Watching rows, where new episodes show.
   void _episodesChanged() {
     if (!mounted || _loading) return;
     final visible = _rowsConfig.visible;
@@ -381,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } on ProviderNotFoundException {
       _episodeAlerts = null;
     }
-    // Trakt / Simkl's paused movies, found after the launch's catalog pass.
+
     TrackerSync.instance.pausedMoviesChanged.addListener(_episodesChanged);
     StartupJobs.settled.addListener(_launchSettled);
     _rowsConfig = HomeRows.load(context.read<StorageService>());
@@ -396,8 +305,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _hub = context.read<ArchiveService?>()?..addListener(_hubChanged);
     _hubSig = _homeCollectionsSig();
     unawaited(_load(focusFirst: true));
-    // Media Hub's titles (posters, next episodes) feed its row (or its
-    // cards in the one Continue Watching row).
+
     if (_rowsConfig.visible.contains(HomeRowKind.hubContinue)) {
       unawaited(
           context.read<ArchiveService>().refreshHistoryDetails(onProgress: () {
@@ -414,11 +322,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Apple TV: Home's mini player shows the guide's channel (never a cover).
+
     AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
     final prefs = context.watch<AppPreferences>();
-    // Continue Watching as one row or two changed (Settings opened from
-    // Home's gear): redraw those rows.
+
     final apart = prefs.homeContinueApart;
     if (_continueApart != null && apart != _continueApart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -451,7 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
       RemoteButtons.instance.home = null;
     }
     _playback.removeListener(_historyChanged);
-    // _miniHistory keeps running: the channel plays on behind TV (Back).
+
     _miniTimer?.cancel();
     WatchList.instance.changes.removeListener(_watchListChanged);
     HomeWallpaper.instance.changes.removeListener(_loadWallpaper);
@@ -480,11 +387,6 @@ class _HomeScreenState extends State<HomeScreen> {
   late final PlaybackService _playback;
   int _historyLoads = 0;
 
-  /// The viewer's history was read from disk after this page loaded: Home
-  /// opened at launch reads it before the app does, and its Continue
-  /// Watching / Recent channels rows stayed empty until a trip to the TV
-  /// tab (owner, 2026-11-09). Only a new read reloads, never a play
-  /// joining History (that would reorder a row under the remote).
   void _historyChanged() {
     if (_playback.historyLoads == _historyLoads) return;
     _historyLoads = _playback.historyLoads;
@@ -499,8 +401,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   GlobalKey _rowKey(String rowId) => _rowKeys.putIfAbsent(rowId, GlobalKey.new);
 
-  /// The collections chosen for Home, one row each (Settings > Media Hub
-  /// sources > Collections > Show on Home). Read at every load: no fetch.
   List<_HomeRow> _collectionRows() {
     final hub = context.read<ArchiveService?>();
     if (hub == null) return const [];
@@ -536,27 +436,21 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
-  /// What the Home collection rows show, to reload only when it changes
-  /// (the Media Hub notifies on every catalog it loads).
   String _homeCollectionsSig() {
     final hub = context.read<ArchiveService?>();
     if (hub == null) return '';
     return [
       for (final (c, folders) in hub.homeCollections())
         '${c.id}:${folders.map((f) => f.id).join(',')}',
-      // Media Hub rows on Home: chosen, or their titles arrived / changed.
+
       for (final row in hub.homeRows())
         'h:${row.key}:${row.items.length}:${row.items.first.id}:'
             '${row.customTitle ?? ''}',
     ].join('|');
   }
 
-  /// The Media Hub's cached rows are read when it first opens: Home asks for
-  /// them once when it shows Media Hub rows (then they refresh behind).
   bool _hubOpened = false;
 
-  /// The Media Hub rows chosen for Home (Media Hub: hold OK on a row's
-  /// button > Show on Home, or Customize rows), one row each.
   List<_HomeRow> _hubHomeRows() {
     final hub = context.read<ArchiveService?>();
     if (hub == null) return const [];
@@ -615,18 +509,12 @@ class _HomeScreenState extends State<HomeScreen> {
     unawaited(_load());
   }
 
-  // ---------------------------------------------------------------- data --
-
-  /// Today's games show without their channels yet (right after a launch).
   bool _gamesPending = false;
 
-  /// The row with channels asked for by [_matchGames]: it wins over a load's
-  /// feed-only one.
   _HomeRow? _lateGames;
   Future<void>? _gamesMatching;
   Timer? _gameRest;
 
-  /// Fills in the channels of [_gamesPending]'s row, in place.
   Future<void> _matchGames() =>
       _gamesMatching ??= _doMatchGames().whenComplete(() {
         _gamesMatching = null;
@@ -666,20 +554,18 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
-  /// The remote rests on a game whose channel isn't known yet.
   void _noteGameCard(_HomeItem item) {
     _gameRest?.cancel();
     if (!_gamesPending || item.game == null) return;
     final armedAt = DateTime.now();
-    // Only the remote: Home focusing its first card by itself asks nothing.
+
     if (armedAt.difference(_lastNavKeyAt) > const Duration(milliseconds: 500)) {
       return;
     }
     _gameRest = Timer(const Duration(milliseconds: 600), () async {
       if (!mounted || _focused?.key != item.key) return;
       await _matchGames();
-      // Still there: the mini player starts, as if the card had just taken
-      // the focus with its channel known.
+
       if (!mounted || _inProfiles || _lastKeyAt.isAfter(armedAt)) return;
       final fresh = _gameItem(item.key);
       if (fresh != null && _focused?.key == item.key) {
@@ -702,8 +588,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final prefs = context.read<AppPreferences>();
     final visible = _rowsConfig.visible;
 
-    // The quick rows first, so the page is never empty while the guide /
-    // catalog queries run.
     final quick = <HomeRowKind, _HomeRow?>{
       ..._continueRows(),
       if (visible.contains(HomeRowKind.recentChannels))
@@ -716,19 +600,14 @@ class _HomeScreenState extends State<HomeScreen> {
     _apply(id, quick, focusFirst: focusFirst, done: false);
 
     final slow = <HomeRowKind, _HomeRow?>{...quick};
-    // Each slow row shows as soon as it's ready (they used to wait for one
-    // another), and Today's games twice: straight from the scores feed,
-    // then with their channels — matching waits for the whole live list
-    // (owner, 2026-11-05: the game cards took seconds to appear).
+
     void arrived(HomeRowKind kind, _HomeRow? row) {
       slow[kind] = row;
       _apply(id, slow, focusFirst: focusFirst, done: false);
     }
 
     await Future.wait(<Future<void>>[
-      // At launch the live lists load after the UI shows (the TV tab asks
-      // for them): Home opened then had no Favourite channels until a trip
-      // to the TV tab (owner, 2026-11-09). Already loaded = at once.
+
       if (visible.contains(HomeRowKind.favourites))
         playlist.ensureLiveChannelsLoaded().then((_) => arrived(
             HomeRowKind.favourites, _favouritesRow(epg, playlist, prefs))),
@@ -736,9 +615,7 @@ class _HomeScreenState extends State<HomeScreen> {
         () async {
           arrived(HomeRowKind.games,
               await _gamesRow(storage, playlist, epg, match: false));
-          // Right after a launch the channels wait: matching reads the whole
-          // guide (39 s on a Fire Stick). They come when the remote rests on
-          // a game, on OK, or once the launch has settled.
+
           if (StartupJobs.launching && !StartupJobs.sportsAsked) {
             if (id == _loadId) _gamesPending = true;
             return;
@@ -752,8 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (visible.contains(HomeRowKind.newShows))
         _newShowsRow(playlist).then((r) => arrived(HomeRowKind.newShows, r)),
     ].map((f) => f.catchError((Object e, StackTrace st) {
-          // The first frames of the stack say which row and which call:
-          // "RangeError (length) 0..5440: 40600" (LOG-NDQPJU) had no origin.
+
           final where = st.toString().split('\n').take(6).join(' | ');
           debugPrint('HomeScreen: row failed: $e [$where]');
           return null;
@@ -781,13 +657,13 @@ class _HomeScreenState extends State<HomeScreen> {
             r,
       ];
       _loading = !done;
-      // Keep the selector on the same row when a slower row appears above.
+
       final keep =
           previous == null ? -1 : _rows.indexWhere((r) => r.id == previous);
       _row = keep >= 0
           ? keep
           : _row.clamp(0, _rows.isEmpty ? 0 : _rows.length - 1);
-      // A collection tile taken off Home leaves the hero.
+
       if (_focused?.key case final key?
           when key.startsWith('col:') || key.startsWith('hub:')) {
         final key = _focused!.key;
@@ -804,12 +680,11 @@ class _HomeScreenState extends State<HomeScreen> {
       _focused = _rows.first.items.first;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _userMoved) return;
-        // What's New on Home: the page opens on the spotlight (Netflix's).
+
         _spotlightOn ? _focusSpotlight() : _focusCard(0, 0);
       });
     } else if (focusFirst && !hadFocus && _rows.isNotEmpty) {
-      // The profiles strip only held the remote because no row was there
-      // yet (the launch, see below): the first row takes it once it comes.
+
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && (!_inProfiles || !_userMoved)) {
           if (_spotlightOn && !_userMoved) {
@@ -820,22 +695,13 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       });
     } else if (focusFirst && _rows.isEmpty && !_inProfiles) {
-      // Nothing to show yet (slow rows still loading, or none at all): the
-      // remote needs a target, so the profiles strip takes it.
+
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _rows.isEmpty) _focusProfiles();
       });
     }
   }
 
-  /// Home's Continue Watching rows by kind (null = no such row now).
-  /// Settings > Appearance > Home > Continue Watching: **One row** (the
-  /// default, the look before 2026-12-06 and the owner's pick, 2026-12-08)
-  /// or the playlists' and Media Hub's apart (Critical, Discord,
-  /// 2026-12-06). One row keeps both rows' saved settings: it holds the
-  /// playlists' cards when Continue Watching is shown and the Media Hub's
-  /// when its row is shown (a hidden one's cards stay out), and sits in
-  /// Continue Watching's place, else in the Media Hub row's.
   Map<HomeRowKind, _HomeRow?> _continueRows() {
     final visible = _rowsConfig.visible;
     final playlists = visible.contains(HomeRowKind.continueWatching);
@@ -859,8 +725,6 @@ class _HomeScreenState extends State<HomeScreen> {
     };
   }
 
-  /// Continue Watching cards: the playlists' movies and episodes and / or
-  /// Media Hub's (add-ons, debrid, Jellyfin / Emby), in play order.
   _HomeRow? _continueRow(HomeRowKind kind,
       {bool playlists = true, bool hub = false}) {
     final playback = context.read<PlaybackService>();
@@ -869,11 +733,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final items = <({num at, _HomeItem item})>[];
     final played = playback.recentlyPlayed;
 
-    // "Notify me" shows (owner + Kal-el23, 2026-11-25: no New episodes row):
-    // a show's card gets the gold NEW tag and "S6 E4 is available" and goes
-    // first, newest notice first; a show the viewer had finished (no card)
-    // comes back as one. A followed show whose next episode is scheduled
-    // says "Airs in 5 days" on its card.
     final alerts = _episodeAlerts;
     final notices = alerts?.notices ?? const <EpisodeNotice>[];
     final noticeAt = {
@@ -894,7 +753,6 @@ class _HomeScreenState extends State<HomeScreen> {
           : null;
     }
 
-    // Playlists' movies and episodes (one card per show), newest first.
     final seenSeries = <String>{};
     for (var i = 0; playlists && i < played.length; i++) {
       final c = played[i];
@@ -905,11 +763,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       final isEpisode = c.rawId.startsWith('xt_ep_');
       final finished = storage.isFullyWatched(c.id);
-      // A finished movie leaves; a show stays while it has a later episode
-      // (Critical, Discord, 2026-12-08: finishing one took the show off
-      // Home while TV Shows kept it). Only what this run already knows (the
-      // show page's queue): none is fetched here, and a show whose last
-      // known episode was finished leaves.
+
       if (finished && (!isEpisode || c.seriesId == null)) continue;
       if (isEpisode && c.seriesId != null) {
         if (!seenSeries.add('${c.playlistId}:${c.seriesId}')) continue;
@@ -953,8 +807,7 @@ class _HomeScreenState extends State<HomeScreen> {
             imageUrl: c.backdropUrl ?? c.seriesCoverUrl ?? c.logoUrl,
             backdropUrl: c.backdropUrl,
             progress: finished ? null : storage.getWatchedFraction(c.id),
-            // A new episode is on the show page; this one is the old one.
-            // A finished one: OK opens the show page at the next one.
+
             resume: notice == null && !finished ? c : null,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => SeriesDetailScreen(series: series))),
@@ -979,9 +832,6 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
-    // Movies paused on Trakt / Simkl (another device, another app) that
-    // this device never played, by the time of their pause among this
-    // device's plays (cillfog, Discord, 2026-12-08). A play here wins.
     if (playlists) {
       final paused =
           TrackerSync.instance.pausedMoviesFor(storage.getActiveViewerId());
@@ -992,8 +842,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final c = m.channel;
         if (here.contains(c.id) || storage.isFullyWatched(c.id)) continue;
         final when = m.pausedAt.millisecondsSinceEpoch;
-        // Before the first play here older than the pause; plays from
-        // before play times were kept count as newer.
+
         num at = played.length;
         for (var i = 0; i < played.length; i++) {
           final t = playedAt[played[i].id];
@@ -1021,8 +870,6 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
-    // Media Hub (add-ons / debrid / Jellyfin): its own history, in the
-    // order of its last plays (their place among every play).
     for (final entry in [
       if (hub) ...[
         ...archive.continueWatching(ArchiveType.movie),
@@ -1030,10 +877,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     ]) {
       final source = entry.source, meta = entry.meta;
-      // Matched by the played episode's own id: a show opened from "More
-      // like this" has a tmdb: id while its episodes keep IMDb ids
-      // (tt…:1:2), so a show-id prefix never matched and the show sank to
-      // the end of the row, past the 20 cards shown (owner, 2026-11-13).
+
       final vod = 'arc_vod_${source.key}_${meta.id}';
       final ep = 'arc_ep_${source.key}_';
       final episodes = {
@@ -1069,8 +913,7 @@ class _HomeScreenState extends State<HomeScreen> {
           backdropUrl: meta.backgroundUrl,
           description: notice?.episodeTitle ?? meta.description,
           progress: entry.progress,
-          // The new episode is on the show's page (opening it reads the
-          // notice); resuming would play the old one.
+
           open: followed != null
               ? (ctx) => _openFollowed(ctx, followed)
               : (ctx) => openArchiveContinuation(ctx, entry),
@@ -1078,8 +921,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ));
     }
 
-    // New episodes of shows with no card here (watched to the end), in
-    // the row of the show's kind.
     for (final n in notices) {
       if (tagged.contains(n.showKey)) continue;
       final show = alerts?.show(n.showKey);
@@ -1106,7 +947,6 @@ class _HomeScreenState extends State<HomeScreen> {
         kind, _CardShape.wide, [for (final e in items.take(20)) e.item]);
   }
 
-  /// "S1 E3 is available" / "3 new episodes - S1 E3 is available".
   static String _noticeLine(EpisodeNotice n) => n.count > 1
       ? tr('{count} new episodes - {code} is available',
           {'count': '${n.count}', 'code': n.code})
@@ -1151,7 +991,6 @@ class _HomeScreenState extends State<HomeScreen> {
     await openArchiveSeries(ctx, source, meta);
   }
 
-  /// A Media Hub title on the watch list, through its source.
   Future<void> _openHubTitle(BuildContext ctx, HubTitle title) async {
     ArchiveSource? source;
     for (final s in ctx.read<ArchiveService>().enabledSources) {
@@ -1190,13 +1029,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Vesper AI / AI apps changed the watch list (maybe from the phone).
   void _watchListChanged() {
     if (mounted) unawaited(_load());
   }
 
-  /// The viewer's watch list (Vesper AI's `watchlist` tool fills it). Done
-  /// titles (hold OK > Mark as done) come last, with a check.
   _HomeRow? _watchListRow(StorageService storage) {
     final list = WatchList.instance;
     return _HomeRow(HomeRowKind.watchList, _CardShape.poster, [
@@ -1211,7 +1047,7 @@ class _HomeScreenState extends State<HomeScreen> {
           removeLabel: 'Remove from watch list',
           done: i.isDone,
           toggleDone: () => list.setDone(storage, i.id, !i.isDone),
-          // A Media Hub title still to come / just out (hub_title_order).
+
           tag: i.isDone ? null : i.hub?.meta.releaseTag?.label,
           tagHighlight: i.hub?.meta.releaseTag == HubReleaseTag.isNew,
           preview: (i.channel?.isLive ?? false) ? i.channel : null,
@@ -1248,8 +1084,6 @@ class _HomeScreenState extends State<HomeScreen> {
         [for (final c in channels.take(30)) _channelItem(c, epg, 'fav')]);
   }
 
-  /// [match] false: the cards without channels yet (see [_load]); a tap
-  /// then opens Sports Trak, like a game no channel carries.
   Future<_HomeRow?> _gamesRow(
       StorageService storage, PlaylistManager playlist, EpgService epg,
       {bool match = true}) async {
@@ -1266,7 +1100,7 @@ class _HomeScreenState extends State<HomeScreen> {
               : '${g.game.league.name} · ${g.matches.first.channel.name}',
           live: g.game.state == GameState.live,
           game: g.game,
-          // Only a game on now: an upcoming one's channel shows another show.
+
           preview: g.matches.isEmpty || g.game.state != GameState.live
               ? null
               : g.matches.first.channel,
@@ -1324,9 +1158,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return '${g.first.abbreviation} $a – $b ${g.second.abbreviation}';
   }
 
-  /// Plays [c] full screen (Windows: its own player), like the live list.
-  /// The mini player's stream goes full screen as it is (no reconnect) and
-  /// Back returns it there.
   static Future<void> _playChannel(BuildContext context, Channel c) async {
     if (usesMediaKit) {
       final mini = DesktopMiniPlayer.instance;
@@ -1340,31 +1171,26 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     final playback = context.read<PlaybackService>();
-    // Settings > Playback > Player: automatic external player.
+
     if (await ExternalPlayer.instance.handOff(c)) return;
-    // OK is a real pick: a highlight play hasn't joined History yet.
+
     if (playback.currentChannel?.id == c.id) {
       unawaited(playback.recordWatched(c));
     }
-    // Awaited: PlayerScreen's own play() must find it current (see
-    // TvHomeScreen._selectChannel).
+
     await playback.play(c);
     if (!context.mounted) return;
-    // Grows out of the mini player when the native surface draws it.
+
     await Navigator.of(context)
         .push(PlayerGlideRoute.open(playback, (_) => PlayerScreen(channel: c)));
   }
 
-  /// The remote moved: a live card it rests on plays in the mini player
-  /// (see [_miniDelay]).
   bool _noteKey(KeyEvent event) {
     if (event is KeyUpEvent) return false;
     final now = DateTime.now();
     _lastKeyAt = now;
     if (_navKeys.contains(event.logicalKey)) _lastNavKeyAt = now;
-    // Focus left on the page itself (no card): no key reaches _onKey and
-    // the remote looks dead (owner, 2026-11-11, back from a collection).
-    // The first arrow / OK puts it back on the card.
+
     if (event is KeyDownEvent &&
         (_navKeys.contains(event.logicalKey) ||
             event.logicalKey == LogicalKeyboardKey.select ||
@@ -1378,8 +1204,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return false;
   }
 
-  /// The selector's row and card from the card that really has the focus
-  /// (nodes are keyed `rowId#index`): the arrows always move from there.
   void _syncFromFocus() {
     for (final e in _nodes.entries) {
       if (!e.value.hasPrimaryFocus) continue;
@@ -1396,7 +1220,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// The remote's focus is on one of this page's cards or profiles.
   bool _focusOnHome() {
     final f = FocusManager.instance.primaryFocus;
     if (f == null || f is FocusScopeNode || f == _emptyFocus) {
@@ -1408,7 +1231,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ctx.findAncestorStateOfType<_HomeScreenState>() == this;
   }
 
-  /// The card the selector was on (or the profiles strip).
   void _restoreFocus() {
     if (!mounted) return;
     if (_inProfiles || _rows.isEmpty) {
@@ -1419,8 +1241,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Back on Home from a page it opened: Flutter's own focus restoration
-  /// can leave the focus on the page's scope instead of the card.
   void _refocusAfterReturn() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
@@ -1429,10 +1249,6 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.scheduleFrame();
   }
 
-  /// [item] took the focus: restarts the mini player's wait. Only with
-  /// Settings > Interface > Guide > Preview on highlight on (owner,
-  /// 2026-11-10: a user with it off still got previews while scrolling
-  /// Home); off, OK (or Play/Pause) on a card plays it.
   void _scheduleMini(_HomeItem item, {bool byKey = true}) {
     _miniTimer?.cancel();
     _miniTimer = null;
@@ -1449,7 +1265,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     _miniTimer = Timer(_miniDelay, () {
       _miniTimer = null;
-      // Any key since (OK, Back, a hold) = the remote didn't rest here.
+
       if (_lastKeyAt.isAfter(armedAt)) return;
       if (!mounted || _inProfiles || _focused?.key != item.key) return;
       if (_miniOff) {
@@ -1460,8 +1276,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  /// Plays [channel] in the mini player; false when it can't (a recording
-  /// holds the account's only connection, or Home is covered).
   Future<bool> _miniPlay(Channel channel) async {
     final route = ModalRoute.of(context);
     if (route != null && !route.isCurrent) return false;
@@ -1476,8 +1290,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return true;
     }
     if (playback.liveChannel?.id == channel.id) return true;
-    // A recording holds this account's only connection: OK asks Stop
-    // recording / Cancel first, a highlight never pops that up.
+
     final profiles = context.read<PlaylistManager>().profiles;
     if (RecordingService.instance.conflictFor(channel, profiles) != null) {
       return false;
@@ -1488,8 +1301,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return true;
   }
 
-  /// History for a mini player play once it has played [_miniHistoryAfter]
-  /// (still playing then, mini player or full screen).
   void _recordAfterWatching(
       PlaybackService playback, Channel channel, bool Function() stillPlaying) {
     _miniHistory?.cancel();
@@ -1506,11 +1317,6 @@ class _HomeScreenState extends State<HomeScreen> {
     LogicalKeyboardKey.mediaStop,
   };
 
-  /// The remote's Play/Pause (owner, 2026-11-09: a way to turn the mini
-  /// player off that isn't Back, which leaves Home): turns it off
-  /// whatever card the remote is on (owner, 2026-11-10: OK plays a card,
-  /// Play/Pause turns it off). With nothing playing, it plays the live card
-  /// the remote is on. Stop always stops.
   void _onPlayKey(LogicalKeyboardKey key) {
     _miniTimer?.cancel();
     _miniTimer = null;
@@ -1530,8 +1336,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// A remote button set to Play/Pause or Stop (Settings > Remote
-  /// buttons) does what the remote's own key does on Home.
   bool _onRemoteAction(String action) {
     if (!mounted || !HomeScreen.showsMiniPlayer(context)) return false;
     final route = ModalRoute.of(context);
@@ -1542,7 +1346,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return true;
   }
 
-  /// The live channel the mini player shows, if any.
   String? _miniChannelId() {
     if (usesMediaKitTarget) return DesktopMiniPlayer.instance.channel.value?.id;
     final playback = context.read<PlaybackService>();
@@ -1553,10 +1356,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return playback.liveChannel?.id;
   }
 
-  /// The mini player button of a phone on its side. Off stops its channel
-  /// (like Stop mini player) and Home parks a playing channel again, as with
-  /// Settings > Mini player on Home, the same switch; on lets the next
-  /// channel play in it (back from full screen).
   void _setPhoneMini(bool on) {
     if (on) {
       _miniOff = false;
@@ -1566,8 +1365,6 @@ class _HomeScreenState extends State<HomeScreen> {
     context.read<AppPreferences>().setHomeMiniPlayer(on);
   }
 
-  /// Turns the mini player off: its channel stops and highlights stay
-  /// quiet until OK or Play/Pause plays a card ([_miniOff]).
   Future<void> _stopMini() async {
     _miniOff = true;
     _miniHistory?.cancel();
@@ -1582,9 +1379,6 @@ class _HomeScreenState extends State<HomeScreen> {
     await playback.stop();
   }
 
-  /// A movie, show or Media Hub title opened from Home: the mini player's
-  /// channel stops, as on entering Movies / TV Shows, and stays resumable
-  /// (see TvHomeScreen._parkLiveChannel). Android only.
   Future<void> _parkMini() async {
     if (usesMediaKitTarget) return;
     final playback = context.read<PlaybackService>();
@@ -1602,13 +1396,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _open(_HomeItem item) async {
     _miniTimer?.cancel();
     if (item.game != null && _gamesPending) {
-      // OK before the channels came: find them first.
+
       final pressedAt = DateTime.now();
       final looking = tr('Looking for the channel…');
       TopNotice.show(looking, duration: const Duration(seconds: 60));
       await _matchGames();
       TopNotice.hide(looking);
-      // Moved on or left meanwhile: nothing opens under the viewer.
+
       if (!mounted ||
           _lastKeyAt.isAfter(pressedAt) ||
           ModalRoute.of(context)?.isCurrent != true) {
@@ -1616,22 +1410,20 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       item = _gameItem(item.key) ?? item;
     }
-    // OK on a live card plays it in the mini player, OK on the card it
-    // plays opens it full screen, like the TV guide's preview (owner,
-    // 2026-11-10). No mini player (phones, switched off) = full screen.
+
     final channel = item.preview;
     if (channel != null &&
         HomeScreen.showsMiniPlayer(context) &&
         _miniChannelId() != channel.id) {
       _miniOff = false;
-      // A recording on the account's only connection: full screen asks.
+
       if (await _miniPlay(channel)) return;
       if (!mounted) return;
     }
     if (item.preview == null && item.game == null) await _parkMini();
     if (!mounted) return;
     await item.open(context);
-    // Back on Home: what was watched moves to the front of its rows.
+
     if (mounted) {
       _refocusAfterReturn();
       unawaited(_load().then((_) {
@@ -1644,8 +1436,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // --------------------------------------------------------------- focus --
-
   double _extent(_CardShape s) =>
       (s == _CardShape.poster ? _posterW : _wideW) + _gap;
 
@@ -1656,8 +1446,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final row = _rows[r];
     i = i.clamp(0, row.items.length - 1);
     _row = r;
-    // Leaving the profiles shrinks the strip: the card's onFocus only
-    // rebuilds the page while _inProfiles is still true, so do it here.
+
     if (_inProfiles) setState(() => _inProfiles = false);
     final c = _rowScrolls[row.id];
     if (c != null && c.hasClients) {
@@ -1689,17 +1478,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Home shows What's New's spotlight: the switch on, a Media Hub that
-  /// offers it (a stream add-on, not a kids profile), titles loaded and no
-  /// channel in the mini player (owner, 2026-11-29: "If a mini player start
-  /// it can disappear").
   bool get _spotlightOn =>
       context.read<AppPreferences>().homeWhatsNew &&
       _spotItems.isNotEmpty &&
       _hub?.whatsNewSource != null &&
       _miniChannelId() == null;
 
-  /// What's New on Home on a phone: phone-sized, at the top of the page.
   Widget _phoneSpotlight(double width, double pad) => Padding(
         padding: EdgeInsets.fromLTRB(pad, 4, pad, 12),
         child: FocusScope(
@@ -1718,7 +1502,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
-  /// Films and shows taking turns, most watched first.
   void _loadSpotlight() {
     final hub = _hub;
     if (_spotAsked ||
@@ -1743,8 +1526,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       if (!mounted || mixed.isEmpty) return;
       setState(() => _spotItems = mixed);
-      // Came after the first row took the remote: the spotlight takes it
-      // while nobody has moved yet (Home opens on it).
+
       if (!_userMoved && !_inProfiles && _spotlightOn) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && !_userMoved) _focusSpotlight();
@@ -1755,23 +1537,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _focusSpotlight() {
     _spotUp.value = true;
-    // Always a rebuild: build decides whether the slideshow is there
-    // (`spotOn`), and it may be stale. The mini player stopping (Play/Pause)
-    // doesn't rebuild Home, so the slideshow was never built and Up from the
-    // first row went nowhere.
+
     setState(() => _inProfiles = false);
     if (_pageScroll.hasClients) _pageScroll.jumpTo(0);
     _focusWhenBuilt(_spotPlay);
   }
 
-  /// Play/Pause on the slideshow: the slide's trailer file.
   Future<Uri?> _spotlightTrailer(ArchiveMeta meta) async {
     final source = _hub?.whatsNewSource;
     if (source == null) return null;
     return CardTrailer.findForSlide(context, meta, source);
   }
 
-  /// More info: the title's page (a show's page lists its episodes).
   Future<void> _openSpotlight(ArchiveMeta meta) async {
     final source = _hub?.whatsNewSource;
     if (source == null) return;
@@ -1783,8 +1560,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Play: a film's best stream (the picker as on its page); a show opens
-  /// its page (no episode to start yet).
   void _playSpotlight(ArchiveMeta meta) {
     final source = _hub?.whatsNewSource;
     if (source == null) return;
@@ -1806,8 +1581,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     final count = context.read<ViewerProfileService>().profiles.length;
-    // The gear only by Left (or coming back from Settings): a plain return
-    // to the row lands on the profile in use.
+
     _profileIndex =
         (index ?? _activeProfileIndex()).clamp(_gearShown ? -1 : 0, count);
     setState(() => _inProfiles = true);
@@ -1841,10 +1615,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (event is KeyDownEvent) Navigator.of(context).maybePop();
       return KeyEventResult.handled;
     }
-    // On the What's New slideshow or Home's pill the cards below aren't what
-    // the remote is on: Play / Play-Pause there opened (or played in the mini
-    // player) the card left focused in the rows. On the slideshow they press
-    // its focused button, as OK does; on the pill they do nothing.
+
     if (_playKeys.contains(key) &&
         (_spotScope.hasFocus || _pillScope.hasFocus)) {
       if (event is KeyDownEvent &&
@@ -1862,9 +1633,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (event is KeyDownEvent) _onPlayKey(key);
       return KeyEventResult.handled;
     }
-    // No mini player on Home (switched off, as on the owner's Apple TV):
-    // Play / Play-Pause plays the card the remote is on, as OK does (1067,
-    // live log: the presses reached Home and did nothing).
+
     if ((key == LogicalKeyboardKey.mediaPlayPause ||
             key == LogicalKeyboardKey.mediaPlay) &&
         !_inProfiles &&
@@ -1884,8 +1653,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _userMoved = true;
     }
     if (_spotScope.hasFocus) {
-      // Left on Play stays, like a row's first card; the spotlight moves its
-      // own slides and Up / Down; Play <-> More info is the usual traversal.
+
       if (key == LogicalKeyboardKey.arrowLeft && _spotPlay.hasFocus) {
         return KeyEventResult.handled;
       }
@@ -1898,8 +1666,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.arrowLeft) {
-        // First profile -> the Settings gear; Left again still leads to the
-        // tabs column.
+
         if (_profileIndex > 0 || (_profileIndex == 0 && _gearShown)) {
           _focusProfiles(_profileIndex - 1);
         } else {
@@ -1959,16 +1726,12 @@ class _HomeScreenState extends State<HomeScreen> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowLeft) {
-      // First card of a row: stay. Left there kept dropping out of Home to
-      // the IPTV home (owner, 2026-11-05); Back, or Up to the profiles
-      // strip then Left, still leaves.
+
       if (i > 0) _focusCard(_row, i - 1);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
   }
-
-  // ------------------------------------------------------------ profiles --
 
   void _onProfileFocus(int i) {
     if (!_inProfiles || _profileIndex != i) {
@@ -2023,7 +1786,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) _focusProfiles();
   }
 
-  /// The gear: Settings, behind the same PIN gate as every other way in.
   Future<void> _openSettings() async {
     final viewers = context.read<ViewerProfileService>();
     if (!await viewers.requireUnlock(context) || !mounted) return;
@@ -2032,16 +1794,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) _focusProfiles(-1);
   }
 
-  // ---------------------------------------------------------- row editing --
-
   Future<void> _rowMenu(HomeRowKind kind,
       [_HomeItem? item, _HomeRow? homeRow]) async {
     final storage = context.read<StorageService>();
     final viewer = storage.getActiveViewerId();
     final shown = _rowsConfig.visible;
     final i = shown.indexOf(kind);
-    // The mini player's off switch for remotes without Play/Pause; first,
-    // so a hold then OK turns it off.
+
     final stopMini =
         HomeScreen.showsMiniPlayer(context) && _miniChannelId() != null;
     final onHomeRow = homeRow != null &&
@@ -2051,10 +1810,9 @@ class _HomeScreenState extends State<HomeScreen> {
         item?.toggleDone == null &&
         item?.expand == null &&
         !onHomeRow;
-    // A channel card (not a game's) or a Continue Watching movie / episode:
-    // Open in external player (Android).
+
     final channel = item?.game == null ? (item?.resume ?? item?.preview) : null;
-    // Phones: the card's channel / movie / episode on a TV (Play on TV).
+
     final tvItem = channel == null
         ? null
         : PlayOnTvItems.channel(context.read<PlaylistManager>(), channel);
@@ -2081,7 +1839,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () => Navigator.of(context).pop('stopmini'),
               child: Text(tr('Stop mini player')),
             ),
-          // A watch list title: done first, so hold then OK ticks it.
+
           if (item?.toggleDone != null)
             TvDialogOption(
               autofocus: !stopMini,
@@ -2141,18 +1899,17 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (choice == 'tv' && tvItem != null && channel != null) {
-      // A Continue Watching card goes on where it was left.
+
       final at = channel.isLive ? 0 : storage.getLastPosition(channel.id);
       await showPlayOnTvSheet(context, tvItem, positionMs: at > 0 ? at : null);
       return;
     }
     if (choice == 'expand') {
-      // Like opening the tile's page: a title played from the grid takes
-      // the mini player's place.
+
       await _parkMini();
       if (!mounted) return;
       await item?.expand?.call(context);
-      // Same return as after a tile's page (focus on the card again).
+
       if (mounted) _refocusAfterReturn();
       return;
     }
@@ -2172,14 +1929,12 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (choice == 'remove' || choice == 'done') {
-      // Done moves the title to the end of the row: the selector stays on
-      // its place, now the next title, like after a removal.
+
       await (choice == 'done' ? item?.toggleDone : item?.removeFromHistory)
           ?.call();
       if (!mounted || storage.getActiveViewerId() != viewer) return;
       _focused = null;
-      // _load paints the quick history rows before fetching games/catalogs.
-      // Restore remote focus on that first frame, without waiting on a feed.
+
       unawaited(_load());
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || storage.getActiveViewerId() != viewer) return;
@@ -2198,8 +1953,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _rowsConfig.move(kind, choice == 'up' ? -1 : 1);
       case 'hide':
         _rowsConfig.setHidden(kind, true);
-        // One Continue Watching row holds both kinds' cards: hiding it
-        // hides both.
+
         if (!context.read<AppPreferences>().homeContinueApart &&
             (kind == HomeRowKind.continueWatching ||
                 kind == HomeRowKind.hubContinue)) {
@@ -2214,7 +1968,6 @@ class _HomeScreenState extends State<HomeScreen> {
     await _saveRows(keep: choice == 'hide' ? null : kind);
   }
 
-  /// Every row with a switch (a hidden row comes back from here).
   Future<void> _editRows() async {
     await showGlassMenu<void>(
       context: context,
@@ -2258,26 +2011,17 @@ class _HomeScreenState extends State<HomeScreen> {
         keep == null || r < 0 ? 0 : (_cardIndex[_rows[r].id] ?? 0));
   }
 
-  // --------------------------------------------------------------- build --
-
   @override
   Widget build(BuildContext context) {
     final prefs = context.watch<AppPreferences>();
     final hideProfiles = prefs.hideProfiles;
     final scheme = Theme.of(context).colorScheme;
     final size = MediaQuery.sizeOf(context);
-    // Profiles + hero stay put; only the rows scroll under them.
+
     final heroHeight = (size.height * 0.34).clamp(150.0, 380.0);
-    // A portrait phone has no hero (owner, 2026-11-13): it took half the
-    // screen, a tap opens a card at once anyway and there's no mini player.
-    // Only the wallpaper stays behind the rows.
+
     final portraitPhone = size.width < 600 && size.height > size.width;
-    // A phone either way up. On its side too: no hero, everything tucked to
-    // the top like portrait; the mini player moves into the profiles row with
-    // a button to turn it off / on (owner, 2026-11-13: the hero took half the
-    // screen, the rows sat at the bottom, and a phone had no way to turn the
-    // mini player off: its Settings switch is hidden on phones). Under 500: a
-    // TV box is 540 (1080p at 2x), a phone on its side 360-430.
+
     final phone = portraitPhone ||
         (!prefs.isTelevision && !isDesktopTarget && size.shortestSide < 500);
     final pad = phone ? _phonePad : _sidePad;
@@ -2285,8 +2029,7 @@ class _HomeScreenState extends State<HomeScreen> {
         phone && !portraitPhone && size.width >= HomeScreen.miniPlayerMinWidth
             ? _PhoneMini(on: prefs.homeMiniPlayer, onChanged: _setPhoneMini)
             : null;
-    // 16:9 in the hero's right side, its room kept even while nothing
-    // plays (the hero text doesn't jump when a channel starts).
+
     final mini =
         prefs.homeMiniPlayer && size.width >= HomeScreen.miniPlayerMinWidth;
     _gearShown =
@@ -2294,9 +2037,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final miniHeight = heroHeight - 16;
     _loadSpotlight();
     final spotOn = !phone && _spotlightOn;
-    // Bigger than the Media Hub's: it IS the top of Home while it's up
-    // (owner's 1085 photo: "needs to be bigger and take over the score
-    // behind it").
+
     final spotHeight = (size.height * 0.58).clamp(240.0, 620.0);
     final miniWidth = math.min(miniHeight * 16 / 9, size.width * 0.38);
     return Scaffold(
@@ -2309,18 +2050,14 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Its own layer: a live card's glow animates 600 ms per step.
+
             RepaintBoundary(
               child: ListenableBuilder(
                 listenable: Listenable.merge([_focusTick, _spotUp]),
                 builder: (_, __) => _Backdrop(
                     item: phone || (spotOn && _spotUp.value) ? null : _focused,
                     wallpaper: _wallpaper,
-                    // A cut, not a crossfade, while the mini player's video
-                    // plays on the native surface: two full-screen pictures
-                    // fading for 450 ms per step, on top of the video's
-                    // memory traffic, gave half-drawn frames on the
-                    // Homatics (owner photos, +782).
+
                     cut: NativeVideoSurface.active && _miniChannelId() != null),
               ),
             ),
@@ -2328,17 +2065,14 @@ class _HomeScreenState extends State<HomeScreen> {
               opacity: _switching ? 0 : 1,
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOut,
-              // Below the phone's status bar / notch: the profile cards sat
-              // on the clock (owner, 2026-11-02). The backdrop stays full
-              // screen behind it.
+
               child: SafeArea(
                 bottom: false,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (_pill case final pill?)
-                      // Top pill, slides away: folded while the remote is
-                      // below it (still built, so Up reaches it).
+
                       ClipRect(
                         child: AnimatedAlign(
                           duration: const Duration(milliseconds: 180),
@@ -2448,11 +2182,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                     Expanded(
                       child: LayoutBuilder(builder: (context, box) {
-                        // The slideshow takes what the top pill and the
-                        // profiles leave (the profiles grow while the
-                        // remote is on them or the pill): at 58 % beside
-                        // both, Home overflowed a 540 high TV by ~50 px
-                        // and the rows had no room. A row's worth stays.
+
                         final spot = math.min(
                             spotHeight, math.max(200.0, box.maxHeight - 150));
                         return Column(
@@ -2462,7 +2192,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ValueListenableBuilder<bool>(
                                 valueListenable: _spotUp,
                                 builder: (context, up, _) => spotOn && up
-                                    // Full width: Home's top while it's up.
+
                                     ? SizedBox(
                                         height: spot,
                                         child: Padding(
@@ -2494,8 +2224,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               },
                                               onOpen: _openSpotlight,
                                               onPlay: _playSpotlight,
-                                              // Play/Pause: the slide's
-                                              // trailer (owner, 2026-11-30).
+
                                               findTrailer:
                                                   CardTrailer.canFindForSlides
                                                       ? _spotlightTrailer
@@ -2540,8 +2269,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Expanded(
                               child: SingleChildScrollView(
                                 controller: _pageScroll,
-                                // + a frosted tab bar's height (phones): the
-                                // last row scrolls up above the pill.
+
                                 padding: EdgeInsets.only(
                                     bottom: 40 + PhonePillInset.of(context)),
                                 child: Column(
@@ -2565,9 +2293,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                     color: Colors.white70,
                                                     fontSize: 16)),
                                       ),
-                                    // A phone: What's New on Home is the
-                                    // first thing in the page and scrolls
-                                    // away with it (owner, 2026-12-01).
+
                                     if (phone && _spotlightOn)
                                       _phoneSpotlight(size.width, pad),
                                     for (var r = 0; r < _rows.length; r++)
@@ -2618,12 +2344,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         SizedBox(
-          // Room for the focused card's zoom and its title underneath.
+
           height: h + 48,
           child: ListView.builder(
             controller: _rowScroll(row.id),
             scrollDirection: Axis.horizontal,
-            // The first card's left edge lines up with the row's title.
+
             padding: EdgeInsets.symmetric(horizontal: pad - _gap / 2),
             itemExtent: w + _gap,
             clipBehavior: Clip.none,
@@ -2641,11 +2367,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () => _open(item),
                   onHold: () => _rowMenu(row.kind, item, row),
                   onFocus: () {
-                    // The row's place now, by its id: a card can still hold
-                    // an older build's index (Home under a page isn't laid
-                    // out, and Back restores the focus before it is), and
-                    // Left / Right then moved in the row under it (owner's
-                    // photo, +726: row 2 New episodes, focus on Disney).
+
                     final now = _rows.indexWhere((x) => x.id == row.id);
                     final at = now >= 0 ? now : r;
                     final current = now >= 0 && i < _rows[now].items.length
@@ -2659,8 +2381,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         !_inProfiles) {
                       return;
                     }
-                    // Leaving the profiles changes the page (the strip
-                    // shrinks); a step between cards only the listeners.
+
                     if (_inProfiles) {
                       setState(() {
                         _row = at;
@@ -2683,17 +2404,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// Full-screen art of the focused card, cross-faded, darkened toward the
-/// rows and the left edge so text always reads.
 class _Backdrop extends StatelessWidget {
   const _Backdrop({required this.item, this.wallpaper, this.cut = false});
   final _HomeItem? item;
 
-  /// Switch the art at once (see the caller).
   final bool cut;
 
-  /// The viewer's Home wallpaper: behind any card without art of its own,
-  /// in place of a live channel's glow (owner, 2026-11-10).
   final Uint8List? wallpaper;
 
   @override
@@ -2737,16 +2453,12 @@ class _Backdrop extends StatelessWidget {
         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
       );
     } else if (glow) {
-      // One key for every channel: the glow morphs from one channel's
-      // colours to the next instead of fading out and in.
+
       child = _ChannelGlow(key: const ValueKey('glow'), logoUrl: item!.logoUrl);
     } else {
       child = const SizedBox.expand(key: ValueKey('none'));
     }
-    // The darkening over the art, baked into one small image per look
-    // (BakedBackdrop, NOTES.md §10 rule 19): two full-screen gradients
-    // drawn live cost most of Home's ~50 ms frames on the Homatics
-    // (2026-12-08, What's New on Home).
+
     final List<Decoration> scrim = wall != null
         ? _wallScrim
         : glow
@@ -2762,8 +2474,6 @@ class _Backdrop extends StatelessWidget {
     ]);
   }
 
-  // The picture stays visible; the hero text and the rows stay readable
-  // over it.
   static const List<Decoration> _wallScrim = [
     BoxDecoration(
       gradient: LinearGradient(
@@ -2788,7 +2498,6 @@ class _Backdrop extends StatelessWidget {
     ),
   ];
 
-  // The glow fills the hero and fades out before the rows.
   static const List<Decoration> _glowScrim = [
     BoxDecoration(
       gradient: LinearGradient(
@@ -2820,10 +2529,6 @@ class _Backdrop extends StatelessWidget {
   ];
 }
 
-/// A live channel's banner when there is no wallpaper (owner, 2026-11-10,
-/// from a Discord idea): two soft glows in the logo's own colours
-/// ([LogoColors]) behind the hero, the theme's colour for a black / white
-/// logo. Moving to another channel blends the colours over.
 class _ChannelGlow extends StatefulWidget {
   const _ChannelGlow({super.key, required this.logoUrl});
   final String? logoUrl;
@@ -2875,10 +2580,7 @@ class _ChannelGlowState extends State<_ChannelGlow> {
             ? LogoColors.glow(colors[1]).withValues(alpha: 0.4)
             : (colors.isEmpty ? accent : LogoColors.glow(colors.first))
                 .withValues(alpha: 0.18);
-    // Nothing known yet (first channel loading): no glow rather than a
-    // flash of the theme colour. Baked (BakedBackdrop): the two full-screen
-    // radial gradients were drawn live every frame; a new channel's colours
-    // now crossfade from the last ones' image.
+
     if (first == null || second == null) return const SizedBox.expand();
     final layers = <Decoration>[
       BoxDecoration(
@@ -3000,7 +2702,6 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// The hero's title in text (no logo, or it failed).
 class _HeroName extends StatelessWidget {
   const _HeroName(this.name);
   final String name;
@@ -3016,10 +2717,6 @@ class _HeroName extends StatelessWidget {
           color: Colors.white));
 }
 
-/// The hero for a live channel (owner, 2026-11-10, Discord idea): its logo
-/// large with the LIVE pill, what's on now as the title, the channel and
-/// the programme's times under it, then the guide's description. Sized to
-/// the hero's height (a 1080p TV has ~170 px of it).
 class _LiveHero extends StatelessWidget {
   const _LiveHero({required this.item});
   final _HomeItem item;
@@ -3038,7 +2735,7 @@ class _LiveHero extends StatelessWidget {
           : '${item.title}  ·  ${TimeFormat.hm.format(now.start.toLocal())} – '
               '${TimeFormat.hm.format(now.stop.toLocal())}';
       final description = now?.description?.trim();
-      // What's left under logo + title + channel line, in 18 px lines.
+
       final room = h - logoH - 10 - 32 - 24 - 10;
       final lines = (room / 18).floor().clamp(0, 3);
       return Column(
@@ -3097,16 +2794,6 @@ class _LiveHero extends StatelessWidget {
   }
 }
 
-/// Home's mini player (owner, 2026-11-09): the live channel playing, the
-/// same stream as the TV guide's preview. Android: a [VideoPlayerPane] on
-/// [PlaybackService]'s shared controller (with the native surface the
-/// picture moves to this hole, the topmost one on screen); Windows:
-/// [DesktopMiniPlayer]'s texture. Nothing live playing = an empty slot the
-/// backdrop shows through. Its channel's name shows only when it isn't the
-/// focused card's (the hero names that one). Tap = full screen.
-/// A phone on its side: Home's mini player in the profiles row, while a
-/// live channel plays in it, beside a small button that turns it off (or
-/// back on). Portrait phones have no mini player.
 class _PhoneMini extends StatelessWidget {
   const _PhoneMini({required this.on, required this.onChanged});
   final bool on;
@@ -3213,12 +2900,11 @@ class _MiniPlayer extends StatelessWidget {
       name: live.name,
       live: playback.catchup == null,
       showName: failed || live.id != focusedChannelId,
-      // The error text needs the full screen: OK there shows it.
+
       video: failed
           ? const Center(
               child: Icon(Icons.error_outline, color: Colors.white54, size: 28))
-          // Keyed by channel like the TV guide's preview pane (stale frame
-          // vs. texture teardown, see tv_home_screen).
+
           : VideoPlayerPane(
               key: ValueKey(channel.id),
               showEpgBar: false,
@@ -3238,16 +2924,13 @@ class _MiniPlayer extends StatelessWidget {
     return SizedBox(
       width: width,
       height: height,
-      // Not focusable: the remote stays on the cards (OK there = full
-      // screen); touch / mouse tap the picture.
+
       child: ExcludeFocus(
         child: VideoTapLayer(
           onTap: onTap,
-          // No clip around the video: a clip on a platform view costs weak
-          // boxes a lot.
+
           child: DecoratedBox(
-            // A light frame + soft shadow: the picture stands out from a
-            // wallpaper or a channel glow (owner, 2026-11-10).
+
             decoration: BoxDecoration(
               color: Colors.black,
               border: Border.all(
@@ -3295,9 +2978,6 @@ class _MiniPlayer extends StatelessWidget {
   }
 }
 
-/// A focused game's backdrop, in the movie art's place: both logos large
-/// with the time / score between, a glow in each team's colour, faded so
-/// the backdrop's gradients keep the hero text readable.
 class _GameBackdrop extends StatelessWidget {
   const _GameBackdrop({super.key, required this.game});
   final SportsGame game;
@@ -3322,7 +3002,7 @@ class _GameBackdrop extends StatelessWidget {
             final glow = _teamColor(t.color);
             return Expanded(
               child: Stack(fit: StackFit.expand, children: [
-                // Baked (BakedBackdrop): a live radial gradient per side.
+
                 if (glow != null)
                   BakedBackdrop(layers: [
                     BoxDecoration(
@@ -3373,8 +3053,6 @@ class _GameBackdrop extends StatelessWidget {
   }
 }
 
-/// Start time before the game, else the score (or the status when scores
-/// are hidden / not posted) — shared by the card face and the backdrop.
 String _gameMiddle(SportsGame game, bool hideScores) =>
     game.state == GameState.pre
         ? TimeFormat.hm.format(game.start.toLocal())
@@ -3382,8 +3060,6 @@ String _gameMiddle(SportsGame game, bool hideScores) =>
             ? game.statusText
             : '${game.first.score} – ${game.second.score}';
 
-/// Broadcast red whatever the theme (the palette's error colour came out
-/// salmon on Neon Green).
 class _LivePill extends StatelessWidget {
   const _LivePill();
 
@@ -3402,7 +3078,6 @@ class _LivePill extends StatelessWidget {
       );
 }
 
-/// "NEW" (theme gold) or "Airs in 5 days" (dark glass) on a card's corner.
 class _CornerTag extends StatelessWidget {
   const _CornerTag(this.text, {this.highlight = false});
   final String text;
@@ -3425,8 +3100,6 @@ class _CornerTag extends StatelessWidget {
   }
 }
 
-/// A card: art with rounded corners that grows and gets a gold edge when
-/// focused, the title (and progress / LIVE) underneath.
 class _HomeCard extends StatefulWidget {
   const _HomeCard({
     required this.item,
@@ -3460,7 +3133,7 @@ class _HomeCardState extends State<_HomeCard> {
     final scheme = Theme.of(context).colorScheme;
     final item = widget.item;
     final url = item.imageUrl;
-    // Channel logos sit on a panel; real art fills the card.
+
     final logo = item.live && !widget.poster && item.backdropUrl == null;
     final art = url == null || url.isEmpty
         ? Center(
@@ -3526,7 +3199,7 @@ class _HomeCardState extends State<_HomeCard> {
             ),
           if (item.live) const Positioned(left: 8, top: 8, child: _LivePill()),
           if (item.done)
-            // Like a watched poster's check (PosterCard.watched).
+
             Positioned(
               right: 6,
               top: 6,
@@ -3599,7 +3272,6 @@ class _HomeCardState extends State<_HomeCard> {
   }
 }
 
-/// A game card without art: both logos, the score or kick-off time.
 class _GameCardFace extends StatelessWidget {
   const _GameCardFace({required this.game});
   final SportsGame game;
@@ -3663,7 +3335,6 @@ class _GameCardFace extends StatelessWidget {
   }
 }
 
-/// Portraits are all built so D-pad focus can reach even off-screen viewers.
 class _ProfilesStrip extends StatelessWidget {
   const _ProfilesStrip(
       {required this.nodes,
@@ -3680,12 +3351,9 @@ class _ProfilesStrip extends StatelessWidget {
   final bool compact;
   final bool showBack;
 
-  /// The Settings gear before the first profile (both or neither).
   final FocusNode? settingsNode;
   final VoidCallback? onSettings;
 
-  /// Only the scrolling cards, for the phone's title row (no padding,
-  /// Back arrow or clock).
   final bool inline;
   final FocusNode Function(int) nodes;
   final FocusNode addNode;
@@ -3764,10 +3432,6 @@ class _ProfilesStrip extends StatelessWidget {
   }
 }
 
-/// The Settings gear left of the profile cards, tucked away (owner,
-/// 2026-11-26: "kind of hidden to the left with a small indicator"): a slim
-/// tab until the remote reaches it with Left (or a mouse hovers it), then it
-/// opens into a lit round gear and the cards slide right to make room.
 class _SettingsGear extends StatefulWidget {
   const _SettingsGear(
       {required this.focusNode,
@@ -3780,7 +3444,6 @@ class _SettingsGear extends StatefulWidget {
   final bool compact;
   final double scale;
 
-  /// The tab's width while the gear is tucked away.
   static const double tabWidth = 6;
 
   @override
@@ -3797,7 +3460,7 @@ class _SettingsGearState extends State<_SettingsGear> {
     final size = widget.compact ? 30.0 : 44.0 * widget.scale;
     final tabHeight = widget.compact ? 16.0 : 26.0 * widget.scale;
     return Padding(
-      // Centred on the portraits, not portrait + name.
+
       padding: EdgeInsets.only(
           right: 2, bottom: widget.compact ? 0 : 20 * widget.scale),
       child: InkLayer(
@@ -3815,7 +3478,7 @@ class _SettingsGearState extends State<_SettingsGear> {
           child: Tooltip(
             message: tr('Settings'),
             child: Padding(
-              // A wider touch / click target than the slim tab.
+
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
@@ -3834,7 +3497,7 @@ class _SettingsGearState extends State<_SettingsGear> {
                 child: AnimatedOpacity(
                   opacity: open ? 1 : 0,
                   duration: const Duration(milliseconds: 160),
-                  // The gear keeps its size while the tab opens around it.
+
                   child: OverflowBox(
                     minWidth: 0,
                     minHeight: 0,

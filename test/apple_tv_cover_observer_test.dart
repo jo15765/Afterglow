@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/apple_tv_render_size.dart';
 
-/// Apple TV, 1053 (owner): Group Management (a page inside Settings) was
-/// slow with a channel playing behind; only some pages covered it. Every
-/// full page now does, menus and dialogs don't.
 void main() {
   testWidgets('a full page covers the guide, a dialog does not, back uncovers',
       (tester) async {

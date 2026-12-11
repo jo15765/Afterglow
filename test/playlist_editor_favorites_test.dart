@@ -14,11 +14,6 @@ import 'package:nox_iptv/utils/favorite_live_sort.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The playlist editor's Favourites tab (Thefibertek, Discord 2026-12-05:
-/// "edit my channels list and order in the FAVORITE group"), against real
-/// playlists and a real server: the list is the TV's Favourites, a saved
-/// order is what the TV shows, a channel listed only through its starred
-/// group is never "removed" by giving it a star, and the TV tab redraws.
 class _RealHttp extends HttpOverrides {}
 
 class _DirStorage extends StorageService {
@@ -98,7 +93,7 @@ void main() {
           'http://y/4.ts',
           '#EXTINF:-1 tvg-id="cnni" group-title="NEWS",CNN International',
           'http://y/5.ts',
-          // A movie: the same favourite ids hold movies.
+
           '#EXTINF:-1 group-title="Action",Heat (1995)',
           'http://y/movie/u/p/10.mkv',
         ],
@@ -136,7 +131,6 @@ void main() {
     manager.dispose();
   });
 
-  /// As the page sends it: the code and the viewer the page opened with.
   Future<({int status, Map data})> request(String path,
       {Object? body, String? viewer}) async {
     final req = await client.openUrl(
@@ -177,7 +171,7 @@ void main() {
     final r = await request('/api/favorites');
     expect(r.status, 200);
     expect(listed(r.data), tv());
-    // Mix off: per playlist, its starred channels, then its starred groups'.
+
     expect(listed(r.data), ['CNN', 'ITV', 'ESPN', 'Sky Sports']);
     expect(row(r.data, 'CNN'), {
       'id': ch('CNN').id,
@@ -207,7 +201,7 @@ void main() {
         i['id'] as String,
     ];
     expect(ids.length, 5);
-    // Playlists mixed: the TV labels each run with its playlist.
+
     final wanted = [ids[3], ids[0], ids[2], ids[1], ids[4]];
     final before = manager.liveViewSignature();
     final saved = await request('/api/favorites/order', body: {'ids': wanted});
@@ -219,7 +213,6 @@ void main() {
         reason: 'the TV tab redraws');
     expect(server.lastChange, 'Favourites');
 
-    // Not a list of ids: refused, nothing changes.
     final bad = await request('/api/favorites/order', body: {
       'ids': [1, 2],
     });
@@ -303,14 +296,14 @@ void main() {
     });
     expect(again.data['changed'], 1);
     expect(listed(again.data), ['CNN', 'ESPN', 'Sky Sports']);
-    // Already that way: nothing to do.
+
     final same = await request('/api/favorites/group', body: {
       'pl': 'q',
       'group': 'SPORTS',
       'star': true,
     });
     expect(same.data['changed'], 0);
-    // A group the playlist doesn't have can't be starred.
+
     final nope = await request('/api/favorites/group', body: {
       'pl': 'q',
       'group': 'Nope',
@@ -321,7 +314,7 @@ void main() {
   });
 
   test("the TV's own group star redraws the TV tab too", () async {
-    // Hold OK on a group > Add to / Remove from Favourites.
+
     var before = manager.liveViewSignature();
     await manager.setGroupFavorited('p', 'SPORTS', true);
     expect(manager.liveViewSignature(), isNot(before));
@@ -335,7 +328,7 @@ void main() {
   test(
       'Add: live channels of any playlist by id; movies and unknown ids are '
       'skipped', () async {
-    // An M3U playlist's movies live in the catalog database.
+
     await manager.ensureCategoryLoaded('q', 'Action', 'vod');
     final movie = manager
         .visibleChannels(playlistId: 'q', groupTitle: 'Action', category: 'vod')
@@ -353,8 +346,6 @@ void main() {
     expect(manager.isChannelFavorited(movie), isFalse);
     expect(server.lastChange, 'Favourites');
 
-    // Listed through its starred group: "Star it too" gives it its own
-    // star, so it stays when the group is unstarred.
     await manager.setGroupFavorited('q', 'SPORTS', true);
     final star = await request('/api/favorites/add', body: {
       'ids': [ch('ESPN').id],
@@ -386,14 +377,13 @@ void main() {
     results = (r.data['results'] as List).cast<Map>();
     expect(results.single['gf'], 1, reason: 'listed through SPORTS');
 
-    // One playlist only.
     r = await request('/api/favorites/find?q=cnn&pl=q');
     expect([for (final x in r.data['results'] as List) x['n']],
         ['CNN International']);
-    // Movies are not live channels.
+
     r = await request('/api/favorites/find?q=heat');
     expect(r.data['results'], isEmpty);
-    // A renamed channel is found by its provider name too.
+
     await request('/api/edits?pl=q', body: {
       'edits': {
         'names': {ch('BBC One').rawId: 'Beeb'},

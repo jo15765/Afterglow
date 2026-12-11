@@ -41,7 +41,6 @@ void main() {
     );
   });
 
-  /// One poll; [moving] = 25 new frames since the last.
   Future<void> poll({bool moving = false}) async {
     if (moving) frames += 25;
     await guard.tick();
@@ -64,7 +63,7 @@ void main() {
     await poll();
     await poll();
     expect(actions, ['nudge', 'reload']);
-    // Still stuck after the reload: nothing more until it moves.
+
     for (var i = 0; i < 6; i++) {
       await poll();
     }
@@ -147,8 +146,7 @@ void main() {
   });
 
   test('stuck waiting while data keeps coming: one reload', () async {
-    // ESPN News, 110 s behind live: one track silent, the player buffering
-    // for good with 0.2 s buffered while the connection delivered.
+
     bytes = 0;
     await playFor(3);
     buffered = 200;
@@ -161,7 +159,7 @@ void main() {
     bytes = bytes! + 300 * 1024;
     await poll();
     expect(actions, ['reload']);
-    // Still stuck after it: nothing more until the picture moves.
+
     for (var i = 0; i < 20; i++) {
       bytes = bytes! + 300 * 1024;
       await poll();

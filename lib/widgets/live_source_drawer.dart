@@ -12,10 +12,8 @@ import '../utils/refined_finish.dart';
 import 'gold_tag.dart';
 import 'tv_text_field_gate.dart';
 
-/// [showLiveSourceDrawer]'s answer for the "Add another source" row.
 const liveSourceAdd = -1;
 
-/// One row of the live Sources drawer.
 class LiveSourceEntry {
   const LiveSourceEntry(
       {required this.channel,
@@ -27,12 +25,9 @@ class LiveSourceEntry {
   final String playlist;
   final bool current;
 
-  /// What the source measured (Dispatcharr's probe: `1080p · H.264`);
-  /// null = the quality its name claims ([liveSourceQuality]).
   final String? quality;
 }
 
-/// The quality a source's name claims (4K / FHD / HD / SD), or null.
 String? liveSourceQuality(Channel c) =>
     switch (ChannelCopyFallback.qualityRank(c.sourceName)) {
       6 => '8K',
@@ -43,12 +38,6 @@ String? liveSourceQuality(Channel c) =>
       _ => null,
     };
 
-/// The other sources of the live channel playing (player options > Sources,
-/// AMD's Dispatcharr "Switch Stream" request, 2026-11-16): its quality
-/// copies, the playlist editor's fallbacks and link, and the same channel in
-/// the other playlists. Returns the picked row's index, [liveSourceAdd]
-/// for the "Add another source" row ([canAdd]), null = closed.
-/// Same look and keys as Media Hub's source drawer.
 Future<int?> showLiveSourceDrawer(BuildContext context,
         {required List<LiveSourceEntry> entries, bool canAdd = false}) =>
     showGeneralDialog<int>(
@@ -86,8 +75,7 @@ class _LiveSourceDrawer extends StatefulWidget {
 }
 
 class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
-  /// "Add another source": saved as a playlist editor fallback of the
-  /// channel (owner, 2026-11-16: no trip to the editor).
+
   Widget _addRow(bool focused) {
     final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
@@ -122,8 +110,7 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
                         fontSize: _compact ? 14 : 16,
                         fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
-                // Two lines at the theme's 1.43 left the focused row 1-2 px
-                // short.
+
                 Text(tr('Any channel, any playlist: tried first if this one fails'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -201,10 +188,7 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
         key == LogicalKeyboardKey.escape ||
         key == LogicalKeyboardKey.goBack) {
       if (event is KeyDownEvent) {
-        // The release too: Android acts on Back's release, and with the
-        // drawer gone it reached the page under it. Multiview left on it
-        // (owner, Fire Stick, 2026-11-29: "back from ... sources closes
-        // multiview. The back double fires").
+
         HeldKeySwallow.restOfPress(key);
         _dismiss();
       }
@@ -222,7 +206,7 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
             key == LogicalKeyboardKey.numpadEnter)) {
       _select(_index);
     }
-    // Arrows stay in the drawer, never reach the player under it.
+
     return KeyEventResult.handled;
   }
 
@@ -348,14 +332,6 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
   }
 }
 
-/// "Add another source" (the drawer's last row): any live channel of any
-/// playlist, found by name in a panel the drawer's shape (the video stays
-/// in view). Big setups have 100k+ channels: names are lower-cased once,
-/// the list follows the typing after a short pause and shows
-/// [_LiveSourceSearchState._max] at most. Before any typing it lists the
-/// channels whose name holds [suggest] (the playing channel's main word).
-/// Sports Trak's channel picker did this before: it rebuilt its channel
-/// library on every key, slow on a box (owner, 2026-11-16).
 Future<Channel?> showLiveSourceSearch(BuildContext context,
         {required String title,
         required List<Channel> channels,
@@ -436,7 +412,7 @@ class _LiveSourceSearchState extends State<_LiveSourceSearch> {
     HardwareKeyboard.instance.addHandler(_fieldKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // The suggestions are usually it: start on them, Up = the search box.
+
       (_results.isEmpty ? _field : _list).requestFocus();
     });
   }
@@ -486,7 +462,6 @@ class _LiveSourceSearchState extends State<_LiveSourceSearch> {
       _index = 0;
     }
 
-    // initState runs it before the first build.
     mounted ? setState(apply) : apply();
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
@@ -504,8 +479,6 @@ class _LiveSourceSearchState extends State<_LiveSourceSearch> {
     Navigator.of(context).pop(picked);
   }
 
-  /// Down out of the search box (EditableText keeps arrow keys); see
-  /// `TmdbSettingsScreen._handleApiKeyFieldEscapeKey`.
   bool _fieldKey(KeyEvent event) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.arrowDown ||

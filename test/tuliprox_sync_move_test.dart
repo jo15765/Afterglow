@@ -15,7 +15,6 @@ class _MemoryStore implements SyncStore {
   Future<void> save(SyncState? s) async => state = s;
 }
 
-/// One device's synced settings.
 class _Device implements SyncData {
   _Device(this.values);
   final Map<String, Object?> values;
@@ -33,7 +32,6 @@ class _Device implements SyncData {
       ..addAll(changed);
   }
 
-  /// What `CloudSyncService.moveTo` does: the note, the old copy, the move.
   Future<void> moveTo(SyncServer? target) async {
     values[AppConstants.keySyncHome] = {
       't': 's',
@@ -44,7 +42,6 @@ class _Device implements SyncData {
     await engine.sync();
   }
 
-  /// What `CloudSyncService.syncNow` does: a sync, then follow a move.
   Future<void> syncAndFollow() async {
     await engine.sync();
     final moved = await engine.movedElsewhere();
@@ -60,10 +57,6 @@ class _Device implements SyncData {
 Map<String, Object?> l(List<String> v) => {'t': 'l', 'v': v};
 Map<String, Object?> i(int v) => {'t': 'i', 'v': v};
 
-/// Two copies of `tools/pair_relay/relay.py`: our relay, and one standing
-/// in for a Tuliprox (3.3.215 answers the same requests; its sign-in and
-/// no-limit answers are in tuliprox_sync_server_test.dart). Skipped without
-/// python.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -163,14 +156,11 @@ void main() {
     await a.engine.sync();
     expect(await placesOn(null, secret), 2);
 
-    // A moves it: everything goes up to the Tuliprox, A's place on our
-    // relay is freed, the old copy holds the note.
     await a.moveTo(tpx);
     expect(a.server, tpx);
     expect(await versionOn(tpx, secret), greaterThan(0));
     expect(await placesOn(null, secret), 1, reason: 'A left our relay');
 
-    // B reads the note at its next sync and follows, keeping its data.
     await b.syncAndFollow();
     expect(b.server, tpx);
     expect(b.values['fav'], l(['ch1', 'ch9']));
@@ -178,7 +168,6 @@ void main() {
     expect(await placesOn(null, secret), 0, reason: 'B left our relay too');
     expect(await b.engine.movedElsewhere(), isNull);
 
-    // On the Tuliprox: adds and removes reach the other device.
     b.values['fav'] = l(['ch9', 'ch5']);
     await b.engine.sync();
     await a.syncAndFollow();
@@ -188,8 +177,6 @@ void main() {
     await b.syncAndFollow();
     expect(b.values['volume'], i(8));
 
-    // A moves it back: our relay's old copy (fav ch1 + ch9, volume 5, a
-    // note pointing to the Tuliprox) is replaced, not merged in.
     await a.moveTo(null);
     expect(a.server, isNull);
     expect(a.values['fav'], l(['ch9', 'ch5']));
@@ -197,7 +184,6 @@ void main() {
     expect(await a.engine.movedElsewhere(), isNull,
         reason: 'the old copy\'s note never sends A back');
 
-    // B follows back; still the same data on both.
     await b.syncAndFollow();
     expect(b.server, isNull);
     expect(b.values['fav'], l(['ch9', 'ch5']));
@@ -231,8 +217,7 @@ void main() {
 
   test('a second device moving back follows the first one instead', () async {
     if (!ready) return markTestSkipped('python not found');
-    // Both on the Tuliprox when it turns sync off: each one moves back by
-    // itself (they can't read the note on the Tuliprox).
+
     final a = _Device({
       'fav': l(['ch1'])
     });
@@ -249,7 +234,7 @@ void main() {
     await a.moveTo(null);
     a.values['fav'] = l(['ch1', 'ch7']);
     await a.engine.sync();
-    // B moves back without having read A's note.
+
     await b.engine.switchTo(null, follow: false);
     await b.engine.sync();
     expect(b.values['fav'], l(['ch1', 'ch7']),

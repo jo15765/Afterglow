@@ -33,7 +33,7 @@ void main() {
       await tester.ensureVisible(category);
       await tester.tap(category);
       await tester.pumpAndSettle();
-      // A switch right in the Settings list now (2026-11-10), no page.
+
       final entry = find.widgetWithText(SettingRow, 'Prefer highest quality');
       await tester.scrollUntilVisible(entry, 120,
           scrollable: find.byType(Scrollable).last);

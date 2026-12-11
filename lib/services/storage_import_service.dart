@@ -36,7 +36,6 @@ class PreparedStorageImport {
   final List<String> sourceLinks;
 }
 
-/// Copies selected M3U playlists; extracts add-on links without replacing setup.
 class StorageImportService {
   StorageImportService({Directory? destination}) : _destination = destination;
   static const _channel = MethodChannel('com.nox.nox_iptv/storage_import');
@@ -57,14 +56,11 @@ class StorageImportService {
                 folder: true)
       ];
     }
-    // macOS: the sandbox only opens folders the user picks (Choose a
-    // folder); listing '/' from here only shows permission errors.
+
     if (Platform.isMacOS) return const [];
     return [StorageItem(uri: Directory('/').uri, name: '/', folder: true)];
   }
 
-  /// Android: the system folder picker. macOS: the open panel, which grants
-  /// the sandbox access to that folder for this session.
   Future<StorageItem?> pickFolder() async {
     if (Platform.isMacOS) {
       final path = await getDirectoryPath();
@@ -114,8 +110,6 @@ class StorageImportService {
   Future<void> deleteOwnedPlaylist(String? url) =>
       LocalPlaylistFiles(destination: _destination).delete(url);
 
-  /// Rewrites local relative paths to durable file/document URIs. A folder
-  /// grant covers its children after relaunch; unsupported paths fail the import.
   Future<Uri> _resolve(StorageItem folder, String value,
       Map<Uri, List<StorageItem>> cache) async {
     if (RegExp(r'^[A-Za-z]:[\\/]').hasMatch(value)) {
@@ -186,8 +180,6 @@ class StorageImportService {
     }
   }
 
-  /// Plain manifest links, JSON lists, Stremio exports, or source definitions
-  /// embedded as JSON strings inside a VesperTV backup. Never log their URLs.
   static List<String> sourceLinksIn(String text) {
     final links = <String>{};
     void visit(Object? value, int depth) {
@@ -200,7 +192,7 @@ class StorageImportService {
         if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
           try {
             visit(jsonDecode(trimmed), depth + 1);
-          } on FormatException {/* Plain source list. */}
+          } on FormatException {}
         }
       } else if (value is List) {
         for (final item in value) {
@@ -217,10 +209,6 @@ class StorageImportService {
     return links.toList();
   }
 
-  /// [item]'s backup data when it is a VesperTV backup, else null. Lets a
-  /// box with no file picker restore a backup copied onto USB: after a
-  /// reinstall on Android 11+, the backup list can't see the old files in
-  /// Download/VesperTV (Shield user, 2026-11-06).
   Future<Map<String, Object?>?> readBackup(StorageItem item) async {
     if (p.extension(item.name).toLowerCase() != '.json') return null;
     final dir = await _directory();
@@ -253,7 +241,7 @@ class StorageImportService {
       } else {
         await File.fromUri(item.uri).copy(scratch.path);
       }
-      // Config files only: avoid accidentally decoding a huge binary file.
+
       if (await scratch.length() > 16 * 1024 * 1024) {
         throw const FormatException('source configuration too large');
       }

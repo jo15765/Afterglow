@@ -1,6 +1,5 @@
 package com.nox.nox_iptv
 
-/** Shared scheduling/expiry rules, independent of Android framework stubs. */
 object SportsAlarmPolicy {
     fun deadline(kind: String, at: Long, end: Long, now: Long): Long? {
         if (end <= now || at <= 0 || end <= at) return null

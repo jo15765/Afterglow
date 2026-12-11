@@ -16,13 +16,6 @@ import '../../widgets/music_server_standby_warning.dart';
 import 'music_settings_parts.dart';
 import 'music_widgets.dart';
 
-/// V-Musik settings > V-Musik server (Android, computers): this device
-/// shares its V-Musik with VesperTV on an iPhone, iPad or Apple TV, which
-/// adds it in Media Hub as a Jellyfin server (owner, 2026-12-06: "use this
-/// box as a V-Musik server. That gives them a login? Users install
-/// tailscale on their box and their iPhone"). The switch, this profile's
-/// login, the addresses (home Wi-Fi, Tailscale) and the steps on the
-/// iPhone. dev-notes/vmusik-server.md.
 class MusicServerSettingsScreen extends StatefulWidget {
   const MusicServerSettingsScreen({super.key, MusicServer? server})
       : _server = server;
@@ -40,7 +33,6 @@ class _MusicServerSettingsScreenState extends State<MusicServerSettingsScreen> {
   Future<List<({String address, bool tailscale})>>? _addresses;
   Future<MusicServerStandby?>? _standby;
 
-  /// Windows: Start with Windows as the registry says.
   bool _startsWithWindows = false;
 
   @override
@@ -90,7 +82,6 @@ class _MusicServerSettingsScreenState extends State<MusicServerSettingsScreen> {
     _standby = server?.on == true ? MusicServerKeepAwake.standbyHint() : null;
   }
 
-  /// The profile in use: its name is the login.
   ({String id, String name}) _profile() {
     final storage = MusicPlayer.storageHook;
     final id = storage?.getActiveViewerId() ?? 'main';
@@ -139,9 +130,7 @@ class _MusicServerSettingsScreenState extends State<MusicServerSettingsScreen> {
                   ? null
                   : (v) async {
                       await server.setOn(v);
-                      // Boxes that turn their network off in standby say so
-                      // when it's switched on (owner, 2026-12-06: "add these
-                      // energy warning to users when they toggle it on").
+
                       if (v && context.mounted) {
                         await showMusicServerStandbyWarning(context);
                       }
@@ -164,7 +153,7 @@ class _MusicServerSettingsScreenState extends State<MusicServerSettingsScreen> {
               ),
           ],
         ),
-        // Windows: the server without the window (owner, 2026-12-09).
+
         if (DesktopTray.supported)
           MusicSettingsCard(
             id: 'server-pc',
@@ -264,7 +253,6 @@ class _MusicServerSettingsScreenState extends State<MusicServerSettingsScreen> {
   }
 }
 
-/// A label and its value, readable from across the room (a TV).
 class _Line extends StatelessWidget {
   const _Line(this.label, this.value);
 

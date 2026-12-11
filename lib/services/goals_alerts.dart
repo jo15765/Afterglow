@@ -40,15 +40,11 @@ class _ScoreSample {
   final String owner;
   final DateTime start;
   final String gameKey;
-  // Keep the peak after a correction: a feed rebound must not replay a goal.
+
   final int peak;
   final DateTime? goalAt;
   final int? goalPreviousScore;
 
-  /// When this team's last goal was reported overturned: a climb back
-  /// within [_reboundWindow] is the feed flipping back (silent), a later
-  /// one is a real goal even though it doesn't beat [peak] (1-0, disallowed
-  /// to 0-0, a real goal makes it 1-0 again).
   final DateTime? overturnedAt;
 }
 
@@ -64,8 +60,6 @@ class _MatchScoreWatch {
       {'league': league.id, 'id': id, 'start': start.toUtc().toIso8601String()};
 }
 
-/// Foreground, opt-in scoring changes for My Teams and selected matches. Reuses the existing
-/// cached scoreboard client; no new endpoint or per-team network request.
 class GoalsAlerts extends ChangeNotifier {
   GoalsAlerts(this.storage,
       {this.persistSamples = false,
@@ -127,7 +121,7 @@ class GoalsAlerts extends ChangeNotifier {
                 : null,
             overturnedAt: DateTime.tryParse('${item['overturnedAt']}'));
       }
-    } catch (_) {/* Invalid samples are a silent first baseline. */}
+    } catch (_) {}
   }
 
   List<({SportsLeague league, String id, DateTime start})> get matchWatches => [
@@ -157,7 +151,6 @@ class GoalsAlerts extends ChangeNotifier {
 
   static String gameKey(SportsGame game) => '${game.league.id}:${game.id}';
 
-  /// Leagues whose every game alerts (game hold menu / League manager).
   Set<String> get _leagueIds => includeLeagueSubscriptions
       ? storage.getLeagueGoalAlerts().toSet()
       : <String>{};
@@ -174,7 +167,7 @@ class GoalsAlerts extends ChangeNotifier {
     if (value) ids.add(league.id);
     await storage.setLeagueGoalAlerts(ids, viewerId: viewer);
     if (_disposed) return;
-    // A new subscription starts with a silent baseline, as for a match.
+
     _epoch++;
     if (viewer == storage.getActiveViewerId()) {
       _scores
@@ -210,7 +203,7 @@ class GoalsAlerts extends ChangeNotifier {
         final watch = _MatchScoreWatch(league, id, start);
         result[watch.key] = watch;
       }
-    } catch (_) {/* Ignore malformed/expired device-local subscriptions. */}
+    } catch (_) {}
     return result;
   }
 
@@ -242,8 +235,7 @@ class GoalsAlerts extends ChangeNotifier {
         jsonEncode(matches.values.map((watch) => watch.toJson()).toList()),
         viewerId: viewer);
     if (_disposed) return;
-    // Discard a response begun under the old subscription, without resetting
-    // unrelated games. A new subscription starts with a silent baseline.
+
     _epoch++;
     if (viewer == storage.getActiveViewerId()) {
       _scores.removeWhere((_, sample) => sample.gameKey == key);
@@ -277,7 +269,7 @@ class GoalsAlerts extends ChangeNotifier {
   Future<List<GoalAlertNotice>> poll() async {
     if (_disposed || (canPoll != null && !await canPoll!())) return const [];
     if (persistSamples) await storage.reloadPreferences();
-    // Sports Trak off: no goal alerts, in the app or from the phone job.
+
     if (storage.getSportsOff()) return const [];
     final expected = storage.getGoalPhoneCheckpoint();
     final scope = _scope();
@@ -342,10 +334,7 @@ class GoalsAlerts extends ChangeNotifier {
               dates.add(day);
             }
           }
-          // Keep an overnight live game's start day through its final update;
-          // the normal day helper otherwise carries over live games only.
-          // A saved match can cross midnight even before the first poll after
-          // reopening the app. Fetch its original day as well as today's feed.
+
           for (final watch in matches.values) {
             if (watch.league.id != league.id) continue;
             final start = watch.start.toLocal();
@@ -371,7 +360,7 @@ class GoalsAlerts extends ChangeNotifier {
             try {
               all.addAll(await _loadGames([league], day));
             } catch (_) {
-              /* Preserve samples through a temporary feed failure. */
+
             }
             if (_disposed || epoch != _epoch) return;
           }
@@ -402,7 +391,7 @@ class GoalsAlerts extends ChangeNotifier {
           continue;
         }
         if (_notPlaying.hasMatch(game.statusText)) continue;
-        // An incomplete scoreboard must never manufacture a goal or scoreline.
+
         final home = int.tryParse(game.home.score ?? '');
         final away = int.tryParse(game.away.score ?? '');
         if (home == null || away == null || home < 0 || away < 0) continue;
@@ -425,8 +414,7 @@ class GoalsAlerts extends ChangeNotifier {
               (game.state == GameState.post &&
                   previous?.state == GameState.live &&
                   at.difference(previous!.at) <= const Duration(minutes: 3));
-          // First observation (including first launch, new team or resume) is
-          // only a baseline. Only a new peak can raise another goal notice.
+
           if (previous != null &&
               eligible &&
               previous.state != GameState.post &&
@@ -457,7 +445,7 @@ class GoalsAlerts extends ChangeNotifier {
                 observedAt: at,
                 previousScore: previous.score,
                 overturned: true));
-            // Consume the matching goal, including across headless restarts.
+
             goalAt = null;
             goalPreviousScore = null;
             overturnedAt = at;

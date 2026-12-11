@@ -26,7 +26,6 @@ class _Playlists extends GuidePlaylist {
   final entries = <PlaylistProfile>[];
   final loads = <String>[];
 
-  /// What the next load fails with (a refused Xtream login), else null.
   String? loadError;
   String? _error;
 
@@ -131,18 +130,16 @@ void main() {
 
   testWidgets('connect adds and loads the server as a playlist at once',
       (tester) async {
-    // roman (LOG-G67D3G, 2026-11-19): connected, "but no
-    // playlist/content/groups": Add as a playlist was a second step.
+
     Dispatcharr.instance.api = _api();
     final playlists = await _open(tester);
     await _signIn(tester);
-    // Saved: the API key, never the password.
+
     final login = Dispatcharr.instance.login.value!;
     expect(login.server, _server);
     expect(login.apiKey, 'k');
     expect(jsonEncode(login.toJson()), isNot(contains('secret')));
 
-    // Saved without a second press: Xtream with the XC password, loaded.
     expect(playlists.entries, hasLength(1));
     final added = playlists.entries.single;
     expect(added.name, 'Dispatcharr');
@@ -151,7 +148,7 @@ void main() {
     expect(added.xtreamUsername, 'amd');
     expect(added.xtreamPassword, 'xc1');
     expect(playlists.loads, [added.id]);
-    // Back at the first page (here Dispatcharr), naming the new playlist.
+
     expect(find.text('Playlists on this server: Dispatcharr'), findsOneWidget);
     expect(find.text('Add another playlist from it'), findsOneWidget);
   });
@@ -165,8 +162,7 @@ void main() {
     expect(playlists.loads, hasLength(1));
     expect(playlists.entries, isEmpty);
     expect(find.textContaining('Authentication failed'), findsWidgets);
-    // Back: still connected, and Add as a playlist fills the form in
-    // without saving it by itself.
+
     playlists.loadError = null;
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -260,7 +256,7 @@ void main() {
 
   testWidgets('a web login limited to some networks points to the API key',
       (tester) async {
-    // AMD's server (2026-11-18): the key connected, the password got 403.
+
     Dispatcharr.instance.api = DispatcharrApi(
         client: MockClient((r) async => r.url.path == '/api/core/version/'
             ? _json({'version': '0.34.0'})
@@ -273,8 +269,7 @@ void main() {
 
   testWidgets('password accepted but the key lookup refused: paste the key',
       (tester) async {
-    // AMD's LOG-DJ39QW (+835): his Dispatcharr logged "Login success", the
-    // next call (/api/accounts/api-keys/) got 403.
+
     final paths = <String>[];
     Dispatcharr.instance.api = DispatcharrApi(client: MockClient((r) async {
       paths.add(r.url.path);
@@ -314,10 +309,10 @@ void main() {
 
   testWidgets("Sources in the player: Only Dispatcharr's is saved",
       (tester) async {
-    // AMD (2026-11-18): only the streams he assigned in Dispatcharr.
+
     Dispatcharr.instance.api = _api();
     final playlists = await _open(tester);
-    // Already has its playlist, so Connect stays on this page.
+
     playlists.entries.add(PlaylistProfile(
         id: 'd',
         name: 'Home Dispatcharr',
@@ -340,7 +335,7 @@ void main() {
   });
 
   test("Sources rows: first, only and VesperTV's order", () {
-    // (name, playing now)
+
     const app = [('channel', false), ('HD copy', false), ('other list', true)];
     const streams = [('Primary', false), ('Secondary', false)];
     List<String> names(DispatcharrSources m) => [
@@ -350,7 +345,7 @@ void main() {
         ];
     expect(names(DispatcharrSources.first),
         ['channel', 'Primary', 'Secondary', 'HD copy', 'other list']);
-    // The app's rows go, except the one playing now.
+
     expect(names(DispatcharrSources.only),
         ['channel', 'Primary', 'Secondary', 'other list']);
     expect(

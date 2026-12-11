@@ -27,23 +27,6 @@ import 'hidden_channel_tag.dart';
 import 'hold_to_activate.dart';
 import 'sports_widgets.dart';
 
-/// Left on the remote in the fullscreen live player: a see-through panel
-/// over the left of the picture with up to five tabs — This game (the
-/// other sources of the game on the playing channel, only while one is
-/// found, then "Choose a different channel" to search them all), Last
-/// channels, Favourites (the TV tab's Favourites group, in its order),
-/// My Teams (today's games of followed teams) and
-/// Live now (games playing right now in the viewer's active leagues). OK
-/// plays the channel / the game's best matched channel in place; holding
-/// OK on a game "pulls" its stats over the stream (see-through
-/// [SportsGameDetailsDialog], Back returns here); Back closes it (handled
-/// by PlayerScreen's PopScope). An arrow set to Favourites in Settings >
-/// Remote opens it straight on Favourites ([startOnFavourites]).
-///
-/// Keys are dispatched explicitly (Left/Right = tabs, Up/Down = rows) from
-/// one Focus node, with the selected row only drawn highlighted — no focus
-/// node per row, so default traversal never gets a say (NOTES.md §10).
-/// Its width stays [width]: the pulled stats open to its right.
 class PlayerSidePanel extends StatefulWidget {
   const PlayerSidePanel(
       {super.key,
@@ -55,15 +38,8 @@ class PlayerSidePanel extends StatefulWidget {
   final Channel current;
   final VoidCallback onClose;
 
-  /// Plays a picked channel. Null = [PlaybackService.play] (Android);
-  /// Windows passes its own player's switch (DesktopPlayerScreen).
   final Future<void> Function(Channel)? onPlay;
 
-  /// Opened by an arrow set to Favourites (Settings > Remote, owner
-  /// 2026-12-05: "a favorites drawer that would open on a live stream so a
-  /// user can quickly navigate their favorites list"): it opens on the
-  /// Favourites tab, a game found on the channel doesn't take it to This
-  /// game, and it isn't the tab a later Left reopens on.
   final bool startOnFavourites;
 
   static const double width = 400;
@@ -77,10 +53,6 @@ enum _PanelTab { game, recent, favourites, teams, live }
 class _PlayerSidePanelState extends State<PlayerSidePanel> {
   static const double _rowHeight = 64;
 
-  /// Reopening lands on the tab used last (for the app session); a found
-  /// game opens This game instead, until the viewer moves. A panel opened
-  /// on Favourites ([PlayerSidePanel.startOnFavourites]) leaves it as it
-  /// was: Left still opens the drawer the viewer knows.
   static _PanelTab _lastTab = _PanelTab.recent;
 
   final FocusNode _focus = FocusNode(debugLabel: 'player-side-panel');
@@ -89,18 +61,11 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
       widget.startOnFavourites ? _PanelTab.favourites : _lastTab;
   final Map<_PanelTab, int> _index = {for (final t in _PanelTab.values) t: 0};
 
-  /// A key or tap in this panel: a game found later no longer moves it.
   bool _moved = false;
 
-  /// The Favourites tab's channels: the TV tab's Favourites group in its
-  /// order ([PlaylistManager.orderedFavoriteLiveChannels]), read again
-  /// when the favourites change ([_favouritesSeen]) or the live lists
-  /// finish loading.
   List<Channel> _favourites = const [];
   int? _favouritesSeen;
 
-  /// They come from two or more playlists: each row names its playlist
-  /// (two providers' TSN 1 look alike), as This game does.
   bool _favouritesMixed = false;
 
   List<SportsGame> _teamGames = const [];
@@ -113,26 +78,16 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
   String? _message;
   Timer? _poll;
 
-  /// Hold OK on a game row (see [_onKey]): like [HoldToActivate], a hold
-  /// needs the remote's own key repeats, not just time — a late key-up
-  /// after a click on a busy box has none — so it fires from a repeat.
   bool _selectDown = false;
   bool _holdFired = false;
   final Stopwatch _held = Stopwatch();
   static const _holdDuration = Duration(milliseconds: 550);
 
-  /// Settings > Playback > Live TV (a Windows keyboard viewer,
-  /// 2026-11-14): the panel stays open after a pick ([_keepOpen]), and the
-  /// channel switches when the highlight rests on a row ([_zapOnMove],
-  /// which keeps the panel open too).
   late final bool _zapOnMove = context.read<AppPreferences>().panelZapOnMove;
   late final bool _keepOpen =
       _zapOnMove || context.read<AppPreferences>().panelKeepOpen;
   Timer? _zapTimer;
 
-  /// Last channels while the panel stays open: frozen when it opens, with
-  /// the channel that was playing first, so switching doesn't reorder the
-  /// rows under the highlight and that channel stays one step away.
   List<Channel>? _recentFrozen;
 
   @override
@@ -141,20 +96,18 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     if (_keepOpen) {
       final frozen = [widget.current, ..._freshRecent()];
       _recentFrozen = frozen;
-      // The highlight starts on the last channel, as without the setting.
+
       if (frozen.length > 1) _index[_PanelTab.recent] = 1;
     }
     _readFavourites();
-    // The game last found on this channel (an earlier open, or the
-    // player's Game stats lookup), shown at once: the sports load + match
-    // takes a moment, then refreshes it.
+
     final cached =
         PlayingGame.on(widget.current.id, maxAge: const Duration(minutes: 10));
     if (cached != null) _showPlaying(cached);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
     });
-    // Favourites starts on the playing channel's row when it's one.
+
     if (_shown == _PanelTab.favourites) _reveal();
     unawaited(_loadFavourites());
     unawaited(_loadSports());
@@ -166,8 +119,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
   @override
   void didUpdateWidget(PlayerSidePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A switch from the open panel: keep the keys here (a new stream can
-    // move focus in the player behind it).
+
     if (_keepOpen && oldWidget.current.id != widget.current.id) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_focus.hasFocus) _focus.requestFocus();
@@ -184,23 +136,19 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     super.dispose();
   }
 
-  /// Tabs on screen, in order: This game only while a game is found.
   List<_PanelTab> get _tabs => [
         if (_playing != null) _PanelTab.game,
         _PanelTab.recent,
         _PanelTab.favourites,
-        // Sports Trak off: Last channels and Favourites only.
+
         if (!_sportsOff) ...[_PanelTab.teams, _PanelTab.live],
       ];
 
   bool get _sportsOff => context.read<StorageService>().getSportsOff();
 
-  /// The tab drawn: This game falls back to Last channels without a game.
   _PanelTab get _shown =>
       _tab == _PanelTab.game && _playing == null ? _PanelTab.recent : _tab;
 
-  /// A tab of channel rows (Last channels, Favourites): OK plays on the
-  /// key going down, there's no hold. The others list games.
   bool get _channelTab =>
       _shown == _PanelTab.recent || _shown == _PanelTab.favourites;
 
@@ -212,9 +160,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         _PanelTab.live => tr('Live now'),
       };
 
-  /// Reads the Favourites tab's channels. Until the viewer moves, its
-  /// highlight starts on the playing channel when that's a favourite
-  /// (one step from the channels around it, as in the guide).
   void _readFavourites() {
     final playlist = context.read<PlaylistManager>();
     _favouritesSeen = playlist.favoritesVersion;
@@ -230,8 +175,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     }
   }
 
-  /// Xtream live lists load when first needed (long before the player, as
-  /// a rule): the favourites again once they're all in.
   Future<void> _loadFavourites() async {
     await context.read<PlaylistManager>().ensureLiveChannelsLoaded();
     if (!mounted) return;
@@ -253,7 +196,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
   }
 
   int get _count => switch (_shown) {
-        // The game's sources + "Choose a different channel".
+
         _PanelTab.game => _playing == null ? 0 : _playing!.sources.length + 1,
         _PanelTab.recent => _recent.length,
         _PanelTab.favourites => _favourites.length,
@@ -261,8 +204,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         _PanelTab.live => _liveGames.length,
       };
 
-  /// The selected row's game (null on Last channels, Favourites / past the
-  /// end).
   SportsGame? get _selectedGame {
     final tab = _shown;
     if (tab == _PanelTab.game) return _playing?.game;
@@ -296,8 +237,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         return s != 0 ? s : a.start.compareTo(b.start);
       });
     final savedIds = {for (final l in saved) l.id};
-    // The favourite league's games first, then My Teams' games, each
-    // keeping the start order.
+
     final favoriteId = favoriteSportsLeague(storage)?.id;
     int rank(SportsGame g) =>
         (g.league.id == favoriteId ? 0 : 2) + (follows.involves(g) ? 0 : 1);
@@ -308,8 +248,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
             savedIds.contains(g.league.id) &&
             rank(g) == r),
     ];
-    // Games the playing channel may be showing: live, or starting within
-    // 30 min (the pre-game show), in any of the viewer's leagues.
+
     final nearby = PlayingGame.nearby(games, DateTime.now());
     setState(() {
       _teamGames = team;
@@ -334,10 +273,10 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     final wanted = {...team, ...live, ...nearby}.toList();
     final matches = await matcher.matchDay(wanted, picks);
     if (!mounted) return;
-    // The same sources, in the same order, as Sports Trak's cards.
+
     SportsChannelLists(storage)
         .mergeAddedSources(wanted, matches, channels, picks);
-    // Shared with the player's Game stats option ([PlayingGame]).
+
     final found = PlayingGame.record(
         widget.current.id, gameOnChannel(widget.current, nearby, matches));
     setState(() {
@@ -350,9 +289,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     });
   }
 
-  /// Shows [p] under This game; opens that tab (on the playing source)
-  /// unless the viewer already moved in the panel or opened it on
-  /// Favourites (This game is then one tab away).
   void _showPlaying(PlayingGame p) {
     _playing = p;
     final n = p.sources.length;
@@ -362,7 +298,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
       _index[_PanelTab.game] = at < 0 ? 0 : at;
       _reveal();
     } else if (_index[_PanelTab.game]! > n) {
-      // n = the "Choose a different channel" row.
+
       _index[_PanelTab.game] = n;
     }
   }
@@ -378,7 +314,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     _reveal();
   }
 
-  /// Keeps the selected row on screen — jumpTo, never animateTo (§10).
   void _reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
@@ -397,8 +332,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     if (tab == _shown) return;
     _zapTimer?.cancel();
     if (_scroll.hasClients) _scroll.jumpTo(0);
-    // This game and Favourites keep their row (the playing source /
-    // channel at first).
+
     _select(
         tab,
         tab == _PanelTab.game || tab == _PanelTab.favourites
@@ -412,8 +346,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     if (next >= 0 && next < tabs.length) _switchTab(tabs[next]);
   }
 
-  /// [fromMove]: the highlight rested on a row with Switch channels while
-  /// moving on: plays it, never closes, says nothing when it can't play.
   Future<void> _activate({bool fromMove = false}) async {
     _zapTimer?.cancel();
     final tab = _shown;
@@ -423,7 +355,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
       final p = _playing;
       if (p == null) return;
       if (i == p.sources.length) {
-        // Never from a resting highlight: it opens a page.
+
         if (!fromMove) unawaited(_findChannel(p.game));
         return;
       }
@@ -433,8 +365,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         if (!fromMove) widget.onClose();
         return;
       }
-      // Like Sports Trak: watching another listed source makes it this
-      // game's pick (the card shows it next time).
+
       if (channel.id != p.sources.first.channel.id) {
         unawaited(SportsChannelPicks.load(context.read<StorageService>())
             .pickForGame(p.game, channel.id));
@@ -446,7 +377,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
       final favourites = _favourites;
       if (i >= favourites.length) return;
       channel = favourites[i];
-      // The playing channel is listed too (tagged): nothing to switch to.
+
       if (channel.id == widget.current.id) {
         if (!fromMove) widget.onClose();
         return;
@@ -468,18 +399,13 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     if (!_keepOpen) {
       widget.onClose();
     } else if (channel.id == widget.current.id) {
-      // OK on what's already playing: done browsing.
+
       if (!fromMove) widget.onClose();
       return;
     }
     await _play(channel);
   }
 
-  /// "Choose a different channel" (This game's last row): Sports Trak's
-  /// channel search (team-name chips + any word), remembered for the game
-  /// or a team, then the pick plays. For when every matched channel is
-  /// wrong: providers name channels differently, and searching meant
-  /// leaving the game (Discord, 2026-11-18).
   Future<void> _findChannel(SportsGame game) async {
     final matcher = SportsChannelMatcher.shared(context.read<EpgService>());
     final channel = await pickChannelForGame(context, game, matcher);
@@ -491,12 +417,10 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     PlayingGame.forget(widget.current.id);
     if (!_keepOpen) widget.onClose();
     if (channel.id != widget.current.id) await _play(channel);
-    // Kept open: This game follows the pick.
+
     if (_keepOpen && mounted) unawaited(_loadSports());
   }
 
-  /// Switch channels while moving: the row the highlight rests on plays
-  /// after a short pause (one stream per stop, not one per step).
   void _scheduleZap() {
     if (!_zapOnMove) return;
     _zapTimer?.cancel();
@@ -505,8 +429,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     });
   }
 
-  /// Hold OK on a game: its box score / stats over the stream, see-through.
-  /// Watch on a channel there plays it like OK does.
   Future<void> _openStats() async {
     final g = _selectedGame;
     if (g == null) return;
@@ -518,12 +440,10 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     final channel = await showDialog<Channel>(
       context: context,
       barrierColor: Colors.transparent,
-      // Landscape phone: the dialog places itself around the notch (see
-      // SportsGameDetailsDialog.build); the default SafeArea pushed it off
-      // the panel's edge.
+
       useSafeArea: context.read<AppPreferences>().isTelevision ||
           size.width <= size.height,
-      // Opened by a hold: drop the held OK's repeats.
+
       builder: (_) => SwallowHeldActivate(
         child: SportsGameDetailsDialog(
           game: g,
@@ -538,7 +458,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
       _focus.requestFocus();
       return;
     }
-    // Another source of the playing game becomes its pick, like OK.
+
     if (onGame &&
         channel.id != widget.current.id &&
         channel.id != sources.first.channel.id) {
@@ -566,9 +486,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
       key == LogicalKeyboardKey.numpadEnter ||
       key == LogicalKeyboardKey.gameButtonA;
 
-  /// OK on a game tab: tap = watch (on key-up), hold = stats. Last
-  /// channels and Favourites have no hold, so they play on key-down as
-  /// before.
   KeyEventResult _onSelectKey(KeyEvent event) {
     _moved = true;
     if (_channelTab) {
@@ -587,7 +504,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         unawaited(_openStats());
       }
     } else if (event is KeyUpEvent) {
-      // Only a press that started here (an orphaned key-up is ignored).
+
       final tap = _selectDown && !_holdFired;
       _selectDown = false;
       _held.stop();
@@ -600,7 +517,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     if (_isSelect(event.logicalKey)) return _onSelectKey(event);
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
-    // Windows keyboard: Esc closes, like Back on a remote.
+
     if (key == LogicalKeyboardKey.escape) {
       if (event is KeyDownEvent) widget.onClose();
       return KeyEventResult.handled;
@@ -636,7 +553,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     final accent = Theme.of(context).colorScheme.primary;
     context.watch<PlaybackService>();
     final epg = context.watch<EpgService>();
-    // Only the stars, not every catalog notify (NOTES.md §10 (14)).
+
     if (context.select<PlaylistManager, int>((p) => p.favoritesVersion) !=
         _favouritesSeen) {
       _readFavourites();
@@ -673,9 +590,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
                                 ),
                               ),
                             ),
-                            // Up to five tabs share the width three had
-                            // (the stats open to the panel's right): a long
-                            // label shrinks instead of being cut.
+
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
@@ -737,7 +652,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
             ? CachedNetworkImage(
                 imageUrl: c.logoUrl!,
                 fit: BoxFit.contain,
-                // A small logo: decoded small, not at the file's size (NOTES.md §10 (6)).
+
                 memCacheWidth: 160,
                 errorWidget: (_, __, ___) =>
                     const Icon(Icons.tv, color: Colors.white54))
@@ -809,11 +724,9 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     return _list(games.length, accent, (i) => _gameRow(games[i]));
   }
 
-  /// This game: the game (not a row) above its sources, the playing one
-  /// tagged. Same width as the other tabs.
   Widget _buildGame(PlayingGame p, Color accent, EpgService epg) {
     final playlists = context.read<PlaylistManager>();
-    // Two providers' TSN 1 look alike: name the playlist when they differ.
+
     final mixed = p.sources.map((m) => m.channel.playlistId).toSet().length > 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -867,7 +780,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     );
   }
 
-  /// This game's last row: search every channel for the game.
   Widget _findRow() => Row(
         children: [
           const SizedBox(
@@ -932,8 +844,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         },
       );
 
-  /// [topSpans]: styled pieces of the first line (a game's coloured
-  /// scores) in place of plain [top].
   Widget _twoLines(String top, String bottom, {List<InlineSpan>? topSpans}) =>
       Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -955,8 +865,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         ],
       );
 
-  /// [withChannel]: the second line names the game's best channel (not in
-  /// This game's header, its sources are listed under it).
   Widget _gameRow(SportsGame g, {bool withChannel = true}) {
     final status = switch (g.state) {
       GameState.pre => TimeFormat.hm.format(g.start.toLocal()),
@@ -969,7 +877,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         : showScore
             ? '${g.first.abbreviation} ${g.first.score ?? ''}  -  ${g.second.score ?? ''} ${g.second.abbreviation}'
             : '${g.first.abbreviation} ${tr(g.joiner)} ${g.second.abbreviation}';
-    // Scores in the palette accent so they stand out (owner, 2026-10-18).
+
     final scoreStyle = TextStyle(
         color: Theme.of(context).colorScheme.primary,
         fontWeight: FontWeight.w800);
@@ -981,7 +889,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
       status,
       if (channel != null) channel.name,
     ].join('  ·  ');
-    // Each team's score small under its logo (owner, 2026-10-18).
+
     Widget team(SportsTeam t) => SizedBox(
           width: 34,
           child: Column(
@@ -1033,11 +941,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
   }
 }
 
-/// Touch and mouse: the floating tab on the left edge of a fullscreen
-/// player that opens [PlayerSidePanel] (a remote uses Left), shown with
-/// the player bars. Phone (PlayerScreen) and Windows (DesktopPlayerScreen).
-/// [rightEdge]: the same tab mirrored on the right edge (the phone's live
-/// Sources drawer).
 class PlayerSidePanelTab extends StatelessWidget {
   const PlayerSidePanelTab({
     super.key,
@@ -1051,7 +954,6 @@ class PlayerSidePanelTab extends StatelessWidget {
   final bool rightEdge;
   final IconData icon;
 
-  /// Read by screen readers.
   final String? label;
 
   @override

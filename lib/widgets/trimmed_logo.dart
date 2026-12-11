@@ -5,11 +5,6 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-/// A title logo drawn without the empty margin around it. Collection packs
-/// ship their logos (the hero's NETFLIX, Disney+…) centred on a large
-/// transparent 1280x720 canvas: fitted as it is, the wordmark came out a
-/// third of the size it should be (owner, 2026-11-11, Home's hero). The
-/// visible box is measured once per link and kept for the app run.
 class TrimmedLogo extends StatefulWidget {
   const TrimmedLogo({
     super.key,
@@ -22,20 +17,13 @@ class TrimmedLogo extends StatefulWidget {
 
   final String url;
 
-  /// The logo's height; narrower when [maxWidth] stops it first.
   final double height;
   final double maxWidth;
 
-  /// Shown while loading and when the picture fails (the name as text).
   final Widget fallback;
 
-  /// Paints the logo in one colour (the packs' wordmarks are plain white):
-  /// a service's brand colour, see [brandColor].
   final Color? tint;
 
-  /// The brand colour of a streaming service's wordmark, by its name
-  /// (owner, 2026-11-11: the red NETFLIX on Home). Null = keep it white
-  /// (Disney+, Apple TV, Peacock… are white on dark anyway).
   static Color? brandColor(String name) {
     final n = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ');
     for (final (key, color) in _brands) {
@@ -55,7 +43,6 @@ class TrimmedLogo extends StatefulWidget {
     ('youtube', Color(0xFFFF0033)),
   ];
 
-  /// The visible part of [image] (cached under [url]).
   @visibleForTesting
   static Future<Rect> measure(String url, ui.Image image) =>
       _TrimmedLogoState._measure(url, image);
@@ -65,7 +52,7 @@ class TrimmedLogo extends StatefulWidget {
 }
 
 class _TrimmedLogoState extends State<TrimmedLogo> {
-  /// The visible part of each logo (decoded at [_decodeWidth]).
+
   static final Map<String, Rect> _boxes = {};
   static const _decodeWidth = 640;
 
@@ -119,7 +106,6 @@ class _TrimmedLogoState extends State<TrimmedLogo> {
     _stream = stream..addListener(_listener!);
   }
 
-  /// The bounding box of the pixels that aren't (almost) transparent.
   static Future<Rect> _measure(String url, ui.Image image) async {
     final known = _boxes[url];
     if (known != null) return known;

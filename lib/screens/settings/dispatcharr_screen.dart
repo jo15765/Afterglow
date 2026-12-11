@@ -17,9 +17,6 @@ import '../../widgets/tv_menu_tile.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'add_playlist_screen.dart';
 
-/// Settings > Playlists & sources > Dispatcharr ([Dispatcharr]): sign in to
-/// a Dispatcharr server once. The player's Sources then lists every stream
-/// Dispatcharr has behind the playing channel. Only the API key is kept.
 class DispatcharrScreen extends StatefulWidget {
   const DispatcharrScreen({super.key});
 
@@ -40,7 +37,6 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
   final _addFocus = FocusNode();
   bool _busy = false;
 
-  /// From the last check of the saved key (null until it answers).
   DispatcharrAccount? _account;
   String? _version;
   String? _problem;
@@ -85,8 +81,6 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
     super.dispose();
   }
 
-  /// Up/Down between the fields (they keep the arrow keys), as
-  /// MediaServerScreen does.
   bool _escapeField(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -129,8 +123,7 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
     if (_busy) return;
     final server = DispatcharrApi.normalizeUrl(_address.text);
     final user = _user.text.trim();
-    // A pasted API key (Dispatcharr > your user > API key) replaces the
-    // user name and password (owner, 2026-11-18).
+
     final key = _key.text.trim();
     if (_address.text.trim().isEmpty || (user.isEmpty && key.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -169,7 +162,7 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
       error = tr("Couldn't find a Dispatcharr server at that address.");
     } on DispatcharrException catch (e) {
       debugPrint('Dispatcharr: sign-in failed ($e)');
-      // Dispatcharr throttles sign-ins (429 after a few quick tries).
+
       error = e.status == 429
           ? tr('Too many tries. Wait a minute, then connect again.')
           : tr('Dispatcharr refused the sign-in (HTTP {code}).',
@@ -195,18 +188,14 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
     }
     final manager = context.read<PlaylistManager>();
     final linked = _linked(manager, server).length;
-    // "xcLogin", not "XC password=": Send log's redaction hides any
-    // `password=` value, true/false included (roman's LOG-G67D3G).
+
     debugPrint('Dispatcharr: connected to ${Dispatcharr.hostOf(server)} '
         '(${key.isNotEmpty ? 'API key' : 'password'}), '
         'admin=${account!.admin}, '
         'xcLogin=${account.xcPassword != null ? 'yes' : 'no'}, '
         'playlists on it: $linked');
     _check(account.login);
-    // Connect loads the channels too (roman, 2026-11-19: "I see the
-    // connection, but no playlist/content/groups"): with no playlist from
-    // this server yet, its playlist is added at once through Add Playlist
-    // (same checks, download question and guide as a manual add).
+
     if (linked == 0) {
       debugPrint('Dispatcharr: adding its playlist '
           '(${account.xcPassword != null ? 'Xtream' : 'M3U'})');
@@ -218,8 +207,6 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
     });
   }
 
-  /// "From phone" (owner, 2026-11-18): the phone fills in the address, user
-  /// and password; they land in the fields here to check, Connect focused.
   Future<void> _fromPhone() async {
     final r = await Navigator.of(context).push<PairingResult>(
         MaterialPageRoute(builder: (_) => const _PhoneDispatcharrScreen()));
@@ -242,7 +229,6 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
     _addressFocus.requestFocus();
   }
 
-  /// The playlists that load from this server.
   List<PlaylistProfile> _linked(PlaylistManager manager, String server) => [
         for (final p in manager.profiles)
           if (_usesServer(server, p)) p,
@@ -257,9 +243,6 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
         (!base.hasPort || !url.hasPort || base.port == url.port);
   }
 
-  /// Opens Add Playlist with this account's Xtream login (the user's
-  /// Dispatcharr XC password), else the server's M3U + guide links.
-  /// [autoSave] (Connect): saved straight away, no second press.
   Future<void> _addPlaylist(PlaylistManager manager,
       {bool autoSave = false}) async {
     final l = _d.login.value;
@@ -306,7 +289,7 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
           keyboardType: keyboard,
           textInputAction:
               onDone == null ? TextInputAction.next : TextInputAction.done,
-          // Next/Done only moves focus (NOTES.md §10, Fire OS Back).
+
           onSubmitted: (_) {
             next.requestFocus();
             onDone?.call();
@@ -334,7 +317,6 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
             'Quality copies, fallbacks and other playlists, as without Dispatcharr'),
       };
 
-  /// Sources in the player ([DispatcharrSources]; AMD, 2026-11-18).
   Future<void> _pickSources() async {
     final current = _d.sources;
     final picked = await showGlassMenu<DispatcharrSources>(
@@ -415,7 +397,7 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
         ),
         if (account != null && account.xcPassword == null) ...[
           const SizedBox(height: 8),
-          // Without one, Add as a playlist can only use the M3U output.
+
           Text(
             tr('This Dispatcharr user has no XC password, so it would be added as an M3U playlist. For an Xtream playlist (steadier, with catch-up, movies and shows), give the user an XC password in Dispatcharr (Users > Edit), then come back here.'),
             style: const TextStyle(color: Colors.amber),
@@ -522,7 +504,6 @@ class _DispatcharrScreenState extends State<DispatcharrScreen> {
   }
 }
 
-/// The QR page behind "From phone"; pops with what the phone sent.
 class _PhoneDispatcharrScreen extends StatefulWidget {
   const _PhoneDispatcharrScreen();
 
@@ -537,7 +518,7 @@ class _PhoneDispatcharrScreenState extends State<_PhoneDispatcharrScreen> {
   @override
   void initState() {
     super.initState();
-    // The panel's only focusable control (NOTES.md §10: a focus target).
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _toggleFocus.requestFocus();
     });

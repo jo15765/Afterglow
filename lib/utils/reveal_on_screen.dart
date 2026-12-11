@@ -3,17 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-/// Scrolls [context]'s whole box into view once this frame is laid out,
-/// [margin] clear of the scrolling area's top and bottom edges, as little as
-/// needed (nothing when it shows already), with a jump. Only while
-/// [whileFocused] (when given) still has focus.
-///
-/// Flutter's D-pad traversal reveals only the focused node's own box. For a
-/// text field that is its line of text, not the label and border around it,
-/// and a plain `requestFocus` reveals nothing: in Settings > Debrid accounts
-/// the token field stayed cut at the floating panel's lower edge and the
-/// TorBox field and Save were focused out of sight below it (owner,
-/// 2026-12-05).
 void revealOnScreenSoon(BuildContext context,
     {FocusNode? whileFocused, double margin = 12}) {
   WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -28,22 +17,11 @@ void revealOnScreenSoon(BuildContext context,
   SchedulerBinding.instance.ensureVisualUpdate();
 }
 
-/// Brings the end of its scrolling list into view when the remote reaches
-/// the last control in it. Text under that control can't take focus, so the
-/// list only ever scrolled as far as the control and the text's last line
-/// stayed cut at the panel's edge: Dispatcharr's note about the password,
-/// Online subtitles' note about what an add-on is sent (owner, 2026-12-05).
-///
-/// Only when a little is still hidden below (at most [maxHidden] of the
-/// list's height), and never so far that the control leaves the view. A
-/// jump, like every programmatic scroll on TV (NOTES.md §10).
 class RevealListEnd extends StatefulWidget {
   const RevealListEnd({super.key, required this.child, this.maxHidden = 0.4});
 
   final Widget child;
 
-  /// The most of the list's visible height that may still be hidden below
-  /// the last control for the end to be brought up.
   final double maxHidden;
 
   @override
@@ -96,7 +74,7 @@ class _RevealListEndState extends State<RevealListEnd> {
     if (box is! RenderBox || !box.attached || !box.hasSize) return;
     final top = box.localToGlobal(Offset.zero, ancestor: view).dy;
     final bottom = top + box.size.height;
-    // Another control further down: Down goes there and reveals it.
+
     if (_controlBelow(node, list, view, bottom)) return;
     final room = top - _margin;
     if (room <= 0) return;
@@ -104,8 +82,6 @@ class _RevealListEndState extends State<RevealListEnd> {
     if (target > position.pixels) position.jumpTo(target);
   }
 
-  /// The nearest vertical list holding [context] (a row of chips or cards
-  /// inside it scrolls sideways).
   static ScrollableState? _verticalScrollable(BuildContext context) {
     var list = context.findAncestorStateOfType<ScrollableState>();
     while (list != null && list.position.axis != Axis.vertical) {

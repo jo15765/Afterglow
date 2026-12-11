@@ -17,7 +17,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/youtube_streams.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Records what [MusicSound] sends to the player.
 class FakeSoundTarget implements MusicSoundTarget {
   final calls = <String>[];
   List<MusicOutput>? list = const [];
@@ -146,7 +145,7 @@ void main() {
       expect(sound.preamp, 0);
       sound.nudgePreamp(-3);
       expect(sound.preamp, -1.5);
-      sound.setBand(42, 3); // no such band
+      sound.setBand(42, 3);
       expect(sound.bands.length, 10);
     });
 
@@ -154,7 +153,7 @@ void main() {
         "the viewer's own: saved, chosen over an equal built-in, replaced "
         'by name, deleted', () {
       final sound = make();
-      sound.applyPreset(MusicEqPreset.builtIns[8]); // Rock
+      sound.applyPreset(MusicEqPreset.builtIns[8]);
       final mine = sound.savePreset('  Car  ')!;
       expect(mine.name, 'Car');
       expect(sound.presets.last.id, mine.id);
@@ -180,7 +179,7 @@ void main() {
     test('saved under one key for every profile, read back by a new start',
         () async {
       final sound = make();
-      sound.applyPreset(MusicEqPreset.builtIns[9]); // Pop
+      sound.applyPreset(MusicEqPreset.builtIns[9]);
       sound.setPreamp(-3);
       sound.savePreset('Night');
       await sound.setOutput(_buds);
@@ -297,7 +296,6 @@ void main() {
       expect(sound.outputSummary, 'WH-1000XM5');
       expect(sound.outputInUse?.id, _buds.id);
 
-      // The headphones go away: the choice is kept, the system plays.
       target.changes.add([_speaker]);
       expect(sound.outputConnected, isFalse);
       expect(sound.outputSummary, 'WH-1000XM5 · Not connected');
@@ -378,7 +376,7 @@ void main() {
     });
 
     test('output names a viewer understands', () {
-      // A 1080p TV is 960 x 540 logical: not a phone for all that.
+
       DeviceTypeService.television = true;
       addTearDown(() => DeviceTypeService.television = false);
       const speaker =
@@ -471,7 +469,7 @@ void main() {
         if (call.method == 'outputs') {
           return [
             {'id': 'speaker|P', 'kind': 'speaker', 'name': 'P', 'inUse': true},
-            {'id': 'nope'}, // unreadable: left out
+            {'id': 'nope'},
           ];
         }
         return null;
@@ -491,7 +489,6 @@ void main() {
       expect(list!.single.id, 'speaker|P');
       expect(list.single.inUse, isTrue);
 
-      // Devices coming and going reach outputsChanged, never the queue.
       final heard = <List<MusicOutput>>[];
       final events = <MusicEngineEvent>[];
       final a = engine.outputsChanged.listen(heard.add);
@@ -552,7 +549,6 @@ void main() {
   });
 }
 
-/// A player engine with sound settings, recording the order of calls.
 class _SoundEngine implements MusicEngine, MusicSoundTarget {
   final calls = <String>[];
   final _events = StreamController<MusicEngineEvent>.broadcast();

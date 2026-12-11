@@ -141,7 +141,7 @@ void main() {
     now = now.add(const Duration(minutes: 21));
     expect(plan(reminders), isEmpty);
     expect(reminders.poll(),
-        hasLength(1)); // app still has its current start popup
+        hasLength(1));
   });
   test('native delivery checkpoint reload suppresses the same in-app reminder',
       () async {
@@ -331,8 +331,7 @@ void main() {
           hidden ? 'Goal disallowed after review' : 'Home vs Away · 0–0');
     }
     expect(lookups, 0);
-    // Afterglow TV fork: US English only (FORK.md) — the review texts
-    // below stay in English whatever language is requested.
+
     for (final language in ['fr', 'es', 'it', 'el', 'de']) {
       await L10n.apply(language);
       final game = fixture(now);
@@ -583,8 +582,7 @@ void main() {
     await storage.setActiveViewerId('other');
     expect(plan(reminders, games: [fixture(now)]), isEmpty);
   });
-  // Afterglow TV fork: US English only (FORK.md), so phone texts are
-  // English whatever language is requested.
+
   test('phone texts use US English and safe target parsing', () async {
     await L10n.apply('fr');
     final reminders = GameReminders(storage, now: () => now);

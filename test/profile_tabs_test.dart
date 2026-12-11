@@ -7,10 +7,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Owner, 2026-11-25: "Created a profile for my wife. Set her up with
-/// minimalist - hide movies hide tv shows - enable media hub. Backed out
-/// from the app. Logged in my profile and my profile had those settings
-/// too." The Tabs switches and Minimalist are per profile now.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -57,7 +53,7 @@ void main() {
     await prefs.setMinimalist(true);
     prefs.setHideMovies(true);
     prefs.setHideShows(true);
-    prefs.setHideArchive(false); // she turned the Media Hub back on
+    prefs.setHideArchive(false);
     expect(prefs.hideHome, isTrue);
     expect(prefs.effectiveStartSection, 'tv');
 
@@ -69,7 +65,7 @@ void main() {
     expect(prefs.hideSportsTrak, isFalse);
     expect(prefs.hideArchive, isFalse);
     expect(prefs.hideProfiles, isFalse);
-    // The device's own settings: other profiles keep them.
+
     expect(prefs.launchWithProfiles, isTrue);
     expect(prefs.keepGroupsOpen, isTrue);
     expect(prefs.startSection, 'home');
@@ -82,7 +78,6 @@ void main() {
     expect(prefs.hideHome, isTrue);
     expect(prefs.hideArchive, isFalse);
 
-    // Off on her profile puts hers back and leaves the device alone.
     await prefs.setMinimalist(false);
     expect(prefs.hideHome, isFalse);
     expect(prefs.launchWithProfiles, isTrue);
@@ -99,7 +94,7 @@ void main() {
       AppConstants.keyMinimalist: true,
       AppConstants.keyMinimalistBefore: '{"hideHome":false}',
     });
-    expect(prefs.hideMovies, isTrue); // Main keeps its bare keys
+    expect(prefs.hideMovies, isTrue);
     expect(prefs.hideArchive, isTrue);
 
     await switchTo(storage, prefs, 'kid');
@@ -109,14 +104,12 @@ void main() {
     expect(prefs.minimalist, isTrue);
     expect(storage.getMinimalistBefore(), '{"hideHome":false}');
 
-    // Copied once: a change on Main later stays on Main.
     await switchTo(storage, prefs, AppConstants.mainViewerId);
     prefs.setHideArchive(false);
     await switchTo(storage, prefs, 'kid');
     expect(prefs.hideArchive, isTrue);
   });
 
-  // Owner, 2026-12-05: the opt-in Favourites tab (movies + shows).
   test('the Favourites tab is off by default and stays on its profile',
       () async {
     final (storage, prefs) = await start({
@@ -130,7 +123,7 @@ void main() {
     expect(prefs.showFavouritesTab, isFalse);
     await switchTo(storage, prefs, AppConstants.mainViewerId);
     expect(prefs.showFavouritesTab, isTrue);
-    // Never the tab the app falls back to.
+
     prefs.setHideLiveTv(true);
     prefs.setHideMovies(true);
     prefs.setHideShows(true);

@@ -2,9 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/catchup_format.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 
-/// Catch-up keeps the last 30 s it played (LOG-EVPPYN, Fire TV,
-/// 2026-11-19): −10 froze 12-17 s while the slow `.ts` panel was asked
-/// again; +10 (already downloaded) came back in 0.2 s.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

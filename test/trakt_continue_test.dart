@@ -12,11 +12,6 @@ import 'package:nox_iptv/services/watch_tracker.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Critical (Discord, 2026-12-04): "How do I update my continue watching on
-/// trakt list .. it doesn't match what's currently on trakt". The row read
-/// only Trakt's paused items (`/sync/playback`), while Trakt's own Continue
-/// Watching is its Up Next (shows part-way through, whatever was watched to
-/// the end); and the row was kept 12 hours, closing the app didn't help.
 const _login = TrackerLogin(kind: TrackerKind.trakt, accessToken: 'TA');
 
 Map<String, Object?> _show(String imdb, String title, int trakt) => {
@@ -35,9 +30,6 @@ Map<String, Object?> _pausedEpisode(
       'show': _show(imdb, title, trakt),
     };
 
-/// Trakt with: Up Next = Bravo (watched to the end this morning) and Alpha
-/// (last watched Dec 1); paused = Alpha S1E3 (Dec 3), Charlie (dropped on
-/// Trakt), Delta (just started, paused today), a film.
 http.Client _trakt(List<String> asked, {bool upNextFails = false}) =>
     MockClient((req) async {
       asked.add('${req.method} ${req.url.path}'
@@ -127,7 +119,6 @@ const _movies = ArchiveCatalog(
     id: 'trakt.playback',
     name: 'Continue watching on Trakt');
 
-/// A cache whose every catalog was saved [age] ago, with one title in it.
 class _AgedCache extends ArchiveCache {
   _AgedCache(this.age);
   final Duration age;
@@ -157,9 +148,7 @@ void main() {
       final asked = <String>[];
       final api = TrackerApi(client: _trakt(asked));
       final shows = await api.fetchCatalog(_login, _shows);
-      // Delta paused today 10:00; Bravo watched to the end 09:00 (only in
-      // Up Next: the old row never had it); Alpha paused Dec 3 (newer than
-      // its Up Next watch). Charlie: dropped on Trakt.
+
       expect(shows.map((m) => m.name), ['Delta', 'Bravo', 'Alpha']);
       expect(shows.first.id, 'tt1004');
       expect(shows.first.type, ArchiveType.series);
@@ -227,8 +216,7 @@ void main() {
       addTearDown(archive.dispose);
       await archive.addTracker(const TrackerLogin(
           kind: TrackerKind.trakt, accessToken: 'TA', userName: 'ann'));
-      // Adding the account loads its rows: let that finish, then the rows
-      // are in memory as after the Media Hub opened.
+
       await settle(archive);
       await archive.open();
       await settle(archive);

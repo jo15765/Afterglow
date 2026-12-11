@@ -3,9 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/app_log.dart';
 
-// GitHub #20 (Apple TV 968): every movie closed the app and the log ended
-// before it. A step is written at once to its own file so the next session
-// can say where the app was.
 void main() {
   late Directory dir;
   late File file;

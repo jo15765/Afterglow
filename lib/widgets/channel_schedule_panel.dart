@@ -19,16 +19,6 @@ import 'guide_updating_cue.dart';
 import 'player_side_panel.dart';
 import 'programme_actions.dart';
 
-/// The playing channel's schedule in the fullscreen live player (OK, Up to
-/// "Channel schedule", OK; owner + a user's TiviMate picture, 2026-10-28):
-/// programmes on the left, the selected one's details on the right. Opens
-/// on the programme playing; OK on a past programme the channel keeps in
-/// catch-up plays it from the start, OK on the one on now goes back to
-/// live. Back closes it (PlayerScreen's PopScope).
-///
-/// One Focus node, the selected row only drawn highlighted (no node per
-/// row, NOTES.md §10); the selection is kept by start time, so rows
-/// arriving later (lazy guide load) don't move it.
 class ChannelSchedulePanel extends StatefulWidget {
   const ChannelSchedulePanel({
     super.key,
@@ -40,18 +30,14 @@ class ChannelSchedulePanel extends StatefulWidget {
     this.recordings,
   });
 
-  /// The live channel (catch-up's own live channel while it plays).
   final Channel channel;
 
-  /// Catch-up playhead; null = live.
   final DateTime? at;
   final RecordingService? recordings;
   final VoidCallback onClose;
 
-  /// Plays [Channel]'s catch-up from a programme's start.
   final void Function(DateTime start) onCatchup;
 
-  /// Back to the live channel (from catch-up).
   final VoidCallback onLive;
 
   @override
@@ -64,11 +50,8 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
   final FocusNode _focus = FocusNode(debugLabel: 'channel-schedule');
   final ScrollController _scroll = ScrollController();
 
-  /// Start of the selected programme.
   DateTime? _selected;
 
-  /// Row count when the selection was last centred: rows arriving later
-  /// re-centre it, a plain move only keeps it on screen.
   int _centredFor = -1;
   bool _menuOpen = false;
 
@@ -89,8 +72,12 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
 
   DateTime get _playhead => widget.at ?? DateTime.now();
 
-  List<EpgProgram> _programmes(EpgService epg) =>
-      epg.getPrograms(widget.channel.epgId);
+  List<EpgProgram> _programmes(EpgService epg) => [
+        for (final program in epg.getPrograms(widget.channel.epgId))
+          if (guideTitleFitsChannel(widget.channel.name, program.title,
+              group: widget.channel.group))
+            program,
+      ];
 
   int _indexOf(List<EpgProgram> list) {
     if (list.isEmpty) return -1;
@@ -111,7 +98,6 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
       p.start.isBefore(now) &&
       !p.start.isBefore(CatchupSession.oldest(widget.channel, now));
 
-  /// Rows one Rewind / Fast-forward press moves: a screenful.
   int get _pageRows {
     if (!_scroll.hasClients) return 8;
     final rows = (_scroll.position.viewportDimension / _rowHeight).floor() - 1;
@@ -161,15 +147,14 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
         .firstOrNull;
     try {
       await recordings.init();
-      // A channel of the viewer's Dispatcharr: whether its DVR records for
-      // this account (and has a guide for it), read once and kept.
+
       if (DispatcharrDvr.instance.needsWarm(widget.channel)) {
         try {
           await DispatcharrDvr.instance
               .warm(widget.channel)
               .timeout(const Duration(milliseconds: 900));
         } catch (_) {
-          // Slow server: the menu opens without the server rows.
+
         }
       }
       if (!mounted) return;
@@ -197,7 +182,7 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
         key == LogicalKeyboardKey.arrowDown ||
         key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.arrowRight;
-    // A remote's Rewind / Fast-forward page through the list (owner).
+
     final page = key == LogicalKeyboardKey.mediaRewind
         ? -1
         : key == LogicalKeyboardKey.mediaFastForward
@@ -208,14 +193,14 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
       return KeyEventResult.handled;
     }
     if (!select && !arrow && key != LogicalKeyboardKey.escape) {
-      // Play/Pause, CH+/CH-… reach the player.
+
       return KeyEventResult.ignored;
     }
     if (event is KeyUpEvent) return KeyEventResult.handled;
     if (key == LogicalKeyboardKey.escape) {
       if (event is KeyDownEvent) widget.onClose();
     } else if (select) {
-      // Down only: the OK that opened this mustn't play a row.
+
       if (event is KeyDownEvent) _activate(list);
     } else if (key == LogicalKeyboardKey.arrowUp) {
       _move(list, -1);
@@ -225,7 +210,6 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
     return KeyEventResult.handled;
   }
 
-  /// Keeps the selected row on screen — jumpTo, never animateTo (§10).
   void _keepVisible(int index, int count) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients || index < 0) return;
@@ -272,7 +256,7 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
               ),
               Expanded(
                 child: GestureDetector(
-                  // Touch: a tap beside the panel closes it.
+
                   behavior: HitTestBehavior.opaque,
                   onTap: widget.onClose,
                   child: index < 0 || width < 720
@@ -323,7 +307,7 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
                         ? CachedNetworkImage(
                             imageUrl: logo,
                             fit: BoxFit.contain,
-                            // A small logo: decoded small, not at the file's size (NOTES.md §10 (6)).
+
                             memCacheWidth: 160,
                             errorWidget: (_, __, ___) =>
                                 const Icon(Icons.tv, color: Colors.white54))
@@ -354,11 +338,13 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
             ),
             Expanded(
               child: list.isEmpty
-                  ? const Center(
-                      // "Loading guide…" while a full guide update runs.
-                      child: NoGuideDataText(
-                          style:
-                              TextStyle(color: Colors.white70, fontSize: 14)),
+                  ? Center(
+                      child: Text(
+                          bingeGuideLabel(widget.channel.name,
+                                  group: widget.channel.group) ??
+                              widget.channel.name,
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 14)),
                     )
                   : ListView.builder(
                       controller: _scroll,
@@ -446,8 +432,6 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
   }
 }
 
-/// The selected programme: title, day + time, length, progress when on,
-/// the full description and what OK does.
 class _Details extends StatelessWidget {
   const _Details(
       {required this.programme,
@@ -484,7 +468,7 @@ class _Details extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 520),
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
       decoration: BoxDecoration(
-        // Like the info card: the picture shows through.
+
         color: Colors.black.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(12),
       ),

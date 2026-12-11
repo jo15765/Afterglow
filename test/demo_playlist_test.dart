@@ -6,9 +6,6 @@ import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/m3u_import.dart';
 import 'package:nox_iptv/services/m3u_parser.dart';
 
-/// The website's demo playlist (docs/demo/, tools/demo/build_demo.py) is
-/// the screenshot and App Review source: it must keep landing in the right
-/// tabs, with its guide ids and its shows' episodes.
 void main() {
   final m3u = File('docs/demo/vesper-demo.m3u').readAsStringSync();
   final guide = File('docs/demo/guide.xml').readAsStringSync();
@@ -72,7 +69,7 @@ void main() {
           }
         }
       }
-      expect(titles, 10); // 8 films + 2 shows
+      expect(titles, 10);
     });
   });
 

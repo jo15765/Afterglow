@@ -15,10 +15,6 @@ import 'package:nox_iptv/services/youtube_streams.dart' show MusicAudioStream;
 import 'package:nox_iptv/utils/app_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Apple's side of the V-Musik server (owner, 2026-12-06: "They log that
-/// login into media hub jellyfin server and media hub shows a new media tab
-/// for music"): Media Hub adds the box, keeps it out of its own rows, and
-/// V-Musik plays from it; dev-notes/vmusik-server.md.
 class _Catalog implements MusicCatalog {
   @override
   bool get signedIn => false;
@@ -38,7 +34,7 @@ void main() {
   late MusicServer box;
 
   setUp(() async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     SharedPreferences.setMockInitialValues({});
     storage = StorageService();
     await storage.init();
@@ -73,7 +69,7 @@ void main() {
   String base() => 'http://127.0.0.1:${box.port}';
 
   test('Media Hub signs in to the box as a music server', () async {
-    debugAppStoreBuild = true; // an iPhone / Apple TV
+    debugAppStoreBuild = true;
     final source =
         await MediaServerApi().connect(base(), 'main', box.passwordFor('main'));
     expect(source.name, 'V-Musik (Living room)');
@@ -82,7 +78,7 @@ void main() {
     expect(source.server!.kind, MediaServerKind.jellyfin);
     expect(source.server!.music, isTrue);
     expect(source.manifestUrl, startsWith(base()));
-    // Saved and read back, it stays a music server.
+
     final again = ArchiveSource.fromJson(
         jsonDecode(jsonEncode(source.toJson())) as Map<String, dynamic>);
     expect(again.server!.music, isTrue);
@@ -158,7 +154,7 @@ void main() {
     expect(again.musicServer!.server!.addresses, ['http://100.101.1.2:8097']);
     expect(again.sources.firstWhere((s) => s.name == 'Films').server!.addresses,
         isEmpty);
-    // The box's own info names where it answers: the catalog learns them.
+
     final catalog = ServerMusicCatalog(
         base: base(),
         token: (await MediaServerApi()
@@ -191,7 +187,7 @@ void main() {
     final audio = await resolveMusicAudio('abcdefghijk');
     expect(audio!.playlist.path, '/Audio/abcdefghijk/main.m3u8');
     expect(audio.gainDb, -2);
-    // The same server and token keep the catalog already in use.
+
     ServerMusicCatalog.use(ServerMusicCatalog(
         base: catalog.base, token: catalog.token, name: 'again'));
     expect(MusicCatalog.current, same(catalog));

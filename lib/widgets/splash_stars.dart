@@ -2,13 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// A handful of small gold four-point stars drifting slowly across the whole
-/// splash screen, matching the star in the VesperTV logo.
-///
-/// Deliberately cheap — the splash runs on weak TV boxes: ~18 flat-filled
-/// paths in one [CustomPainter] behind a [RepaintBoundary], no blur/shader.
-/// Every star moves an *integer* number of screen-widths per loop, so the
-/// loop point is seamless.
 class SplashStars extends StatefulWidget {
   const SplashStars({super.key});
 
@@ -29,7 +22,7 @@ class _SplashStarsState extends State<SplashStars>
       return _Star(
         x: random.nextDouble(),
         y: random.nextDouble(),
-        // Whole cycles per loop → seamless wrap-around.
+
         driftX: 1 + random.nextInt(2),
         driftY: -(1 + random.nextInt(2)),
         size: 4 + random.nextDouble() * 8,
@@ -84,7 +77,7 @@ class _Star {
 class _StarPainter extends CustomPainter {
   _StarPainter(this.t);
 
-  final double t; // 0..1 over the loop
+  final double t;
 
   static const _gold = Color(0xFFF0C75E);
 
@@ -94,7 +87,7 @@ class _StarPainter extends CustomPainter {
     for (final star in _SplashStarsState._stars) {
       final px = ((star.x + star.driftX * t) % 1.0) * size.width;
       final py = ((star.y + star.driftY * t) % 1.0 + 1.0) % 1.0 * size.height;
-      // 0..1 twinkle, a few full pulses per loop.
+
       final pulse =
           0.5 + 0.5 * math.sin((t * star.twinkles + star.phase) * 2 * math.pi);
       final alpha = 0.25 + 0.65 * pulse;
@@ -108,7 +101,6 @@ class _StarPainter extends CustomPainter {
     }
   }
 
-  /// Four-point star: 8 vertices alternating outer/inner radius.
   static Path _starPath(Offset c, double r) {
     final inner = r * 0.28;
     final path = Path();

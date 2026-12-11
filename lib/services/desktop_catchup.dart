@@ -14,14 +14,6 @@ import 'storage_service.dart';
 import 'catchup_session.dart';
 import 'desktop_stream_setup.dart';
 
-/// Catch-up on Windows (dev-notes/catchup-plan.md, task C4): Android's
-/// model on the media_kit player. A session is the live channel replayed
-/// from a wall-clock time; the playhead is `requestStart + position`. A
-/// request that ends carries on from where it stopped, reaching now goes
-/// back to live, and with Settings > Playback > Catch-up "Keep playing"
-/// off it pauses at the end of the programme it started on.
-///
-/// Archive streams are finite: never handed to `DesktopLiveRecovery`.
 class DesktopCatchup {
   DesktopCatchup(this.player,
       {required this.profileFor,
@@ -32,10 +24,6 @@ class DesktopCatchup {
       DateTime Function()? clock})
       : clock = clock ?? DateTime.now;
 
-  /// Built on the app's own services (not a screen's context): the session
-  /// can move between the full-screen player and the guide's preview
-  /// ([DesktopMiniPlayer]) and outlive either, like Android's catch-up in
-  /// PlaybackService.
   factory DesktopCatchup.forApp(Player player,
           {required PlaylistManager playlists,
           required EpgService epg,
@@ -49,8 +37,6 @@ class DesktopCatchup {
           format: CatchupFormat(storage),
           onLive: onLive);
 
-  /// Which Xtream catch-up link each playlist gets (`.m3u8` / `.ts`),
-  /// shared with Android ([CatchupFormat]). Null = always `.m3u8`.
   final CatchupFormat? format;
 
   final Player player;
@@ -58,9 +44,6 @@ class DesktopCatchup {
   final List<EpgProgram> Function(Channel live) guide;
   final bool Function() keepPlaying;
 
-  /// Called when catch-up hands back to the live channel (caught up, Back
-  /// to live, or no catch-up for that time). Whoever holds the session
-  /// now: the full-screen player or the guide's preview.
   Future<void> Function(Channel live) onLive;
   final DateTime Function() clock;
 
@@ -73,20 +56,10 @@ class DesktopCatchup {
   void Function()? _standDown;
   int _gen = 0;
 
-  /// The last place noted for [CatchupResume] (every few seconds), and
-  /// when this request started: for its first seconds the player may still
-  /// report the previous stream's position, so nothing is noted then (the
-  /// place from before stays).
   DateTime? _lastNote;
   DateTime? _sessionSince;
   static const _noteEvery = Duration(seconds: 5);
 
-  /// mpv's words for a stream that never opened. media_kit's error stream
-  /// leaves these out (it only passes on file / tcp / decoder / stream
-  /// errors), so a `.m3u8` whose first segment the panel never serves
-  /// failed silently: LOG-WFEVGV (Mac, NPO catch-up, 2026-11-27) had
-  /// `hls: Error when loading first segment` + `avformat_open_input()
-  /// failed` on every try and a black picture.
   @visibleForTesting
   static bool openFailed(PlayerLog log) {
     final text = log.text.trim();
@@ -95,8 +68,7 @@ class DesktopCatchup {
             log.prefix == 'lavf' &&
             text.contains('avformat_open_input')) ||
         (error && log.prefix == 'cplayer' && text.startsWith('Failed to')) ||
-        // ffmpeg's HLS reader says it at error level; mpv may pass it as a
-        // warning.
+
         ((error || log.level == 'warn') &&
             log.prefix == 'ffmpeg/demuxer' &&
             text.startsWith('hls: Error when loading first segment'));
@@ -104,20 +76,14 @@ class DesktopCatchup {
 
   bool get active => session != null;
 
-  /// The wall-clock time playing now.
   DateTime? get playhead => session?.playhead(player.state.position);
 
-  /// The programme on at the playhead (the scrub bar's range).
   EpgProgram? get programme {
     final s = session, at = playhead;
     if (s == null || at == null) return null;
     return CatchupSession.programmeAt(guide(s.live), at);
   }
 
-  /// The request for [live] from [at] at [now], or null when it should play
-  /// live instead (no catch-up, under [CatchupSession.liveEdge] from now, or
-  /// no link). Older than the channel's archive starts at its oldest time;
-  /// [stopAtProgrammeEnd] stops at the end of the programme on at [at].
   static CatchupSession? plan(Channel live, DateTime at,
       {required DateTime now,
       required PlaylistProfile? profile,
@@ -148,8 +114,6 @@ class DesktopCatchup {
             : null);
   }
 
-  /// Plays [live] from [at]. Too close to now (or no catch-up / no link)
-  /// plays the live channel instead; returns whether catch-up started.
   Future<bool> play(Channel live, DateTime at,
       {bool toProgrammeEnd = true}) async {
     _notePlace(leaving: true);
@@ -181,11 +145,7 @@ class DesktopCatchup {
     _position?.cancel();
     _stopFormatWatch();
     final opened = clock();
-    // A `.m3u8` link the panel won't open (Dispatcharr's `/timeshift/` is
-    // `.ts` only: 404), or that gives no picture within
-    // [CatchupFormat.hlsPatience] (a panel building the HLS archive on
-    // demand, or never serving its first segment): the same request as
-    // `.ts`, kept for this playlist, like Android's `_watchCatchupStart`.
+
     final f = format;
     if (f != null && CatchupFormat.isHls(s)) {
       void asTs(String why) {
@@ -202,8 +162,7 @@ class DesktopCatchup {
       _log = player.stream.log.listen((log) {
         if (openFailed(log)) asTs('.m3u8 failed to open (${log.text})');
       });
-      // Playing = a picture, or the position moving (a radio channel has
-      // no picture).
+
       Duration? firstPosition;
       var playing = false;
       final picture = player.stream.width.listen((w) {
@@ -219,7 +178,7 @@ class DesktopCatchup {
         picture.cancel();
         moving.cancel();
         if (playing || (player.state.width ?? 0) > 0) {
-          // It opened: a later hiccup is not the link's format.
+
           _log?.cancel();
           _log = null;
           return;
@@ -234,8 +193,7 @@ class DesktopCatchup {
     }
     _completed = player.stream.completed.listen((done) {
       if (!done || gen != _gen || session != s) return;
-      // An empty answer (ended right away) counts as caught up: no
-      // request loops.
+
       final played = clock().difference(opened);
       final at = s.playhead(player.state.position);
       if (played < CatchupSession.minUsefulPlay ||
@@ -243,7 +201,7 @@ class DesktopCatchup {
         unawaited(_goLive(s.live));
         return;
       }
-      // The request's span ran out: the next one starts where it stopped.
+
       unawaited(play(s.live, at, toProgrammeEnd: s.until != null));
     });
     _position = player.stream.position.listen((position) {
@@ -262,12 +220,11 @@ class DesktopCatchup {
     });
   }
 
-  /// Play after the programme's end pause: carries on past it.
   void resume() {
     final s = session;
     if (s != null && s.endReached) {
       s.endReached = false;
-      // No stop point any more: the viewer chose to carry on.
+
       session = CatchupSession(
           live: s.live,
           requestStart: s.requestStart,
@@ -279,8 +236,6 @@ class DesktopCatchup {
     unawaited(player.play());
   }
 
-  /// To wall-clock time [t]: inside this request when the stream can seek
-  /// there, else a new request from [t] (always works, minute steps).
   Future<void> seekTo(DateTime t) async {
     final s = session;
     if (s == null) return;
@@ -300,7 +255,6 @@ class DesktopCatchup {
     if (at != null) await seekTo(at.add(amount));
   }
 
-  /// Back to now.
   Future<void> backToLive() async {
     final s = session;
     if (s != null) await _goLive(s.live);
@@ -317,7 +271,6 @@ class DesktopCatchup {
     await onLive(live);
   }
 
-  /// The screen is closing or switching to another title: stop watching.
   void dispose() {
     _notePlace(leaving: true);
     _gen++;
@@ -327,9 +280,6 @@ class DesktopCatchup {
     session = null;
   }
 
-  /// Where this catch-up is in its programme, for picking it again later
-  /// in the guide ([CatchupResume]); [leaving] = the last note before it
-  /// closes or asks again.
   void _notePlace({Duration? position, bool leaving = false}) {
     final s = session, since = _sessionSince;
     if (s == null || since == null || clock().difference(since) < _noteEvery) {

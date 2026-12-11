@@ -25,8 +25,6 @@ import 'music_settings_screen.dart';
 import 'music_widgets.dart';
 import 'spotify_import_screen.dart';
 
-/// One of V-Musik's tabs: rows the remote walks (Up past the first one =
-/// the tabs, Down past the last = the mini player).
 abstract class _RowsTab extends StatefulWidget {
   const _RowsTab(
       {super.key,
@@ -44,7 +42,6 @@ abstract class _RowsTab extends StatefulWidget {
 abstract class _RowsTabState<T extends _RowsTab> extends State<T> {
   final rows = MusicRows();
 
-  /// The Retry button of an empty tab (no rows to land on).
   final retryNode = FocusNode(debugLabel: 'music-retry');
 
   bool _focusFirst() {
@@ -72,7 +69,6 @@ abstract class _RowsTabState<T extends _RowsTab> extends State<T> {
     super.dispose();
   }
 
-  /// The rows, top to bottom: (key, widget).
   List<(String, Widget)> buildRows(BuildContext context);
 
   Widget? emptyOrLoading(BuildContext context) => null;
@@ -104,7 +100,6 @@ abstract class _RowsTabState<T extends _RowsTab> extends State<T> {
     );
   }
 
-  /// A row of song / page cards.
   (String, Widget) cards(String key, String title, List<Object> items,
           {String? kicker}) =>
       (
@@ -123,7 +118,6 @@ abstract class _RowsTabState<T extends _RowsTab> extends State<T> {
         )
       );
 
-  /// Songs in columns of four (Square's "Song mixes").
   (String, Widget) grid(String key, String title, List<MusicTrack> songs,
           {String? kicker, bool asList = false}) =>
       (
@@ -142,10 +136,6 @@ abstract class _RowsTabState<T extends _RowsTab> extends State<T> {
         )
       );
 
-  /// A YouTube Music shelf: mostly songs = a grid, else cards. [i] is its
-  /// place: two shelves can share a title (New = new releases + charts),
-  /// and a key by title alone gave them one widget key and one remote row
-  /// (alpha 1195 review).
   (String, Widget) shelf(MusicShelf s, String prefix, int i) {
     final key = '$prefix-$i-${s.title}';
     final songs = s.tracks.toList();
@@ -155,8 +145,6 @@ abstract class _RowsTabState<T extends _RowsTab> extends State<T> {
     return cards(key, s.title, s.items);
   }
 
-  /// An artist's station: their Mix from YouTube Music (their page's), else
-  /// a radio of their song played most.
   Future<void> playStation(MusicStation station) async {
     final name = station.artist.name;
     final from = tr('{artist} station', {'artist': name});
@@ -171,7 +159,7 @@ abstract class _RowsTabState<T extends _RowsTab> extends State<T> {
           return;
         }
       } on MusicUnavailable {
-        // The song radio below.
+
       }
     }
     await MusicPlayer.instance.playSong(station.seed, from: from);
@@ -206,10 +194,6 @@ abstract class _RowsTabState<T extends _RowsTab> extends State<T> {
       );
 }
 
-// --- Home ---------------------------------------------------------------------
-
-/// Home: what this profile plays (owner: "Keep it organic with quick picks
-/// (based on history)"), then YouTube Music's own shelves.
 class MusicHomeTab extends _RowsTab {
   const MusicHomeTab(
       {super.key,
@@ -226,7 +210,6 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
   MusicHomeData? _data;
   bool _loading = true;
 
-  /// The sign-in Home was made with: another one (or none) = load again.
   String? _account = YtmAccounts.instance.active?.key;
 
   @override
@@ -259,8 +242,7 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
     try {
       data = await MusicHome.instance.load(refresh: !first);
     } catch (e) {
-      // Any error, not only YouTube Music's: Retry, never a spinner for good
-      // (alpha 1195 review). A failed refresh keeps what Home showed.
+
       debugPrint('Music: Home did not load: $e');
     }
     if (!mounted) return;
@@ -269,7 +251,7 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
       _loading = false;
     });
     if (first && widget.tv) {
-      // The pill keeps the remote; Down lands on the first row.
+
     }
   }
 
@@ -302,9 +284,9 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
     if (data == null) return [if (phone) header];
     final moods = data.moods.take(14).toList();
     return [
-      // Phones: V-Musik's name and the account button (Square's top row).
+
       if (phone) header,
-      // Apple plays from a V-Musik server: no account of its own here.
+
       if (!kAppStoreBinary && signIn != null && signIn.expired)
         (
           'signed-out',
@@ -364,9 +346,6 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
   }
 }
 
-// --- New ------------------------------------------------------------------------
-
-/// New: new albums and singles, then the charts where you are.
 class MusicExploreTab extends _RowsTab {
   const MusicExploreTab(
       {super.key,
@@ -438,10 +417,6 @@ class _MusicExploreTabState extends _RowsTabState<MusicExploreTab> {
       [for (final (i, s) in _shelves.indexed) shelf(s, 'new', i)];
 }
 
-// --- Radio ------------------------------------------------------------------------
-
-/// Radio: stations of the artists played most, a radio of any song played
-/// lately, and moods & genres.
 class MusicRadioTab extends _RowsTab {
   const MusicRadioTab(
       {super.key,
@@ -457,8 +432,6 @@ class MusicRadioTab extends _RowsTab {
 class _MusicRadioTabState extends _RowsTabState<MusicRadioTab> {
   List<MusicCollection> _moods = const [];
 
-  /// "For you" (Square's Radio): the songs of the stations of the three
-  /// artists played most (each one's radio, kept 3 h).
   List<({MusicStation station, List<MusicTrack> songs})> _forYou = const [];
 
   @override
@@ -482,7 +455,7 @@ class _MusicRadioTabState extends _RowsTabState<MusicRadioTab> {
     try {
       moods = await MusicCatalog.current.moods();
     } on MusicUnavailable {
-      // Stations and song radios still work from history.
+
     }
     if (!mounted) return;
     setState(() {
@@ -545,10 +518,6 @@ class _MusicRadioTabState extends _RowsTabState<MusicRadioTab> {
   }
 }
 
-// --- Library ------------------------------------------------------------------------
-
-/// Library: Liked songs, History, the viewer's playlists, saved albums,
-/// playlists and artists.
 class MusicLibraryTab extends _RowsTab {
   const MusicLibraryTab(
       {super.key,
@@ -562,10 +531,9 @@ class MusicLibraryTab extends _RowsTab {
 }
 
 class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
-  /// Square's chips: 0 Everything, 1 Playlists, 2 Artists, 3 Albums.
+
   int _filter = 0;
 
-  /// "Search your library" (phones and computers).
   final _search = TextEditingController();
   final _searchNode = FocusNode(debugLabel: 'music-library-search');
   String _text = '';
@@ -597,7 +565,6 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
     if (mounted) setState(() {});
   }
 
-  /// Signed in, out, or another profile: the account's library follows.
   void _accountChanged() {
     unawaited(YtmLibrary.instance.load());
     _changed();
@@ -636,7 +603,7 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
         ];
     final artists = saved(MusicCollectionKind.artist);
     final everything = _filter == 0;
-    // The signed-in account's own YouTube Music library (V-Musik settings).
+
     final signIn = YtmAccounts.instance.current;
     final yt = YtmLibrary.instance;
     final signedIn = signIn != null && !signIn.expired;
@@ -667,8 +634,7 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
         sub: null,
         onTap: () => unawaited(_newPlaylist())
       ),
-      // Not on Apple (it plays from a V-Musik server: no account, no
-      // import of its own).
+
       if (!kAppStoreBinary)
         (
           icon: Icons.move_down,
@@ -676,7 +642,7 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
           sub: null,
           onTap: () => unawaited(openSpotifyImport(context))
         ),
-      // V-Musik settings: sign in, the account's name once signed in.
+
       if (!kAppStoreBinary)
         (
           icon: Icons.account_circle,
@@ -692,7 +658,7 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
     final accent = Theme.of(context).colorScheme.primary;
     final spotify = kAppStoreBinary ? null : SpotifyLibraryImport.instance;
     return [
-      // A Spotify library import running (V-Musik > Import from Spotify).
+
       if (spotify != null && spotify.running)
         (
           'spotify-import',
@@ -881,9 +847,6 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
   }
 }
 
-/// Phones: V-Musik's name and the account button at the top of Home (Square's
-/// top row): the way to V-Musik settings (the YouTube Music account, the
-/// merged bars, the sound). TV boxes and computers have the Settings tab.
 class _MusicPhoneHeader extends StatelessWidget {
   const _MusicPhoneHeader({super.key});
 

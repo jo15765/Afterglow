@@ -1,6 +1,5 @@
 package com.nox.nox_iptv
 
-/** Bounded one-shot timing, independent of an Activity, network or persistence. */
 internal class OverlayProbeSession(
     private val schedule: (Long, () -> Unit) -> (() -> Unit),
     private val show: () -> Boolean,

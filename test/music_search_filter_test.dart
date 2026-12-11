@@ -14,8 +14,7 @@ MusicTrack video(String title, String artist, {String id = ''}) => MusicTrack(
     isVideo: true);
 
 void main() {
-  // What YouTube Music answered for "old number sev" (2026-12-05, signed
-  // out): the owner's screenshot had the Alex Angel / Kochief ones.
+
   final answered = [
     video('Old Number Seven Night (Lyrics) @timlr_music', 'Tim Rutherford'),
     video('The Trespassers - Old Number Seven', 'webvideoremote'),
@@ -53,7 +52,7 @@ void main() {
     expect(filter.related(video('Blinding Lights', 'The Weeknd')), isTrue);
     expect(filter.related(video('The Way You Make Me Feel', 'Michael Jackson')),
         isFalse);
-    // Only such words: kept as typed.
+
     expect(
         MusicSearchFilter('the').related(video('The Way', 'Someone')), isTrue);
   });
@@ -62,7 +61,7 @@ void main() {
     const artist = MusicCollection(
         id: 'UC1', kind: MusicCollectionKind.artist, title: 'Alex Angel');
     const song =
-        MusicTrack(videoId: 's', title: 'Bass Hit', artists: []); // a song
+        MusicTrack(videoId: 's', title: 'Bass Hit', artists: []);
     final items = MusicSearchFilter('old number sev')
         .items([artist, song, answered[0], answered[6]]);
     expect(items, [artist, song, answered[0]]);

@@ -7,9 +7,6 @@ import 'package:nox_iptv/services/playlist_dns.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A playlist's DNS (owner, 2026-12-04, from Nuvio One's list): per
-/// playlist, this device only; System asks Cloudflare / Google when the
-/// system can't find the provider.
 void main() {
   final dns = PlaylistDns.instance;
   late StorageService storage;
@@ -28,7 +25,7 @@ void main() {
       r.response.write('hello from ${r.headers.host}');
       r.response.close();
     });
-    // "Cloudflare" / "Google": every name is this test's server.
+
     dns.debugAsk = (service, host) async {
       asked.add('${service.name}:$host');
       return ([InternetAddress.loopbackIPv4], const Duration(minutes: 5));
@@ -69,10 +66,10 @@ void main() {
     expect(await get('http://blocked-provider.test:$port/player_api.php'),
         'hello from blocked-provider.test');
     expect(asked, ['cloudflare:blocked-provider.test']);
-    // Kept for the answer's time.
+
     await get('http://blocked-provider.test:$port/again');
     expect(asked, hasLength(1));
-    // Not the playlist's: as always (an address, nobody asked).
+
     expect(await get('http://127.0.0.1:$port/'), startsWith('hello'));
     expect(asked, hasLength(1));
   });
@@ -98,9 +95,6 @@ void main() {
         {'Referer': 'x', PlaylistDns.header: 'auto'});
   });
 
-  // Alpha 1195 review W4: a lookup that failed while nobody else knew the
-  // name either (no network yet: boot, wake) must not send the host to
-  // Cloudflare / Google for the rest of the run.
   test('System: a failed lookup nobody answered is asked again next time',
       () async {
     final port = server.port;
@@ -128,7 +122,7 @@ void main() {
         url: 'http://flaky.test:$port/live/u/p/1.ts');
     expect(dns.streamHeaders(channel)[PlaylistDns.header], isNull,
         reason: 'nothing latched: nobody found the name');
-    // The network is up: the system first again (Cloudflare not asked).
+
     systemUp = true;
     asked.clear();
     await expectLater(
@@ -138,8 +132,6 @@ void main() {
     expect(asked, isEmpty);
   });
 
-  // Alpha 1195 review W5: the lookups run inside the connection's socket
-  // future, so the client's connectionTimeout covers them.
   test("a slow lookup is inside the client's connection timeout", () async {
     final port = server.port;
     dns.notePlaylists([playlist('p1', 'http://slow.test:$port')]);
@@ -159,8 +151,6 @@ void main() {
     expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
   });
 
-  // Alpha 1195 review W3: two playlists on one server, one with its own DNS
-  // choice: its way wins, whichever was noted last.
   test('two playlists on one host: the one with a DNS choice decides',
       () async {
     final port = server.port;
@@ -191,7 +181,7 @@ void main() {
     expect(dns.streamHeaders(on('p1')), isEmpty);
     expect(storage.getPlaylistDns(), {'p2': 'cloudflare'},
         reason: 'System is not stored');
-    // Read back at the next start.
+
     dns.debugReset();
     dns.attach(storage);
     expect(dns.choiceFor('p2'), PlaylistDnsChoice.cloudflare);

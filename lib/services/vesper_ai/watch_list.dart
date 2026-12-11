@@ -7,19 +7,14 @@ import '../../models/channel.dart';
 import '../../models/xtream_series.dart';
 import '../storage_service.dart';
 
-/// A Media Hub title with the source it came from (its manifest URL): what
-/// a watch list entry needs to open it again through that source.
 class HubTitle {
   const HubTitle(this.sourceUrl, this.meta);
   final String sourceUrl;
   final ArchiveMeta meta;
 
-  /// Same title from the same source, whichever copy of the meta.
   String get key => '$sourceUrl|${meta.id}|${meta.wire}';
 }
 
-/// One title on the viewer's watch list: an IPTV movie ([channel]), an IPTV
-/// show ([series]) or a Media Hub movie / show ([hub]).
 class WatchListItem {
   WatchListItem(
       {this.channel,
@@ -36,17 +31,12 @@ class WatchListItem {
   final HubTitle? hub;
   final DateTime added;
 
-  /// Why it's there ("for Friday night"), from the viewer or their AI.
   final String? note;
 
-  /// When the viewer marked it done (hold OK > Mark as done, or an AI app):
-  /// it stays on the list with a check, after the titles still to watch
-  /// (Critical, Discord, 2026-12-06).
   final DateTime? done;
 
   bool get isDone => done != null;
 
-  /// This title marked done now, or not done.
   WatchListItem withDone(bool value) => WatchListItem(
       channel: channel,
       series: series,
@@ -62,10 +52,8 @@ class WatchListItem {
           ? 'series'
           : (channel!.isLive ? 'live' : 'movie');
 
-  /// A show (IPTV or Media Hub), for the Movies / TV Shows rows.
   bool get isShow => series != null || hub?.meta.type == ArchiveType.series;
 
-  /// Same title, whichever copy: the composite id.
   String get id => hub != null
       ? 'h:${hub!.key}'
       : series != null
@@ -122,17 +110,10 @@ class WatchListItem {
   }
 }
 
-/// The viewer's watch list (per profile, `vesper_watchlist`): filled by hand
-/// (Watch list on a movie / show page) or by Vesper or a linked AI app
-/// ("make me a movie night list for Friday"). Shown as a Home row, a row in
-/// Movies / TV Shows and a page in Media Hub. Part of the setup:
-/// transferred and synced. Done titles keep their place on the list, after
-/// the ones still to watch (newest done first).
 class WatchList {
   WatchList._();
   static final instance = WatchList._();
 
-  /// Bumped on every change (screens showing it reload).
   final changes = ValueNotifier<int>(0);
 
   static const maxItems = 200;
@@ -147,7 +128,7 @@ class WatchList {
         for (final e in list)
           if (WatchListItem.fromJson(e) case final item?) item
       ];
-      // Still to watch first (as saved), then done, newest done first.
+
       final done = items.where((i) => i.isDone).toList()
         ..sort((a, b) => b.done!.compareTo(a.done!));
       return [...items.where((i) => !i.isDone), ...done];
@@ -165,7 +146,6 @@ class WatchList {
   bool contains(StorageService storage, String id) =>
       load(storage).any((i) => i.id == id);
 
-  /// Adds [item] at the front; false when it was already there.
   Future<bool> add(StorageService storage, WatchListItem item) async {
     final items = load(storage);
     if (items.any((i) => i.id == item.id)) return false;
@@ -181,8 +161,6 @@ class WatchList {
     return true;
   }
 
-  /// Marks the title [id] done ([done]) or still to watch. False when it
-  /// isn't on the list or already was that way.
   Future<bool> setDone(StorageService storage, String id, bool done) async {
     final items = load(storage);
     final at = items.indexWhere((i) => i.id == id);
@@ -192,8 +170,6 @@ class WatchList {
     return true;
   }
 
-  /// The Watch list button: adds [item], or removes it when it's already
-  /// there. True when it is on the list afterwards.
   Future<bool> toggle(StorageService storage, WatchListItem item) async {
     if (await remove(storage, item.id)) return false;
     await add(storage, item);

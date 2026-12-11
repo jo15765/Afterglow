@@ -10,10 +10,6 @@ import 'package:nox_iptv/services/xtream_api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The TV header's "Updating…" ([PlaylistSession.isLoading]) stayed on
-/// after a background update (owner, 2026-11-07): a row opened on screen
-/// finished while the update still had rows in flight, and the update's own
-/// row loads never cleared the flag.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -21,7 +17,7 @@ void main() {
   late Directory temp;
   CatalogDatabase? catalog;
   setUp(() async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     databaseFactory = databaseFactoryFfi;
     temp = await Directory.systemTemp.createTemp('vesper-loading-');
     SharedPreferences.setMockInitialValues({});
@@ -35,7 +31,7 @@ void main() {
 
   test('Updating… clears after a row load overlaps the background update',
       () async {
-    // The on-screen row (id 99) answers at once; the update's rows slowly.
+
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       if (request.uri.queryParameters['category_id'] != '99') {

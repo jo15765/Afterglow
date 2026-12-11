@@ -16,14 +16,11 @@ import '../widgets/profile_card.dart';
 import '../widgets/settings_scaffold.dart';
 import '../utils/refined_finish.dart';
 
-/// A launch-only gate. The application routes and automatic playback are not
-/// created until [onSelected], after switchTo has applied the selected viewer.
 class StartupProfileScreen extends StatefulWidget {
   const StartupProfileScreen(
       {super.key, required this.onSelected, this.wallpapers});
   final VoidCallback onSelected;
 
-  /// Tests point this at a temporary folder; [HomeWallpaper.instance].
   final HomeWallpaper? wallpapers;
 
   @override
@@ -38,19 +35,10 @@ class _StartupProfileScreenState extends State<StartupProfileScreen> {
   bool _initialFocus = false;
   int _columns = 1;
 
-  /// Home wallpapers of the viewers who turned on "Also behind Who is
-  /// watching?" (Settings > General > Home wallpaper); the highlighted
-  /// card's shows behind the panel.
   final _wallpapers = <String, Uint8List>{};
 
-  /// The same wallpapers small and blurred once: the panel's frosted glass.
-  /// A live BackdropFilter (sigma 20) redid the blur over most of the screen
-  /// on every frame of a step's card and wallpaper fades: slow on the
-  /// Homatics (owner, +772).
   final _glass = <String, ui.Image>{};
 
-  /// The highlighted card. A step repaints the wallpaper and glass, it
-  /// doesn't rebuild the page.
   late final ValueNotifier<String?> _focused =
       ValueNotifier(context.read<ViewerProfileService>().active.id);
 
@@ -155,9 +143,6 @@ class _StartupProfileScreenState extends State<StartupProfileScreen> {
     }
   }
 
-  /// Back here (at launch, or after Back from the app's root returned to
-  /// this screen) leaves the app like the TV home's ([AppExit.back]: warm
-  /// on Android, asks first on a computer, Stay focused).
   bool _exitPromptOpen = false;
 
   Future<void> _confirmExit() async {
@@ -284,8 +269,7 @@ class _StartupProfileScreenState extends State<StartupProfileScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // The highlighted viewer's wallpaper, dimmed so the panel
-                  // reads; crossfades as the highlight moves.
+
                   ValueListenableBuilder<String?>(
                     valueListenable: _focused,
                     builder: (context, focused, _) {
@@ -461,7 +445,6 @@ class _StartupProfileScreenState extends State<StartupProfileScreen> {
 
   static const _dim = Color(0x73000000);
 
-  /// The two soft lights over the wallpaper (the panel's glass repeats them).
   static List<RadialGradient> _glows(Color accent) => [
         RadialGradient(
           center: const Alignment(-.7, -.8),
@@ -476,13 +459,10 @@ class _StartupProfileScreenState extends State<StartupProfileScreen> {
       ];
 }
 
-/// The panel's frosted glass without a live blur: the blurred wallpaper and
-/// the page's lights, drawn where they are on the screen behind the panel.
 class _PanelGlass extends CustomPainter {
   _PanelGlass(this.image, this.area, this.screen, this.glows);
   final ui.Image image;
 
-  /// The SafeArea the panel is centred in, in screen coordinates.
   final Rect area;
   final Size screen;
   final List<RadialGradient> glows;

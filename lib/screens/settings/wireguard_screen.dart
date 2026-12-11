@@ -20,12 +20,6 @@ import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'phone_link_screen.dart';
 
-/// Settings > Playlists & sources > WireGuard (owner, 2026-12-04: "Wired
-/// guard. Per playlist. ... Import on each device."): the tunnels imported on
-/// this device (a wg-quick file typed, pasted, a link to it, picked on a
-/// phone or sent from a phone over Wi-Fi), each tested, renamed or removed.
-/// A playlist picks one in Playlist Manager or Add Playlist
-/// (`PlaylistWireGuard`).
 class WireGuardScreen extends StatefulWidget {
   const WireGuardScreen({super.key});
 
@@ -69,7 +63,6 @@ class _WireGuardScreenState extends State<WireGuardScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Down out of the field to Import (see `MyLiveStylesScreen`).
   bool _downFromField(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -114,8 +107,6 @@ class _WireGuardScreenState extends State<WireGuardScreen> {
     }
   }
 
-  /// The file's text: [input] itself, or what its link holds (32 KB at
-  /// most).
   Future<String> _textOf(String input) async {
     final uri = Uri.tryParse(input);
     if (input.contains('\n') ||
@@ -360,15 +351,14 @@ class _WireGuardScreenState extends State<WireGuardScreen> {
                         )
                       : Text(tr('Import')),
                 ),
-                // TV: the remote starts here (a phone is the easy way to bring
-                // a file to a TV box); nothing focused looked frozen.
+
                 OutlinedButton.icon(
                   autofocus: tv,
                   onPressed: _busy ? null : _fromPhone,
                   icon: const Icon(Icons.qr_code_2),
                   label: Text(tr('From phone')),
                 ),
-                // A TV box often has no file picker.
+
                 if (!tv)
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _pickFile,

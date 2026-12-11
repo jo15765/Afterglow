@@ -10,7 +10,6 @@ import '../l10n/l10n.dart';
 import '../models/media_file_info.dart';
 import 'stream_badge_row.dart';
 
-/// A brief, non-focusable cue triggered by OK or a video tap, not by playback.
 class MediaFileInfoOverlay extends StatefulWidget {
   const MediaFileInfoOverlay({
     super.key,
@@ -112,9 +111,7 @@ class _MediaFileInfoOverlayState extends State<MediaFileInfoOverlay> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      // The quality badges of the source list (resolution,
-                      // release, HDR, codec): the pack's pictures, else the
-                      // gold format tags.
+
                       if (widget.info.option case final option?) ...[
                         const SizedBox(height: 5),
                         StreamBadgeRow(
@@ -143,11 +140,8 @@ class _MediaFileInfoOverlayState extends State<MediaFileInfoOverlay> {
       );
 }
 
-/// Top-left show / episode (or movie) title, shown with [MediaFileInfoOverlay]
-/// on the same OK requests and for the same 5 seconds.
 class MediaTitleCue extends StatefulWidget {
-  /// Show name over the episode name (its "S01E02 - " stays in the bottom
-  /// bar), or the movie title alone.
+
   static MediaTitleCue forChannel({
     Key? key,
     required String? seriesName,

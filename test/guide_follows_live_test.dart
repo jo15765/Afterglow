@@ -21,9 +21,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// The Timeline guide opens another group at the live half-hour, wherever
-/// the previous group's view was (owner photo, 2026-11-14: a new group
-/// opened at 07:30 at 08:18), and leaves a catch-up window for live.
 final _news = Channel(
   id: 'p::cu.ca',
   rawId: 'cu.ca',
@@ -66,7 +63,6 @@ class _Playlist extends PlaylistManager {
   List<Channel> catchupLiveChannels() => [_news];
 }
 
-/// Half-hour programmes from 30 h ago to 6 h ahead.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
@@ -175,7 +171,7 @@ void main() {
     await tester.pumpAndSettle();
     final tabFocus =
         television ? Focus.of(tester.element(find.text('TV'))) : null;
-    // A phone opens on the Favourites page: back to the groups first.
+
     if (find.text('News').evaluate().isEmpty) {
       await tester.tap(find.byIcon(Icons.arrow_back).first);
       await tester.pumpAndSettle();
@@ -200,9 +196,6 @@ void main() {
     });
   }
 
-  /// The programme grid's horizontal scroll (the one holding the blocks).
-  /// (The card above the guide names the focused programme too: the
-  /// first block inside a horizontal scroll.)
   double gridOffset(WidgetTester tester, String channelRawId) {
     final scrollable = find
         .ancestor(
@@ -235,8 +228,7 @@ void main() {
 
   testWidgets('phone guide keeps the narrow two-line channel column',
       (tester) async {
-    // Owner's phone (+891): the TV's one-line column (240 wide) left the
-    // programmes a sliver of a 390 px screen.
+
     await pumpHome(tester, size: const Size(400, 850), television: false);
     final label = channelLabels().first;
     expect((tester.widget(label) as dynamic).number, isNull);
@@ -247,7 +239,7 @@ void main() {
   testWidgets('another group opens at the live half-hour', (tester) async {
     await pumpHome(tester);
     final live = gridOffset(tester, 'cu.ca');
-    // Drag the view a couple of hours ahead.
+
     await tester.drag(find.textContaining('cu.ca #').hitTestable().first,
         const Offset(-500, 0));
     await tester.pumpAndSettle();

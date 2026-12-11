@@ -183,8 +183,7 @@ void main() {
       Focus.of(tester.element(farGroup)).requestFocus();
       await tester.pumpAndSettle();
       await press(tester, LogicalKeyboardKey.select);
-      // OK went into the group's channels (both guides): Back to the
-      // groups, Left to the tabs.
+
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'group-row');
@@ -206,15 +205,14 @@ void main() {
   for (final view in ['live', 'timeline']) {
     testWidgets('launch resume with the guide shows the playing group: $view',
         (tester) async {
-      // Owner's iPhone (2026-11-19): resume with the guide opened
-      // Favourites, "No channels found", for a channel that isn't one.
+
       prefs.guideViewMode = view;
       playback.currentChannel = playlist.live;
       await open(tester);
-      expectFavorites(tester); // a plain launch still opens on Favourites
+      expectFavorites(tester);
       GuideKey.showPlayingGroupOnHome();
       await tester.pumpAndSettle();
-      // Favourites no longer selected: the list is the channel's group.
+
       expect(
           find.byWidgetPredicate((widget) =>
               widget.runtimeType.toString() == '_SelectableRow' &&
@@ -223,7 +221,7 @@ void main() {
           findsNothing);
       expect(find.text(playlist.live.name), findsWidgets);
       expect(find.text('Favourite channel'), findsNothing);
-      // A favourite playing: Favourites.
+
       playback.currentChannel = playlist.favorite;
       GuideKey.showPlayingGroupOnHome();
       await tester.pumpAndSettle();
@@ -234,10 +232,9 @@ void main() {
 
   testWidgets('launch full-screen resume asked before the home mounts',
       (tester) async {
-    // Owner's phone (+891), Startup = TV full screen: the player opens
-    // before the TV home; Back showed Favourites, "No channels found".
+
     playback.currentChannel = playlist.live;
-    GuideKey.guideLayoutBehindPlayer(); // what the launch's resume calls
+    GuideKey.guideLayoutBehindPlayer();
     await open(tester);
     expect(
         find.byWidgetPredicate((widget) =>
@@ -281,8 +278,7 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    // On Demand's row (its choices are folded until OK), marked as the tab
-    // on screen, Movies under its name.
+
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'tv-tab-#ondemand');
     expect(find.text('TV').hitTestable(), findsNothing);
     final selected = find.byWidgetPredicate((widget) =>

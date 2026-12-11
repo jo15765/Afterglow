@@ -1,4 +1,3 @@
-/// Display-only sorting. Stored group and channel orders are never changed.
 enum LiveGroupSort { provider, aToZ, zToA }
 
 extension LiveGroupOrdering on LiveGroupSort {

@@ -12,8 +12,6 @@ import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/services/game_highlights.dart';
 import 'package:nox_iptv/widgets/game_highlights_sheet.dart';
 
-/// Sports Trak > a finished game > Highlights: the list, and OK handing the
-/// player every video's link with the picked one first.
 void main() {
   String fixture(String name) =>
       File('test/fixtures/highlights/$name').readAsStringSync();
@@ -88,7 +86,7 @@ void main() {
     highlights.summaryOf = (_) async => SportsGameSummary(videos: espn);
     final page = await pump(tester);
     await tester.runAsync(() async {
-      // Fill the cache off the fake clock (real HTTP-shaped futures).
+
       await highlights.forGame(game);
     });
     showGameHighlights(page, game);
@@ -98,7 +96,6 @@ void main() {
     expect(find.text('B. Marchand (FLA) · P1 01:37 · 1-0'), findsOneWidget);
     expect(find.textContaining('Marchand tallies goal'), findsOneWidget);
 
-    // OK on the focused first row: the condensed game.
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 200)));

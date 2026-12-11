@@ -16,9 +16,6 @@ import 'package:nox_iptv/services/music/ytm_client.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// V-Musik > Import from Spotify > Your whole Spotify library (owner,
-/// 2026-12-05: "Build option 1 and 2"): Spotify's data download read, every
-/// song found on YouTube Music once, the library filled in one save.
 List<int> _json(Object value) => utf8.encode(jsonEncode(value));
 
 Map<String, List<int>> _files() => {
@@ -74,13 +71,12 @@ Map<String, List<int>> _files() => {
           'endTime': '2026-11-25 21:00',
           'artistName': 'Luke Combs',
           'trackName': 'Beautiful Crazy',
-          'msPlayed': 5000 // skipped: under 30 s
+          'msPlayed': 5000
         },
       ]),
       'Userdata.json': _json({'username': 'x'}),
     };
 
-/// YouTube Music, as far as the import asks it.
 class _FakeYtm extends YtmClient {
   _FakeYtm({this.failAll = false}) : super(country: () => 'US');
 
@@ -142,7 +138,7 @@ void main() {
     expect(
         [for (final s in e.liked) s.title], ['Beautiful Crazy', 'Lost Song']);
     expect(e.playlists.single.name, 'Road trip');
-    // The podcast episode is left out.
+
     expect([for (final s in e.playlists.single.songs) s.title],
         ['Beautiful Crazy', 'Neon Moon']);
     expect(e.albums.single.title, 'American Heartbreak');
@@ -198,7 +194,7 @@ void main() {
     final r =
         await job.run(readSpotifyFiles(_files()), const SpotifyImportChoices());
     expect(r, isNotNull);
-    // Beautiful Crazy is in Liked Songs and the playlist: asked once.
+
     expect(ytm.asked.where((q) => q.contains('Beautiful Crazy')), hasLength(1));
     expect(r!.songs, 3);
     expect(r.found, 2);
@@ -210,10 +206,9 @@ void main() {
     expect(library.saved.map((c) => c.id), containsAll(['MPREb_ah', 'UClw']));
     expect(library.plays.map((p) => p.track.videoId), everyElement('nm'));
     expect(r.plays, 3);
-    // The account wasn't asked: the import's own likes never go there.
+
     expect(liked, 0);
 
-    // A second import adds only what's new, the playlist replaced.
     final again = await job.run(readSpotifyFiles(_files()),
         const SpotifyImportChoices(quickPicks: false));
     expect(again!.liked, 0);
@@ -303,7 +298,7 @@ void main() {
   });
 
   test('a TV gets the ZIP from a phone over the Wi-Fi', () async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     final server = SpotifyFileServer(
         tvName: 'Homatics',
         lanAddress: () async => InternetAddress('192.168.1.20'));
@@ -316,7 +311,6 @@ void main() {
     expect(page.body, contains('type="file"'));
     expect(page.body, contains('Homatics'));
 
-    // Not Spotify's: refused, still waiting.
     await http.post(Uri.parse('$base/file?name=notes.json'),
         body: utf8.encode('{"hello":1}'));
     expect((await http.post(Uri.parse('$base/done'))).statusCode, 422);

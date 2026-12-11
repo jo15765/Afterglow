@@ -5,14 +5,6 @@ import android.net.Uri
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/**
- * Sync > Link a device shows a QR with https://pair.vespertv.app/sync#<16-digit
- * code>; a phone's camera opens VesperTV with it (an App Link), or that page's
- * "Open VesperTV" button with vespertv://sync?c=<code>. The code waits here
- * until Dart takes it (`vespertv/sync_link`: "has", "take"; "link" says one arrived
- * while the app runs). Dart opens the join screen with the code filled in and
- * asks before joining (lib/services/sync_link.dart).
- */
 class SyncLinkBridge {
     private var channel: MethodChannel? = null
     private var pending: String? = null
@@ -36,13 +28,13 @@ class SyncLinkBridge {
         val data = intent?.data ?: return
         val code = codeOf(data) ?: return
         pending = code
-        // Once: recreating the activity must not open the join screen again.
+
         intent.data = null
         channel?.invokeMethod("link", null)
     }
 
     companion object {
-        /** The 16 digits of a sync link, else null. */
+
         fun codeOf(uri: Uri): String? {
             val web = uri.scheme == "https" && uri.host == "pair.vespertv.app" &&
                 (uri.path ?: "").trimEnd('/') == "/sync"

@@ -8,15 +8,9 @@ import '../playlist_manager.dart';
 import 'play_on_tv_protocol.dart';
 import 'play_on_tv_resolve.dart' show playOnTvPlaylistRef;
 
-/// What the phone sends for the things it shows ([PlayOnTvItem]).
 class PlayOnTvItems {
   PlayOnTvItems._();
 
-  /// A live channel, a movie or an episode; null for what a TV can't find
-  /// in its own playlists (a recording, a catch-up programme, a Media Hub
-  /// Live TV channel, a local file) or a Media Hub title this phone hasn't
-  /// played ([hubMemory]).
-  /// [show]: the Xtream show an episode belongs to (its page knows it).
   static PlayOnTvItem? channel(PlaylistManager playlist, Channel c,
       {int season = 0, int episode = 0, XtreamSeries? show}) {
     if (Channel.isArchiveId(c.rawId)) {
@@ -79,7 +73,6 @@ class PlayOnTvItems {
         episode: e);
   }
 
-  /// An Xtream show: the TV opens its page.
   static PlayOnTvItem? show(PlaylistManager playlist, XtreamSeries s) {
     final profile =
         playlist.profiles.where((p) => p.id == s.playlistId).firstOrNull;
@@ -91,7 +84,6 @@ class PlayOnTvItems {
         seriesId: s.seriesId);
   }
 
-  /// A Media Hub movie, show (its page on the TV) or episode.
   static PlayOnTvItem hub(ArchiveSource source, ArchiveMeta meta,
       {ArchiveVideo? episode}) {
     final ref = _hubRef(source, meta, episode);
@@ -127,14 +119,9 @@ class PlayOnTvItems {
         episode: episode?.episode ?? 0);
   }
 
-  /// The Media Hub titles this phone played this run, by the player's
-  /// channel id (`ArchiveService.channelFor`), with the queued episodes:
-  /// the player's Play on TV names them from here.
   static final hubMemory =
       <String, ({PlayOnTvHubRef ref, String name, String show, int episode})>{};
 
-  /// archive_playback.dart's playArchiveTitle: [channelId] plays [meta]
-  /// ([episode]); [queue] = the show's other episodes by channel id.
   static void noteHub(ArchiveSource source, ArchiveMeta meta,
       {ArchiveVideo? episode,
       required String channelId,

@@ -5,7 +5,6 @@ import 'hold_to_activate.dart';
 import '../utils/refined_finish.dart';
 import 'sports_widgets.dart';
 
-/// One row of [SportsLeagueRail]: a league (logo) or a tool (icon).
 class SportsLeagueRailItem {
   const SportsLeagueRailItem({
     required this.id,
@@ -36,10 +35,6 @@ class SportsLeagueRailItem {
   final bool dividerBefore;
 }
 
-/// Regular Sports Trak's leagues as a left rail (owner, 2026-11-03): logos
-/// only, the first row's arrow widens it to show the names. The D-pad is
-/// handled by the screen (`onKeyEvent`): Up/Down walk [items] explicitly
-/// (NOTES.md §10), Right returns to the page.
 class SportsLeagueRail extends StatelessWidget {
   const SportsLeagueRail({
     super.key,
@@ -152,7 +147,7 @@ class _RailTileState extends State<_RailTile> {
             setState(() => _focused = f);
             if (!f) return;
             item.onFocus?.call();
-            // Jump, never animate (NOTES.md §10).
+
             Scrollable.ensureVisible(context,
                 alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
                 alignment: 0.5);
@@ -182,8 +177,7 @@ class _RailTileState extends State<_RailTile> {
                 focused: _focused),
             child: Opacity(
               opacity: item.enabled ? 1 : .35,
-              // The label only once the rail is wide enough (it widens over
-              // 180 ms; the label overflowed the narrow tile meanwhile).
+
               child: LayoutBuilder(builder: (context, box) {
                 final label = widget.expanded && box.maxWidth > 90;
                 return Row(

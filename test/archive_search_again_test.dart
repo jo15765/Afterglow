@@ -13,11 +13,6 @@ import 'package:nox_iptv/widgets/tv_menu_tile.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Discord (Kal-el23, 2026-11-27): "no stream available" often in Media Hub
-/// (a slow add-on past its own time limit answers with nothing), and the
-/// source's Retry couldn't be reached with the remote. Now Search again has
-/// the remote when nothing was found, and it asks every source that failed
-/// or found nothing.
 const _aio = ArchiveSource(
     manifestUrl: 'https://aio.example/manifest.json', name: 'AIOStreams');
 const _comet = ArchiveSource(
@@ -26,7 +21,6 @@ const _found = ArchiveStreamOption(
     source: _aio,
     stream: ArchiveStream(url: 'https://media.example/a.mkv', name: 'AIO 4K'));
 
-/// Two sources: AIOStreams found nothing, Comet failed (timed out).
 (ArchiveStreamSession, List<String>) _nothingFound() {
   final session = ArchiveStreamSession(isCurrent: () => true);
   session.addSource(_aio.key, _aio.name);
@@ -59,7 +53,6 @@ Future<void> _pick(WidgetTester tester, ArchiveStreamSession session) async {
   await tester.pumpAndSettle();
 }
 
-/// The TvMenuTile the remote is on.
 TvMenuTile? _focusedTile() => FocusManager.instance.primaryFocus?.context
     ?.findAncestorWidgetOfExactType<TvMenuTile>();
 
@@ -104,7 +97,7 @@ void main() {
           reason: 'it keeps the remote while the sources answer');
 
       session.finish(_aio.key, const [_found]);
-      // Comet is still asking (its bar keeps moving): frames, not settle.
+
       await tester.pump();
       await tester.pump();
       expect(_focusedTile()?.title, 'AIO 4K');

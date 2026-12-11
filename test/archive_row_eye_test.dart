@@ -10,9 +10,6 @@ import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Media Hub: an eye beside Recently watched (and Continue watching) hides
-/// or shows the row's titles (owner, 2026-11-11), per viewer. A hidden row
-/// is only its title line: eye + "6 titles · OK shows them".
 const _source = ArchiveSource(
   manifestUrl: 'https://example.com/manifest.json',
   name: 'Eye',
@@ -67,7 +64,6 @@ Future<void> _press(WidgetTester tester, LogicalKeyboardKey key) async {
 
 String? get _focused => FocusManager.instance.primaryFocus?.debugLabel;
 
-/// Recently watched's posters on screen (the hero may still name a title).
 int _historyPosters(WidgetTester tester) => tester
     .widgetList<PosterCard>(find.byType(PosterCard))
     .where((c) => c.title.startsWith('Title h'))
@@ -106,7 +102,6 @@ void main() {
         findsNothing,
         reason: 'only Continue watching / Recently watched');
 
-    // Into the first row (Recently watched), then Up = its eye.
     await _press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focused, 'archive-card');
     await _press(tester, LogicalKeyboardKey.arrowUp);
@@ -124,7 +119,6 @@ void main() {
     expect(hiddenGap, lessThan(shownGap - PosterCard.height),
         reason: 'the next row moves up under the title line');
 
-    // Down = the next row's posters; Up = back on the folded row's eye.
     await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focused, 'archive-card');
     expect(
@@ -152,9 +146,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     service.dispose();
   });
-  // +772 (Homatics): one OK on the eye opened the row and folded it again.
-  // The remote's OK is `select`; a held OK repeats, and every repeat was an
-  // ActivateIntent (a toggle). One press, held or not, toggles once.
+
   testWidgets('one OK on the eye toggles once, even held', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     tester.view.physicalSize = const Size(1280, 720);

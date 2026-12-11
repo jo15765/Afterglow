@@ -6,8 +6,6 @@ import 'package:media_kit/media_kit.dart';
 import 'package:nox_iptv/services/aether/aether_player.dart';
 import 'package:nox_iptv/widgets/desktop_data_pool_card.dart';
 
-/// The AetherEngine player's Dart half (dev-notes/aether-engine.md) against
-/// a fake `vesper/aether` plugin.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('vesper/aether');
@@ -27,7 +25,6 @@ void main() {
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-  /// The plugin sends [event] for player [id].
   Future<void> send(int id, Map<String, Object?> event) async {
     const codec = StandardMethodCodec();
     final done = Completer<void>();
@@ -346,31 +343,27 @@ void main() {
 
     aether.beginRebuffers('ch1');
     await player.open(Media('http://example.com/live.ts'));
-    // The first fill.
+
     await phase('rebuffering');
     await phase('playing');
     expect(aether.rebuffers.count, 0);
 
-    // A real stall, then a reconnect.
     await phase('rebuffering');
     await phase('playing');
     await phase('stalled(reconnecting: true)');
     await phase('playing');
     expect(aether.rebuffers.count, 2);
 
-    // A seek's own wait.
     await phase('seeking');
     await phase('rebuffering');
     await phase('playing');
     expect(aether.rebuffers.count, 2);
 
-    // Paused by the viewer.
     await player.pause();
     await phase('rebuffering', state: 'paused');
     await phase('paused', state: 'paused');
     expect(aether.rebuffers.count, 2);
 
-    // The same channel again (a reopen) carries on; another starts from 0.
     aether.beginRebuffers('ch1');
     expect(aether.rebuffers.count, 2);
     aether.beginRebuffers('ch2');
@@ -396,9 +389,7 @@ void main() {
   });
 
   test('Atmos reaches the receiver only when passed through or rendered', () {
-    // LOG-V9EEWV (1160): the Dolby Vision copy's English E-AC-3 Atmos was
-    // passed through; the HDR10 copy's TrueHD Atmos went through the E-AC-3
-    // bridge (5.1, no heights).
+
     expect(AetherPlayer.atmosPath('Stream-copy (EAC3+JOC Atmos)'), isTrue);
     expect(AetherPlayer.atmosPath('TRUEHD Atmos → 7.1.4 PCM'), isTrue);
     expect(AetherPlayer.atmosPath('DTS:X → 7.1.4 PCM'), isTrue);
@@ -422,7 +413,7 @@ void main() {
     expect(t.bufferSeconds, 8.4);
     expect(t.droppedFrames, 3);
     expect(t.bytes, 123456789);
-    expect(t.fps, isNull); // not measured on this route
+    expect(t.fps, isNull);
     expect(AetherTelemetry.fromMap(const {}).networkMbps, isNull);
   });
 }

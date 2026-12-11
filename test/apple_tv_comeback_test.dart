@@ -28,7 +28,7 @@ void main() {
     expect(calls, isEmpty);
     go(tester, back);
     expect(calls, hasLength(1));
-    // Each return counts once.
+
     go(tester, toHome);
     go(tester, back);
     expect(calls, hasLength(2));

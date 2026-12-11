@@ -12,8 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// The Profiles row on Media Hub sources (owner, 2026-11-24): pick which
-/// profiles get a source; a kids profile only with the PIN.
 void main() {
   late StorageService storage;
   late ViewerProfileService viewers;
@@ -89,7 +87,6 @@ void main() {
     await tester.tap(find.text('Profiles'));
     await tester.pumpAndSettle();
 
-    // Cancelled PIN: stays off.
     await tester.tap(find.text('Kids'));
     await tester.pumpAndSettle();
     expect(find.text('Enter PIN'), findsOneWidget);
@@ -99,7 +96,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(ids.value, {'main', 'vpguest'});
 
-    // Right PIN: on.
     await tester.tap(find.text('Profiles'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kids'));

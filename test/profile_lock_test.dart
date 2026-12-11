@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,9 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// Profile lock (owner, 2026-11-23, user requests: a kid leaving the app or
-/// starting it in the morning got into Main): a locked profile asks the
-/// parental PIN to open, and again after a start or the chosen time away.
 void main() {
   test('relock time: 0 = every time, else the minutes away', () {
     expect(profileRelockDue(Duration.zero, 0), isTrue);
@@ -97,8 +93,6 @@ void main() {
       expect(viewers.needsPinFor(kids), isFalse);
       expect(viewers.needsPinFor(guest), isFalse);
 
-      // The switch to Main stops at the PIN pad (cancelled here: a real
-      // switch reloads the whole app's state, outside this test).
       final toMain = viewers.switchTo(context, ViewerProfile.mainId);
       await tester.pumpAndSettle();
       expect(find.text('Enter PIN'), findsOneWidget);
@@ -116,7 +110,7 @@ void main() {
       viewers = ViewerProfileService(
           storage, playlist, PlaybackService(storage, playlist));
       final main = viewers.active;
-      // In use and open: picking it again is free.
+
       expect(viewers.needsPinFor(main), isFalse);
       expect(await viewers.switchTo(context, ViewerProfile.mainId), isTrue);
 
@@ -136,7 +130,7 @@ void main() {
       await tester.pumpAndSettle();
       await typePin(tester, '9999');
       expect(find.text('Incorrect PIN'), findsOneWidget);
-      // Back out of the pad.
+
       await tester.tap(find.text('✕'));
       await tester.pumpAndSettle();
       expect(await toMain, isFalse);
@@ -144,7 +138,7 @@ void main() {
     });
 
     test('an unlocked or kids profile in use is never locked out', () async {
-      expect(viewers.lockActive(), isFalse); // Guest: not locked
+      expect(viewers.lockActive(), isFalse);
       await storage.setActiveViewerId('vpkids');
       final playlist = GuidePlaylist(storage);
       viewers = ViewerProfileService(

@@ -220,7 +220,7 @@ void main() {
     await press(tester, LogicalKeyboardKey.select);
     final football = kSportsLeagueBank.where((l) => l.sport == 'football');
     for (final league in football) {
-      // After adding the first one, the following league takes its slot.
+
       if (focused(tester) == 'Football 🏈') {
         await press(tester, LogicalKeyboardKey.arrowDown);
       }

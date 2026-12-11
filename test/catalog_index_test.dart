@@ -7,8 +7,6 @@ import 'package:nox_iptv/models/xtream_series.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Rows are read and replaced by playlist + category: with many playlists
-/// the category-only index scanned every playlist's copy (LOG-6LYY3R).
 void main() {
   sqfliteFfiInit();
   late Directory temp;
@@ -74,9 +72,6 @@ void main() {
     }
   });
 
-  // uzumaki (Linux, 2026-11-22): Update Content saved each movie with its own
-  // statement into the table and five indexes. Now many rows per INSERT (as
-  // the M3U import) and two fewer indexes: 2.4x faster on a slow CPU.
   Channel movie(int n, String group) => Channel(
       id: 'p::$n',
       rawId: '$n',
@@ -89,7 +84,7 @@ void main() {
       addedAt: DateTime(2026, 1, 1).add(Duration(minutes: n)));
 
   test('a big category is saved whole, many rows per statement', () async {
-    // More rows than one statement takes (999 values / columns).
+
     await catalog.upsertVodCategory(
         'p', 'Action', [for (var i = 0; i < 250; i++) movie(i, 'Action')]);
     expect(await catalog.getVodCategoryCount('p', 'Action'), 250);
@@ -98,13 +93,10 @@ void main() {
     expect(f42.rating, '7.42');
     expect(f42.addedAt, DateTime(2026, 1, 1).add(const Duration(minutes: 42)));
 
-    // A refresh replaces the category: removed titles go, new ones come.
     await catalog.upsertVodCategory(
         'p', 'Action', [for (var i = 100; i < 160; i++) movie(i, 'Action')]);
     expect(await catalog.getVodCategoryCount('p', 'Action'), 60);
 
-    // A title listed in two categories ends where it was saved last, as
-    // before (INSERT OR REPLACE on the id).
     await catalog.upsertVodCategory('p', 'Drama', [movie(120, 'Drama')]);
     expect(await catalog.getVodCategoryCount('p', 'Action'), 59);
     expect(await catalog.getVodCategoryCount('p', 'Drama'), 1);
@@ -126,9 +118,6 @@ void main() {
     expect(again.firstWhere((s) => s.seriesId == 7).rating, '6.7');
   });
 
-  // LOG-GT8TZG (Onn box, 277k movies): every profile switch's "Recently
-  // added" read and sorted every row of the enabled playlists (3-4.5 s each,
-  // queued 3-4 deep: rows and search waited up to a minute).
   test('recently added reads each playlist newest first, no full sort',
       () async {
     Channel film(String playlist, int n, String group) => Channel(
@@ -197,7 +186,7 @@ void main() {
       () async {
     await catalog.getVodCategoryCount('p', 'x');
     await catalog.close();
-    // An install from before: put them back as the old code had them.
+
     var db = await databaseFactoryFfi.openDatabase('${temp.path}/catalog.db');
     await db.execute(
         'CREATE INDEX idx_vod_category ON vod_channels(category_name)');
@@ -229,7 +218,7 @@ void main() {
               contains('idx_series_added'))));
       expect(names,
           containsAll(['idx_vod_playlist_added', 'idx_series_playlist_added']));
-      // Playlist-only reads still use an index (a covering one's prefix).
+
       final plan = (await db.rawQuery(
               'EXPLAIN QUERY PLAN SELECT playlist_id, COUNT(*) FROM vod_channels '
               'GROUP BY playlist_id'))

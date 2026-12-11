@@ -3,8 +3,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/services/sports_channel_matcher.dart';
 
-/// The full-screen player's left drawer finds the game on the playing
-/// channel to list its other sources (This game tab).
 void main() {
   Channel ch(String name, {String playlist = 'p'}) => Channel(
       id: '$playlist::$name',

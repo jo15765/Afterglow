@@ -37,18 +37,6 @@ String _bankSport(SportsLeague league) => switch (league.sport) {
       final sport => sport,
     };
 
-/// Which leagues the Sports tab shows, and which extra leagues it knows.
-///
-/// "Your leagues" = the 13 base leagues ([kSportsLeagues], can be hidden but
-/// never removed) plus leagues added from the bank. OK toggles shown/hidden;
-/// holding OK opens the league's menu: make it the favourite (Sports Trak
-/// opens on it, its games lead the player's Live now) and, for an added
-/// league, send it back to the bank. "League bank" =
-/// [kSportsLeagueBank] minus what's added, in collapsible sports; OK adds (and
-/// shows) a league. Saves on every change; pops `true` if anything changed.
-///
-/// Two columns side by side on a wide screen (Left/Right switch column,
-/// explicit like the rest of Sports — NOTES.md §10), one list on a phone.
 class SportsLeagueManagerScreen extends StatefulWidget {
   const SportsLeagueManagerScreen({super.key});
 
@@ -60,13 +48,10 @@ class SportsLeagueManagerScreen extends StatefulWidget {
 class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
   late final StorageService _storage = context.read<StorageService>();
 
-  /// Shown league ids, in the Sports tab's chip order.
   late List<String> _shown;
 
-  /// Added bank league ids, in the order added.
   late List<String> _added;
 
-  /// The favourite league id, or null.
   late String? _favorite = _storage.getSportsFavoriteLeague();
   bool _changed = false;
 
@@ -115,8 +100,6 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
             if (_bankSport(l) == sport && !_added.contains(l.id)) l
       ];
 
-  /// The exact visible row order, including sport headers. Collapsed leagues
-  /// never participate in traversal or focus restoration after an addition.
   List<String> _bankRows(List<SportsLeague> bank) => [
         for (final (sport, _) in _bankSports)
           if (bank.any((l) => _bankSport(l) == sport)) ...[
@@ -129,19 +112,18 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
 
   Future<void> _save() async {
     _changed = true;
-    // A hidden or sent-back league stops being the favourite.
+
     if (_favorite != null && !_shown.contains(_favorite)) _favorite = null;
     await _storage.setSportsAddedLeagues(_added);
     await _storage.setSportsLeagues(_shown);
     await _storage.setSportsFavoriteLeague(_favorite);
   }
 
-  /// Hold OK on one of your leagues: favourite on/off, send back (added).
   Future<void> _openMenu(SportsLeague l) async {
     final favorite = _favorite == l.id;
     final action = await showGlassMenu<String>(
       context: context,
-      // Opened by a hold: drop the held OK's repeats.
+
       builder: (context) => SwallowHeldActivate(
         child: GlassMenuDialog(
           title: Text(l.name),
@@ -181,7 +163,7 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
     if (action == 'favorite') {
       setState(() {
         _favorite = favorite ? null : l.id;
-        // The favourite is always shown.
+
         if (!favorite && !_shown.contains(l.id)) _shown.add(l.id);
       });
       await _save();
@@ -192,7 +174,7 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
 
   void _toggleShown(SportsLeague l) {
     if (_shown.contains(l.id)) {
-      // The Sports tab needs at least one league.
+
       if (_shown.length == 1) return;
       setState(() => _shown.remove(l.id));
     } else {
@@ -209,8 +191,7 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
       if (!_shown.contains(l.id)) _shown.add(l.id);
     });
     _save();
-    // Prefer the following visible row even when an exhausted sport's header
-    // disappears too. If the bank is exhausted, follow the added league left.
+
     final rest = _bankRows(_bank);
     final next = rows.skip(i + 1).where(rest.contains).firstOrNull;
     final previous =
@@ -276,8 +257,7 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
           const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
               _moveRow(rows, 1),
         },
-        // Build every expanded row so the remote can reach past the viewport.
-        // The bank is small and collapsed leagues have no mounted rows.
+
         child: SingleChildScrollView(
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch, children: tiles),

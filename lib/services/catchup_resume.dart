@@ -12,23 +12,6 @@ import '../utils/time_format.dart';
 import 'catchup_session.dart';
 import 'storage_service.dart';
 
-/// Where the viewer left each catch-up programme (owner, 2026-11-30: "is
-/// there a way for the player to remember its last position when resuming
-/// on that catch-up"). Picking the same programme again in the guide or the
-/// channel schedule carries on there ([reopen]: "Resumed at 21:43"); Watch
-/// from the start, the player's previous / next programme, skips and
-/// rewinds start where they ask. The guide draws a line under a programme
-/// left part-way ([watchedFraction], [changes]).
-///
-/// Both players note the place: Android's `PlaybackService` (its 5 s
-/// position save + leaving), computers / iPhone / Apple TV's
-/// `DesktopCatchup` (its position stream + leaving). A programme is
-/// forgotten once watched to its last minutes, when catch-up caught up with
-/// live (the rest played live), and after [keepFor].
-///
-/// Per viewer, on this device only: rewritten every few seconds while
-/// catch-up plays, so never synced, transferred or backed up (like the goal
-/// checkpoint that froze the remote on every sync upload).
 class CatchupResume {
   CatchupResume._();
 
@@ -37,7 +20,6 @@ class CatchupResume {
   @visibleForTesting
   static DateTime Function() clock = DateTime.now;
 
-  /// Bumped when a place is saved or forgotten: the guide's lines.
   static final ValueNotifier<int> changes = ValueNotifier(0);
 
   static void init(StorageService storage) {
@@ -47,25 +29,16 @@ class CatchupResume {
     _lastWrite = null;
   }
 
-  /// Less than this into the programme: nothing worth carrying on from.
   static const minWatched = Duration(minutes: 1);
 
-  /// This close to the programme's end (or its last 5 %) = watched.
   static const endMargin = Duration(minutes: 2);
 
-  /// The playhead this close to now = caught up with live: the rest of the
-  /// programme plays live, so there is no place to come back to.
   static const liveMargin = Duration(minutes: 3);
 
-  /// How often a moving place is written while catch-up plays (leaving
-  /// always writes).
   static const writeEvery = Duration(seconds: 15);
 
-  /// Places of programmes watched longer ago than this are dropped (the
-  /// providers' archives keep a few days, rarely two weeks).
   static const keepFor = Duration(days: 15);
 
-  /// At most this many places per viewer (the oldest go first).
   static const maxPlaces = 150;
 
   static String? _loadedKey;
@@ -81,7 +54,6 @@ class CatchupResume {
   static DateTime _time(int secs) =>
       DateTime.fromMillisecondsSinceEpoch(secs * 1000, isUtc: true);
 
-  /// The places of the viewer in use (read again after a profile switch).
   static Map<String, _Place> _current() {
     final storage = _storage;
     if (storage == null) return _places;
@@ -100,20 +72,16 @@ class CatchupResume {
         });
       }
     } catch (_) {
-      // A damaged value: start again.
+
     }
     return _places;
   }
 
-  /// Where [liveId]'s programme that starts at [programmeStart] was left,
-  /// or null.
   static DateTime? placeFor(String liveId, DateTime programmeStart) {
     final p = _current()[keyFor(liveId, programmeStart)];
     return p == null ? null : _time(p.at);
   }
 
-  /// How much of the programme [start]..[stop] on [liveId] was watched
-  /// when it was left (0..1), or null when it has no place.
   static double? watchedFraction(String liveId, DateTime start, DateTime stop) {
     final at = placeFor(liveId, start);
     final total = stop.difference(start).inSeconds;
@@ -121,9 +89,6 @@ class CatchupResume {
     return (at.difference(start).inSeconds / total).clamp(0.0, 1.0);
   }
 
-  /// [live]'s programme that starts at [start] picked again (the guide, the
-  /// channel schedule): the time to play it from (where it was left, else
-  /// [start]) and, when it carries on, the words to show.
   static ({DateTime at, String? notice}) reopen(Channel live, DateTime start) {
     final place = placeFor(live.id, start);
     if (place == null) return (at: start, notice: null);
@@ -137,16 +102,12 @@ class CatchupResume {
     );
   }
 
-  /// Notes where catch-up session [s] is ([at], its playhead) among
-  /// [programmes] (the live channel's guide). [leaving]: the last note
-  /// before it closes (always written).
   static void noteSession(
       CatchupSession s, List<EpgProgram> programmes, DateTime at,
       {bool leaving = false}) {
     final until = s.until;
     if (until != null && !at.isBefore(until)) {
-      // Stopped at the end of the programme it was started on (the grace
-      // after it belongs to the next one): that one is watched.
+
       final watched = CatchupSession.programmeAt(
           programmes, until.subtract(const Duration(seconds: 1)));
       if (watched != null) _forget(keyFor(s.live.id, watched.start));
@@ -156,8 +117,6 @@ class CatchupResume {
         leaving: leaving);
   }
 
-  /// Notes that [liveId]'s catch-up is at [at] in [programme] (null = no
-  /// guide there: nothing to note).
   static void note(String liveId, EpgProgram? programme, DateTime at,
       {bool leaving = false}) {
     if (programme == null) return;
@@ -195,8 +154,6 @@ class CatchupResume {
     _write(places, null, clock());
   }
 
-  /// Drops places watched longer ago than [keepFor], then the oldest past
-  /// [maxPlaces].
   static void _prune(Map<String, _Place> places, DateTime now) {
     final oldest = _secs(now.subtract(keepFor));
     places.removeWhere((_, p) => p.saved < oldest);
@@ -234,8 +191,6 @@ class CatchupResume {
   }
 }
 
-/// One place: the playhead, the programme's end and when it was noted
-/// (epoch seconds, UTC).
 class _Place {
   const _Place(this.at, this.end, this.saved);
   final int at;

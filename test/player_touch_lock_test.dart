@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -171,7 +170,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PlayerScreen), findsOneWidget);
       expect(find.byType(PlayerSidePanel), findsNothing);
-      // The unlock button fades away, and any touch brings it back.
+
       expect(unlock.hitTestable(), findsNothing);
       await tester.tapAt(const Offset(250, 300));
       await tester.pumpAndSettle();
@@ -187,7 +186,7 @@ void main() {
       expect(unlock, findsNothing);
       expect(
           find.byTooltip('Lock touch controls').hitTestable(), findsOneWidget);
-      // The same controller resumes accepting the normal player controls.
+
       await tester.tap(find.byIcon(Icons.pause).hitTestable());
       await tester.pump();
       expect(player.controller.pauses, 1);
@@ -206,7 +205,7 @@ void main() {
     expect(sources, findsOneWidget);
     await tester.tap(sources);
     await tester.pumpAndSettle();
-    // The live source list (the playing channel is its first row).
+
     expect(find.text('Live channel'), findsWidgets);
     expect(find.byTooltip('Lock touch controls').hitTestable(), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));

@@ -9,9 +9,6 @@ import '../../services/vesper_ai/vesper_tools.dart';
 import '../../services/vesper_ai/watch_list.dart';
 import '../archive_playback.dart';
 
-/// [VesperHub] on the app's [ArchiveService]: search and streams like the
-/// Media Hub tab's, and Play like a title's page ([playArchiveTitle], so
-/// resume, Next episode and the source drawer all work the same).
 class AppVesperHub implements VesperHub {
   AppVesperHub({required this.navigatorKey, required this.archive});
 
@@ -37,16 +34,14 @@ class AppVesperHub implements VesperHub {
     for (final t in type == null ? ArchiveType.values : [type]) {
       for (final row in await archive.searchRows(t, query, underOther: false)) {
         for (final meta in row.items) {
-          // The same title from several sources (Cinemeta rows, add-ons):
-          // once, from the first source that has it.
+
           if (seen.add('${meta.wire}|${meta.id}')) {
             found.add(HubTitle(row.source.manifestUrl, meta));
           }
         }
       }
     }
-    // Closest names first; titles found under another name (a provider's
-    // alias) keep their place after them.
+
     final ranked = rankByName(found, query, (h) => h.meta.name, limit: limit);
     return [
       ...ranked,
@@ -76,8 +71,7 @@ class AppVesperHub implements VesperHub {
       {ArchiveVideo? episode, ArchiveStreamOption? option}) async {
     final source = _source(title);
     var meta = title.meta;
-    // An episode plays with the show's aired episodes as its queue, like
-    // Continue watching, so Next episode works.
+
     final queue = <Channel>[];
     final videos = <String, ArchiveVideo>{};
     if (episode != null) {
@@ -91,10 +85,10 @@ class AppVesperHub implements VesperHub {
         videos[placeholder.id] = video;
       }
     }
-    // Over whatever is open (the panel included), like a fresh pick.
+
     final context = (_nav..popUntil((r) => r.isFirst)).context;
     if (!context.mounted) throw VesperToolError('The app is still starting.');
-    // Not awaited: it returns when the viewer leaves the player.
+
     unawaited(playArchiveTitle(context,
             source: source,
             meta: meta,

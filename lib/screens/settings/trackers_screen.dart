@@ -22,21 +22,9 @@ import '../../widgets/source_profiles.dart';
 import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_menu_tile.dart';
 
-/// Settings > Trakt & Simkl: connect a watch tracker. Signing in is a
-/// code on the TV the viewer approves on their phone (nothing typed on the
-/// remote). A connected account adds its lists to the Media Hub and gets
-/// the Media Hub's plays reported (`WatchTracker`); disconnecting removes
-/// both. Accounts are Media Hub sources, so they also travel with Transfer.
-///
-/// Each profile can have its own account of each kind (Discord, 2026-11-26:
-/// "Can Trakt / Simkl be scoped per profile?"): the tiles show the profile
-/// in use's account; with several profiles, OK on one opens Profiles / Use
-/// another account on this profile / Disconnect, and connecting asks which
-/// profiles get it (`ArchiveService.addTracker`).
 class TrackersScreen extends StatelessWidget {
   const TrackersScreen({super.key});
 
-  /// More than one profile: accounts can differ between them.
   static bool _several(BuildContext context) {
     final viewers = context.read<ViewerProfileService?>();
     return viewers != null && SourceProfiles.shown(viewers);
@@ -85,7 +73,7 @@ class TrackersScreen extends StatelessWidget {
     return SettingsScaffold(
       title: tr('Trakt & Simkl'),
       body: ListView(
-        // Sized to its rows: a floating panel hugs them.
+
         shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
@@ -117,9 +105,6 @@ class TrackersScreen extends StatelessWidget {
     );
   }
 
-  /// Signs in to [kind] for this profile. With several profiles: another
-  /// profile's account can be used here without signing in, and a new one
-  /// asks which profiles get it ([onlyHere]: this profile, no question).
   Future<void> _connect(BuildContext context, TrackerKind kind,
       {bool onlyHere = false}) async {
     final service = context.read<ArchiveService>();
@@ -162,13 +147,13 @@ class TrackersScreen extends StatelessWidget {
               : service.trackerAccounts(kind).isEmpty
                   ? SourceProfiles.usual(viewers)
                   : {active};
-      // Cancelled: the sign-in still counts, with the usual choice.
+
       profileIds = onlyHere || !context.mounted
           ? start
           : await SourceProfiles.pick(context, start) ?? start;
     }
     await service.addTracker(login, profileIds: profileIds);
-    // Bring this account's history in now, not at the next launch.
+
     TrackerSync.instance.invalidate();
     unawaited(TrackerSync.instance.syncCatalog(storage, playlist));
     messenger.showSnackBar(
@@ -177,8 +162,6 @@ class TrackersScreen extends StatelessWidget {
 
   static const _signIn = 'sign-in';
 
-  /// Another profile's account(s) of [kind], or a new sign-in: the chosen
-  /// account's address, [_signIn], or null (Back).
   Future<String?> _pickAccount(
       BuildContext context, TrackerKind kind, List<ArchiveSource> others) {
     final viewers = context.read<ViewerProfileService>();
@@ -208,8 +191,6 @@ class TrackersScreen extends StatelessWidget {
     );
   }
 
-  /// Several profiles: which profiles use [account], another account for
-  /// this profile, or disconnect it.
   Future<void> _options(BuildContext context, ArchiveSource account) async {
     final service = context.read<ArchiveService>();
     final viewers = context.read<ViewerProfileService>();
@@ -298,13 +279,10 @@ class TrackersScreen extends StatelessWidget {
   }
 }
 
-/// "Go to … and enter CODE" with a QR code of the page, polling until the
-/// viewer approves on their phone. Pops the login, or null (cancel/expired).
 class TrackerSignInDialog extends StatefulWidget {
   const TrackerSignInDialog({super.key, required this.kind, this.api});
   final TrackerKind kind;
 
-  /// Tests: answers instead of the services.
   @visibleForTesting
   final TrackerApi? api;
 
@@ -377,13 +355,12 @@ class _TrackerSignInDialogState extends State<TrackerSignInDialog> {
         setState(() => _error = tr('Sign-in was not completed. Try again.'));
       }
     } catch (_) {
-      // Network hiccup: the next tick tries again.
+
     } finally {
       _polling = false;
     }
   }
 
-  /// The page to open: with the code filled in when the service has one.
   Future<void> _open(TrackerDeviceCode code) =>
       launchUrl(Uri.parse(code.qrUrl ?? code.verificationUrl),
           mode: LaunchMode.externalApplication);
@@ -397,10 +374,7 @@ class _TrackerSignInDialogState extends State<TrackerSignInDialog> {
   Widget build(BuildContext context) {
     final code = _code;
     final scheme = Theme.of(context).colorScheme;
-    // Discord (cillfog, 2026-11-26): on a phone the steps beside the QR
-    // code got ~60 px, so the code ran down one letter per line past the
-    // window. Narrow screens stack them; phones and computers also get
-    // Open / Copy code (a phone can't scan its own screen).
+
     final narrow = MediaQuery.sizeOf(context).width < 600;
     final tv = context.read<AppPreferences?>()?.isTelevision ?? false;
     final align = narrow ? CrossAxisAlignment.center : CrossAxisAlignment.start;
@@ -425,7 +399,7 @@ class _TrackerSignInDialogState extends State<TrackerSignInDialog> {
             const SizedBox(height: 12),
             Text(tr('and enter this code:'), textAlign: textAlign),
             const SizedBox(height: 4),
-            // One line, smaller when it doesn't fit.
+
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(code.userCode,
@@ -464,8 +438,7 @@ class _TrackerSignInDialogState extends State<TrackerSignInDialog> {
         );
     return AlertDialog(
       title: Text(tr('Connect {name}', {'name': widget.kind.label})),
-      // Scrolls inside the fixed width: AlertDialog's own scrolling asks
-      // the QR code's intrinsic height, which its LayoutBuilder can't give.
+
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(

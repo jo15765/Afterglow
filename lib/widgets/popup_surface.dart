@@ -4,10 +4,6 @@ import 'package:provider/provider.dart';
 import '../services/app_preferences.dart';
 import '../utils/refined_finish.dart';
 
-/// Settings > Interface > Goals alert > "Transparent popups": reminder and
-/// goal-alert cards drop their fill and keep only the logo and
-/// text (no outline either). Text gets a soft shadow so it stays readable
-/// over video.
 bool transparentPopups(BuildContext context) =>
     context.watch<AppPreferences?>()?.transparentPopups ?? false;
 

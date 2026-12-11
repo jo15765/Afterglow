@@ -64,9 +64,7 @@ class _TrailerButtonState extends State<TrailerButton> {
       final url = await (widget.service ?? TrailerService.instance).resolve(
           widget.request,
           addons: context.read<ArchiveService?>()?.enabledSources ?? const []);
-      // Apple TV has no web view: YouTube trailers can't play there, so
-      // the button stays hidden for them (direct trailers play in the
-      // player; owner, 2026-11-20).
+
       final canOpen = url != null &&
           !(isAppleTv && TrailerLinks.videoId(url.toString()) != null) &&
           (widget.available != null
@@ -75,7 +73,7 @@ class _TrailerButtonState extends State<TrailerButton> {
       if (mounted && generation == _generation) {
         setState(() => _url = canOpen ? url : null);
       }
-    } catch (_) {/* Hidden without an external handler. */}
+    } catch (_) {}
   }
 
   Future<void> _launch() async {

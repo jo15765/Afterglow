@@ -26,8 +26,6 @@ class _MemoryCache extends ArchiveCache {
   Future<void> deleteSource(String k) async {}
 }
 
-/// Trakt: Andor S1E1-2 and Heat watched; Andor S1E3 paused at 42.5 %, Dune
-/// paused at 30 %. Simkl: Breaking Bad S2E5 watched (IMDb only).
 class _Fake {
   final history = <String, Map<String, dynamic>>{};
 
@@ -171,11 +169,11 @@ void main() {
     expect(changed, isTrue);
     expect(storage.isFullyWatched('p::ep1'), isTrue);
     expect(storage.isFullyWatched('p::ep2'), isTrue);
-    // Paused at 42.5 %, length unknown: a fraction the player converts.
+
     expect(storage.isResumeFraction('p::ep3'), isTrue);
     expect(storage.getWatchedFraction('p::ep3'), closeTo(0.425, 0.001));
     expect(storage.getLastPosition('p::ep4'), 0);
-    // Nothing new the second time.
+
     expect(
         await TrackerSync.instance.applyToSeries(storage,
             tmdb: '83867', episodes: {'p::ep1': (1, 1)}),

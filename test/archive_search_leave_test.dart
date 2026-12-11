@@ -18,7 +18,6 @@ const _source = ArchiveSource(
   ],
 );
 
-/// A search without add-ons: only its query.
 class _Service extends ArchiveService {
   _Service(super.storage);
   final _queries = <ArchiveType, String>{};
@@ -51,7 +50,7 @@ class _Service extends ArchiveService {
   @override
   void clearSearch(ArchiveType type) {
     if (_queries.remove(type) == null) return;
-    // Like ArchiveService._notify: after the frame when it's mid-frame.
+
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) => notifyListeners());
@@ -61,8 +60,6 @@ class _Service extends ArchiveService {
   }
 }
 
-/// Owner, 2026-11-24: a Media Hub search was still there after leaving the
-/// Media Hub and coming back. Leaving ends it; a page over it keeps it.
 void main() {
   late _Service service;
   final navigator = GlobalKey<NavigatorState>();
@@ -107,7 +104,6 @@ void main() {
     await service.search(ArchiveType.series, 'office');
     await tester.pumpAndSettle();
 
-    // A page over it (a title, the player) keeps the search.
     await push(tester, const Scaffold(body: Text('Title page')));
     await pop(tester);
     expect(service.searchQuery(ArchiveType.movie), 'alien');

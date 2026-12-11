@@ -7,10 +7,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'handoff_sports_regression_test.dart' show channel;
 
-/// UK guides list a match with its build-up: TNT Sports' "Premier League :
-/// Manchester City v Fulham" ran 06:00-10:00 for a 07:30 kickoff and was
-/// never suggested (owner, 2026-11-21): only programmes starting from an
-/// hour before kickoff counted.
 class _Guide extends EpgService {
   _Guide(super.storage, this.programmes);
   final List<EpgProgram> programmes;
@@ -19,7 +15,7 @@ class _Guide extends EpgService {
   Future<List<EpgProgram>> findProgrammesByTitle(
       DateTime from, DateTime to, List<String> terms) async {
     askedFrom = from;
-    // Like the database: programmes starting in [from, to).
+
     return [
       for (final p in programmes)
         if (!p.start.isBefore(from) && p.start.isBefore(to)) p
@@ -68,14 +64,14 @@ void main() {
     final old = channel('old', 'UK: Sports Classics');
     final pl = channel('pl', 'UK: Premier League TV');
     final epg = _Guide(storage, [
-      // 90 min of build-up, the match, the reaction.
+
       block(tnt.rawId, 'Premier League : Manchester City v Fulham Live', -90,
           150),
-      // A preview show that ends at kickoff: not the match.
+
       block(pre.rawId, 'Man City v Fulham: The Build-Up', -90, 0),
-      // Started too long before kickoff.
+
       block(old.rawId, 'Manchester City v Fulham', -240, 60),
-      // A long league block without the teams.
+
       block(pl.rawId, 'Premier League Live', -90, 150),
     ]);
     final matcher = SportsChannelMatcher(epg);
@@ -88,7 +84,7 @@ void main() {
         if (m.reason == MatchReason.guide) m.channel.rawId
     ];
     expect(guide, ['tnt']);
-    // The guide is asked from far enough back to find such a block.
+
     expect(epg.askedFrom!.isAfter(kickoff.subtract(const Duration(hours: 3))),
         isFalse);
   });
@@ -111,8 +107,7 @@ void main() {
         );
     final live =
         epl('live', started, GameState.live, 'Manchester City', 'Fulham');
-    // A later game: it became the scan's anchor once the live game was
-    // 30 minutes in, and the live game left the scan.
+
     final later = epl('later', now.add(const Duration(hours: 3)), GameState.pre,
         'Arsenal', 'Chelsea');
     final tnt = channel('tnt', 'UK: TNT Sports Ultimate 4K UHD');

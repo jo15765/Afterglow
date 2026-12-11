@@ -4,8 +4,6 @@ import '../utils/constants.dart';
 import '../utils/title_search.dart';
 import 'sync_merge.dart';
 
-/// The shared pre-merge join boundary. Both identity namespaces must be
-/// mapped before merging; old loaded definitions are retained while held.
 Map<String, Object?> matchSyncJoin(
         Map<String, Object?> local, Map<String, Object?> remote,
         {Map<String, Object?>? source}) =>
@@ -13,14 +11,6 @@ Map<String, Object?> matchSyncJoin(
         matchSyncPlaylists(local, remote, playlistSource: source), remote,
         profileSource: source);
 
-/// A joining device's profiles adopt matching server ids before [mergeSync].
-/// Main is never matched by name. Only the first local profile can claim a
-/// unique unclaimed remote name; existing shared ids keep their identity, and an
-/// ambiguous remote name is left alone. Neither input is mutated.
-///
-/// [profileSource] supplies still-loaded old definitions while a previous
-/// identity migration is held until cold start. [local] remains the snapshot
-/// to transform, including the server values of untouched held keys.
 Map<String, Object?> matchSyncProfiles(
     Map<String, Object?> local, Map<String, Object?> remote,
     {Map<String, Object?>? profileSource}) {
@@ -41,8 +31,7 @@ Map<String, Object?> matchSyncProfiles(
     final name = syncProfileNameKey(profile['name'] as String);
     if (name.isNotEmpty) byName.putIfAbsent(name, () => []).add(profile);
   }
-  // A profile already known on both sides must not be consumed by another
-  // same-name local profile, even when it occurs later in the local list.
+
   final claimed = source.map((p) => p['id']).where(remoteIds.contains).toSet();
   final aliases = <String, Map<String, Object?>>{};
   for (final profile in source) {
@@ -61,8 +50,7 @@ Map<String, Object?> matchSyncProfiles(
   final remap = _ProfileRemap(aliases);
   final entries = local.entries.toList()
     ..sort((a, b) {
-      // Canonical values win scalar collisions with old orphan keys. Lists
-      // combine through the ordinary sync join rule so no members disappear.
+
       final ac = remap.key(a.key) == a.key ? 0 : 1;
       final bc = remap.key(b.key) == b.key ? 0 : 1;
       return ac != bc ? ac.compareTo(bc) : a.key.compareTo(b.key);
@@ -84,7 +72,7 @@ Map<String, Object?> matchSyncProfiles(
     't': 's',
     'v': jsonEncode([
       for (final profile in definitions)
-        // The synced profile's restriction and metadata are authoritative.
+
         aliases[profile['id']] ?? profile,
     ]),
   };
@@ -116,10 +104,6 @@ List<Map<String, Object?>>? _profiles(Object? tagged) {
   }
 }
 
-// Reuse the catalog's established accent folding, but only on letters:
-// punctuation, emoji and interior whitespace distinguish profile names.
-// Combining accents also fold when the name uses decomposed Unicode.
-// StorageService uses it too, to keep the device's active viewer.
 String syncProfileNameKey(String name) => name
     .trim()
     .toLowerCase()
@@ -163,8 +147,6 @@ class _ProfileRemap {
     }
   }
 
-  // Rewrite explicit viewer references only. Unrelated ids, source user ids,
-  // names, URLs, tokens and text containing an id remain untouched.
   Object? _references(Object? data) => switch (data) {
         List list => [for (final item in list) _references(item)],
         Map map => {

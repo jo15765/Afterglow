@@ -8,9 +8,6 @@ import 'package:nox_iptv/widgets/setting_row.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// cillfog (Discord, 2026-11-26, TV box): Settings > Search settings, type
-/// "tmdb", the keyboard's search key: focus sat on the field's clear X and
-/// Down did nothing (Left still went to the categories).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -66,9 +63,9 @@ void main() {
   }
 
   Future<void> typeTmdb(WidgetTester tester) async {
-    await key(tester, LogicalKeyboardKey.arrowUp); // Search settings
-    await key(tester, LogicalKeyboardKey.arrowRight); // the text box
-    await key(tester, LogicalKeyboardKey.enter); // keyboard
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await key(tester, LogicalKeyboardKey.enter);
     await tester.enterText(find.byType(TextField), 'tmdb');
     await tester.pumpAndSettle();
   }
@@ -88,11 +85,11 @@ void main() {
   testWidgets('Down leaves the clear X for the results', (tester) async {
     await pump(tester);
     await typeTmdb(tester);
-    // Keyboard closed with Back, then Right onto the X.
+
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    await key(tester, LogicalKeyboardKey.arrowUp); // the field
-    await key(tester, LogicalKeyboardKey.arrowRight); // the X
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    await key(tester, LogicalKeyboardKey.arrowRight);
     expect(clearFocused(), isTrue);
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(clearFocused(), isFalse);

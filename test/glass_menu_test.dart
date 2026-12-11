@@ -158,8 +158,7 @@ void main() {
       final first = find.byKey(const ValueKey('first'));
       final state = tester.state(first);
       final focus = FocusManager.instance.primaryFocus;
-      // The glass is a frozen capture (GlassFrost), never a live blur that
-      // re-ran on every frame behind the menu.
+
       expect(find.byType(BackdropFilter), findsNothing);
       expect(Theme.of(tester.element(first)).colorScheme.brightness,
           Brightness.dark);

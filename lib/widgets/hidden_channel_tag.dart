@@ -2,10 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 
-/// A small muted "Hidden" tag: a Sports Trak channel that comes from a
-/// group the viewer hid (Settings > Sports Trak > Find games in hidden
-/// groups; owner, 2026-11-25: "a small hidden channel tag"). Game menu,
-/// Pick the channel, the player's This game and Multiview's chooser.
 class HiddenChannelTag extends StatelessWidget {
   const HiddenChannelTag({super.key});
 

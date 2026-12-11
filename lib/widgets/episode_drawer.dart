@@ -8,7 +8,6 @@ import '../models/channel.dart';
 import '../utils/refined_finish.dart';
 import 'gold_tag.dart';
 
-/// One row of the player's Episodes list.
 class EpisodeEntry {
   const EpisodeEntry({
     required this.channel,
@@ -20,24 +19,14 @@ class EpisodeEntry {
 
   final Channel channel;
 
-  /// The episode playing now.
   final bool current;
 
-  /// Its season, when the show page knew it (Left / Right jump by it).
   final int? season;
 
-  /// Watched so far (0..1), null = never started.
   final double? progress;
   final bool watched;
 }
 
-/// The show's episodes from inside the player (Kal-el23, Discord
-/// 2026-11-25: "if you open episode 5 but realize you were still on
-/// episode 3, you could switch right there without backing out to the
-/// show page"). Opens on the episode playing; Up / Down browse, Left /
-/// Right (or CH+ / CH-) jump a season, OK plays, Back closes. Returns the
-/// picked row's index, null = closed or the episode playing. Same look and
-/// keys as the Sources drawers.
 Future<int?> showEpisodeDrawer(BuildContext context,
         {required List<EpisodeEntry> entries}) =>
     showGeneralDialog<int>(
@@ -82,7 +71,6 @@ class _EpisodeDrawerState extends State<EpisodeDrawer> {
       (_compact ? 72 : 88) *
       math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
 
-  /// Index of each season's first episode, in order.
   late final List<int> _seasonStarts = [
     for (final (i, e) in widget.entries.indexed)
       if (e.season != null &&
@@ -113,8 +101,6 @@ class _EpisodeDrawerState extends State<EpisodeDrawer> {
     Navigator.of(context).pop(index);
   }
 
-  /// Keeps the row with the remote on screen; [center] puts it mid-list
-  /// (on open, so the episodes before it show too).
   void _reveal({bool center = false}) {
     if (!mounted || !_scroll.hasClients) return;
     final position = _scroll.position;
@@ -136,8 +122,6 @@ class _EpisodeDrawerState extends State<EpisodeDrawer> {
     _reveal();
   }
 
-  /// The first episode of the next (+1) or previous (-1) season; -1 from
-  /// inside a season goes to its own first episode first.
   void _season(int step) {
     if (_seasonStarts.length < 2) return;
     final here = _seasonStarts.lastWhere((s) => s <= _index,
@@ -171,7 +155,7 @@ class _EpisodeDrawerState extends State<EpisodeDrawer> {
     } else if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.channelDown ||
         key == LogicalKeyboardKey.pageUp) {
-      // One season, or the drawer closes like the Sources drawer's Left.
+
       if (_seasonStarts.length < 2) {
         if (event is KeyDownEvent) _dismiss();
       } else {
@@ -183,7 +167,7 @@ class _EpisodeDrawerState extends State<EpisodeDrawer> {
             key == LogicalKeyboardKey.numpadEnter)) {
       _select(_index);
     }
-    // Keys stay in the drawer, never reach the player under it.
+
     return KeyEventResult.handled;
   }
 

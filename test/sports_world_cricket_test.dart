@@ -7,8 +7,6 @@ import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/screens/sports_standings_screen.dart';
 import 'package:nox_iptv/services/sports_service.dart';
 
-/// ESPN cricket scorepanel shape (checked 2026-11-19): `scores[]` = one per
-/// series, each with its `leagues[0]` and `events[]`.
 Map<String, dynamic> _match({
   required String id,
   required DateTime start,
@@ -28,7 +26,7 @@ Map<String, dynamic> _match({
         'id': code,
         'homeAway': ha,
         'score': s,
-        // Cricket links its leaders instead of listing them.
+
         'leaders': {r'$ref': 'http://new.core.espnuk.org/v2/leaders'},
         'team': {
           'id': code,
@@ -75,7 +73,7 @@ String _panel(DateTime day) => jsonEncode({
             {'id': '24469', 'name': 'India tour of New Zealand'}
           ],
           'events': [
-            // Day 3 of a Test that started two days earlier.
+
             _match(
               id: 'test-live',
               start: day.subtract(const Duration(days: 2)),
@@ -88,7 +86,7 @@ String _panel(DateTime day) => jsonEncode({
               homeScore: '98 & 285/8 (86 ov)',
               awayScore: '325',
             ),
-            // A Test that ended early: shown on its first day only.
+
             _match(
               id: 'test-done',
               start: day.subtract(const Duration(days: 3)),
@@ -264,7 +262,7 @@ void main() {
           homeScore: '156',
           awayScore: '161/5 (19.2/20 ov, target 157)',
         ),
-        // An off-season scoreboard lists an empty event.
+
         <String, dynamic>{},
       ],
     });

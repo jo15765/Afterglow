@@ -21,10 +21,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Unbeaten82 (Discord, 2026-11-21, two TV photos of the full-video
-/// guide): (1) the bottom channel was always cut off: the rows sat a few
-/// pixels off, the top one cut and the next one peeking under the last;
-/// (2) the guide only went 6 hours ahead (an hour back to five ahead).
 List<Channel> _make(int count) => [
       for (var i = 0; i < count; i++)
         Channel(
@@ -52,10 +48,6 @@ class _Playlist extends PlaylistManager {
   bool isPlaylistEnabled(String playlistId) => true;
 }
 
-/// Every channel: a programme on now, then two-hour ones for two days.
-/// Channel 9's guide ended 40 minutes ago (its only programme is left of
-/// the view, so focusing it scrolls the view sideways; the rest of its row
-/// is the "No program data available" placeholder).
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
@@ -229,7 +221,6 @@ void main() {
     return label ?? '';
   }
 
-  /// The guide grid's vertical scroll (the one the programme blocks are in).
   ScrollPosition gridRows() {
     final block = FocusManager.instance.primaryFocus!.context!;
     return Scrollable.of(block, axis: Axis.vertical).position;
@@ -241,11 +232,9 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowRight, times: 2);
     expect(focusedScope(), 'timeline-grid');
     await key(tester, LogicalKeyboardKey.arrowDown, times: 9);
-    // Down keeps the time: the placeholder after the guide's end, then
-    // Left to the old programme off the view.
+
     expect(focusedTitle(), 'No program data available');
-    // On now a tap of Left opens the groups; holding it walks back
-    // (owner, 2026-12-04).
+
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
@@ -268,8 +257,7 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowRight, times: 2);
     expect(focusedScope(), 'timeline-grid');
     expect(focusedTitle(), startsWith('On now c0'));
-    // On now, then two-hour shows: Show 5 starts 9 h after the current
-    // half-hour, past the old window (1 h back, 5 h ahead).
+
     await key(tester, LogicalKeyboardKey.arrowRight, times: 5);
     expect(focusedTitle(), startsWith('Show 5 c0'));
     await key(tester, LogicalKeyboardKey.arrowRight, times: 6);
@@ -296,14 +284,14 @@ void main() {
     }
 
     linedUp('on entry');
-    // The highlight rests: the details open under the row, then close.
+
     await tester.pump(const Duration(milliseconds: 1200));
     await tester.pumpAndSettle();
     await key(tester, LogicalKeyboardKey.arrowDown);
     linedUp('after the details');
     await tester.pump(const Duration(milliseconds: 1200));
     await tester.pumpAndSettle();
-    // To the last channel, then twice Down: the wrap takes a second press.
+
     await key(tester, LogicalKeyboardKey.arrowDown, times: 3);
     linedUp('after wrapping to the first');
     expect(tester.takeException(), isNull);
@@ -316,7 +304,7 @@ void main() {
     final at = tester.getCenter(find.text('On now c0').first);
     final mouse = TestPointer(1, PointerDeviceKind.mouse);
     await tester.sendEventToBinding(mouse.hover(at));
-    // Show 5 starts nine hours after the current half-hour.
+
     for (var i = 0; i < 12 && find.text('Show 5 c0').evaluate().isEmpty; i++) {
       await tester.sendEventToBinding(mouse.scroll(const Offset(1500, 0)));
       await tester.pumpAndSettle();

@@ -2,14 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// A Multiview tile's name bar that fades out after [visibleFor], so it
-/// doesn't sit on the broadcaster's score bug (top-left on most NHL/NBA
-/// feeds — user report with a photo, 2026-10-19). It shows again whenever
-/// [flashKey] changes (new channel, audio moved here, focus landed) and,
-/// with a mouse, while the pointer is over the tile ([hoverArea] wraps the
-/// whole tile so its buttons stay reachable on Windows).
-///
-/// [hidden] (e.g. the small speaker badge) is drawn while [overlay] is not.
 class AutoHideOverlay extends StatefulWidget {
   const AutoHideOverlay({
     super.key,
@@ -22,10 +14,8 @@ class AutoHideOverlay extends StatefulWidget {
 
   final Object? flashKey;
 
-  /// The tile's content (video); the overlay is stacked over it.
   final Widget video;
 
-  /// The name bar, laid out by the caller (usually a top `Positioned`).
   final Widget overlay;
   final Widget? hidden;
   final Duration visibleFor;
@@ -73,7 +63,7 @@ class _AutoHideOverlayState extends State<AutoHideOverlay> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) {
         setState(() => _hover = false);
-        _flash(); // linger a moment after the pointer leaves
+        _flash();
       },
       child: Stack(
         fit: StackFit.expand,
@@ -106,8 +96,6 @@ class _AutoHideOverlayState extends State<AutoHideOverlay> {
   }
 }
 
-/// The small "this tile has the sound" badge shown while the name bar is
-/// hidden: bottom-right, clear of the usual score-bug corners.
 class MultiviewAudioBadge extends StatelessWidget {
   const MultiviewAudioBadge({super.key});
 

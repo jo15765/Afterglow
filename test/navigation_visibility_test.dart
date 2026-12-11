@@ -103,20 +103,18 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    // The root's once-per-launch update check starts after four seconds.
+
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
   }
 
-  // Settings > Appearance > Tabs > What's New off (owner, 2026-11-17):
-  // Movies opens on its posters, with no What's New row to land on.
   testWidgets("What's New off: Movies opens without it", (tester) async {
     for (final hide in [false, true]) {
       prefs.setHideWhatsNew(hide);
       await pumpHome(tester, const Size(1920, 1080));
-      // Movies: On Demand's default (its choices fold away in the column).
+
       await tester.tap(find.text('On Demand').hitTestable().first);
-      // The carousel turns its slides on a timer: no pumpAndSettle.
+
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text("What's New"), hide ? findsNothing : findsWidgets,
@@ -135,11 +133,10 @@ void main() {
           builder: (_) =>
               const SettingsCategoryScreen(categoryId: 'appearance')));
       await tester.pumpAndSettle();
-      // The Tabs rows are named after the tab: OK shows / hides it.
+
       for (final label in ['Live TV', 'Sports Trak']) {
         await tester.ensureVisible(find.widgetWithText(SettingRow, label));
-        // ensureVisible doesn't pump: a row that had to scroll (below a
-        // phone-sized screen) is only there after the next frame.
+
         await tester.pump();
         await tester.tap(find.widgetWithText(SettingRow, label));
         await tester.pumpAndSettle();
@@ -159,11 +156,10 @@ void main() {
           builder: (_) =>
               const SettingsCategoryScreen(categoryId: 'appearance')));
       await tester.pumpAndSettle();
-      // The Tabs rows are named after the tab: OK shows / hides it.
+
       for (final label in ['Live TV', 'Sports Trak']) {
         await tester.ensureVisible(find.widgetWithText(SettingRow, label));
-        // ensureVisible doesn't pump: a row that had to scroll (below a
-        // phone-sized screen) is only there after the next frame.
+
         await tester.pump();
         await tester.tap(find.widgetWithText(SettingRow, label));
         await tester.pumpAndSettle();
@@ -189,19 +185,17 @@ void main() {
       expect(find.text('TV'), findsNothing);
       expect(_sportsTab, findsNothing);
       if (size.width > 1000) {
-        // The first Left reaches Home's Settings gear (2026-11-25); the
-        // second leaves Home for the tabs column.
+
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
         await tester.pumpAndSettle();
         expect(FocusManager.instance.primaryFocus?.debugLabel, 'home settings');
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       } else {
-        // Portrait phone: the floating ☰ More button's menu (Settings
-        // first); Home stays the bottom pill's first slot.
+
         await tester.tap(find.byTooltip('More'));
       }
       await tester.pumpAndSettle();
-      // The tabs column: Settings is in its More row (owner, 2026-12-08).
+
       if (size.width > 1000) {
         expect(find.text('More').hitTestable(), findsOneWidget);
         await tester.tap(find.text('More').hitTestable());
@@ -227,19 +221,18 @@ void main() {
   testWidgets('portrait phone: Home is the first pill tab, shown in place',
       (tester) async {
     await pumpHome(tester, const Size(420, 900));
-    // The old More slot is gone; More is the floating ☰ button now.
+
     expect(find.byTooltip('More'), findsOneWidget);
     await tester.tap(find.text('Home').hitTestable().last);
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen).hitTestable(), findsOneWidget);
-    // Home draws the title row itself: profiles beside "Home", then the
-    // ☰ More button (one title row, not two).
+
     expect(
         find.descendant(
             of: find.byType(HomeScreen), matching: find.byTooltip('More')),
         findsOneWidget);
     expect(find.byTooltip('More'), findsOneWidget);
-    // In place, not a pushed page: the pill (and its TV slot) stays.
+
     expect(find.text('TV').hitTestable(), findsWidgets);
     expect(find.byTooltip('Back'), findsNothing);
     await tester.tap(find.text('TV').hitTestable().last);
@@ -249,8 +242,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  // Turned sideways on Home and back (owner, 2026-11-13): portrait showed an
-  // empty page until Home was pressed again.
   testWidgets('phone turned sideways and back keeps Home on screen',
       (tester) async {
     await pumpHome(tester, const Size(420, 900));
@@ -268,7 +259,5 @@ void main() {
   });
 }
 
-/// The Sports Trak tab: plain text on a phone, [SportsTrakName] ("Sports"
-/// + a small gold "Trak") in the TV home's tabs column.
 final _sportsTab = find.byWidgetPredicate((w) =>
     w is SportsTrakName || (w is Text && w.data == AppConstants.sportsTabName));

@@ -10,11 +10,6 @@ import '../services/storage_service.dart';
 import 'hidden_channel_tag.dart';
 import 'tv_menu_tile.dart';
 
-/// The channel for a live game in the Multiview picker: the only match at
-/// once, else a list of every channel found (with why it matched) to pick
-/// from — the first suggestion isn't always the right feed. The choice is
-/// remembered as the game's pick ([MultiviewSports.rememberPick]). Null =
-/// cancelled.
 Future<Channel?> chooseGameChannel(
     BuildContext context, LiveGameChannel live) async {
   final storage = context.read<StorageService>();

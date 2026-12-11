@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,11 +12,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Discord suggestion "Scrollable change log on update available view"
-/// (owner's photo of test build 1170, 2026-12-04): the popup showed five
-/// bullets cut to two lines, the last one under the buttons. Now the whole
-/// notes scroll in a box the remote reaches, and Settings has a Release notes
-/// page ("a change log page within settings would be nice").
 const _testBuildNotes = '''## What to test
 
 1. **External player (VLC, MX Player, Just Player)** - Android with one of those apps installed.
@@ -127,7 +121,7 @@ void main() {
       'text0:Settings > Check for Updates > Update channel: Test builds. See '
           'the site.',
     ]);
-    // The 1.0.72 notes the old plain-text helper was tested with.
+
     expect(
         ReleaseNotesText.parse('## VesperTV 1.0.72 (beta)\r\n\r\n'
                 'Android TV and **Windows** - build 928.\r\n\r\n\r\n'
@@ -156,13 +150,13 @@ void main() {
     final update = find.widgetWithText(ModeButton, 'Update');
     expect(Focus.of(tester.element(find.text('Update'))).hasFocus, isTrue,
         reason: 'Update keeps the first focus');
-    // The three buttons on one line (stacked, they took the notes' room).
+
     final ys = {
       for (final t in ['Skip this version', 'Later', 'Update'])
         tester.getCenter(find.widgetWithText(ModeButton, t)).dy.round()
     };
     expect(ys, hasLength(1));
-    // The notes overflow: the box shows its scrollbar, the TV hint says Up.
+
     expect(_notes(tester).overflows, isTrue);
     expect(find.text('Up: read all the notes'), findsOneWidget);
     final box = tester.getRect(find.byType(ScrollingNotes));
@@ -172,7 +166,6 @@ void main() {
         greaterThan(box.bottom),
         reason: 'the end of the notes is out of sight at first');
 
-    // Up from Update: the notes.
     await _key(tester, LogicalKeyboardKey.arrowUp);
     expect(_primary?.debugLabel, 'update-notes');
     expect(
@@ -186,10 +179,10 @@ void main() {
         reason: "the box doesn't jump");
     final controller = _notes(tester).controller;
     expect(controller.offset, 0);
-    // Up at the top stays.
+
     await _key(tester, LogicalKeyboardKey.arrowUp);
     expect(_primary?.debugLabel, 'update-notes');
-    // Down scrolls (a jump of a good part of the box).
+
     await _key(tester, LogicalKeyboardKey.arrowDown);
     expect(controller.offset, greaterThan(40));
     for (var i = 0;
@@ -202,7 +195,7 @@ void main() {
     expect(last.bottom, lessThanOrEqualTo(box.bottom + 1),
         reason: 'the last note can be read');
     expect(_primary?.debugLabel, 'update-notes');
-    // Past the end: back on Update.
+
     await _key(tester, LogicalKeyboardKey.arrowDown);
     expect(_primary?.debugLabel, 'update-prompt');
     expect(tester.takeException(), isNull);
@@ -232,7 +225,7 @@ void main() {
       r('1.0.75-dev.1170', pre: true),
       r('1.0.74'),
       r('1.0.76', draft: true),
-      r('1.0.72'), // renamed in place: lower in GitHub's list
+      r('1.0.72'),
       r('1.0.73'),
     ];
     expect(

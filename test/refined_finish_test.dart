@@ -155,7 +155,7 @@ void main() {
       expect(tester.getRect(find.byKey(tileKey)), bounds);
       expect(tester.getRect(find.byKey(panelKey)), panelBounds);
       expect(focus.hasFocus, isTrue);
-      // Refined focus is a frosted tint, never a live blur (frame cost).
+
       expect(find.byType(BackdropFilter), findsNothing);
       final context = tester.element(find.byKey(tileKey));
       final original = BoxDecoration(
@@ -166,7 +166,7 @@ void main() {
       expect(decorated.padding, original.padding);
       expect(decorated.borderRadius, original.borderRadius);
       expect(decorated.border, same(original.border));
-      // A low-alpha white panel must remain dark with white labels.
+
       final surface =
           RefinedFinish.surface(context, Colors.white.withValues(alpha: 0.07));
       expect(surface.computeLuminance(), lessThan(0.05));

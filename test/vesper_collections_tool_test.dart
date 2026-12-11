@@ -22,8 +22,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The Vesper AI `collections` tool (owner, 2026-11-11: a user asked for
-/// the connector to add / remove catalogs in the Media Hub collections).
 class _Host implements VesperHost {
   final questions = <String>[];
   @override
@@ -82,7 +80,6 @@ const _aio = ArchiveSource(
   ],
 );
 
-/// A file in the antonangel/nuvio-template shape: "movies" types.
 final _file = [
   {
     'id': 'streaming',
@@ -266,7 +263,6 @@ void main() {
     expect(host.questions.single, contains('Peacock'));
     expect(hub.collections.first.folders.map((f) => f.title), ['Netflix']);
 
-    // The last tile takes its collection with it.
     await box.call('collections', {'action': 'remove_tile', 'tile': '80s'});
     expect(hub.collections.map((c) => c.label), ['Streaming']);
   });

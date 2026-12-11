@@ -19,10 +19,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// A part-time channel's guide lists only its events (owner's photo,
-/// 2026-11-26: ESPN 4K rows blank in the Timeline guide). The stretches of
-/// the window without a programme get the "No program data available"
-/// placeholder, and Down lands on it instead of on an event hours away.
 final _full = Channel(
     id: 'p::full.ca',
     rawId: 'full.ca',
@@ -58,8 +54,6 @@ class _Playlist extends PlaylistManager {
   List<Channel> catchupLiveChannels() => const [];
 }
 
-/// Half-hour programmes around the clock on the full channel; the event
-/// channel has one game, 3 to 4 h from now.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
@@ -176,7 +170,6 @@ void main() {
     return FocusScope.of(primary.context!).debugLabel ?? '';
   }
 
-  /// The label inside the block that has the remote.
   Finder inFocusedBlock(String text) => find.descendant(
       of: find.byWidgetPredicate((w) =>
           w is Focus && w.focusNode == FocusManager.instance.primaryFocus),
@@ -185,7 +178,7 @@ void main() {
   testWidgets('an event-only row shows the placeholder around its event',
       (tester) async {
     await pumpHome(tester);
-    // Before the game and after it, inside the 6 h window.
+
     expect(find.text(_hole), findsNWidgets(2));
     expect(find.text('The big game'), findsOneWidget);
     expect(tester.takeException(), isNull);

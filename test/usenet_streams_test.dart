@@ -14,10 +14,6 @@ import 'package:nox_iptv/services/usenet_streams.dart';
 import 'package:nox_iptv/widgets/archive_stream_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// di5cord20 (Discord, LOG-ZY594F): AIOStreams' usenet ("Stremio NNTP") sent
-/// 9 streams with `nzbUrl` + `servers` and no `url`: none was listed. Android
-/// plays them through the Nuvio usenet engine (UsenetEngine.kt); elsewhere
-/// the picker says "Usenet only".
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final usenet = UsenetStreams.instance;
@@ -47,16 +43,16 @@ void main() {
     expect(s.fileIdx, 1);
     expect(s.fileMustInclude, 'Odyssey');
     expect(s.sizeBytes, 1234);
-    // Another file of the same NZB is another stream.
+
     final other = ArchiveStream.fromJson({...nzbRow, 'fileIdx': 2})!;
     expect(other.identity, isNot(s.identity));
-    // Saved and read back (Resume keeps the choice).
+
     final again = ArchiveStream.fromJson(s.toJson())!;
     expect(again.identity, s.identity);
     expect(again.servers, s.servers);
-    // Not a web link: not a stream.
+
     expect(ArchiveStream.fromJson({'nzbUrl': 'ftp://x/a.nzb'}), isNull);
-    // A normal link stays a normal stream.
+
     final web = ArchiveStream.fromJson(
         {'url': 'https://cdn.example/a.mkv', 'nzbUrl': 'https://x/a.nzb'})!;
     expect(web.isUsenet, isFalse);
@@ -85,7 +81,7 @@ void main() {
     usenet.debugSupported = true;
     final (streams, left) = await fetch();
     expect(streams.where((s) => s.isUsenet), hasLength(2));
-    // Only the torrent entry was left out.
+
     expect(left?.chip(), 'Torrents only');
   });
 
@@ -93,7 +89,7 @@ void main() {
     usenet.debugSupported = false;
     final (streams, left) = await fetch();
     expect(streams, isEmpty);
-    // Usenet's word wins over the torrent entry beside it.
+
     expect(left?.chip(), 'Usenet only');
     final session = ArchiveStreamSession(isCurrent: () => true);
     session.statuses['aio'] = ArchiveSourceStatus.loading;
@@ -139,7 +135,6 @@ void main() {
       expect(asked!.episode, 3);
       expect(asked!.toMap()['fileMustInclude'], 'Odyssey');
 
-      // The player moved on: that session closes, an unknown link doesn't.
       final closed = <String>[];
       usenet.debugClose = closed.add;
       usenet.leave('https://cdn.example/other.mkv');

@@ -13,9 +13,6 @@ import 'package:nox_iptv/services/music/ytm_client.dart';
 import 'package:nox_iptv/services/music/ytm_link.dart';
 import 'package:nox_iptv/services/music/ytm_parser.dart';
 
-/// V-Musik settings > YouTube Music account (owner, 2026-12-05: "Do option
-/// one"): the sign-in's own storage, the signed-in requests, the TV <- phone
-/// link over the Wi-Fi, and Home from the account.
 class _MemoryStore implements SecretStore {
   String? text;
 
@@ -57,7 +54,7 @@ void main() {
 
   group('YtmSignIn', () {
     test('SAPISIDHASH as music.youtube.com makes it', () {
-      // sha1("1700000000 abcDEF123/xyz https://music.youtube.com")
+
       expect(_signIn().authorization(DateTime.utc(2023, 11, 14, 22, 13, 20)),
           'SAPISIDHASH 1700000000_7a820926189d9e131105ba87b11f5e06d66ba358');
     });
@@ -114,7 +111,6 @@ void main() {
       expect(accounts.current, isNull);
       viewer = 'main';
 
-      // Read back by another instance (the next start).
       final again = YtmAccounts(store: store)..viewer = () => 'main';
       await again.load();
       expect(again.active?.cookies, _cookies);
@@ -221,7 +217,7 @@ void main() {
           signIn: () => null);
       await expectLater(
           ytm.rate('abc', like: true), throwsA(isA<MusicUnavailable>()));
-      await ytm.addToHistory('abc'); // signed out: nothing sent
+      await ytm.addToHistory('abc');
     });
 
     test('history: the player answer\'s playback ping, signed in', () async {
@@ -258,7 +254,6 @@ void main() {
       expect(ping.queryParameters['c'], 'WEB_REMIX');
       expect(ping.queryParameters['cpn'], hasLength(16));
 
-      // History off: nothing.
       asked.clear();
       final quiet = YtmClient(
           client: MockClient((req) async => fail('no request')),
@@ -416,7 +411,7 @@ void main() {
     });
 
     test('the TV serves its page and keeps the phone\'s sign-in', () async {
-      HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+      HttpOverrides.global = null;
       final kept = <Map<String, String>>[];
       final server = YtmLinkServer(
         viewerId: 'main',
@@ -444,7 +439,6 @@ void main() {
           key: base64Url.decode(base64Url.normalize(qr.fragment)),
           tvName: 'Homatics');
 
-      // Sealed with another key: refused, nothing kept.
       final wrong = YtmLinkCode(
           host: code.host,
           token: code.token,

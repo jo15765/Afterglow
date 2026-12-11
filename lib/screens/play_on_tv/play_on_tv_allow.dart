@@ -8,11 +8,6 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/tv_dialog_option.dart';
 
-/// "Allow <phone> to play on this TV?": true = Allow, false = Don't allow,
-/// null = no answer (Back, [timeout], the app leaving the screen, or the page
-/// taken away, as Who's watching? does with the whole app). Nothing is
-/// remembered for null. It always completes: a page disposed without being
-/// popped never completes `showDialog`'s own future.
 Future<bool?> showPlayOnTvAllow(BuildContext context, String phone,
     {Duration timeout = const Duration(minutes: 1)}) {
   final answer = Completer<bool?>();
@@ -66,8 +61,6 @@ class _AllowDialogState extends State<_AllowDialog>
     }
   }
 
-  /// Takes this question down without an answer: its own page only, never
-  /// whatever happens to be on top.
   void _close() {
     widget.onAnswer(null);
     final route = _route;

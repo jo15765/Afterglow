@@ -19,35 +19,13 @@ import 'playlist_manager.dart';
 import 'storage_service.dart';
 import 'vesper_ai/watch_list.dart';
 
-/// Settings > Interface > Search from the TV home screen (Android TV, on by
-/// default): the TV launcher's search lists VesperTV's own live channels,
-/// movies, shows and Media Hub titles, and a picked one opens here.
-///
-/// Android TV's global search asks LauncherSearchProvider.kt while VesperTV
-/// is in the background or not running at all, so the provider answers from
-/// disk: this writes what it needs into `files/launcher_search/`:
-/// - `scope.json`: what may go out for the viewer in use (shown playlists,
-///   the groups they hid, groups with a PIN lock, a kids profile's
-///   allowlist, the adult words, the hidden tabs) and where the catalog
-///   database is: movies and shows are searched there, never copied.
-/// - `live.tsv`: the live channels the viewer sees (no locked or adult
-///   group), one per name.
-/// - `hub.tsv` + `hub_items.json`: Media Hub titles from the rows loaded in
-///   this run (never an Other / adult source), and what opens each.
-///
-/// Written once the live lists are loaded after startup and each time the
-/// app goes to the background (that's when the launcher is used), only when
-/// something changed. A result opens with vespertv://launcher/find (see
-/// [resolve]): looked up again for the viewer in use, never trusted as sent.
 class LauncherSearch {
   LauncherSearch._();
   static final instance = LauncherSearch._();
 
-  /// LauncherSearchIndex.kt's `SearchScope.VERSION`.
   static const version = 1;
   static const dirName = 'launcher_search';
 
-  /// Live channels in the index (after one per name), Media Hub titles.
   static const maxLive = 60000;
   static const maxHub = 1500;
 
@@ -57,7 +35,6 @@ class LauncherSearch {
   AppPreferences? _prefs;
   CatalogDatabase? _catalog;
 
-  /// Tests: where the files go.
   @visibleForTesting
   Directory? directoryOverride;
 
@@ -90,7 +67,6 @@ class LauncherSearch {
     _catalog = catalog;
   }
 
-  /// The app went to the background: the launcher is about to show.
   void appHidden() {
     if (!_supported) return;
     unawaited(Future<void>.delayed(const Duration(seconds: 3), refresh));
@@ -101,7 +77,6 @@ class LauncherSearch {
     return Directory('${base.path}${Platform.pathSeparator}$dirName');
   }
 
-  /// Writes what changed; [force] = everything again (the setting changed).
   Future<void> refresh({bool force = false}) async {
     if (!_supported) return;
     if (_running) {
@@ -128,10 +103,9 @@ class LauncherSearch {
   Future<void> _refresh(bool force) async {
     final storage = _storage!, playlist = _playlist!, prefs = _prefs!;
     final dir = await _directory();
-    // Music only (V-Musik settings > App): nothing of live TV, movies or
-    // shows to find.
+
     if (!storage.getLauncherSearch() || AppPreferences.musicOnly) {
-      // The provider answers nothing without scope.json.
+
       if (await dir.exists()) await dir.delete(recursive: true);
       _liveSig = null;
       _hubText = null;
@@ -146,10 +120,9 @@ class LauncherSearch {
     final showLive = !prefs.hideLiveTv;
     final showMovies = !prefs.hideMovies;
     final showShows = !prefs.hideShows;
-    // A kids profile: no Media Hub (its add-ons have no groups to allow).
+
     final showHub = !prefs.hideArchive && !restricted;
 
-    // Live channels: only when the TV tab's inputs changed.
     final liveSig = Object.hash(playlist.liveViewSignature(), showLive,
         restricted, storage.getActiveViewerId());
     final liveFile = File('${dir.path}/live.tsv');
@@ -177,12 +150,9 @@ class LauncherSearch {
       _liveSig = liveSig;
     }
 
-    // Media Hub: the titles of the rows loaded in this run.
     final hubFile = File('${dir.path}/hub.tsv');
     final itemsFile = File('${dir.path}/hub_items.json');
-    // Media Hub's rows load only when it's opened: a run that never opened
-    // it keeps what an earlier run listed, minus sources turned off or moved
-    // under Other since.
+
     var hubItems = showHub ? hubTitles(_hub) : const <HubSearchItem>[];
     if (showHub && hubItems.isEmpty) {
       hubItems = keptHubTitles(_hub, await _readJson(itemsFile));
@@ -212,7 +182,6 @@ class LauncherSearch {
       _hubCount = hubIndex.count;
     }
 
-    // Last: the provider reads nothing without it.
     final scope = playlist.launcherSearchScope();
     final scopeMap = scopeJson(
       live: showLive,
@@ -232,9 +201,6 @@ class LauncherSearch {
       _scopeText = scopeText;
     }
 
-    // Send log: counts only, never titles.
-    // Counted again only when the scope or the catalog changed: the count is
-    // a grouped read of the whole catalog.
     final generation = _catalog?.writeGeneration;
     if (scopeText != _countedScope || generation != _countedGeneration) {
       final filter = LauncherSearchScope.fromJson(scopeMap);
@@ -253,7 +219,6 @@ class LauncherSearch {
   int _movies = 0;
   int _shows = 0;
 
-  /// Rows of [table] the launcher may list (the catalog's category counts).
   Future<int> _catalogCount(String table, LauncherSearchScope scope) async {
     try {
       final counts = await _catalog?.categoryCounts(table) ?? const {};
@@ -277,14 +242,12 @@ class LauncherSearch {
     debugPrint(line);
   }
 
-  /// Written beside, then moved over: the provider never reads half a file.
   static Future<void> _write(File file, String text) async {
     final temp = File('${file.path}.tmp');
     await temp.writeAsString(text, flush: true);
     await temp.rename(file.path);
   }
 
-  /// What scope.json holds (LauncherSearchIndex.kt `SearchScope.parse`).
   @visibleForTesting
   static Map<String, Object?> scopeJson({
     required bool live,
@@ -310,7 +273,7 @@ class LauncherSearch {
         if (allowed != null) 'allowed': allowed,
         'locks': locks,
         'adult': adultGroupWords,
-        // The line under a result's title in the launcher.
+
         'labels': {
           'live': tr('Live TV'),
           'movie': tr('Movies'),
@@ -319,14 +282,10 @@ class LauncherSearch {
         },
       };
 
-  /// [indexLines] off the UI isolate.
   static ({String text, int count}) _indexLines(
           ({List<IndexRow> rows, int max}) input) =>
       indexLines(input);
 
-  /// One line per title, `" " + fold \t id \t title \t image \t year`
-  /// (LauncherSearchIndex.kt `SearchLines`): the first of each name kept
-  /// (copies across playlists and qualities), [max] at most.
   @visibleForTesting
   static ({String text, int count}) indexLines(
       ({List<IndexRow> rows, int max}) input) {
@@ -355,9 +314,6 @@ class LauncherSearch {
 
   static String _clean(String s) => s.replaceAll(RegExp(r'[\t\r\n]'), ' ');
 
-  /// Media Hub titles to list: the movie and show rows loaded in this run
-  /// (catalogs, Favourites, Recently watched), never a source under Other
-  /// (adult add-ons) or a custom type, one per title.
   @visibleForTesting
   static List<HubSearchItem> hubTitles(ArchiveService? hub) {
     if (hub == null) return const [];
@@ -401,8 +357,6 @@ class LauncherSearch {
     );
   }
 
-  /// The titles an earlier run listed (`hub_items.json`) whose source is
-  /// still on and not under Other.
   @visibleForTesting
   static List<HubSearchItem> keptHubTitles(ArchiveService? hub, Object? saved) {
     if (hub == null || saved is! Map) return const [];
@@ -437,8 +391,6 @@ class LauncherSearch {
     }
   }
 
-  /// What a result's link opens, for the viewer in use; null when it's no
-  /// longer theirs to see (hidden, locked, removed, another profile's).
   Future<LauncherCard?> resolve(Uri link) async {
     final playlist = _playlist;
     if (playlist == null) return null;
@@ -516,10 +468,8 @@ class LauncherSearch {
   }
 }
 
-/// One line of an index file (see [LauncherSearch.indexLines]).
 typedef IndexRow = ({String id, String name, String? image, int? year});
 
-/// A Media Hub title in the launcher's search.
 class HubSearchItem {
   const HubSearchItem({
     required this.key,
@@ -536,9 +486,6 @@ class HubSearchItem {
   final int? year;
 }
 
-/// scope.json read back: whether a Movies / TV Shows category may be listed
-/// (the same rule as LauncherSearchIndex.kt's `SearchScope.allows`), for the
-/// Send log's counts.
 class LauncherSearchScope {
   LauncherSearchScope(
       {required this.playlists,

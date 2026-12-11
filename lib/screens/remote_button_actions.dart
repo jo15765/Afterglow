@@ -16,11 +16,6 @@ import '../services/vesper_ai/vesper_tools.dart';
 import 'multiview_screen.dart';
 import 'player_screen.dart';
 
-/// What each [RemoteAction] does (Settings > Backup & devices > Remote
-/// buttons). Player-only actions go to the open full-screen player
-/// ([RemoteButtons.player]); the rest reuse the TV home's openers
-/// ([GuideKey.openSection]) and Vesper AI's tools, so a button does exactly
-/// what the same voice command does.
 class RemoteButtonActions {
   RemoteButtonActions({
     required this.navigatorKey,
@@ -28,7 +23,6 @@ class RemoteButtonActions {
     required this.prefs,
     required this.epg,
     required this.toolbox,
-    required this.openVesper,
     required this.toast,
   });
 
@@ -37,7 +31,6 @@ class RemoteButtonActions {
   final AppPreferences prefs;
   final EpgService epg;
   final VesperToolbox? Function() toolbox;
-  final VoidCallback openVesper;
   final void Function(String message) toast;
 
   RemotePlayerTarget? get _player => RemoteButtons.instance.player;
@@ -45,11 +38,7 @@ class RemoteButtonActions {
   Future<void> run(String action) async {
     final nav = navigatorKey.currentState;
     if (nav == null) return;
-    // A learned Play / Pause with no player open first goes to what the
-    // remote is on, as the remote's own key does (owner, 2026-12-01: Play /
-    // Pause on the What's New slideshow never started its trailer: his
-    // Play / Pause is a learned button, which took the key before the
-    // slideshow saw it). Nothing there takes it = as before.
+
     if (_player == null &&
         action == 'play_pause' &&
         sendMediaKey(LogicalKeyboardKey.mediaPlayPause,
@@ -109,13 +98,13 @@ class RemoteButtonActions {
             'search' ||
             'home' ||
             'settings':
-        // The TV home's openers close what is above it (the player too).
+
         final opened = await _openSection(nav, action);
         if (!opened) toast(tr('Not available here'));
       case 'multiview':
         await _multiview(nav);
       case 'vesper':
-        openVesper();
+        break;
       case 'audio_next':
         await _nextAudio();
       case 'subtitles':
@@ -127,13 +116,6 @@ class RemoteButtonActions {
     }
   }
 
-  /// Outside the player, a button set to Fast forward / Rewind does what
-  /// the remote's own FF / RW keys do there (10-row jumps in the groups and
-  /// channel lists, schedule pages): the key goes up the focus tree from
-  /// the focused widget, like a real key press. The button itself was taken
-  /// before the focus tree, so nothing else sees it.
-  /// Hands [logical] to the focused widget and up its parents, as the
-  /// remote's own key would reach them; true when one of them took it.
   @visibleForTesting
   static bool sendMediaKey(
       LogicalKeyboardKey logical, PhysicalKeyboardKey physical) {
@@ -167,8 +149,6 @@ class RemoteButtonActions {
     if (box != null) return box.host.playChannel(channel);
   }
 
-  /// The channel playing in a preview / the Home mini player, full screen
-  /// on the same stream (PlayerScreen's play is a no-op on it).
   Future<void> _fullScreen(NavigatorState nav) async {
     if (_player != null) return;
     final channel = playback.currentChannel;
@@ -176,7 +156,7 @@ class RemoteButtonActions {
       toast(tr('Nothing is playing.'));
       return;
     }
-    // Settings > Playback > Player: automatic external player.
+
     if (await ExternalPlayer.instance.handOff(channel)) return;
     unawaited(nav
         .push(PlayerPageRoute(builder: (_) => PlayerScreen(channel: channel))));
@@ -189,7 +169,7 @@ class RemoteButtonActions {
     }
     final player = _player;
     if (player != null) {
-      // The playing player becomes screen 1 (PlayerScreen's own button).
+
       player.openMultiview();
       return;
     }
@@ -199,8 +179,6 @@ class RemoteButtonActions {
         nav.push(MaterialPageRoute(builder: (_) => const MultiviewScreen())));
   }
 
-  /// The next audio track of what's playing (wraps), remembered like a
-  /// pick in the player.
   Future<void> _nextAudio() async {
     final box = toolbox();
     if (box == null) return;
@@ -221,8 +199,6 @@ class RemoteButtonActions {
         : tr('Audio: {name}', {'name': '${next['name']}'}));
   }
 
-  /// Subtitles off when any show; else the viewer's subtitle language when
-  /// the file has it, otherwise its first track.
   Future<void> _toggleSubtitles() async {
     final box = toolbox();
     if (box == null) return;
@@ -256,9 +232,6 @@ class RemoteButtonActions {
     toast(tr('Subtitles: {name}', {'name': '${pick['name']}'}));
   }
 
-  /// Records the live channel playing until its programme ends (2 h
-  /// without a guide), or stops that recording: the TV home's hold menu
-  /// Record.
   Future<void> _record() async {
     final channel = playback.liveChannel;
     if (!RecordingService.supported || channel == null || !channel.isLive) {

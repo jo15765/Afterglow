@@ -53,7 +53,6 @@ void main() {
     bool pack(String name, {bool hint = true}) =>
         archiveStreamIsSeasonPack(file(name, 1, hint: hint));
 
-    // Real AIOStreams file names for Dark Matter S2E7.
     for (final name in [
       'Dark Matter 2024 S02 1080p ATVP WEB DL DDP5 1 Atmos H 264-Kitsune',
       'Dark.Matter.2026.S02E01-E09.2160p.ATVP.WEB-DL.HDR.H265.Master5',
@@ -74,8 +73,7 @@ void main() {
     ]) {
       expect(pack(name), isFalse, reason: name);
     }
-    // Without a file name the label is read; a folder/file line naming the
-    // episode keeps it a single file.
+
     expect(
         pack(
             '[TB⚡] 2160p 📁 Dark.Matter.S02E01-E09.1080p/'
@@ -87,7 +85,7 @@ void main() {
     final episode = file('Dark.Matter.S02E07.2160p.mkv', 12147002240);
     final smaller = file('Dark.Matter.S02E07.1080p.mkv', 5480000000);
     expect(largestArchiveStream([season, smaller, episode]), same(episode));
-    // Only packs have a size: the biggest of them, as before.
+
     expect(largestArchiveStream([season, option('https://example.com/x')]),
         same(season));
   });

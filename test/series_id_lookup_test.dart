@@ -7,8 +7,7 @@ import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/archive_discovery_service.dart';
 
 void main() {
-  // Skip intro on a provider show without ids: the series page asks for the
-  // single exact title/year match.
+
   test('decorated provider show name finds its one TMDB id', () async {
     final queries = <String>[];
     final api = ArchiveDiscoveryService(client: MockClient((r) async {

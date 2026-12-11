@@ -12,15 +12,12 @@ import 'package:nox_iptv/widgets/tv_menu_tile.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A sync that never reaches the server.
 class _OffSync extends CloudSyncService {
   _OffSync(super.storage);
   @override
   SyncStatus get status => SyncStatus.off;
 }
 
-/// First launch: "From another device" (BallerMC, Discord, 2026-11-22: a new
-/// Apple TV install offered only Skip / Add Playlist).
 void main() {
   Future<AppPreferences> prefsFor(StorageService storage,
       {bool tv = true}) async {
@@ -51,7 +48,7 @@ void main() {
           value: prefs,
           child: WelcomeAddPlaylistScreen(onRespond: (v) => answer = v)));
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull); // no overflow
+      expect(tester.takeException(), isNull);
 
       final buttons = find.byType(ModeButton);
       expect(buttons, findsNWidgets(3));
@@ -61,8 +58,8 @@ void main() {
       final heights = [
         for (var i = 0; i < 3; i++) tester.getSize(buttons.at(i)).height
       ];
-      expect(tops.toSet(), hasLength(1)); // one row
-      expect(heights.toSet(), hasLength(1)); // same height if one wraps
+      expect(tops.toSet(), hasLength(1));
+      expect(heights.toSet(), hasLength(1));
 
       await tester.tap(find.text(tr('From another device')));
       expect(answer, WelcomeChoice.fromAnotherDevice);
@@ -144,7 +141,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('I have a code'), findsWidgets);
       expect(find.text('Set up sync'), findsNothing);
-      // Back = Sync's own page, then this one.
+
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Set up sync'), findsOneWidget);

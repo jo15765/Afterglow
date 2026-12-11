@@ -5,8 +5,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/epg_program.dart';
 import 'package:nox_iptv/services/desktop_catchup.dart';
 
-/// Windows catch-up's decisions (DesktopCatchup.plan): the same rules as
-/// Android's PlaybackService.playCatchup.
 void main() {
   final now = DateTime.utc(2026, 11, 6, 20, 0, 30);
   final live = Channel(
@@ -83,9 +81,6 @@ void main() {
         isNull);
   });
 
-  // LOG-WFEVGV (Mac, 1.0.73, NPO catch-up): every `.m3u8` try logged these
-  // and stayed black; media_kit's error stream never fired, so the `.ts`
-  // switch never ran.
   test('mpv lines that mean the .m3u8 never opened', () {
     bool failed(String prefix, String level, String text) =>
         DesktopCatchup.openFailed(
@@ -101,7 +96,7 @@ void main() {
     expect(failed('lavf', 'error', 'avformat_open_input() failed  '), isTrue);
     expect(
         failed('cplayer', 'error', 'Failed to recognize file format.'), isTrue);
-    // Not an open failure.
+
     expect(
         failed('sub', 'error',
             "Could not find subtitle decoder for format 'eia_608'."),

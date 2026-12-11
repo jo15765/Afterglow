@@ -26,8 +26,6 @@ import 'music_widgets.dart';
 
 enum _Panel { art, lyrics, queue, sound, info }
 
-/// Opens what's playing (the mini player, the notification); already open
-/// = nothing.
 Future<void> openNowPlaying(BuildContext context) =>
     openNowPlayingOn(Navigator.of(context));
 
@@ -49,9 +47,6 @@ Future<void> openNowPlayingOn(NavigatorState nav) {
   ));
 }
 
-/// What's playing (owner's Square screenshot): the artwork big, the song's
-/// pill (like, add to a playlist, radio), the bar, the controls, and along
-/// the bottom Now playing · Lyrics · Up next · Sound · Info.
 class MusicNowPlaying extends StatefulWidget {
   const MusicNowPlaying({super.key});
 
@@ -90,7 +85,6 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
     if (mounted) setState(() {});
   }
 
-  /// The remote's media keys anywhere on the page.
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
@@ -170,7 +164,7 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
                   style: const TextStyle(fontSize: 16, color: Colors.white)),
             ]),
           ),
-          // The song's music video, when it has one (owner, 2026-12-05).
+
           MusicVideoButton(song: song),
           _RoundButton(
             icon: Icons.more_horiz,
@@ -180,7 +174,6 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
         ]),
       );
 
-  /// Phones (portrait): Square's page.
   Widget _tall(MusicTrack song) {
     final width = MediaQuery.sizeOf(context).width;
     final art = math.min(width - 48, MediaQuery.sizeOf(context).height * 0.42);
@@ -212,8 +205,6 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
     ]);
   }
 
-  /// TV / landscape: the artwork (or the chosen panel) on the left, the
-  /// song and the controls on the right.
   Widget _wide(MusicTrack song, {required bool tv}) {
     final size = MediaQuery.sizeOf(context);
     final art = math.min(size.height - 120, size.width * 0.42);
@@ -398,8 +389,6 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
       };
 }
 
-/// The artwork, tiny and stretched: a soft blur for nothing (one small
-/// decode, no live blur: NOTES.md §10 (13)), darkened.
 class _Backdrop extends StatelessWidget {
   const _Backdrop({required this.url});
 
@@ -407,8 +396,7 @@ class _Backdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // V-Musik settings > Look > Now playing: the cover's colours, lighter,
-    // or plain black.
+
     final look = MusicLook.instance.backdrop;
     final link = look == MusicBackdrop.black ? null : url;
     return Stack(fit: StackFit.expand, children: [
@@ -445,7 +433,6 @@ class _Backdrop extends StatelessWidget {
   }
 }
 
-/// A round button of the page (Square's look); [plain]: no disc behind.
 class _RoundButton extends StatelessWidget {
   const _RoundButton({
     required this.icon,
@@ -512,8 +499,6 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
-/// The song's bar: tap / drag to a place; on a remote, Left / Right skip
-/// 10 s while it has focus.
 class _SeekBar extends StatefulWidget {
   const _SeekBar({required this.player});
 
@@ -595,8 +580,6 @@ class _SeekBarState extends State<_SeekBar> {
   }
 }
 
-/// Lyrics: timed lines follow the song (the one sung bright), else the
-/// text. LRCLIB, then YouTube Music's own.
 class _LyricsPanel extends StatefulWidget {
   const _LyricsPanel({required this.song, required this.player});
 
@@ -644,8 +627,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
       _keys.clear();
     });
     final lyrics = await MusicLyricsService.instance.lyricsFor(song);
-    // Quick skips: an older song's answer can come after the playing one's
-    // (alpha 1195 review); only the song shown now may fill the panel.
+
     if (!mounted || widget.song.videoId != song.videoId) return;
     setState(() {
       _lyrics = lyrics;
@@ -706,7 +688,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
               style: TextStyle(fontSize: 12.5, color: accent.withAlpha(180))),
         ),
     ];
-    // Focusable so a remote can scroll plain lyrics (Up / Down).
+
     return Focus(
       onKeyEvent: (_, event) {
         if (event is KeyUpEvent || !_scroll.hasClients) {
@@ -734,7 +716,6 @@ class _LyricsPanelState extends State<_LyricsPanel> {
   }
 }
 
-/// Up next: the queue, the song playing marked; OK plays one, hold its menu.
 class _QueuePanel extends StatefulWidget {
   const _QueuePanel({required this.player});
 
@@ -781,7 +762,6 @@ class _QueuePanelState extends State<_QueuePanel> {
   }
 }
 
-/// Sound: loudness levelling, autoplay, sleep timer.
 class _SoundPanel extends StatelessWidget {
   const _SoundPanel({required this.player});
 
@@ -872,7 +852,6 @@ class _SoundPanel extends StatelessWidget {
   }
 }
 
-/// Info: the song's album and artists (they open), its length.
 class _InfoPanel extends StatelessWidget {
   const _InfoPanel({required this.song});
 

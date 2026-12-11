@@ -10,9 +10,6 @@ import 'package:nox_iptv/services/xmltv_parser.dart';
 import 'package:nox_iptv/utils/name_cleanup_presets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Owner, 2026-12-04, from Nuvio One's list: guide times can be moved for a
-/// provider whose guide is off, and the playlist editor gets ready-made
-/// clean-ups for channel names ("USA:", "HD", "24/7").
 void main() {
   group('Guide times', () {
     String t(DateTime d) {
@@ -22,9 +19,6 @@ void main() {
           '${two(u.hour)}${two(u.minute)}${two(u.second)} +0000';
     }
 
-    // One clock for every parse: each read DateTime.now() on its own and
-    // the guide's times are to the second, so a second ticking over between
-    // two parses (a busy full test run) put them 1 s apart.
     final now = DateTime.utc(2026, 12, 7, 20, 0, 0, 500);
 
     Future<List<EpgRow>> parse(int shiftMinutes) async {
@@ -85,7 +79,6 @@ void main() {
         group: group,
         url: 'http://h/1.ts');
 
-    // A playlist whose names / groups use these country tags.
     const names = [
       'US: CNN',
       'UK: BBC',
@@ -127,7 +120,7 @@ void main() {
         ('AM | US | CNN', 'CNN'),
         ('FR: TF1 HD', 'TF1 HD'),
         ('🇺🇸 CNN', 'CNN'),
-        // Not a country tag: kept.
+
         ('CBC | News', 'CBC | News'),
         ('UK Gold', 'UK Gold'),
         ('AT-X', 'AT-X'),
@@ -155,7 +148,7 @@ void main() {
         ('Channel H.265', 'Channel'),
         ('Nature HDR10+', 'Nature'),
         ('F1 50 FPS', 'F1'),
-        // Inside a word: kept.
+
         ('HDTV Classics', 'HDTV Classics'),
         ('4Kids', '4Kids'),
         ('SDTV', 'SDTV'),
@@ -174,8 +167,7 @@ void main() {
     });
 
     test('presets are ordinary regex rules, each within 300 characters', () {
-      // A playlist with every country tag there is: the rule keeps the most
-      // used ones that fit.
+
       final many = [
         for (final (i, w) in [
           'US',

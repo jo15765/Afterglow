@@ -8,10 +8,6 @@ import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/player_controls.dart';
 
-// The player bar has one focus highlight (owner photos, 2026-11-19: play /
-// pause showed Material's faint grey circle beside the -10 / +10 rings),
-// and one OK press acts once (the Homatics remote repeats OK ~420 ms later).
-
 class _Controller extends VideoPlayerHdrController {
   _Controller() : super.networkUrl(Uri.parse('https://example.com/movie')) {
     value = const VideoPlayerHdrValue(

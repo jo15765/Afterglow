@@ -11,9 +11,7 @@ void main() {
   });
 
   test('picking Greek keeps the fork in US English', () async {
-    // Afterglow TV fork: US English only (FORK.md). The Greek
-    // dictionary is still compiled in (see the coverage test above) but
-    // is never selected.
+
     await L10n.apply('el');
     expect(L10n.code, 'en');
     expect(L10n.locale.toString(), 'en_US');

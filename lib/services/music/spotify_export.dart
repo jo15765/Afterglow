@@ -10,17 +10,6 @@ import '../../utils/title_search.dart';
 import 'music_lyrics.dart' show cleanSongTitle;
 import 'spotify_import.dart';
 
-/// What Spotify's own data download holds for V-Musik (owner, 2026-12-05:
-/// "Build option 1"): Spotify > Account > Privacy > Download your data >
-/// Account data, a ZIP Spotify emails. Read on the device: nothing goes to a
-/// server, no Spotify sign-in.
-///
-/// Files read (names as Spotify writes them, any folder inside the ZIP):
-/// `YourLibrary.json` (Liked Songs = `tracks`, saved `albums`, followed
-/// `artists`), `Playlist1.json`, `Playlist2.json`... (every playlist made or
-/// saved, with its songs), and the listening history
-/// (`StreamingHistory_music_0.json`... in Account data,
-/// `Streaming_History_Audio_*.json` in Extended streaming history).
 @immutable
 class SpotifyExport {
   const SpotifyExport({
@@ -31,18 +20,13 @@ class SpotifyExport {
     this.played = const [],
   });
 
-  /// Liked Songs, in the file's order.
   final List<SpotifySong> liked;
   final List<({String name, List<SpotifySong> songs})> playlists;
 
-  /// Saved albums: title and artist.
   final List<({String title, String artist})> albums;
 
-  /// Followed artists' names.
   final List<String> artists;
 
-  /// The songs played most lately (listening history), with when: for
-  /// V-Musik's Quick picks. Most played first.
   final List<({SpotifySong song, List<DateTime> at})> played;
 
   bool get isEmpty =>
@@ -54,16 +38,13 @@ class SpotifyExport {
 
   int get playlistSongs => playlists.fold(0, (n, p) => n + p.songs.length);
 
-  /// A song's key: the same song in several lists is looked up once.
   static String keyOf(SpotifySong s) =>
       '${TitleSearch.fold(cleanSongTitle(s.title))}|'
       '${s.artists.isEmpty ? '' : TitleSearch.fold(s.artists.first)}';
 }
 
-/// Spotify's data download as a ZIP (the file its email links to), else
-/// null when it isn't a ZIP.
 SpotifyExport? readSpotifyZip(List<int> bytes) {
-  // "PK": a ZIP (the decoder reads anything else as an empty archive).
+
   if (bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) return null;
   final Archive archive;
   try {
@@ -81,8 +62,6 @@ SpotifyExport? readSpotifyZip(List<int> bytes) {
   return readSpotifyFiles(files);
 }
 
-/// The JSON files of Spotify's data download (name -> bytes), any of them;
-/// files it doesn't know are skipped.
 SpotifyExport readSpotifyFiles(Map<String, List<int>> files, {DateTime? now}) {
   final liked = <SpotifySong>[];
   final playlists = <({String name, List<SpotifySong> songs})>[];
@@ -131,7 +110,7 @@ SpotifyExport readSpotifyFiles(Map<String, List<int>> files, {DateTime? now}) {
         for (final item in (p['items'] as List?) ?? const []) {
           if (item is! Map) continue;
           final t = item['track'];
-          if (t is! Map) continue; // podcast episodes, local files
+          if (t is! Map) continue;
           final title = text(t['trackName']);
           if (title.isEmpty) continue;
           songs.add((
@@ -151,8 +130,7 @@ SpotifyExport readSpotifyFiles(Map<String, List<int>> files, {DateTime? now}) {
         data is List) {
       for (final e in data) {
         if (e is! Map) continue;
-        // Account data: endTime / artistName / trackName / msPlayed.
-        // Extended history: ts / master_metadata_* / ms_played.
+
         final title = text(e['trackName'] ?? e['master_metadata_track_name']);
         final artist =
             text(e['artistName'] ?? e['master_metadata_album_artist_name']);
@@ -178,9 +156,6 @@ SpotifyExport readSpotifyFiles(Map<String, List<int>> files, {DateTime? now}) {
   );
 }
 
-/// Songs played 30 s or more in the 90 days before the newest play, most
-/// played first ([limit] of them), each with its latest play times (10 at
-/// most): V-Musik's Quick picks weigh plays by how recent they are.
 @visibleForTesting
 List<({SpotifySong song, List<DateTime> at})> topPlayed(
     List<({SpotifySong song, DateTime at, int ms})> plays,
@@ -207,20 +182,17 @@ List<({SpotifySong song, List<DateTime> at})> topPlayed(
   ];
 }
 
-/// "Artist A, Artist B" is how some lists name several artists.
 List<String> _artists(String text) => [
       for (final a in text.split(RegExp(r',\s+')))
         if (a.trim().isNotEmpty) a.trim()
     ];
 
-/// "2024-05-01 12:34" (Account data, UTC) or "2023-05-01T12:34:56Z".
 DateTime? _time(String text) {
   if (text.isEmpty) return null;
   final iso = text.contains('T') ? text : '${text.replaceFirst(' ', 'T')}Z';
   return DateTime.tryParse(iso)?.toUtc();
 }
 
-/// Playlist2 after Playlist1, Playlist10 after Playlist9.
 int _naturalOrder(String a, String b) {
   final na = RegExp(r'(\d+)').firstMatch(a);
   final nb = RegExp(r'(\d+)').firstMatch(b);

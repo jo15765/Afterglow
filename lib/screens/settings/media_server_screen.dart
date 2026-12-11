@@ -14,12 +14,6 @@ import '../../widgets/tv_menu_tile.dart';
 import 'plex_connect_screen.dart';
 import 'silo_connect_screen.dart';
 
-/// Media Hub > Connect a media server: Plex and Silo open their own
-/// sign-in screens; Jellyfin / Emby here: server address, user name and
-/// password. The server kind (and Emby's `/emby` path) is detected, so
-/// there is nothing to pick. On success the server's movie and TV
-/// libraries become Media Hub rows (see `MediaServerApi`); the server is
-/// then listed with the other sources (hold OK there to remove it).
 class MediaServerScreen extends StatefulWidget {
   const MediaServerScreen({super.key});
 
@@ -39,8 +33,6 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
   final _bottomKey = GlobalKey();
   bool _connecting = false;
 
-  /// Up/Down order of the form (fields keep the arrow keys, so they're
-  /// moved by hand — same fix as ArchiveSourcesScreen._escapeLinkField).
   late final _order = [
     _addressFocus,
     _userFocus,
@@ -54,7 +46,7 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
     HardwareKeyboard.instance.addHandler(_escapeField);
     _connectFocus.addListener(_revealButtons);
     _phoneFocus.addListener(_revealButtons);
-    // TV: start on the first field (keyboard only on OK, TvTextFieldGate).
+
     if (context.read<AppPreferences>().isTelevision) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _addressFocus.requestFocus();
@@ -75,10 +67,6 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
     super.dispose();
   }
 
-  /// Buttons don't scroll themselves into view like fields do: on an Apple
-  /// TV (540 points tall) Connect / From phone stayed on the bottom edge
-  /// and Down never showed them (owner's photo, build 1050). The buttons
-  /// and the note under them come into view together.
   void _revealButtons() {
     if (!_connectFocus.hasFocus && !_phoneFocus.hasFocus) return;
     final ctx = _bottomKey.currentContext;
@@ -139,8 +127,6 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
     navigator.pop();
   }
 
-  /// "From phone": the Add Playlist QR flow, server kind — the phone signs
-  /// in, the details land in the fields here to check, Connect is focused.
   Future<void> _fromPhone() async {
     final r = await Navigator.of(context).push<PairingResult>(
         MaterialPageRoute(builder: (_) => const _PhoneServerScreen()));
@@ -173,9 +159,7 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
           keyboardType: keyboard,
           textInputAction:
               onDone == null ? TextInputAction.next : TextInputAction.done,
-          // The keyboard's Next/Done only moves focus (Fire OS sends it for
-          // Back too): the next field's keyboard opens on OK, never by
-          // itself (NOTES.md §10).
+
           onSubmitted: (_) {
             next.requestFocus();
             onDone?.call();
@@ -209,7 +193,7 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
     return SettingsScaffold(
       title: tr('Connect a media server'),
       body: ListView(
-        // Sized to its rows: a floating panel hugs them.
+
         shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
@@ -249,8 +233,7 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
             keyboard: TextInputType.url,
           ),
           const SizedBox(height: 12),
-          // A wide screen (TV, computer) puts both on one line: the page is
-          // a row shorter and fits an Apple TV with less scrolling.
+
           if (MediaQuery.sizeOf(context).width >= 700)
             Row(children: [
               Expanded(child: _userField()),
@@ -298,7 +281,6 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
   }
 }
 
-/// The QR page behind "From phone"; pops with what the phone sent.
 class _PhoneServerScreen extends StatefulWidget {
   const _PhoneServerScreen();
 
@@ -312,8 +294,7 @@ class _PhoneServerScreenState extends State<_PhoneServerScreen> {
   @override
   void initState() {
     super.initState();
-    // The panel's only focusable control; without it the remote has
-    // nothing focused (NOTES.md §10).
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _toggleFocus.requestFocus();
     });

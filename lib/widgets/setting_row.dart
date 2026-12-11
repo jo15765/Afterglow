@@ -4,14 +4,6 @@ import 'package:flutter/services.dart';
 import 'glass_menu.dart';
 import 'tv_menu_tile.dart';
 
-/// One Settings row (owner, 2026-11-10: Settings in the glass look of the
-/// app's menus): an icon, a title, a one-line description and, on the
-/// right, what it is set to — a [SettingValue], a [GlassSwitch] or a
-/// chevron. Focus is the glass outline, never a fill.
-///
-/// [onLeft] / [onRight] make it a stepper (Left/Right change the value
-/// while it has focus, e.g. Guide transparency); otherwise Left and Right
-/// go on to the parent (the Settings menu's panel switch).
 class SettingRow extends StatefulWidget {
   const SettingRow({
     super.key,
@@ -44,10 +36,8 @@ class SettingRow extends StatefulWidget {
   final bool autofocus;
   final bool enabled;
 
-  /// A switch row: read out as a toggle.
   final bool? toggled;
 
-  /// "You are here" (the Settings menu's open category).
   final bool selected;
 
   @override
@@ -105,10 +95,7 @@ class _SettingRowState extends State<SettingRow> {
           skipTraversal: true,
           onKeyEvent:
               widget.onLeft == null && widget.onRight == null ? null : _onKey,
-          // Its own layer and its own Material: the ListTile's focus ink is
-          // painted by the nearest Material, the whole panel, so every step
-          // redrew every row of it for the length of the animation (Settings
-          // on the Homatics, 2026-11-13).
+
           child: RepaintBoundary(
               child: Material(
                   type: MaterialType.transparency,
@@ -123,7 +110,7 @@ class _SettingRowState extends State<SettingRow> {
                       autofocus: widget.autofocus,
                       enabled: widget.enabled,
                       dense: compact,
-                      // The row's own outline shows focus; no theme wash under it.
+
                       focusColor: Colors.transparent,
                       hoverColor: Colors.white.withValues(alpha: 0.04),
                       contentPadding:
@@ -156,8 +143,6 @@ class _SettingRowState extends State<SettingRow> {
   }
 }
 
-/// A row's current value ("English", "Gold", "40%") and its hint icon:
-/// a chevron (opens a page), a drop arrow (a choice) or arrows (a stepper).
 class SettingValue extends StatelessWidget {
   const SettingValue({super.key, this.text, this.icon = Icons.chevron_right});
 
@@ -187,8 +172,6 @@ class SettingValue extends StatelessWidget {
   }
 }
 
-/// The on/off pill of a switch row. Not a control itself (the whole row
-/// is, one focus stop per setting), so the remote never lands on it.
 class GlassSwitch extends StatelessWidget {
   const GlassSwitch({super.key, required this.value});
 

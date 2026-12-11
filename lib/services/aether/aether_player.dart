@@ -9,13 +9,6 @@ import 'package:media_kit/media_kit.dart';
 
 import '../rebuffer_count.dart';
 
-/// The AetherEngine player on iOS / tvOS 18+ (third_party/vesper_aether,
-/// dev-notes/aether-engine.md) as a media_kit [PlatformPlayer]: a
-/// `Player(platformPlayer: AetherPlayer())` takes the same calls and gives
-/// the same `state` / `stream` as an mpv player, so the full-screen player
-/// keeps its code. What only mpv has (properties, its log, the texture
-/// `VideoController`) is skipped for these players ([isAetherPlayer]); the
-/// picture shows through [AetherVideo]'s hole instead.
 class AetherPlayer extends PlatformPlayer {
   AetherPlayer({this.tag = 'full screen'})
       : id = _nextId++,
@@ -27,61 +20,39 @@ class AetherPlayer extends PlatformPlayer {
 
   static int _nextId = 1;
 
-  /// The native player's number (the channel's `id`).
   final int id;
 
-  /// For Send log: which place plays.
   final String tag;
 
-  /// True once the native engine started (false: it couldn't, see Send log).
   late final Future<bool> created;
 
-  /// The picture's facts (size, HDR / Dolby Vision, codec, decoder...).
   final info = ValueNotifier<AetherVideoInfo?>(null);
 
-  /// The engine's 1 Hz network / buffer snapshot, null until the first.
   final telemetry = ValueNotifier<AetherTelemetry?>(null);
 
-  /// Live with pause & rewind: what the engine keeps (null: not live / not
-  /// yet / no window).
   final liveRange = ValueNotifier<AetherLiveRange?>(null);
 
-  /// The picture of this open is on screen.
   final firstFrame = ValueNotifier<bool>(false);
 
   final _failures = StreamController<AetherFailure>.broadcast();
 
-  /// An open that failed, or a session that died later (not a cancelled open).
   Stream<AetherFailure> get failures => _failures.stream;
 
   AetherFailure? lastFailure;
 
-  /// The engine's playback phase (`loading`, `playing`, `rebuffering`,
-  /// `stalled(reconnecting: true)`...).
   String phase = 'idle';
 
-  /// The Data pool's Rebuffers (GitHub #32), by the same rules as mpv's
-  /// ([MpvRebuffers]), fed from the engine's phases ([_feedRebuffers]).
-  /// `openDesktopStream` attaches it to the media_kit Player
-  /// ([RebufferCount.attach]) after [beginRebuffers].
   final rebuffers = RebufferCount();
   String? _rebufferKey;
-  // What [rebuffers] was last told; starts as a new RebufferCount is (a
-  // first `seeking: no` would start a seek's 2 s grace at the open).
+
   bool _rbPaused = false, _rbSeeking = false, _rbIdle = true, _rbWait = false;
 
-  /// Before opening [key] (a channel / file id): another key counts from 0,
-  /// the same one (a reconnect, a reopen) carries on.
   void beginRebuffers(String key) {
     if (key == _rebufferKey) return;
     _rebufferKey = key;
     rebuffers.reset();
   }
 
-  /// The engine's phase as mpv's properties: `playing` = frames shown
-  /// (core-idle no), `rebuffering` / `stalled(...)` = paused-for-cache,
-  /// `seeking`. Only changes are passed on (a seek's 2 s grace starts at each
-  /// `seeking` call).
   void _feedRebuffers() {
     final paused = !state.playing;
     final seeking = phase == 'seeking';
@@ -97,18 +68,13 @@ class AetherPlayer extends PlatformPlayer {
   int _openGen = 0;
   final _closed = Completer<void>();
 
-  /// Done once the native player let go of its stream (after [dispose]):
-  /// the next player on a one-connection account opens after it.
   Future<void> get closed => _closed.future;
   String? _url;
 
-  /// The open's link, for Send log only.
   String? get url => _url;
 
   Future<Object?> _call(String method, [Map<String, Object?>? args]) =>
       AetherChannel.invoke(method, {'id': id, ...?args});
-
-  // ------------------------------------------------------------ playback
 
   @override
   Future<void> open(Playable playable, {bool play = true}) async {
@@ -227,7 +193,6 @@ class AetherPlayer extends PlatformPlayer {
     await _call('seek', {'seconds': to.inMilliseconds / 1000.0});
   }
 
-  /// Live: the newest moment the engine can play.
   Future<void> seekToLiveEdge() => _call('liveEdge');
 
   @override
@@ -245,7 +210,6 @@ class AetherPlayer extends PlatformPlayer {
     await _call('rate', {'rate': rate});
   }
 
-  /// Lip sync: positive plays the sound later (at most 2 s either way).
   Future<void> setAudioDelay(Duration delay) =>
       _call('audioDelay', {'seconds': delay.inMilliseconds / 1000.0});
 
@@ -272,8 +236,6 @@ class AetherPlayer extends PlatformPlayer {
     await _call('subtitleTrack', {'index': index});
   }
 
-  /// The engine has one picture: video on / off (the iPhone's background
-  /// switch) is the engine's own business.
   @override
   Future<void> setVideoTrack(VideoTrack track) async {
     state = state.copyWith(track: state.track.copyWith(video: track));
@@ -315,9 +277,6 @@ class AetherPlayer extends PlatformPlayer {
           bool includeLibassSubtitles = false}) async =>
       null;
 
-  /// mpv's handle: there is none. Never completes, so media_kit_video's
-  /// texture controller (which waits for it first) stays idle instead of
-  /// failing.
   @override
   Future<int> get handle => Completer<int>().future;
 
@@ -351,8 +310,6 @@ class AetherPlayer extends PlatformPlayer {
     trackController.add(state.track);
     subtitleController.add(state.subtitle);
   }
-
-  // -------------------------------------------------------------- events
 
   void _onEvent(Map<Object?, Object?> e) {
     if (disposed) return;
@@ -436,8 +393,7 @@ class AetherPlayer extends PlatformPlayer {
       state = state.copyWith(position: pos);
       positionController.add(pos);
     }
-    // Live has no length: the screen goes by the channel (its scrubber is
-    // the live timeline, from [liveRange]).
+
     final dur = live ? Duration.zero : (_seconds(e['dur']) ?? Duration.zero);
     if (dur != state.duration) {
       state = state.copyWith(duration: dur);
@@ -518,9 +474,6 @@ class AetherPlayer extends PlatformPlayer {
   int? _lastFetched;
   DateTime? _lastFetchedAt;
 
-  /// The download speed from the provider: the engine's fetched bytes over
-  /// the time between two snapshots, when it sends them (its own routes);
-  /// else what it measured (the remote-HLS bypass).
   AetherTelemetry _withDownloadRate(AetherTelemetry t) {
     final fetched = t.fetchedBytes;
     if (fetched == null) return t;
@@ -534,21 +487,13 @@ class AetherPlayer extends PlatformPlayer {
     return t.withNetworkMbps((fetched - last) * 8 / ms / 1000);
   }
 
-  /// Audio track ids the engine says carry Dolby Atmos.
   Set<String> atmosTracks = const {};
 
-  /// How the audio reaches the receiver, in the engine's words
-  /// (`activeAudioDecoder`): "Stream-copy (EAC3+JOC Atmos)", "TRUEHD → EAC3
-  /// bridge", "TRUEHD Atmos → 7.1.4 ..." (objects rendered). Null until known.
   String? get audioPath {
     final p = info.value?.audioDecoder?.trim();
     return p == null || p.isEmpty ? null : p;
   }
 
-  /// Dolby Atmos (or DTS:X heights) reaches the receiver for [trackId]: an
-  /// Atmos stream passed through or TrueHD Atmos / DTS:X rendered with its
-  /// heights; never through a channel bridge (owner, 1160: TrueHD Atmos
-  /// came out E-AC-3 5.1 while the file said Atmos).
   bool atmosReaches(String trackId) {
     final path = audioPath?.toLowerCase();
     if (path == null) return atmosTracks.contains(trackId);
@@ -562,15 +507,11 @@ class AetherPlayer extends PlatformPlayer {
     return p.contains('atmos') || p.contains('joc') || p.startsWith('dts:x');
   }
 
-  /// Channels a channel bridge sends (E-AC-3 = 5.1), null when it passes
-  /// the track's own.
   int? get bridgedChannels {
     final p = audioPath?.toLowerCase() ?? '';
     return p.contains('eac3 bridge') ? 6 : null;
   }
 
-  /// A track's name, with what the engine knows about it (commentary,
-  /// forced, for the hard of hearing).
   static String? _name(Map<Object?, Object?> t) {
     final name = (t['name'] as String?)?.trim();
     final notes = [
@@ -605,9 +546,6 @@ class AetherPlayer extends PlatformPlayer {
   }
 }
 
-/// The engine's 1 Hz `LiveTelemetry` snapshot (the bridge's `telemetry`
-/// event): download speed, the media's bitrate, the buffer ahead, dropped
-/// frames and the bytes fetched. Null fields: not measured on this route.
 @immutable
 class AetherTelemetry {
   const AetherTelemetry({
@@ -656,12 +594,9 @@ class AetherTelemetry {
   final double? fps;
   final int? bytes;
 
-  /// Bytes the engine fetched from the provider (its own routes).
   final int? fetchedBytes;
 }
 
-/// Why an open (or a session) failed: AetherEngine's `PlaybackErrorKind`
-/// token, its message, and the HTTP status / NSError code when there is one.
 @immutable
 class AetherFailure {
   const AetherFailure(
@@ -679,8 +614,6 @@ class AetherFailure {
   final String? domain;
   final int? code;
 
-  /// The provider refused (an HTTP status, its connection limit, its
-  /// certificate): mpv would get the same answer.
   bool get providerRefused =>
       kind == 'sourceRefused' ||
       kind == 'sourceRateLimited' ||
@@ -690,8 +623,6 @@ class AetherFailure {
       '${AetherChannel.withoutLinks(message)}';
 }
 
-/// What the engine keeps of a live channel (pause & rewind), on the
-/// player's position axis.
 @immutable
 class AetherLiveRange {
   const AetherLiveRange({this.start, this.end, this.edge, this.behind});
@@ -702,7 +633,6 @@ class AetherLiveRange {
   final Duration? behind;
 }
 
-/// The picture's facts, as the engine reports them.
 @immutable
 class AetherVideoInfo {
   const AetherVideoInfo({
@@ -749,10 +679,8 @@ class AetherVideoInfo {
   final int? height;
   final double? pixelAspect;
 
-  /// What reaches the TV: sdr, hdr10, hdr10Plus, dolbyVision, hlg.
   final String format;
 
-  /// What the stream carries (differs on a TV that can't show it).
   final String sourceFormat;
   final int? dvProfile;
   final String? codec;
@@ -761,22 +689,17 @@ class AetherVideoInfo {
   final String? videoDecoder;
   final String? audioDecoder;
 
-  /// remoteBypass / loopback (Apple's player) or software (the engine's).
   final String route;
 
-  /// streamCopy (passed through: Atmos reaches the receiver), decoded...
   final String audioDelivery;
   final String? container;
 
-  /// The picture's shape (width over height, pixel aspect included).
   double? get ratio {
     final w = width, h = height;
     if (w == null || h == null || h == 0) return null;
     return w * (pixelAspect ?? 1) / h;
   }
 
-  /// [codec] as the quality tags name it (Android's Multiview, mpv's
-  /// DesktopLiveRecovery: H.264, HEVC...).
   static String? codecLabel(String? codec) {
     final c = codec?.trim().toLowerCase() ?? '';
     if (c.isEmpty) return null;
@@ -792,7 +715,6 @@ class AetherVideoInfo {
     return codec!.trim().toUpperCase();
   }
 
-  /// The badge for what reaches the TV, null for SDR.
   String? get dynamicRangeLabel => switch (format) {
         'dolbyVision' => 'Dolby Vision',
         'hdr10Plus' => 'HDR10+',
@@ -802,7 +724,6 @@ class AetherVideoInfo {
       };
 }
 
-/// The `vesper/aether` channel (VesperAetherPlugin.swift).
 class AetherChannel {
   AetherChannel._();
 
@@ -853,7 +774,6 @@ class AetherChannel {
     }
   }
 
-  /// Where the player's picture shows (window points), or hidden.
   static Future<void> frame(int id, Rect rect) => invoke('frame', {
         'id': id,
         'x': rect.left,
@@ -868,8 +788,6 @@ class AetherChannel {
   static Future<void> hide(int id) =>
       invoke('hide', {'id': id}).catchError((Object e) => null);
 
-  /// Lines for Send log without links (they can hold a provider's user
-  /// name and password); the host stays.
   static String withoutLinks(String raw) => raw.replaceAllMapped(
           RegExp(r'[a-z][a-z0-9+.-]*://\S+', caseSensitive: false), (m) {
         final host = Uri.tryParse(m[0]!)?.host ?? '';

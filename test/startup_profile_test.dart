@@ -148,7 +148,7 @@ void main() {
     expect(reopened.getLaunchWithProfiles(), isTrue);
     expect(reopened.exportForBackup(),
         contains(AppConstants.keyLaunchWithProfiles));
-    // Owner, 2026-11-12: a new box should start like the old one.
+
     expect(reopened.exportForTransfer(),
         contains(AppConstants.keyLaunchWithProfiles));
     expect(reopened.exportForSync(),
@@ -164,7 +164,7 @@ void main() {
     final f = StartupFixture();
     await f.init();
     addTearDown(f.dispose);
-    // On the Profiles page and in Settings > Profiles & startup.
+
     await tester.pumpWidget(f.wrap(const ProfilesScreen()));
     await tester.pumpAndSettle();
     expect(f.prefs.launchWithProfiles, isFalse);
@@ -192,8 +192,7 @@ void main() {
     await tester.pumpWidget(f.picker());
     await tester.pumpAndSettle();
     expect(profileCard(tester, 'p1').focusNode.hasFocus, isTrue);
-    // Back never skips the selector: Android leaves the app (warm exit),
-    // no Exit prompt.
+
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(exits, ['warm']);
@@ -215,7 +214,7 @@ void main() {
     final pic =
         Uint8List.fromList(img.encodeJpg(img.Image(width: 16, height: 9)));
     await tester.runAsync(() async {
-      // Main has a wallpaper but kept the switch off; Viewer 1 turned it on.
+
       for (final id in ['main', 'p1']) {
         final file = await wallpapers.file(id);
         await file.parent.create(recursive: true);
@@ -242,8 +241,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(profileCard(tester, 'p1').focusNode.hasFocus, isTrue);
     expect(find.byKey(const ValueKey('wallpaper-p1')), findsOneWidget);
-    // The panel's glass is that wallpaper blurred once, never a live blur
-    // (slow steps on the Homatics, +772).
+
     expect(find.byKey(const ValueKey('glass-p1')), findsOneWidget);
     expect(find.byType(BackdropFilter), findsNothing);
 
@@ -264,12 +262,12 @@ void main() {
     await tester.pumpWidget(f.picker());
     await tester.pumpAndSettle();
     expect(profileCard(tester, 'p1').focusNode.hasFocus, isTrue);
-    // Back never skips the selector: it asks to exit, Stay focused.
+
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(f.launches, 0);
     expect(find.text('Exit Afterglow TV?'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.select); // Stay
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(find.text('Exit Afterglow TV?'), findsNothing);
     expect(f.launches, 0);
@@ -399,7 +397,7 @@ void main() {
       expect(find.byType(ProfileCard), findsNWidgets(12));
       expect(profileCard(tester, 'main').focusNode.hasFocus, isTrue);
       final reached = <String>{'main'};
-      // Sweep each row; Down from its final column must reach a partial row.
+
       for (var row = 0; row < 12; row++) {
         for (var column = 0; column < 5; column++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -433,10 +431,10 @@ void main() {
   test('Back at the root opens the selector only while it is switched on',
       () async {
     var on = false, shown = 0;
-    expect(ProfileGate.backToSelector(), isFalse); // nothing registered
+    expect(ProfileGate.backToSelector(), isFalse);
     ProfileGate.register(enabled: () => on, show: () async => shown++);
     addTearDown(ProfileGate.unregister);
-    expect(ProfileGate.backToSelector(), isFalse); // off: Exit as before
+    expect(ProfileGate.backToSelector(), isFalse);
     on = true;
     expect(ProfileGate.backToSelector(), isTrue);
     await Future<void>.delayed(Duration.zero);

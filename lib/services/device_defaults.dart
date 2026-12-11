@@ -4,28 +4,15 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-/// Automatic per-device defaults: a list of known boxes that need a
-/// setting turned on (e.g. a Fire TV Cube that keeps the live picture on
-/// top of other pages). A matching rule only changes the *default*; a
-/// switch the user has set themselves always wins.
-///
-/// The list ships with the app ([bundledRules]) and is refreshed from
-/// [remoteUrl] (`docs/device-defaults.json` on the site) once per launch,
-/// cached for the next one. Remote rules replace bundled ones with the
-/// same id, so a bad entry can be corrected without a release (an empty
-/// `set` turns it off).
 class DeviceDefaults {
-  static const remoteUrl = 'https://afterglow.invalid/device-defaults.json'; // FORK: upstream URL removed (see FORK.md); .invalid fails closed, bundled rules still apply
+  static const remoteUrl = 'https://afterglow.invalid/device-defaults.json';
 
-  /// Settings a rule may turn on. Anything else in a rule is ignored.
   static const compatVideo = 'compatVideo';
   static const hideVideoOnSports = 'hideVideoOnSports';
   static const _known = {compatVideo, hideVideoOnSports};
 
   static const List<DeviceRule> bundledRules = [
-    // Fire TV Cube (3rd gen), Fire OS 7 / Android 9: the live channel's
-    // picture stayed on top of Sports Trak / Settings / Search until
-    // Background video was turned on (owner's user, 2026-10-23).
+
     DeviceRule(
       id: 'fire-tv-cube-3',
       note: 'Fire TV Cube (3rd gen)',
@@ -34,31 +21,23 @@ class DeviceDefaults {
     ),
   ];
 
-  /// This device, read once at startup ([load]). Empty off Android.
   static DeviceFingerprint fingerprint = const DeviceFingerprint();
 
-  /// Rules that matched [fingerprint].
   static List<DeviceRule> matched = const [];
 
-  /// The settings the matched rules turn on.
   static Map<String, bool> get values => {
         for (final rule in matched) ...rule.set,
       };
 
-  /// Reads the device and applies bundled + cached remote rules.
-  /// [cachedJson] is the last downloaded list (or null).
   static Future<void> load(String? cachedJson) async {
     if (Platform.isAndroid) fingerprint = await DeviceFingerprint.read();
     apply(cachedJson);
   }
 
-  /// Re-matches with [remoteJson] merged over the bundled rules.
   static void apply(String? remoteJson) {
     matched = rulesFor(fingerprint, merge(bundledRules, parse(remoteJson)));
   }
 
-  /// Downloads the current list. Returns the raw JSON when it parses (so
-  /// the caller can cache it), null on any failure.
   static Future<String?> fetch() async {
     try {
       final r = await http
@@ -72,8 +51,6 @@ class DeviceDefaults {
     }
   }
 
-  /// `{"rules": [{"id", "note", "match": {...}, "set": {...}}]}`, or null
-  /// if [json] is missing or malformed.
   static List<DeviceRule>? parse(String? json) {
     if (json == null || json.isEmpty) return null;
     try {
@@ -86,7 +63,7 @@ class DeviceDefaults {
           for (final e in (r['match'] as Map).entries)
             if (e.value is String) '${e.key}': e.value as String,
         };
-        if (match.isEmpty) continue; // would match every device
+        if (match.isEmpty) continue;
         final set = <String, bool>{
           if (r['set'] is Map)
             for (final e in (r['set'] as Map).entries)
@@ -120,7 +97,6 @@ class DeviceDefaults {
           if (r.set.isNotEmpty && r.matches(device)) r
       ];
 
-  /// One line for Send log.
   static String describe() {
     final applied = matched.isEmpty
         ? 'none'
@@ -140,7 +116,6 @@ class DeviceRule {
   final String id;
   final String note;
 
-  /// Fingerprint field → value; every field must match (case-insensitive).
   final Map<String, String> match;
   final Map<String, bool> set;
 
@@ -155,7 +130,6 @@ class DeviceRule {
   }
 }
 
-/// What a rule can match on (Android system properties).
 class DeviceFingerprint {
   const DeviceFingerprint({
     this.manufacturer = '',
@@ -198,7 +172,7 @@ class DeviceFingerprint {
       prop('ro.product.manufacturer'),
       prop('ro.product.model'),
       prop('ro.hardware'),
-      prop('ro.soc.model'), // Android 12+ only
+      prop('ro.soc.model'),
       prop('ro.build.version.sdk'),
     ]);
     return DeviceFingerprint(

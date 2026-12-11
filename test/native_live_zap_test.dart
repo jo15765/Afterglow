@@ -92,7 +92,7 @@ void main() {
     expect(playback.currentChannel!.rawId, 'next');
     expect(controller.value.size, const Size(3840, 2160));
     expect(playback.recentlyPlayed.first.rawId, 'next');
-    // A launch resumes the channel zapped to, not the one before.
+
     expect(storage.getLastChannelId(), channel('next').id);
     expect(calls.where((c) => c.method == 'replaceLive'), hasLength(1));
     await playback.play(channel('next'));
@@ -117,7 +117,7 @@ void main() {
     await tester.pump();
     final b = playback.play(channel('second'));
     await tester.pump();
-    // Return to the first channel before its earlier failed response arrives.
+
     final c = playback.play(channel('first'));
     await tester.pump();
     first.completeError(

@@ -10,12 +10,6 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Users (2026-12-03): "Have a 1h interval option" for the automatic guide
-/// update, and a cue while the guide updates. Every hour is a choice again
-/// (12 h stays the default); an hourly tick never stacks on an update that
-/// is running or that started minutes ago; [EpgService.updating] says which
-/// guide an update is on, and [EpgService.guideLoading] is true only while
-/// one runs (or the first one is due).
 void main() {
   sqfliteFfiInit();
 
@@ -57,8 +51,6 @@ void main() {
     return s;
   }
 
-  /// Hourly auto-refresh over [sources], its timer stopped: the test calls
-  /// the ticks itself.
   Future<EpgService> hourly(List<EpgSource> sources) async {
     final service = EpgService(await storage(), database: epgDb)
       ..startAutoRefresh(AppConstants.hourlyRefreshMinutes, () => sources)
@@ -111,7 +103,7 @@ void main() {
       }
 
       await http.runWithClient(() async {
-        // Update EPG Now, still downloading when the hourly tick comes.
+
         final first = service.refreshAll();
         while (requests == 0) {
           await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -121,13 +113,13 @@ void main() {
         gate.complete();
         await first;
         expect(service.lastUpdated, isNotNull);
-        // Ten minutes after it started: skipped.
+
         expect(
             await service.autoRefreshTick(
                 now: DateTime.now().add(const Duration(minutes: 10))),
             isFalse);
         expect(requests, 1, reason: 'one download, not three');
-        // 50 minutes after: the hourly update runs.
+
         expect(
             await service.autoRefreshTick(
                 now: DateTime.now().add(const Duration(minutes: 50))),
@@ -160,7 +152,6 @@ void main() {
     });
   });
 
-  // LOG-63BD76: Search reads the title list an update leaves behind.
   test('an update remakes the title list Search reads', () async {
     final service = await hourly([
       (url: 'http://one/x.xml', knownChannelIds: const <String>{}),
@@ -200,8 +191,6 @@ void main() {
       service.dispose();
     });
 
-    // Owner, 2026-12-03: the cue and "Loading guide…" are for full
-    // updates; one failed guide tried again stays quiet.
     test('the retry of a failed guide shows no cue', () async {
       final service = await hourly([
         (url: 'http://one/x.xml', knownChannelIds: const <String>{}),

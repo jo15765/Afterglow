@@ -1,13 +1,5 @@
 part of 'vesper_tools.dart';
 
-// The full-screen player's Sources (owner, 2026-11-18): the live channel
-// playing now and its other streams, the same list the drawer shows
-// ([liveSourceRows]: quality copies, playlist editor fallbacks, the same
-// channel in other playlists, a Dispatcharr channel's streams). list shows
-// them; play switches the channel to one, for this viewer only. Adding a
-// source = playlist_editor add_fallback (undoable); the Dispatcharr order
-// is the settings key dispatcharr_sources.
-
 final _sourcesTool = VesperTool(
   name: 'sources',
   description: 'The Sources of the live channel playing full screen on the '
@@ -34,9 +26,7 @@ final _sourcesTool = VesperTool(
     'required': ['action'],
   },
   run: (box, args, caller) async {
-    // Computers, iPhone and Apple TV play in DesktopPlayerScreen, which
-    // PlaybackService doesn't know about: say so instead of "No live
-    // channel is playing" (isDesktop missed iPhone / Apple TV).
+
     if (usesMediaKit) {
       throw VesperToolError(
           'Sources from an AI app work on Android TV boxes only. On this '
@@ -81,8 +71,7 @@ final _sourcesTool = VesperTool(
         return {
           'playing': c.sourceName,
           'channel': playing.name,
-          // What the switch said: a Dispatcharr switch (for everyone on
-          // that server), a Tuliprox source change, or its refusal.
+
           if (switched != null) 'note': switched,
         };
       default:

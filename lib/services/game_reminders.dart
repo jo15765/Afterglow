@@ -89,8 +89,6 @@ class GameReminderNotice {
           now.difference(reminder.early) <= const Duration(minutes: 1);
 }
 
-/// Per-game and automatic team reminders, scoped to the viewer and device.
-/// The app-wide overlay schedules the next deadline only while foregrounded.
 class GameReminders extends ChangeNotifier {
   GameReminders(this._storage,
       {DateTime Function()? now,
@@ -198,7 +196,7 @@ class GameReminders extends ChangeNotifier {
         }
         if (schedule != null) reconcile(schedule.games);
       } catch (_) {
-        /* Keep saved schedule through a temporary network failure. */
+
       }
     }
   }
@@ -272,7 +270,7 @@ class GameReminders extends ChangeNotifier {
         }
       }
     } catch (_) {
-      // A corrupt/older preference must not prevent startup.
+
     }
   }
 
@@ -336,7 +334,6 @@ class GameReminders extends ChangeNotifier {
     return old == null;
   }
 
-  /// Set or edit one game's advance time; a start-time notice is always kept.
   Future<void> setReminder(SportsGame game, {required int leadMinutes}) async {
     loadViewer();
     if (!canSet(game) ||
@@ -380,8 +377,6 @@ class GameReminders extends ChangeNotifier {
     if (!_disposed && viewerId == viewer) notifyListeners();
   }
 
-  /// Fresh schedules already obtained by My Teams update known reminders.
-  /// Automatic team schedules also refresh while the app is foregrounded.
   void reconcile(Iterable<SportsGame> games, {bool persist = true}) {
     loadViewer();
     var changed = false;
@@ -445,7 +440,7 @@ class GameReminders extends ChangeNotifier {
 
   List<GameReminderNotice> poll() {
     loadViewer();
-    // Sports Trak off: reminders stay saved but never pop up.
+
     if (_storage.getSportsOff()) return const [];
     final time = now().toUtc();
     final notices = <GameReminderNotice>[];

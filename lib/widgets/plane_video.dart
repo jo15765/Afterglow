@@ -9,12 +9,6 @@ import '../services/apple_tv_video_plane.dart';
 import 'radio_screen.dart';
 import '../utils/video_fit.dart';
 
-/// Where the guide's player shows on Apple TV (full screen, the guide's
-/// preview, Home's and Sports Trak's mini players): asks for the native
-/// video plane for [player] and, once mpv draws there, leaves a clear hole
-/// the plane shows through ([AppleTvVideoPlane]). Until then, and wherever
-/// the plane can't be used (not Apple TV, a failed start), [child] (the
-/// texture `Video`) shows as before.
 class PlaneVideo extends StatefulWidget {
   const PlaneVideo({
     super.key,
@@ -29,16 +23,12 @@ class PlaneVideo extends StatefulWidget {
   final Player player;
   final Widget child;
 
-  /// Full screen's picture mode; null = fitted (every preview).
   final VideoFit? fit;
 
-  /// The picture's shape (media_kit's video rect), for [fit].
   final double? Function()? ratio;
 
-  /// The plane's corner radius (window points).
   final double radius;
 
-  /// For Send log: which place.
   final String why;
 
   @override
@@ -58,8 +48,6 @@ class PlaneVideoState extends State<PlaneVideo> {
 
   RenderBox? get box => _key.currentContext?.findRenderObject() as RenderBox?;
 
-  /// Painted this frame (a route covered by an opaque one has its tickers
-  /// off, like a hidden Visibility).
   bool get visible => mounted && _tickerOn;
 
   @override
@@ -102,8 +90,7 @@ class PlaneVideoState extends State<PlaneVideo> {
         fit: StackFit.passthrough,
         children: [
           _picture(),
-          // Radio channels (sound, no video track): logo, name and guide
-          // instead of the last picture of the channel before.
+
           Positioned.fill(
               child: DesktopRadioLayer(
                   player: widget.player, full: widget.fit != null)),
@@ -120,9 +107,7 @@ class PlaneVideoState extends State<PlaneVideo> {
           fit: StackFit.expand,
           children: [
             Offstage(offstage: on, child: widget.child),
-            // Own repaint boundary: the clear must be its own small picture,
-            // drawn onto the frame after what's behind it (inside a bigger
-            // cached picture it would only clear that picture's pixels).
+
             if (on) RepaintBoundary(child: _PlaneHole(key: _key)),
           ],
         );

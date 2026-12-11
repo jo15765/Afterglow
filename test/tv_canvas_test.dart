@@ -23,7 +23,7 @@ void main() {
     ));
     expect(seen.size, const Size(960, 540));
     expect(seen.devicePixelRatio, 2);
-    // 96x54 logical in the corner = 192x108 on the 1920x1080 screen.
+
     final rect = tester.getRect(find.byKey(const Key('corner')));
     expect(rect, const Rect.fromLTWH(1728, 972, 192, 108));
   });
@@ -93,10 +93,10 @@ void main() {
     ));
     final context = tester.element(find.byKey(const Key('button')));
     final box = context.findRenderObject()! as RenderBox;
-    // The screen sees it at twice the place and size...
+
     expect(tester.getRect(find.byKey(const Key('button'))),
         const Rect.fromLTWH(200, 100, 80, 40));
-    // ...the overlay, where the menu opens, at the app's own place.
+
     expect(overlayRectOf(context, box), const Rect.fromLTWH(100, 50, 40, 20));
   });
 }

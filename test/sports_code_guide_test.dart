@@ -7,8 +7,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'handoff_sports_regression_test.dart' show channel;
 
-/// Guides that write a game only in team codes ("NBA: TOR @ BOS"; GiladG2,
-/// Discord 2026-11-18).
 class _Guide extends EpgService {
   _Guide(super.storage, this.programmes);
   final List<EpgProgram> programmes;
@@ -65,7 +63,7 @@ void main() {
     final epg = _Guide(storage, [
       on(a.rawId, 'NBA: TOR @ BOS'),
       on(b.rawId, 'NBA Basketball: BOS vs. TOR'),
-      // One code of this game only: another game.
+
       on(c.rawId, 'NBA: TOR @ NYK'),
     ]);
     final matcher = SportsChannelMatcher(epg);
@@ -75,8 +73,7 @@ void main() {
     final found = out[SportsChannelPicks.eventKey(game)]!;
     expect(found.map((m) => m.channel.rawId), unorderedEquals(['a', 'b']));
     expect(found.every((m) => m.reason == MatchReason.guide), isTrue);
-    // The guide is asked for the pair, never a bare code ("tor" is in
-    // "Doctor").
+
     expect(epg.asked, contains('TOR @ BOS'));
     expect(epg.asked, isNot(contains('TOR')));
   });

@@ -1,42 +1,23 @@
 part of 'vesper_tools.dart';
 
-// Media Hub for AI apps (Discord request, 2026-11-09): find a title, list
-// the streams its sources offer (provider, quality, audio, size; never the
-// links, which can carry debrid keys), play it with the best or a chosen
-// stream, and swap the playing stream the way the player's source drawer
-// does. How the playing stream is doing is in now_playing (quality).
-
-/// Media Hub as the media_hub tool sees it (AppVesperHub on the app's
-/// ArchiveService and navigator).
 abstract interface class VesperHub {
-  /// Titles matching [query], best first; never titles kept under Other.
+
   Future<List<HubTitle>> search(String query,
       {ArchiveType? type, int limit = 8});
 
-  /// [title] with its full details (a show's episodes); null when its
-  /// source is gone.
   Future<HubTitle?> details(HubTitle title);
 
-  /// Every stream [title]'s sources offer (a show: its [episode]'s).
   Future<List<ArchiveStreamOption>> streams(HubTitle title,
       {ArchiveVideo? episode});
 
-  /// Full screen, like Play on its page: [option] plays that stream, null
-  /// = the app's own choice (the stream picked last time, Auto-play, or
-  /// the list on the TV). Returns the id the player will play it under.
   Future<String> play(HubTitle title,
       {ArchiveVideo? episode, ArchiveStreamOption? option});
 
-  /// The show's page, for the viewer to pick an episode.
   Future<void> openShow(HubTitle show);
 
-  /// The viewer's Continue watching (movies, then shows): a movie, or a
-  /// show with the episode to go on with, like Media Hub's own row.
   List<(HubTitle, ArchiveVideo?)> continueWatching();
 }
 
-/// One stream handed out by the sources action: of a title (and episode),
-/// or of what is playing ([channelId]).
 class HubStream {
   const HubStream(this.option, {this.title, this.episode, this.channelId});
   final ArchiveStreamOption option;
@@ -48,14 +29,10 @@ class HubStream {
   String get key => 'o:${title?.key ?? channelId}|${episode?.id ?? ''}|$id';
 }
 
-/// How long play waits for the stream to start before answering (tests: 0).
 Duration mediaHubStartWait = const Duration(seconds: 20);
 
 const _hubStreamCap = 25;
 
-/// True: the stream says it's ready (debrid cached: ⚡ or `+]`); false: the
-/// provider is still downloading it (its link plays a short "being
-/// downloaded" clip, see ArchiveReadyWatch); null: it doesn't say.
 bool? hubStreamReady(ArchiveStreamOption o) {
   final label = '${o.stream.name ?? ''} ${o.stream.title ?? ''}';
   if (label.toLowerCase().contains('download') || label.contains('⏳')) {
@@ -65,8 +42,6 @@ bool? hubStreamReady(ArchiveStreamOption o) {
   return null;
 }
 
-/// The audio a stream's labels advertise ("E-AC-3 5.1 Atmos"); never
-/// guessed, null when they say nothing.
 String? hubStreamAudio(ArchiveStreamOption o) {
   final text =
       archiveStreamLabel('${o.stream.name ?? ''} ${o.stream.title ?? ''}');
@@ -85,7 +60,7 @@ String? hubStreamAudio(ArchiveStreamOption o) {
                       : has(r'\baac')
                           ? 'AAC'
                           : null;
-  // "DDP5.1", "Atmos.7.1" (release names use dots between words).
+
   final layout = RegExp(r'(?<!\d)([257])[.]([01])(?!\d)').firstMatch(text)?[0];
   final parts = [
     if (codec != null) codec,
@@ -95,9 +70,6 @@ String? hubStreamAudio(ArchiveStreamOption o) {
   return parts.isEmpty ? null : parts.join(' ');
 }
 
-/// The viewer's Media Hub playback order (Settings > Media Hub > Playback:
-/// preferred source, highest quality within their limit, language, or the
-/// largest file), skipping links still downloading and trailers.
 ArchiveStreamOption? hubBestStream(
     StorageService storage, List<ArchiveStreamOption> options) {
   final playable = [
@@ -106,7 +78,7 @@ ArchiveStreamOption? hubBestStream(
   ];
   final prefs = ArchivePlaybackPreferences.read(storage);
   final ranked = prefs.ranked(playable);
-  // Nothing within the viewer's limits: still the best language first.
+
   final fallback = prefs.ranked(playable, strict: false).firstOrNull;
   if (storage.getArchiveAutoLargest()) {
     return largestArchiveStream(prefs.bestLanguage(ranked)) ??
@@ -116,9 +88,6 @@ ArchiveStreamOption? hubBestStream(
   return ranked.firstOrNull ?? fallback;
 }
 
-/// How [hubBestStream] picks, for the model to explain it (the pick was
-/// past the listed streams and a model said it couldn't tell why, owner
-/// 2026-11-09).
 String hubBestRule(StorageService storage) {
   final prefs = ArchivePlaybackPreferences.read(storage);
   return [
@@ -139,9 +108,6 @@ String hubBestRule(StorageService storage) {
   ].join('; ');
 }
 
-/// The stream after [current] in [options] (wrapping; -1 = unknown, from
-/// the first), skipping links still downloading and trailers; null when
-/// there's no other.
 ArchiveStreamOption? hubNextStream(
     List<ArchiveStreamOption> options, int current) {
   for (var step = 1; step <= options.length; step++) {
@@ -161,8 +127,7 @@ Map<String, Object?> _describeStream(VesperToolbox box, HubStream s,
   if (details.length > 160) details = '${details.substring(0, 160)}…';
   final formats = archiveStreamFormats(o);
   final audio = hubStreamAudio(o);
-  // The audio languages its label names; none = not said (an untagged
-  // release is usually English).
+
   final languages = streamLanguagesOf(
       archiveStreamLabel('${o.stream.name ?? ''} ${o.stream.title ?? ''}'));
   final bytes = archiveStreamBytes(o);
@@ -189,10 +154,6 @@ String _episodeLabel(ArchiveVideo v) =>
     'E${v.episode.toString().padLeft(2, '0')}'
     '${v.title.isEmpty ? '' : ' - ${v.title}'}';
 
-/// A Media Hub title for an AI app. Several titles can share a name and a
-/// year (three "The Odyssey (2026)", 2026-11-15): the source, ids, a short
-/// description, cast and director tell them apart. [full] is the info
-/// action's view (whole description, more cast, genres, runtime).
 Map<String, Object?> _describeHubTitle(VesperToolbox box, HubTitle t,
     {bool full = false}) {
   final m = t.meta;
@@ -220,8 +181,6 @@ Map<String, Object?> _describeHubTitle(VesperToolbox box, HubTitle t,
   };
 }
 
-/// Media Hub titles named like [name]'s best match when more than one
-/// shares that exact name (case and accents aside); else empty.
 Future<List<HubTitle>> _sameNamedHubTitles(VesperHub hub, String name) async {
   final found = await hub.search(name, limit: 8);
   if (found.length < 2) return const [];
@@ -239,8 +198,6 @@ bool _aired(ArchiveVideo v) {
   return date == null || !date.isAfter(DateTime.now());
 }
 
-/// The title of a ref (or the best match for query); with [args]' season
-/// and episode for a show, that episode (from its full details).
 Future<(HubTitle, ArchiveVideo?)> _hubTarget(
     VesperToolbox box, VesperHub hub, Map<String, Object?> args) async {
   final ref = _str(args, 'ref');
@@ -276,8 +233,6 @@ Future<(HubTitle, ArchiveVideo?)> _hubTarget(
   return (full, video);
 }
 
-/// What is playing, with its Media Hub streams; throws when it isn't from
-/// Media Hub.
 Future<(Channel, ArchivePlaybackSources, List<ArchiveStreamOption>)>
     _playingHub(VesperToolbox box) async {
   if (usesMediaKit) return _desktopPlayingHub();
@@ -295,8 +250,6 @@ Future<(Channel, ArchivePlaybackSources, List<ArchiveStreamOption>)>
   return (playing, sources, options);
 }
 
-/// Waits (up to [mediaHubStartWait]) for [id] to play in a new player (not
-/// [before], the one playing when asked); a short answer for the model.
 Future<Map<String, Object?>> _awaitStart(
     VesperToolbox box, String id, Object? before) async {
   if (usesMediaKit) return _desktopAwaitStart(id);
@@ -502,7 +455,7 @@ final _mediaHubTool = VesperTool(
       case 'play':
         final picked = box.lookup(_str(args, 'ref'));
         if (picked is HubStream && picked.title == null) {
-          // A stream of what is playing: that's a switch.
+
           return _switchStream(box, caller, picked.id);
         }
         if (picked is HubStream) {
@@ -596,8 +549,6 @@ final _mediaHubTool = VesperTool(
   },
 );
 
-/// The playing Media Hub title to another of its streams (a stream ref's
-/// id, "next" or "best"), at the same position, like the source drawer.
 Future<Map<String, Object?>> _switchStream(
     VesperToolbox box, VesperCaller caller, String which) async {
   final (playing, sources, options) = await _playingHub(box);
@@ -659,8 +610,6 @@ Future<Map<String, Object?>> _switchStream(
 
 const _hubStats = MethodChannel('vespertv/stats');
 
-/// How the playing stream is doing, like the Data pool: picture, HDR,
-/// audio, downloaded bitrate over ~1.5 s, buffer and dropped frames.
 Future<Map<String, Object?>> _playingQuality(VesperToolbox box) async {
   final c = box.playback.controller;
   if (c == null || !c.value.isInitialized) return const {};
@@ -704,7 +653,7 @@ Future<Map<String, Object?>> _playingQuality(VesperToolbox box) async {
       if (parts.isNotEmpty) out['audio'] = parts.join(' · ');
     }
   } catch (_) {
-    // Not every stream reports its tracks.
+
   }
   if (first != null) {
     await Future<void>.delayed(const Duration(milliseconds: 1500));

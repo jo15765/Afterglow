@@ -11,9 +11,6 @@ import '../../widgets/tv_text_field_gate.dart';
 import 'phone_mic_sheet.dart';
 import '../../utils/refined_finish.dart';
 
-/// Opens the Vesper panel over [navigator]'s current screen (the remote's
-/// voice button, the mic buttons, the assistant launch). [listen] starts
-/// the microphone at once; [text] is asked at once instead (the phone).
 Future<void> showVesperPanel(NavigatorState navigator,
     {bool listen = true, String? text}) {
   if (VesperPanel._open) return Future.value();
@@ -36,9 +33,6 @@ Future<void> showVesperPanel(NavigatorState navigator,
   ));
 }
 
-/// The bottom card: what was heard, Vesper's answer, Talk / Type / Phone.
-/// iPhone: microphone and speech recognition are allowed in its own
-/// Settings app, not Android's.
 String _iosMicDenied() => tr(
     'Afterglow TV may not use the microphone. Allow Microphone and Speech Recognition in Settings > Afterglow TV, or type instead.');
 
@@ -179,8 +173,7 @@ class _VesperPanelState extends State<VesperPanel> {
     });
     final route = ModalRoute.of(context);
     final reply = await VesperAi.instance.ask(text);
-    // An action (play, open) closed every screen above the home, this panel
-    // included: the answer goes to the bottom-of-screen line instead.
+
     if (!mounted || !(route?.isActive ?? false)) {
       if (reply.text.isNotEmpty) VesperAi.instance.showBubble(reply.text);
       return;
@@ -231,8 +224,7 @@ class _VesperPanelState extends State<VesperPanel> {
     return Align(
       alignment: Alignment.bottomCenter,
       child: Padding(
-        // A pushed route without a Scaffold: nothing else makes room for
-        // the on-screen keyboard (it hid the typed text on an iPhone).
+
         padding: EdgeInsets.fromLTRB(16, 16, 16,
             (width < 600 ? 16 : 40) + MediaQuery.viewInsetsOf(context).bottom),
         child: ConstrainedBox(
@@ -240,7 +232,7 @@ class _VesperPanelState extends State<VesperPanel> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(22),
             child: BackdropFilter(
-              // Apple TV: a tint, never a live blur (GlassBlur.backdrop).
+
               enabled: GlassBlur.backdrop,
               filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
               child: Material(
@@ -361,8 +353,6 @@ class _VesperPanelState extends State<VesperPanel> {
   }
 }
 
-/// The breathing gold orb: bigger with the voice level while listening,
-/// pulsing while thinking.
 class _Orb extends StatefulWidget {
   const _Orb(
       {required this.active,
@@ -394,9 +384,6 @@ class _OrbState extends State<_Orb> with SingleTickerProviderStateMixin {
     _sync();
   }
 
-  /// Pulses only while thinking: a pulse that never stopped drew a frame
-  /// 60 times a second, under a blur, for as long as the panel was open
-  /// (frame cost audit, 2026-11-13).
   void _sync() {
     if (widget.thinking && !widget.active) {
       if (!_pulse.isAnimating) _pulse.repeat(reverse: true);

@@ -13,12 +13,6 @@ import java.io.FileNotFoundException
 import java.io.InputStream
 import java.net.HttpURLConnection
 
-/**
- * VesperTV opens `content://com.nox.nox_iptv.sportshelper.fetch/get?u=<https link>` for reading and
- * gets a pipe: first line `<HTTP status> <Retry-After or ->`, then the body. The request runs in
- * this app, which the viewer leaves out of the VPN, so ESPN sees the viewer's own connection (the
- * same as turning the VPN off for Sports Trak alone). Only VesperTV, only [HelperRules.ALLOWED].
- */
 class FetchProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 

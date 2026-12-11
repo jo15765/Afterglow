@@ -11,25 +11,6 @@ import 'dart:typed_data';
 import '../models/channel.dart';
 import 'app_log.dart';
 
-/// Settings > Help > Speed test (owner, 2026-11-30: "a speed test in the app
-/// so a user can see how much internet the app is getting"). Two parts, the
-/// owner's choice "Internet + your provider":
-///
-/// 1. **Internet**: Cloudflare's public speed test (speed.cloudflare.com, no
-///    account or key): a few pings, then about 8 s of download over 4
-///    connections (stops at 300 MB on a fast line). Each connection reads on
-///    its own isolate: on the main one, TLS + the UI shared one core and the
-///    Homatics measured 55 Mbit/s where its own curl got 112-138 (owner,
-///    2026-11-30, Wi-Fi 6 at 1200 Mbit/s).
-/// 2. **Provider**: one live channel over a single connection for 10 s, like
-///    the player opens it. The channel's own clock says how much picture came
-///    in: MPEG-TS by its PCR ([TsClock]), HLS by its segments' lengths. More
-///    seconds of picture than seconds of waiting = it keeps up; fewer = it
-///    buffers whatever the internet test said.
-///
-/// Plain `dart:io` [HttpClient]: the same code on Android, Apple TV, iPhone
-/// and computers. The screen stops whatever plays first (one-connection
-/// accounts).
 class SpeedTest {
   SpeedTest({
     this.internetBase = 'https://speed.cloudflare.com',
@@ -55,9 +36,6 @@ class SpeedTest {
 
   bool get cancelled => _cancelled;
 
-  /// Cloudflare said no (429 Too Many Requests after many tests from one
-  /// connection, 2026-11-30: Retry-After ~56 min; or 403): its status and
-  /// how long it asks to wait. The screen says so instead of "couldn't reach".
   ({int status, int? retryAfterSec})? get refused => _refused;
   ({int status, int? retryAfterSec})? _refused;
 
@@ -65,7 +43,6 @@ class SpeedTest {
     _refused = (status: status, retryAfterSec: int.tryParse(retryAfter ?? ''));
   }
 
-  /// Ends everything at once (Stop, the page closing).
   void cancel() {
     _cancelled = true;
     for (final c in [..._clients]) {
@@ -92,14 +69,11 @@ class SpeedTest {
     c.close(force: true);
   }
 
-  // ---------------------------------------------------------------- internet
-
-  /// Null when Cloudflare couldn't be reached at all.
   Future<InternetResult?> internet(
       {void Function(SpeedProgress)? onProgress}) async {
     final ping = await _ping(onProgress);
     if (_cancelled) return null;
-    // Refused already: the download would only ask again.
+
     final download =
         _refused?.status == 429 ? null : await _download(onProgress);
     if (_cancelled) return null;
@@ -140,17 +114,15 @@ class SpeedTest {
               res.statusCode, res.headers[HttpHeaders.retryAfterHeader]?.first);
           break;
         }
-        // Cloudflare sends Server-Timing twice (its timings + `cfL4` with the
-        // connection's round trip): `headers.value` throws on two, which
-        // left the ping out on the Homatics (owner's screenshot, 1104).
+
         final timing = res.headers['server-timing'] ?? const <String>[];
         measured = minRttMs(timing) ?? measured;
-        // The first one also opened the connection (TCP + TLS).
+
         if (k == 0) continue;
         times.add(math.max(0, ms - serverMs(timing)));
       }
     } catch (_) {
-      // No ping: the download still says something.
+
     } finally {
       _close(client);
     }
@@ -160,8 +132,6 @@ class SpeedTest {
     return times[times.length ~/ 2].round();
   }
 
-  /// Milliseconds the server says it spent: the longest `dur=` of its
-  /// Server-Timing entries (`cfSpeedEdge;dur=4, cfSpeedWorker;dur=41`).
   static double serverMs(Iterable<String> headers) {
     var most = 0.0;
     for (final h in headers) {
@@ -172,8 +142,6 @@ class SpeedTest {
     return most;
   }
 
-  /// The connection's shortest round trip as Cloudflare's own TCP measured it
-  /// (`cfL4;desc="?proto=TCP&rtt=14875&min_rtt=14634..."`, microseconds).
   static double? minRttMs(Iterable<String> headers) {
     for (final h in headers) {
       final m = RegExp(r'min_rtt=(\d+)').firstMatch(h);
@@ -196,7 +164,7 @@ class SpeedTest {
       if (m is SendPort) {
         stops.add(m);
       } else if (m is List && m.length == 2) {
-        // A worker's refusal: [status, Retry-After].
+
         _noteRefused(m[0] as int, m[1] as String?);
       } else if (m is int) {
         if (m >= 0) {
@@ -216,13 +184,13 @@ class SpeedTest {
         _isolates.add(isolate);
       }
     } catch (_) {
-      // Isolates refused: whatever started still counts.
+
     }
     if (mine.isEmpty) {
       inbox.close();
       return null;
     }
-    // Workers that never started never say "done".
+
     finished += connections - mine.length;
 
     final meter = RateMeter();
@@ -259,7 +227,7 @@ class SpeedTest {
     stopAll();
     final ms = sw.elapsedMilliseconds;
     final got = total;
-    // Their last counts are late by at most a tick: the result is taken now.
+
     Timer(const Duration(seconds: 2), () {
       for (final i in mine) {
         i.kill(priority: Isolate.immediate);
@@ -268,8 +236,7 @@ class SpeedTest {
       inbox.close();
     });
     if (got <= 0 || _cancelled) return null;
-    // After the first second (connections opening, TCP speeding up); a fast
-    // line that hit the cap early counts it all.
+
     final window = ms - warmMs;
     final mbps = warmBytes >= 0 && window >= 500
         ? (got - warmBytes) * 8 / (window / 1000) / 1e6
@@ -277,8 +244,6 @@ class SpeedTest {
     return (mbps: mbps, bytes: got, seconds: ms / 1000);
   }
 
-  /// One download connection on its own isolate: sends the bytes it read
-  /// every 100 ms, -1 when it ends; any message on its port stops it.
   static Future<void> _downloadWorker(({String url, SendPort port}) job) async {
     final control = ReceivePort();
     job.port.send(control.sendPort);
@@ -330,9 +295,6 @@ class SpeedTest {
     client.close(force: true);
   }
 
-  // ---------------------------------------------------------------- provider
-
-  /// [headers]: the player's User-Agent + the channel's own headers.
   Future<ProviderResult> provider(Channel channel,
       {required Map<String, String> headers,
       void Function(SpeedProgress)? onProgress}) async {
@@ -404,7 +366,7 @@ class SpeedTest {
 
   static bool _startsWithM3u(List<int> bytes) {
     var i = 0;
-    // A UTF-8 byte order mark first.
+
     if (bytes.length >= 3 &&
         bytes[0] == 0xEF &&
         bytes[1] == 0xBB &&
@@ -423,7 +385,7 @@ class SpeedTest {
     try {
       return await it.moveNext().timeout(wait);
     } catch (_) {
-      // Waited too long, or the connection ended (Stop closes it).
+
       return false;
     }
   }
@@ -438,7 +400,6 @@ class SpeedTest {
     return utf8.decode(bytes.takeBytes(), allowMalformed: true);
   }
 
-  /// A continuous stream (MPEG-TS, or anything else) read for [providerTime].
   Future<ProviderResult> _stream(StreamIterator<List<int>> it, List<int> first,
       int firstByteMs, void Function(SpeedProgress)? onProgress) async {
     final sw = Stopwatch()..start();
@@ -484,8 +445,6 @@ class SpeedTest {
     );
   }
 
-  /// HLS: the segments a player would start with (the last three), then the
-  /// new ones as the playlist grows, until [providerTime].
   Future<ProviderResult> _hls(
       HttpClient client,
       Uri playlistUri,
@@ -496,7 +455,7 @@ class SpeedTest {
     var at = playlistUri;
     var list = HlsPlaylist.parse(text, at);
     if (list.variants.isNotEmpty) {
-      // The best picture: the one that needs the most.
+
       final best =
           list.variants.reduce((a, b) => b.bandwidth > a.bandwidth ? b : a);
       at = best.uri;
@@ -526,7 +485,7 @@ class SpeedTest {
       final segment = list.segmentAt(next);
       if (segment == null) {
         if (list.ended || ++waits > 8) break;
-        // Caught up with live: the playlist grows every segment or so.
+
         final pause = (list.targetDuration * 500).clamp(500, 3000).round();
         await Future<void>.delayed(Duration(milliseconds: pause));
         final fetched = await _fetchText(client, at, headers);
@@ -535,8 +494,7 @@ class SpeedTest {
         if (next < list.mediaSequence) next = list.mediaSequence;
         continue;
       }
-      // A segment started before the end is read to its end (a few seconds
-      // at most): its length only counts whole.
+
       final started = sw.elapsedMilliseconds;
       final HttpClientResponse res;
       try {
@@ -583,8 +541,7 @@ class SpeedTest {
       return ProviderResult.failed(ProviderFailure.noData,
           format: StreamFormat.hls, firstByteMs: firstByteMs);
     }
-    // A player keeps up while each segment downloads faster than it plays;
-    // waiting at the live edge for the next one isn't slowness.
+
     double? paceOf(Iterable<({int start, int end, double media})> list) {
       if (list.isEmpty) return null;
       final took = list.fold<int>(0, (t, f) => t + (f.end - f.start));
@@ -625,15 +582,12 @@ class SpeedTest {
 
 enum SpeedStage { ping, download, provider }
 
-/// What a running test says while it runs.
 class SpeedProgress {
   const SpeedProgress(this.stage, {this.mbps, this.fraction = 0});
   final SpeedStage stage;
 
-  /// The speed over the last second.
   final double? mbps;
 
-  /// How far this stage is, 0..1.
   final double fraction;
 }
 
@@ -646,7 +600,6 @@ class InternetResult {
   InternetTier get tier => InternetTier.of(mbps);
 }
 
-/// What a download speed is enough for (one stream at a time).
 enum InternetTier {
   uhd,
   hd,
@@ -692,14 +645,10 @@ class ProviderResult {
   final int? firstByteMs;
   final double receivedMbps;
 
-  /// What the channel needs, from its own clock.
   final double? needMbps;
 
-  /// Seconds of picture per second of waiting, the whole test.
   final double? pace;
 
-  /// The same over the test's second half: a server's opening burst (Tuliprox
-  /// sends several seconds at once) is left out.
   final double? steadyPace;
   final double seconds;
   final ProviderFailure? failure;
@@ -735,7 +684,6 @@ class ProviderResult {
   }
 }
 
-/// The speed over the last second, from (time, total bytes) readings.
 class RateMeter {
   final _points = <(int, int)>[];
 
@@ -755,11 +703,6 @@ class RateMeter {
   }
 }
 
-/// Media seconds received over time (a continuous stream).
-///
-/// The end of a test of [endMs] is the last arrival, or 1 s before the end
-/// when nothing came later: a server sending a second of picture at a time
-/// isn't slow, and one that went quiet is.
 class PaceLog {
   final _points = <(int, double)>[];
 
@@ -767,13 +710,11 @@ class PaceLog {
 
   int _endOf(int endMs) => math.max(_points.last.$1, endMs - 1000);
 
-  /// Seconds of picture per second, the whole test.
   double? overall(int endMs) {
     if (_points.isEmpty) return null;
     return _points.last.$2 / (math.max(_endOf(endMs), 1) / 1000);
   }
 
-  /// The same over the second half of [endMs].
   double? steady(int endMs) {
     if (_points.isEmpty) return null;
     final half = endMs ~/ 2;
@@ -788,9 +729,6 @@ class PaceLog {
   }
 }
 
-/// The stream's own clock in MPEG-TS packets (the PCR, 27 MHz): how many
-/// seconds of picture came in, and how many bytes they took. A jump (a
-/// server splicing another source in) adds no time.
 class TsClock {
   static const _packet = 188;
   static const _wrap = (1 << 33) * 300;
@@ -807,10 +745,8 @@ class TsClock {
   int _lastPcrAt = 0;
   int _spanBytes = 0;
 
-  /// Seconds of the stream's clock received.
   double seconds = 0;
 
-  /// What the stream needs, from the bytes between clock readings.
   double? get mbps => seconds <= 0 ? null : _spanBytes * 8 / seconds / 1e6;
 
   void add(List<int> chunk) {
@@ -880,7 +816,6 @@ class HlsSegment {
   final double duration;
 }
 
-/// Just what the speed test needs from an HLS playlist.
 class HlsPlaylist {
   HlsPlaylist._(this.variants, this.segments, this.mediaSequence, this.ended,
       this.targetDuration);

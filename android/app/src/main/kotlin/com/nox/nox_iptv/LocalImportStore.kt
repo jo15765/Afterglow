@@ -12,18 +12,16 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Browse user-selected storage and copy import definitions into private storage. */
 class LocalImportStore(private val activity: Activity) {
     companion object {
         const val PICK_FOLDER = 4713
-        // 4714 is ExternalPlayerBridge.PLAY_REQUEST.
+
         const val PICK_FILE = 4715
     }
     private var pending: MethodChannel.Result? = null
     private var pendingFile: MethodChannel.Result? = null
     private val worker = Executors.newSingleThreadExecutor()
 
-    /** copyImportFile went past its maxBytes. */
     private class TooLargeException : Exception()
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -40,15 +38,12 @@ class LocalImportStore(private val activity: Activity) {
             }
             return
         }
-        // Add Playlist > File: one file (Downloads, Google Drive...). Dart
-        // copies it right away with copyImportFile, so no lasting permission
-        // is taken. NO_PICKER on a box without the system picker (Fire TV).
+
         if (call.method == "pickFile") {
             if (pendingFile != null) { result.error("BUSY", "File picker is open", null); return }
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                // Playlists come as audio/x-mpegurl, text/plain, octet-stream
-                // or nothing at all: every file, Dart checks the content.
+
                 type = "*/*"
             }
             pendingFile = result
@@ -73,7 +68,7 @@ class LocalImportStore(private val activity: Activity) {
                     "copyImportFile" -> {
                         val target = File(call.argument<String>("target")!!).canonicalFile
                         require(target.path.startsWith(activity.filesDir.canonicalPath + File.separator))
-                        // Streamed: a 100 MB playlist never sits in memory.
+
                         val max = call.argument<Number>("maxBytes")?.toLong() ?: Long.MAX_VALUE
                         target.parentFile?.mkdirs()
                         try {
@@ -139,8 +134,7 @@ class LocalImportStore(private val activity: Activity) {
             pendingFile = null
             val uri = data?.data
             if (resultCode != Activity.RESULT_OK || uri == null) { result.success(null); return true }
-            // The name and size, off the main thread (a cloud file's provider
-            // may take a moment to answer).
+
             try {
                 worker.execute {
                     var name = ""
@@ -154,7 +148,7 @@ class LocalImportStore(private val activity: Activity) {
                             }
                         }
                     } catch (_: Exception) {
-                        // Unknown: Dart names it playlist.m3u and counts while copying.
+
                     }
                     activity.runOnUiThread {
                         result.success(mapOf("uri" to uri.toString(), "name" to name, "size" to size))

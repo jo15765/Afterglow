@@ -17,8 +17,6 @@ import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Hold OK on a group > Rename… (owner, 2026-11-23: groups could only be
-/// renamed in the playlist editor) and Vesper's "rename the group X to Y".
 class _Host implements VesperHost {
   final questions = <String>[];
   @override
@@ -146,7 +144,6 @@ void main() {
     expect(names('Info'), contains('TSN 1'));
     expect(manager.isLiveGroupRenamed('p', 'Info'), isTrue);
 
-    // Use the provider's name.
     expect(await manager.renameLiveGroup('p', 'Info', ''), 'NEWS');
     expect(liveTitles(), ['NEWS', 'SPORTS']);
     expect(manager.isGroupFavorited('p', 'NEWS'), isTrue);
@@ -163,7 +160,6 @@ void main() {
     await manager.renameLiveGroup('p', 'NEWS', '');
     expect(liveTitles(), ['SPORTS', 'NEWS']);
 
-    // Into a hidden group: the shown one doesn't vanish with it.
     await manager.setGroupHidden('p', 'NEWS', true);
     await manager.renameLiveGroup('p', 'SPORTS', 'NEWS');
     expect([
@@ -181,7 +177,7 @@ void main() {
     expect(manager.userGroups, ['Faves']);
     expect(names('Faves'), ['RDS']);
     expect(await manager.renameUserGroup('Faves', 'NEWS'), isNull);
-    // A live group can't take an own group's name either.
+
     expect(await manager.renameLiveGroup('p', 'NEWS', 'Faves'), isNull);
     expect(liveTitles(), ['SPORTS', 'NEWS']);
   });
@@ -194,9 +190,6 @@ void main() {
     expect(manager.isGroupFavorited('p', 'Sport'), isTrue);
   });
 
-  // Discord 2026-12-03 (Thefibertek) + owner: "Give Mcp ai the tools to
-  // also do these": merge without losing a group to a hidden one, copy a
-  // whole group's channels, remove a prefix from every group name.
   test('AI merge into a hidden group\'s name: the merged group stays shown',
       () async {
     await manager.setGroupHidden('p', 'NEWS', true);
@@ -261,7 +254,7 @@ void main() {
     expect(r['changed'], isTrue, reason: '$r');
     expect(liveTitles(), contains('SPOR-TS'));
     expect(manager.isGroupFavorited('p', 'SPOR-TS'), isTrue);
-    // Undo through the AI log puts the name and the star back.
+
     await box.call('playlist_editor', {'action': 'undo'});
     expect(liveTitles(), contains('SPORTS'));
     expect(manager.isGroupFavorited('p', 'SPORTS'), isTrue);

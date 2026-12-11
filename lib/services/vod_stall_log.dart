@@ -8,33 +8,21 @@ import 'package:video_player_hdr/video_player_hdr.dart';
 import 'subtitle_tracks.dart';
 import 'vod_buffering.dart';
 
-/// Puts movie / episode buffering in Send log.
-///
-/// Viewers of one IPTV server reported buffering on its 4K movies, which
-/// average up to 100 Mbit/s (owner, 2026-11-17). The native trace only
-/// covers 5 minutes after a start or seek, so a freeze at minute 40 left
-/// nothing. This polls the player's stats every 5 s while a movie or episode
-/// plays (see [VodStallTracker] for the lines).
 class VodStallLog {
   VodStallLog(this._current, {int? Function()? connections})
       : _connections = connections ?? (() => null);
 
   static const _stats = MethodChannel('vespertv/stats');
 
-  /// The playing controller when it is a movie / episode, else null.
   final VideoPlayerHdrController? Function() _current;
 
-  /// How many connections the playing file's source allows: the
-  /// subscription's `max_connections` for a provider's file (3 for "0" =
-  /// unlimited), 3 for a Media Hub source, null when unknown (M3U, or an
-  /// account that never said).
   final int? Function() _connections;
   final _tracker = VodStallTracker();
   Timer? _timer;
   int? _readAheadAsked;
 
   void start() {
-    // The real OS, not defaultTargetPlatform: widget tests run as Android.
+
     if (kIsWeb || !Platform.isAndroid) return;
     _timer ??= Timer.periodic(VodStallTracker.every, (_) => _poll());
   }
@@ -44,25 +32,6 @@ class VodStallLog {
     _timer = null;
   }
 
-  /// Big files (a 4K remux) download over up to 3 connections when one is
-  /// slower than the file (ReadAhead), once per player as soon as the
-  /// file's average bitrate is known. Owner's Homatics, 2026-11-21: one
-  /// TorBox connection gave 41-65 Mbit/s for an 80 Mbit/s file, three gave
-  /// 114. (A 4 GB ring on storage was tried first: the box read it back
-  /// from flash at 6 MB/s and froze.)
-  ///
-  /// Any other file once its download falls behind it ([VodStallTracker
-  /// .downloadBehind]), when its source allows 2+ connections (LOG-88RB32:
-  /// a 6.3 Mbit/s episode came in at 3.2-5.4 and froze at 0:34 / 1:21 while
-  /// another player played it; owner: "extend that feature to all files ...
-  /// only if your IPTV provider gives you more than 1 connection"). The
-  /// subscription's limit caps the connections: a second one on a
-  /// 1-connection account cuts the first.
-  /// The read-ahead for a file of [fileMbps]: how many connections it may
-  /// use, or null to leave it off. A big file always (3, or fewer when the
-  /// source says so); any other file once the download fell behind it
-  /// ([behind]) and only when its source allows 2+ connections ([allowed];
-  /// null = unknown = not).
   static int? readAheadPlan(
       {required double fileMbps, required bool behind, required int? allowed}) {
     final big = fileMbps >= VodStallTracker.readAheadMbps;
@@ -117,37 +86,23 @@ class VodStallLog {
     } on MissingPluginException {
       dispose();
     } on PlatformException {
-      // Player gone between the check and the call.
+
     }
   }
 }
 
-/// The `VodBuffer:` lines, from successive stats of one player. Each holds
-/// what tells the causes apart:
-/// - the download speed before a freeze against the file's own average
-///   bitrate (slower = the source or the network can't keep up);
-/// - how much was buffered when it froze (none = starved; seconds of it =
-///   the decoder or audio, not the network);
-/// - seek waits, failed loads (retried), audio underruns, dropped frames;
-/// - a summary every 5 minutes of playing.
 class VodStallTracker {
   static const every = Duration(seconds: 5);
 
-  /// Files at least this big a bitrate (average, Mbit/s) may download over
-  /// several connections: 4K remuxes; a 4K WEB-DL (~15-25) keeps up on one.
   static const readAheadMbps = 40.0;
 
-  /// The file's average bitrate once known (size over duration).
   double? get fileMbps => _fileMbps;
 
-  /// The download fell behind the file: a freeze with the download slower
-  /// than the file, or 15 s+ of playing on a thin buffer (under 8 s) while
-  /// the last 10 s came in slower than it plays.
   bool get downloadBehind => _behind;
   bool _behind = false;
 
   int? _player;
-  final _samples = <(int, int)>[]; // (nowMs, network bytes)
+  final _samples = <(int, int)>[];
   int _stalls = 0;
   int _seekWaits = 0;
   int _underruns = 0;
@@ -168,7 +123,7 @@ class VodStallTracker {
     final now = n('nowMs');
     final lines = <String>[];
     if (player != _player) {
-      // A new player: everything it counted so far is news.
+
       _player = player;
       _samples.clear();
       _stalls = _seekWaits = _underruns = _loadErrors = _dropped = 0;
@@ -183,7 +138,7 @@ class VodStallTracker {
       ..add((now, n('bytes')))
       ..removeWhere((s) => s.$1 < now - 70000);
     final buffered = _secs(n('bufferedMs'));
-    // Read-ahead (several connections, a memory ring): how long its part plays.
+
     final fileMbps = _fileMbps;
     final conns = n('readAheadConnections');
     final stored = m['readAheadOn'] == true && fileMbps != null && fileMbps > 0
@@ -288,8 +243,6 @@ class VodStallTracker {
     return lines;
   }
 
-  /// Download speed over the last [seconds], in Mbit/s; null until there are
-  /// two samples.
   double? _rate(int now, int seconds) {
     if (_samples.length < 2) return null;
     final last = _samples.last;

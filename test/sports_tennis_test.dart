@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/services/sports_service.dart';
 
-/// ESPN's tennis scoreboard: one event per tournament, `groupings` per draw,
-/// every match of the tournament inside (shape taken from tennis/atp).
 Map<String, dynamic> _player(String name, List<num> sets, {bool? winner}) => {
       'homeAway': 'home',
       'athlete': {'id': name, 'displayName': name, 'shortName': name},
@@ -68,13 +66,13 @@ void main() {
       ]
     });
     final games = parseEspnScoreboard((body, league));
-    expect(games.map((g) => g.id), ['m1', 'm3']); // no qualifying, doubles
+    expect(games.map((g) => g.id), ['m1', 'm3']);
     final live = games.first;
     expect(live.state, GameState.live);
     expect(live.event!.title, 'European Open');
     expect(live.event!.session, 'Round 2');
     expect(live.title, contains('vs'));
-    // Live: only finished sets count (first set 6-4 won, second ongoing).
+
     expect({live.home.score, live.away.score}, {'1', '0'});
     final done = games.last;
     expect({done.home.score, done.away.score}, {'2', '1'});

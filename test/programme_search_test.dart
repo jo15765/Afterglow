@@ -12,11 +12,6 @@ import 'package:nox_iptv/utils/title_search.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Search's programmes (Discord suggestion "Program search": "The ability to
-/// search for programs when doing a search like on Tivimate"): the guide's
-/// titles folded and matched like channel names, then those titles' airings
-/// on now or to come.
-/// A guide whose title reads wait for [gate], as behind a big update.
 class _SlowGuide extends EpgDatabase {
   _SlowGuide(Database db) : super(database: db);
 
@@ -59,7 +54,7 @@ void main() {
       expect(rankProgrammeTitles(TitleSearch('hockey night'), titles), [
         'Hockey Night in Canada',
         'NHL Hockey Night',
-        // Both words are in it ("to-night"), as in channel search.
+
         'Hockey Tonight',
       ]);
       expect(rankProgrammeTitles(TitleSearch('hockey night'), titles, max: 1),
@@ -73,17 +68,16 @@ void main() {
       expect(rankProgrammeTitles(TitleSearch('новини'), titles), ['НОВИНИ']);
     });
 
-    // 2026-12-08: asked as the viewer types, a LIKE sieve in the database.
     test('LIKE patterns: the longest word, accents loose, 3 letters on', () {
       List<String> of(String q) => programmeSievePatterns(TitleSearch(q));
       expect(of('ho'), isEmpty);
       expect(of('   '), isEmpty);
       expect(of('hockey night'), ['%h__k__%']);
       expect(of('TELEMATIN'), ['%t_l_m_t__%']);
-      // Too few plain letters for LIKE: each letter's forms (GLOB).
+
       expect(of('ete').single, startsWith('*[e'));
       expect(of('eau').single, contains('É'));
-      // Not ASCII: LIKE only ignores ASCII case, so the cases come too.
+
       expect(of('новини'), ['%новини%', '%НОВИНИ%', '%Новини%']);
     });
 
@@ -126,22 +120,22 @@ void main() {
       const hour = Duration(hours: 1), day = Duration(days: 1);
       final run = guide.startSync('g');
       await guide.syncBatch(run, [
-        // Over: never listed.
+
         row('tsn.ca', -hour * 3, hour * 2, 'Hockey Night in Canada'),
-        // On now.
+
         row('tsn.ca', -const Duration(minutes: 30), hour * 2,
             'Hockey Night in Canada'),
-        // Tomorrow.
+
         row('cbc.ca', day, hour * 2, 'Hockey Night in Canada'),
-        // Past the week searched.
+
         row('cbc.ca', day * 9, hour * 2, 'Hockey Night in Canada'),
-        // In 3 days: past the 48 h searched by default (LOG-XDMFCK).
+
         row('tsn.ca', day * 3, hour * 2, 'Coupe Grey'),
         row('tv5.fr', hour * 2, hour, 'Télématin'),
         row('tsn.ca', hour * 3, hour, 'SportsCentre'),
       ]);
       await guide.finishSync(run);
-      // What the end of a guide update does.
+
       await guide.rebuildTitleList();
       titleList = guide;
       epg = EpgService(storage, database: guide);
@@ -161,7 +155,6 @@ void main() {
       expect(await epg.searchProgrammes('   '), isEmpty);
     });
 
-    // The owner's guide is Quebec French; typed without accents on a TV.
     test('accents, ligatures and a word written apart are found', () async {
       final t = DateTime.now().millisecondsSinceEpoch + 3600000;
       var i = 0;
@@ -182,7 +175,7 @@ void main() {
           'gen': 0,
         });
       }
-      // An update remakes the title list at its end.
+
       await titleList.rebuildTitleList();
       Future<List<String>> of(String q) async =>
           [for (final p in await epg.searchProgrammes(q)) p.title];
@@ -196,8 +189,6 @@ void main() {
       expect(await of('spider man'), ['Spider-Man']);
     });
 
-    // LOG-XDMFCK: a first search 40 s after a launch built it (9.6 s) on top
-    // of the launch's work. The search answers without it; the timer builds.
     test('a guide from before: searched without the index, built by the timer',
         () async {
       await db.execute('DROP INDEX idx_programme_stop_start_title');
@@ -246,8 +237,6 @@ void main() {
       expect(await built(), isTrue);
     });
 
-    // LOG-EV8DPH: built while the owner used Search, the title index held
-    // guide reads 10.8 s.
     test('the one-time build waits for the remote to rest', () async {
       await db.execute('DROP INDEX idx_programme_stop_start_title');
       final fresh =
@@ -277,7 +266,6 @@ void main() {
       expect(UserActivity.holdBuild(0), isFalse);
     });
 
-    // LOG-EV8DPH: before its title list, each search sieved 6-7.6 s.
     test('Android without the title list yet: nothing, at once', () async {
       await db.delete('title_list');
       final fresh =
@@ -308,7 +296,6 @@ void main() {
         ..isLoading = true;
       expect(await beside.searchProgrammes('hockey night'), hasLength(2));
 
-      // Too slow: the last answer for those words, or none.
       final gate = slow.gate = Completer<void>();
       expect(await beside.searchProgrammes('hockey night'), hasLength(2));
       expect(await beside.searchProgrammes('sportscentre'), isEmpty);
@@ -322,14 +309,12 @@ void main() {
       expect(await beside.searchProgrammes('sportscentre'), hasLength(1));
     });
 
-    // LOG-63BD76 (owner's work Fire Stick): one keystroke's sieve over the
-    // window's programmes took 26 s. The title list is all a keystroke reads.
     test('title list: the week ahead, accents', () async {
       expect(titleList.titleListReady, isTrue);
       expect(await epg.searchProgrammes('coupe grey'), hasLength(1));
       expect(
           (await epg.searchProgrammes('TELEMATIN')).single.channelId, 'tv5.fr');
-      // Over: never listed.
+
       expect(
           await titleList.titlesFromList(
               ['hockey'], 'hockey', DateTime.now().millisecondsSinceEpoch),

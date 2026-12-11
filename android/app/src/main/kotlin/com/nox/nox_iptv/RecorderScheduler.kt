@@ -16,13 +16,6 @@ import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Timed recordings survive the app being closed: Dart hands the whole
- * upcoming list to [setAll] (stored in prefs, one exact alarm each), the
- * alarm starts [RecorderService], and [BootReceiver] re-arms the alarms
- * after a reboot. Dart re-sends the list whenever it changes, so this is
- * only a mirror of `RecordingService` (lib/services/recording_service.dart).
- */
 object RecorderScheduler {
     private const val PREFS = "vesper_recorder"
     private const val KEY = "schedule"
@@ -47,8 +40,6 @@ object RecorderScheduler {
             flags or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    /** Replaces the schedule with [items]; returns false when only an
-     *  inexact alarm was possible (no exact-alarm permission). */
     fun setAll(context: Context, items: JSONArray): Boolean {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val old = load(context)
@@ -60,7 +51,6 @@ object RecorderScheduler {
         return arm(context)
     }
 
-    /** Sets an alarm for every stored item; starts those already due. */
     fun arm(context: Context): Boolean {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
@@ -75,8 +65,7 @@ object RecorderScheduler {
             val download = item.optString("kind") == "download"
             if (startAt <= now) {
                 RecorderService.start(context, item)
-                // A download stays listed until it finishes, so a reboot
-                // or a killed process resumes it (see [remove]).
+
                 if (download) keep.put(item)
                 continue
             }
@@ -107,7 +96,6 @@ object RecorderScheduler {
         save(context, keep)
     }
 
-    /** A download that finished (or was stopped): not resumed again. */
     fun remove(context: Context, id: String) {
         val items = load(context)
         val keep = JSONArray()
@@ -132,14 +120,13 @@ class BootReceiver : BroadcastReceiver() {
         SportsNotifications.arm(context)
         EpisodeAlertsWork.enqueue(context)
         RecorderScheduler.arm(context)
-        // The box may still be on its firmware's date: the jobs' waits are checked again later.
+
         WorkClock.checkAfterBoot(context)
-        // Settings > Startup > Open by itself (finishes the broadcast when done; last).
+
         AutoStart.onBoot(context, goAsync())
     }
 }
 
-/** MethodChannel `vespertv/recorder`. */
 class RecorderBridge(private val activity: Activity) {
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         val ctx = activity.applicationContext
@@ -168,8 +155,7 @@ class RecorderBridge(private val activity: Activity) {
                     call.argument<Map<String, Int>>("streams")?.let { DownloadPolicy.setStreams(it) }
                     result.success(null)
                 }
-                // The player is about to open [account]: give its connection
-                // back first (max ~4 s), so the provider doesn't see two.
+
                 "yield" -> {
                     val account = call.argument<String>("account") ?: ""
                     Thread {
@@ -214,7 +200,7 @@ class RecorderBridge(private val activity: Activity) {
                     }.start()
                 }
                 "networkList" -> Thread {
-                    // {"files": [...]} or {"error": "reason in plain words"}.
+
                     val r: Map<String, Any> = try {
                         mapOf("files" to NetworkFolder.list(ctx))
                     } catch (e: Throwable) {
@@ -240,9 +226,7 @@ class RecorderBridge(private val activity: Activity) {
                 "playUrl" -> result.success(NetworkFolder.playUrl(ctx, call.argument<String>("path") ?: ""))
                 "teePort" -> result.success(LiveTee.port())
                 "storage" -> {
-                    // App storage first, then every external volume the app
-                    // can write without a permission (USB drive / SD card on
-                    // most boxes show up here once mounted).
+
                     val dirs = mutableListOf<Map<String, Any>>()
                     val internal = ctx.getExternalFilesDir(null) ?: ctx.filesDir
                     val all = ctx.getExternalFilesDirs(null).filterNotNull()

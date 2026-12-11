@@ -31,17 +31,12 @@ import 'music_widgets.dart';
 
 enum MusicTab { home, explore, radio, library, search }
 
-/// Opens V-Musik (the tabs column, the phone pill, Vesper "open music").
 Future<void> openMusic(BuildContext context,
         {MusicTab tab = MusicTab.home, String? query}) =>
     Navigator.of(context).push(MaterialPageRoute(
         settings: const RouteSettings(name: 'music'),
         builder: (_) => MusicScreen(initialTab: tab, query: query)));
 
-/// V-Musik (owner, 2026-12-04: "the music section", Square's look): Home
-/// (quick picks from what this profile plays), New, Radio, Library, Search;
-/// the mini player over the tabs. Music goes on after leaving the page
-/// (the phone's notification has its controls).
 class MusicScreen extends StatefulWidget {
   const MusicScreen(
       {super.key,
@@ -52,9 +47,6 @@ class MusicScreen extends StatefulWidget {
   final MusicTab initialTab;
   final String? query;
 
-  /// The app's root (V-Musik settings > App > Music only): Back from the
-  /// tabs leaves the app (or opens Who's watching) instead of going back to
-  /// the TV home, and the launch update check shows here.
   final bool home;
 
   @override
@@ -68,11 +60,8 @@ class _MusicScreenState extends State<MusicScreen> {
   final _content = FocusScopeNode(debugLabel: 'music-content');
   final _mini = FocusScopeNode(debugLabel: 'music-mini');
 
-  /// A TV's mini player pill: its own stop (opens Now playing).
   final _miniTile = FocusNode(debugLabel: 'music-mini-tile');
 
-  /// Where the remote was before Down / a hold took it to a TV's mini
-  /// player, for Up from there.
   FocusNode? _beforeMini;
 
   late final _holds = MusicHoldKeys(
@@ -88,13 +77,8 @@ class _MusicScreenState extends State<MusicScreen> {
         (context.read<AppPreferences?>()?.isTelevision ?? false),
   );
 
-  /// The tab on screen fills it: focus its first row (or the search field).
   final _firstRow = MusicFirstRow();
 
-  /// Phones, V-Musik settings > Merge the bars when scrolling (owner,
-  /// 2026-12-05, Square): the page is scrolled down ([_scrolled]: the mini
-  /// player and the tabs are one bar), and its Home button showed the tabs
-  /// ([_tabsShown], until the next scroll or the top of the page).
   bool _scrolled = false;
   bool _tabsShown = false;
 
@@ -112,8 +96,6 @@ class _MusicScreenState extends State<MusicScreen> {
     });
   }
 
-  /// Music only: the launch update check the TV home does otherwise, shown
-  /// once nothing (V-Musik settings, Now playing) is over this page.
   Future<void> _offerUpdate() async {
     final storage = context.read<StorageService?>();
     if (storage == null) return;
@@ -131,9 +113,6 @@ class _MusicScreenState extends State<MusicScreen> {
 
   bool _exitPromptOpen = false;
 
-  /// Music only, Back at the root: like the TV home's tabs column (a warm
-  /// exit on Android, a question on a computer; Who's watching first when
-  /// the profiles selector is on).
   Future<void> _leaveApp() async {
     if (_exitPromptOpen) return;
     if (ProfileGate.backToSelector()) return;
@@ -181,15 +160,12 @@ class _MusicScreenState extends State<MusicScreen> {
     }
     setState(() {
       _tab = tab;
-      // A tab starts at its top: both bars.
+
       _scrolled = false;
       _tabsShown = false;
     });
   }
 
-  /// The page's own vertical list (not a shelf's row): scrolled down = one
-  /// bar; scrolling again after Home showed the tabs = one bar again; the
-  /// top of the page = both bars.
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
     if (!MusicPlayer.instance.mergeBars) return false;
@@ -207,8 +183,6 @@ class _MusicScreenState extends State<MusicScreen> {
     return false;
   }
 
-  /// Down from the tabs / Up from the mini player: where the remote was in
-  /// the content, else its first row (the scope alone has nothing focused).
   void _focusContent() {
     if (_content.focusedChild != null) {
       _content.requestFocus();
@@ -219,8 +193,6 @@ class _MusicScreenState extends State<MusicScreen> {
 
   void _focusPill() => _pill.requestFocus();
 
-  /// Down past the last row, or Down held: the mini player (a TV's pill
-  /// opens into the bar).
   bool _focusMini() {
     if (!MusicPlayer.instance.active || _mini.hasFocus) return false;
     final from = FocusManager.instance.primaryFocus;
@@ -234,7 +206,6 @@ class _MusicScreenState extends State<MusicScreen> {
     return true;
   }
 
-  /// Up from the mini player: where the remote was, else the page.
   void _leaveMini() {
     final back = _beforeMini;
     _beforeMini = null;
@@ -247,8 +218,6 @@ class _MusicScreenState extends State<MusicScreen> {
     }
   }
 
-  /// Back on a TV: the content → the tabs → leave. Music only (the app's
-  /// root): leave the app, on a phone too.
   void _back({required bool tv}) {
     if (tv && (_content.hasFocus || _mini.hasFocus)) {
       _focusPill();
@@ -328,8 +297,6 @@ class _MusicScreenState extends State<MusicScreen> {
     };
   }
 
-  /// A TV's page with the mini player as a small pill floating over its
-  /// bottom; the page's last row scrolls up above it ([PhonePillInset]).
   Widget _tvContent(Widget content, {required bool typing}) =>
       ListenableBuilder(
         listenable: MusicPlayer.instance,
@@ -355,10 +322,6 @@ class _MusicScreenState extends State<MusicScreen> {
         child: content,
       );
 
-  /// The phone's bottom: the mini player over the tabs (Square's two rows),
-  /// or, with Merge the bars on and the page scrolled down, one bar of Home,
-  /// the mini player and Search; its Home shows the whole tab row (no
-  /// player) until the next scroll.
   Widget _phoneBars({required bool typing}) {
     final player = MusicPlayer.instance;
     final merged =
@@ -420,7 +383,7 @@ class _MusicScreenState extends State<MusicScreen> {
     final tv = prefs?.isTelevision ?? false;
     final size = MediaQuery.sizeOf(context);
     final phone = !tv && size.width < 600;
-    // Typing: the keyboard leaves little room, the mini player waits.
+
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final content = FocusScope(node: _content, child: _body(tv: tv));
     final Widget page;
@@ -456,7 +419,7 @@ class _MusicScreenState extends State<MusicScreen> {
                         selected: _tab == tab,
                         onTap: (_) => _select(tab),
                       ),
-                    // V-Musik settings: the YouTube Music account, the sound.
+
                     TvPillItem(
                       id: 'music-settings',
                       icon: Icons.settings_outlined,
@@ -515,11 +478,8 @@ class _MusicScreenState extends State<MusicScreen> {
 
 const _titleWidth = 140.0;
 
-/// A TV's floating pill and the gap under it: the page's bottom padding.
 const _tvPillRoom = 90.0;
 
-/// Square's one bar (owner's screenshot, 2026-12-05): a round Home, the
-/// mini player, a round Search.
 class _MergedBar extends StatelessWidget {
   const _MergedBar({super.key, required this.onHome, required this.onSearch});
 
@@ -579,7 +539,7 @@ class _VMusikTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    // Big text (accessibility) shrinks it before it pushes the tabs.
+
     return SizedBox(
       width: _titleWidth,
       child: Row(children: [
@@ -603,10 +563,6 @@ class _VMusikTitle extends StatelessWidget {
   }
 }
 
-/// What's playing, small: a floating pill over the phone's tabs (Square),
-/// a bar along a computer's bottom, a pill at a TV's bottom that opens into
-/// the bar while the remote is on it ([MusicTvMiniBar]). Tap / OK opens Now
-/// playing.
 class MusicMiniPlayer extends StatelessWidget {
   const MusicMiniPlayer(
       {super.key,
@@ -617,21 +573,16 @@ class MusicMiniPlayer extends StatelessWidget {
 
   final bool bar;
 
-  /// In the phone's one bar ([_MergedBar]): Play / Pause only.
   final bool compact;
 
-  /// A TV's closed pill: what's playing and whether it plays, no buttons
-  /// (the remote opens it first).
   final bool pill;
 
-  /// The stop that opens Now playing (a TV's pill focuses it).
   final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
     final player = MusicPlayer.instance;
-    // A phone's (not a TV's pill or a computer's bar): the bars' own glass
-    // (V-Musik settings > Look).
+
     final phone = !bar && !pill;
     return ListenableBuilder(
       listenable:
@@ -651,8 +602,7 @@ class MusicMiniPlayer extends StatelessWidget {
                       height: 22,
                       child: CircularProgressIndicator(
                           strokeWidth: 2.2, color: Colors.white70))
-                  // Playing: the equalizer mark; paused: Play, as the bar's
-                  // own button would read (a pause sign read as "playing").
+
                   : Icon(
                       player.playWhenReady
                           ? Icons.graphic_eq
@@ -737,7 +687,7 @@ class MusicMiniPlayer extends StatelessWidget {
                 ...controls,
                 const SizedBox(width: 6),
               ]),
-              // The song's progress along the bottom edge.
+
               ValueListenableBuilder<int>(
                 valueListenable: player.tick,
                 builder: (context, _, __) {
@@ -799,25 +749,16 @@ class _MiniButton extends StatelessWidget {
       );
 }
 
-/// A TV's mini player (owner, 2026-12-05: "should retract to a small pill
-/// similar to the phone version to not take the whole screen width"): a
-/// small pill at the bottom; with the remote on it, the whole bar (Previous,
-/// Play / Pause, Next). Holding Down anywhere brings the remote to it
-/// ([MusicHoldKeys]).
 class MusicTvMiniBar extends StatefulWidget {
   const MusicTvMiniBar(
       {super.key, required this.scope, required this.tile, this.onUp});
 
-  /// The bar's own zone, owned by the page.
   final FocusScopeNode scope;
 
-  /// The pill's stop (opens Now playing): where the remote lands.
   final FocusNode tile;
 
-  /// Up from the bar: back to the page.
   final VoidCallback? onUp;
 
-  /// Puts the remote on the bar (its last stop, else the pill's own).
   static bool focus(FocusScopeNode scope, FocusNode tile) {
     if (MusicPlayer.instance.current == null) return false;
     final last = scope.focusedChild;
@@ -880,7 +821,7 @@ class _MusicTvMiniBarState extends State<MusicTvMiniBar> {
             widget.onUp!();
             return KeyEventResult.handled;
           }
-          // Down at the bottom stays (nothing under the bar).
+
           if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
             return KeyEventResult.handled;
           }
@@ -898,50 +839,26 @@ class _MusicTvMiniBarState extends State<MusicTvMiniBar> {
   }
 }
 
-/// TV: holding Down for two seconds brings the remote to the mini player,
-/// holding Up to the top (owner, 2026-12-05: "Holding down for 2-3sec should
-/// bring focus to that bar and expand it. Holding UP should bring you to the
-/// top pill / menu"). Only listens: the press itself moves as usual until
-/// then; once it acts, the rest of that press is swallowed.
-///
-/// A hold lasts while the key keeps coming without a real pause: its
-/// repeats, and a press within [HeldKeySwallow.repeatGap] of a release. Some
-/// remotes repeat a held key as new presses (Android gets a press with no
-/// release between, and Flutter makes a release up before each one:
-/// `synthesized`), others as press, release, press...: each release started
-/// the two seconds over, so the list raced on and the hold never came
-/// (owner's Fire Stick, 2026-12-05: "Hold up or hold down didn't jump to the
-/// top menu or player pill. It simply rapids fire"). Send log: a `MusicHold:`
-/// line for each hold of a second or more says what the remote sent.
 class MusicHoldKeys {
   MusicHoldKeys({required this.onDown, required this.onUp, this.active});
 
-  /// The hold happened: true when it moved the remote.
   final bool Function() onDown;
   final bool Function() onUp;
 
-  /// The page is on top and no field is being typed in.
   final bool Function()? active;
 
   static const holdTime = Duration(seconds: 2);
 
-  /// The key being held; whether it is down right now (not between a
-  /// release and the remote's next press); whether the hold has acted (the
-  /// rest of it then only waits for the key to be let go).
   LogicalKeyboardKey? _key;
   bool _down = false;
   bool _done = false;
 
-  /// The two seconds ended between a release and the remote's next press:
-  /// that press acts.
   bool _due = false;
   Timer? _timer;
 
-  /// After a release: no press of the key within the gap = let go.
   Timer? _gap;
   bool _madeUpRelease = false;
 
-  /// What the remote sent, for Send log.
   final _clock = Stopwatch();
   int _repeats = 0;
   int _madeUp = 0;
@@ -955,7 +872,6 @@ class MusicHoldKeys {
     _end();
   }
 
-  /// Tests: a key event, as HardwareKeyboard hands it over.
   @visibleForTesting
   void handleKey(KeyEvent event) => _onKey(event);
 
@@ -1022,8 +938,6 @@ class MusicHoldKeys {
     }
   }
 
-  /// The key was let go (or the page left): a hold of a second or more goes
-  /// to Send log with what the remote sent.
   void _end() {
     final key = _key;
     if (key != null &&

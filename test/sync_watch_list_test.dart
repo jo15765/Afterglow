@@ -8,8 +8,6 @@ import 'package:nox_iptv/services/sync_merge.dart';
 import 'package:nox_iptv/services/vesper_ai/watch_list.dart';
 import 'package:nox_iptv/utils/constants.dart';
 
-/// GitHub #39: a TV show left the watch list because sync took one device's
-/// whole list over the other's.
 const _key = AppConstants.keyVesperWatchList;
 
 WatchListItem _show(int id, {String playlist = 'p', DateTime? done}) =>

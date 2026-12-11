@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/utils/refined_finish.dart';
 
-/// Apple TV draws no blur (owner, 2026-11-28: "investigate every blur menu
-/// and fix them on tvOS"): every boxShadow / text shadow in lib goes through
-/// GlassBlur.shadows.
 void main() {
   tearDown(() => GlassBlur.cheapShadows = false);
 
@@ -43,7 +40,7 @@ void main() {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final path = entity.path.replaceAll(r'\', '/');
       if (path.endsWith('utils/refined_finish.dart')) continue;
-      // Across line breaks: the formatter puts the call on the next line.
+
       final text = entity.readAsStringSync();
       for (final m in bare.allMatches(text)) {
         final line = text.substring(0, m.start).split('\n').length;

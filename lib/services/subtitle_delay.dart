@@ -9,19 +9,6 @@ import '../models/channel.dart';
 import 'storage_service.dart';
 import 'subtitle_tracks.dart';
 
-/// Subtitle sync, the player's Subtitle sync button (Discord suggestion,
-/// owner 2026-12-05: "like the audio sync"): subtitles up to 10 s later
-/// (positive) or earlier (negative). Remembered per title: that movie, every
-/// episode of that show, or that live channel (its catch-up programmes go
-/// with it); anything else starts at no delay. Per viewer, this device only
-/// (`AppConstants.keySubtitleDelays`: not transferred or synced).
-///
-/// Every player gets it: Android's text renderer (the vendored
-/// `SubtitleDelay.java`, one value for every player, set by
-/// `PlaybackService` for the title it plays) and a downloaded file's captions
-/// ([captionOffset]); mpv's `sub-delay` on Apple TV, iPhone and computers
-/// (`desktop_stream_setup.dart`). The audio delay moves the clock the picture
-/// and the subtitles follow, so the two add up.
 class SubtitleDelay extends ChangeNotifier {
   SubtitleDelay._();
 
@@ -30,11 +17,8 @@ class SubtitleDelay extends ChangeNotifier {
   static const maxMs = 10000;
   static const stepMs = 100;
 
-  /// Titles remembered; the one changed longest ago goes first.
   static const maxTitles = 300;
 
-  /// Holding Left / Right speeds up: 0.1 s steps, then 0.2, then 0.5 s
-  /// (whole tenths, so the label stays exact): 10 s in one hold.
   static int stepFor(int repeats) => repeats < 8
       ? stepMs
       : repeats < 20
@@ -44,7 +28,6 @@ class SubtitleDelay extends ChangeNotifier {
   static int step(int ms, int direction, {int by = stepMs}) =>
       (ms + direction * by).clamp(-maxMs, maxMs);
 
-  /// "+1.2 s", "-0.5 s"; null for no delay (a tile shows nothing then).
   static String? detail(int ms) {
     if (ms == 0) return null;
     final seconds = ms.abs() / 1000;
@@ -53,7 +36,6 @@ class SubtitleDelay extends ChangeNotifier {
     return '${ms > 0 ? '+' : '-'}$value s';
   }
 
-  /// "+1.2 s · subtitles later", "-0.5 s · subtitles earlier", "No delay".
   static String label(int ms) {
     final value = detail(ms);
     if (value == null) return tr('No delay');
@@ -62,17 +44,8 @@ class SubtitleDelay extends ChangeNotifier {
         : tr('{value} · subtitles earlier', {'value': value});
   }
 
-  /// video_player_hdr's caption offset for a downloaded subtitle file: it
-  /// looks the caption up at the position plus the offset, so a positive
-  /// offset shows captions EARLIER (its doc comment says the opposite; the
-  /// code decides).
   static Duration captionOffset(int ms) => Duration(milliseconds: -ms);
 
-  /// A downloaded file's captions on [controller] follow [ms]. Set twice:
-  /// `setCaptionOffset` looks the caption up with the offset it had before
-  /// (it reads it before storing the new one), so the line would only
-  /// change at the next position tick, never while paused; the second call
-  /// shows the right one at once.
   static void applyToCaptions(VideoPlayerHdrController controller, int ms) {
     final offset = captionOffset(ms);
     controller.setCaptionOffset(offset);
@@ -81,10 +54,6 @@ class SubtitleDelay extends ChangeNotifier {
 
   static final _catchupOfLive = RegExp('^${Channel.catchupPrefix}(.+)_\\d+\$');
 
-  /// The title [channel]'s delay belongs to: one per series
-  /// ([SubtitleTracks.seriesKeyOf]), per movie, per live channel (its
-  /// catch-up programmes, `cu_<live raw id>_<start>`, share it). Null when
-  /// nothing plays.
   static String? keyOf(Channel? channel) {
     if (channel == null) return null;
     final raw = channel.rawId;
@@ -96,7 +65,6 @@ class SubtitleDelay extends ChangeNotifier {
     return SubtitleTracks.seriesKeyOf(channel);
   }
 
-  /// What a delay set for [channel] is kept for (the dialog says it).
   static String keptFor(Channel channel) {
     final key = keyOf(channel);
     if (key == null) return '';
@@ -105,26 +73,19 @@ class SubtitleDelay extends ChangeNotifier {
     return tr('Saved for every episode of this show.');
   }
 
-  // ------------------------------------------------------------ memory
-
   StorageService? _storage;
   String? _viewer;
 
-  /// In the order changed (map literals keep it): the oldest goes first.
   Map<String, int> _delays = {};
   Timer? _saveTimer;
 
-  /// The title whose delay changed last and its new delay: the players
-  /// showing that title apply it (this notifier's listeners).
   ({String key, int ms})? lastChange;
 
-  /// The delays of the profile in use, read once per profile: the player
-  /// bar asks on every rebuild.
   Map<String, int> _loaded(StorageService storage) {
     final viewer = storage.getActiveViewerId();
     if (identical(storage, _storage) && viewer == _viewer) return _delays;
     final raw = storage.getSubtitleDelaysJson();
-    // A pending save still goes to the profile it was made in.
+
     unawaited(flush());
     _storage = storage;
     _viewer = viewer;
@@ -144,20 +105,16 @@ class SubtitleDelay extends ChangeNotifier {
         }
       }
     } catch (_) {
-      // Unreadable: every title starts at no delay again.
+
     }
     return out;
   }
 
-  /// The delay of [channel]'s title (0 = none set).
   int of(StorageService storage, Channel? channel) {
     final key = keyOf(channel);
     return key == null ? 0 : _loaded(storage)[key] ?? 0;
   }
 
-  /// [ms] for [channel]'s title: the players apply it at once (listeners),
-  /// the save follows a moment later (a held arrow changes it many times a
-  /// second) or at [flush]. 0 forgets the title.
   void set(StorageService storage, Channel channel, int ms) {
     final key = keyOf(channel);
     if (key == null) return;
@@ -179,14 +136,13 @@ class SubtitleDelay extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Writes a change waiting to be saved (the Subtitle sync dialog closing).
   Future<void> flush() {
     final timer = _saveTimer;
     final storage = _storage;
     if (timer == null || storage == null) return Future.value();
     timer.cancel();
     _saveTimer = null;
-    // Send log: one line per adjustment, not one per step of a hold.
+
     if (lastChange case (:final key, :final ms)) {
       final kind = key.startsWith('live:')
           ? 'channel'

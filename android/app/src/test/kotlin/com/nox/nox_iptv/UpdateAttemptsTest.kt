@@ -3,7 +3,6 @@ package com.nox.nox_iptv
 import org.junit.Assert.*
 import org.junit.Test
 
-/** GitHub #22: an update handed to the installer that never arrived. */
 class UpdateAttemptsTest {
     @Test fun stillTheOldVersionIsAFailure() {
         assertTrue(UpdateAttempts.outcome(targetCode = 1013, installedCode = 980))

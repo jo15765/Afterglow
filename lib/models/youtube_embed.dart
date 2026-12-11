@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'trailer.dart';
 
-/// Only a validated id and public app origin enter the official YouTube player.
-/// No stream extraction, API key, add-on URL or playback credentials are used.
 class YouTubeEmbedDocument {
   YouTubeEmbedDocument(String video, {this.muted = false, this.controls = true})
       : videoId = TrailerLinks.videoId(video) ??

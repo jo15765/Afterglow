@@ -64,7 +64,6 @@ void main() {
       expect(saved.last.kind, 'hub_movie');
       expect(list.contains(storage, movie.id), isTrue);
 
-      // The Watch list button again: off the list.
       expect(await list.toggle(storage, movie), isFalse);
       expect(list.contains(storage, movie.id), isFalse);
       expect(list.load(storage).map((i) => i.title), ['Severance']);
@@ -86,7 +85,7 @@ void main() {
               rawId: 'xt_vod_9'));
       await list.add(storage, a);
       await list.add(storage, b);
-      await list.add(storage, c); // newest first: Heat, Severance, Dune
+      await list.add(storage, c);
       expect(list.load(storage).map((i) => i.title),
           ['Heat', 'Severance', 'Dune']);
 
@@ -96,18 +95,16 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 2));
       expect(await list.setDone(storage, b.id, true), isTrue);
       final saved = list.load(storage);
-      // Still to watch first, then done, newest done first.
+
       expect(saved.map((i) => i.title), ['Dune', 'Severance', 'Heat']);
       expect(saved.map((i) => i.isDone), [false, true, true]);
       expect(saved.firstWhere((i) => i.id == c.id).note, isNull);
 
-      // Undone: back with the titles still to watch.
       expect(await list.setDone(storage, b.id, false), isTrue);
       expect(list.load(storage).map((i) => (i.title, i.isDone)),
           [('Dune', false), ('Severance', false), ('Heat', true)]);
       expect(await list.setDone(storage, 'h:nope', true), isFalse);
 
-      // Kept through a save (a new title added at the front).
       final d = WatchListItem(
           hub: const HubTitle(
               'https://a/m.json',
@@ -210,7 +207,6 @@ void main() {
       expect(entry['note'], 'Friday');
       expect('${entry['ref']}', startsWith('h'));
 
-      // Its ref from the list removes it again.
       final removed = await box
           .call('watchlist', {'action': 'remove', 'ref': entry['ref']});
       expect(removed['removed'], isTrue, reason: '$removed');

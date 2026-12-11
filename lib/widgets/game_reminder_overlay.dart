@@ -10,17 +10,11 @@ import '../services/game_reminders.dart';
 import '../services/storage_service.dart';
 import '../services/viewer_profile_service.dart';
 
-/// Above the root Navigator, including fullscreen players and dialogs.
-/// Never requests focus or changes the currently playing stream. With
-/// Settings > Sports Trak > Watch game button, the kickoff popup also calls
-/// [onGameStarting] (main.dart finds the channel and offers the player's
-/// Watch game pill).
 class GameReminderOverlay extends StatefulWidget {
   const GameReminderOverlay({super.key, this.onGameStarting});
 
   final Future<void> Function(GameReminder reminder)? onGameStarting;
 
-  /// Occupied top edge for stacking score alerts on narrow screens only.
   static final occupiedHeight = ValueNotifier<double>(0);
   static Object? _heightOwner;
   @override
@@ -206,7 +200,7 @@ class _GameReminderOverlayState extends State<GameReminderOverlay>
                       child: Image.network(logoUrl!,
                           key: const ValueKey('reminder-watermark'),
                           fit: BoxFit.contain,
-                          // Decoded at most 512 wide, not at the file's size.
+
                           cacheWidth: 512,
                           errorBuilder: (_, __, ___) =>
                               const SizedBox.shrink()),
@@ -246,7 +240,7 @@ class _GameReminderOverlayState extends State<GameReminderOverlay>
                           constraints: const BoxConstraints.tightFor(
                               width: 32, height: 32),
                           padding: EdgeInsets.zero,
-                          // No tooltip: this popup sits above the Navigator (no Overlay).
+
                           icon: Icon(Icons.close,
                               semanticLabel: tr('Close'),
                               color: Colors.white70,
@@ -265,7 +259,7 @@ class _GameReminderOverlayState extends State<GameReminderOverlay>
                             ? Image.network(logoUrl!,
                                 key: const ValueKey('reminder-crest'),
                                 fit: BoxFit.contain,
-                                // A small logo: decoded small, not at the file's size (NOTES.md §10 (6)).
+
                                 cacheWidth: 192,
                                 errorBuilder: (_, __, ___) =>
                                     Icon(Icons.sports, color: accent, size: 38))

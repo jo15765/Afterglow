@@ -4,7 +4,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/archive_playback_sources.dart';
 import 'package:nox_iptv/services/desktop_player_control.dart';
 
-/// A full-screen player for the registry (never asked for its mpv player).
 class _Fake extends DesktopPlayerControl {
   _Fake(this.name);
   final String name;

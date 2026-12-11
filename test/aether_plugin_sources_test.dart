@@ -2,9 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// third_party/vesper_aether: the plugin's Swift is the same file for iOS
-/// and tvOS, and the selectors it calls are the ones the engine bridge has
-/// (they only meet at run time, through the Objective-C runtime).
 void main() {
   const plugin = 'third_party/vesper_aether/ios/Classes/VesperAetherPlugin.swift';
   const tvPlugin = 'third_party/vesper_aether/tvos/Classes/VesperAetherPlugin.swift';

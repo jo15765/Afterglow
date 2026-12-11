@@ -46,7 +46,7 @@ void main() {
 
   setUp(() async {
     L10n.code = 'en';
-    available = 5 * 1024 * mb; // Long-sized Android free-space result.
+    available = 5 * 1024 * mb;
     storageError = false;
     calls = [];
     cache = await Directory.systemTemp.createTemp('vesper-updater-test-');
@@ -184,7 +184,7 @@ void main() {
     test(
         'empty, truncated or oversized body $chunks is deleted and cannot be returned for install',
         () async {
-      await apk.writeAsBytes([9, 9, 9, 9]); // an older same-name cache file
+      await apk.writeAsBytes([9, 9, 9, 9]);
       final httpClient = client(chunks);
       await expectLater(
           _AndroidUpdater(httpClient, cache)

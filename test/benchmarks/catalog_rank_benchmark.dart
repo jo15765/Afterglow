@@ -1,10 +1,6 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// Run manually: flutter test test/benchmarks/catalog_rank_benchmark.dart
-// Search's movies on a catalog like the owner's (184k movies): the ranked
-// search (candidates off the index, best first, then the rows of the best)
-// against the old first-200-in-catalog-order. PC timings.
+
 import 'dart:io';
 import 'dart:math' as math;
 

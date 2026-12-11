@@ -5,9 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nox_iptv/services/stream_open_check.dart';
 
-/// LOG-NSNXPY (iPhone, 2026-11-29): every channel "Failed to open" in 2.5 s
-/// and Send log never said what the provider answered. After an mpv open
-/// failure the app asks the provider once itself and logs the answer.
 void main() {
   late List<http.BaseRequest> requests;
 
@@ -76,7 +73,7 @@ void main() {
       expect(a.viewerMessage, contains('HTTP $code'));
       expect(a.viewerMessage, isNot(contains('another device')));
     }
-    // A 404 whose text names the connection limit stays a connection limit.
+
     answer((_) => http.Response('Max connections reached', 404));
     final a = await StreamOpenCheck.ask(uri, const {});
     expect(a.gone, isFalse);
@@ -127,7 +124,7 @@ void main() {
     StreamOpenCheck.noteOpened(
         other, '$uri?b', const {'user-agent': 'Own'}, 'mpv-agent');
     await StreamOpenCheck.afterFailedOpen(other, 'mini');
-    // (The request's header map ignores case: one User-Agent, the channel's.)
+
     expect(requests.last.headers['User-Agent'], 'Own');
   });
 
@@ -142,7 +139,6 @@ void main() {
     expect(StreamOpenCheck.viewerMessageFor(player),
         contains('too many connections'));
 
-    // The reconnect reopens the same address and fails again.
     StreamOpenCheck.noteOpened(player, uri.toString(), const {}, 'ua');
     expect(await StreamOpenCheck.afterFailedOpen(player, 'full'), isNull,
         reason: 'asked less than a minute ago');
@@ -150,7 +146,6 @@ void main() {
     expect(StreamOpenCheck.viewerMessageFor(player),
         contains('too many connections'));
 
-    // Another channel on that player: the old answer no longer applies.
     StreamOpenCheck.noteOpened(player, '$uri?other', const {}, 'ua');
     expect(StreamOpenCheck.viewerMessageFor(player), isNull);
   });

@@ -36,12 +36,9 @@ class ArchiveResumeChoice {
   final String? url;
   final ArchiveResumeReason reason;
 
-  /// How many options each fingerprint matched (Send log, no URLs/names).
   final String detail;
 }
 
-/// A movie's selected stream, scoped like its progress to the active viewer.
-/// Store only fingerprints, not provider credentials or signed playback URLs.
 class ArchiveResumeSource {
   ArchiveResumeSource(this.storage, this.channelId,
       {Future<String?> Function(String)? probe})
@@ -119,9 +116,7 @@ class ArchiveResumeSource {
             _hash(o.source.manifestUrl) == saved['source'])
         .toList();
     if (sameSource.isEmpty) return fallback(ArchiveResumeReason.missingSource);
-    // Filenames/hashes survive rotating signed links and changing seed counts.
-    // A known size conflict must never turn a selected 47 GB file into a 7 GB
-    // file simply because a provider reused its URL or generic description.
+
     bool compatible(ArchiveStreamOption option) {
       final file = _fileIdentity(option);
       if (saved['file'] != null &&
@@ -130,8 +125,7 @@ class ArchiveResumeSource {
           saved['file'] != file) {
         return false;
       }
-      // Labelled sizes can be rounded. Reject an otherwise exact URL on size
-      // only when both sides supply structured byte counts.
+
       final bytes = option.stream.sizeBytes ?? 0;
       return saved['bytesExact'] != true ||
           saved['bytes'] is! num ||
@@ -159,9 +153,7 @@ class ArchiveResumeSource {
             saved['description'] != null &&
             _hash(_description(o)) == saved['description'])
         .toList();
-    // Last: the same byte count. A file keeps its size when an add-on
-    // rotates its links and rewrites its description (LOG-3NEYPN: a smaller
-    // pick came back as "unmatched" and the largest file played).
+
     final savedBytes =
         saved['bytes'] is num ? (saved['bytes'] as num).toInt() : 0;
     int bytesOf(ArchiveStreamOption o) => saved['bytesExact'] == true
@@ -170,7 +162,7 @@ class ArchiveResumeSource {
     final sized = savedBytes <= 0
         ? const <ArchiveStreamOption>[]
         : candidates.where((o) => bytesOf(o) == savedBytes).toList();
-    // A quality/name shared by several files is not an exact selection.
+
     final picked = exact.length == 1
         ? exact.single
         : files.length == 1
@@ -189,9 +181,7 @@ class ArchiveResumeSource {
       return ArchiveResumeChoice(options,
           reason: ArchiveResumeReason.unmatched, detail: detail);
     }
-    // A Silo file is found again by its id; its link only exists once Play
-    // starts a session on the server, so there is nothing to probe. Same for
-    // a usenet stream: the engine opens it at Play (`UsenetStreams`).
+
     final url = SiloApi.isPlayLink(picked.stream.url) ||
             (!kAppStoreBinary && picked.stream.isUsenet)
         ? picked.stream.url
@@ -218,8 +208,6 @@ class ArchiveResumeSource {
                     : ArchiveResumeReason.size);
   }
 
-  /// Enough to distinguish resume/fallback from a display error in Send log;
-  /// never log URLs, filenames, provider names, viewer IDs or access tokens.
   void traceChoice(ArchiveResumeChoice result, ArchiveStreamOption selected,
       {required String resolvedUrl, required String via}) {
     debugPrint('ArchiveResume: title=${_hash(channelId).substring(0, 12)} '
@@ -233,8 +221,6 @@ class ArchiveResumeSource {
   }
 }
 
-/// Resolve fresh redirects and confirm the saved selection is reachable.
-/// A range request avoids downloading the movie or buffering its body.
 Future<String?> probeArchiveResumeUrl(String url,
     {Duration timeout = const Duration(seconds: 8),
     Map<String, String> headers = const {}}) async {
@@ -267,7 +253,7 @@ Future<String?> probeArchiveResumeUrl(String url,
           : null;
     }
   } catch (_) {
-    /* No URLs/errors logged: add-on links can contain credentials. */
+
   } finally {
     client.close(force: true);
   }

@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-/// What a skip button jumps over.
 enum SkipKind { intro, recap, outro }
 
 class SkipSegment {
@@ -26,15 +25,6 @@ class SkipSegment {
   int get hashCode => Object.hash(kind, start, end);
 }
 
-/// Intro / recap / credits times for TV episodes from IntroDB
-/// (https://introdb.app): a free community database, no key, asked by the
-/// show's IMDb id + season + episode. The same source Nuvio uses.
-///
-/// Only the IMDb id, season and episode are sent (never a stream link).
-/// Answers are kept for the session; a failure or an episode nobody has
-/// timed yet is simply no button. A provider show with only a TMDB id is
-/// looked up through the viewer's own TMDB key (external_ids), like
-/// trailers do.
 class SkipSegments {
   SkipSegments({http.Client? client}) : _client = client ?? http.Client();
 
@@ -59,7 +49,7 @@ class SkipSegments {
     if (id == null && tmdb != null && hasKey) {
       id = await (_imdbOfTmdb[tmdb] ??= _showImdb(tmdb, tmdbKey!.trim()));
     }
-    // Send log: why an episode has no button (ids, key, IntroDB answer).
+
     final tag = 'SkipIntro: S${season}E$episode imdb=${imdb ?? '-'} '
         'tmdb=${tmdb ?? '-'} key=${hasKey ? 'yes' : 'no'} -> ${id ?? 'no imdb'}';
     if (id == null || season < 0 || episode <= 0) {
@@ -104,9 +94,6 @@ class SkipSegments {
     }
   }
 
-  /// IntroDB's `{intro, recap, outro: {start_sec, end_sec | start_ms,
-  /// end_ms}}`, sorted by start. Nonsense ranges (end before start, shorter
-  /// than 3 s, longer than 10 min) are dropped.
   static List<SkipSegment> parse(Map body) {
     final out = <SkipSegment>[];
     for (final (key, kind) in const [

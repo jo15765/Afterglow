@@ -38,9 +38,6 @@ class _Controller extends ZapController {
   bool isAudioTrackSupportAvailable() => false;
 }
 
-/// Remote buttons > Player arrows: the full-screen player's arrows on a
-/// live channel follow the viewer's choice (owner, 2026-11-11: the side
-/// drawer on Right).
 void main() {
   Future<void> open(WidgetTester tester,
       {required Map<PlayerArrow, String> arrows,
@@ -125,8 +122,6 @@ void main() {
     });
   });
 
-  // Thefibertek, Discord 2026-12-05: "Press the right button and it open
-  // Favorites group"; the owner: every arrow can have it.
   testWidgets('Right set to Favourites opens the drawer on Favourites',
       (tester) async {
     await open(tester, arrows: {PlayerArrow.right: 'favourites'},
@@ -178,7 +173,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(find.byType(PlayerSidePanel), findsOneWidget);
-      // Its own tabs, not opened on Favourites.
+
       expect(
           tester
               .widget<PlayerSidePanel>(find.byType(PlayerSidePanel))
@@ -199,7 +194,6 @@ void main() {
     });
   });
 
-  // Owner, 2026-11-21: Left = guide, hold Left = side drawer.
   testWidgets('with a hold set, a quick Left goes back to the guide',
       (tester) async {
     await open(tester,
@@ -235,7 +229,6 @@ void main() {
     });
   });
 
-  // Owner, 2026-11-30: "Hold right should open the source menu directly".
   testWidgets(
       'out of the box a held Right goes to Sources, not to Right\'s press',
       (tester) async {
@@ -256,13 +249,10 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.text('Stream sources'), findsNothing);
-      // A quick Right with this default hold: 'Right can open the side
-      // drawer' above.
+
     });
   });
 
-  // Owner, 2026-11-23: an arrow (or a held one) can press an options-row
-  // tile (Sources, Audio track, Subtitles...) without opening the row.
   testWidgets('holding Right presses an options-row tile', (tester) async {
     await open(tester,
         arrows: const {},
@@ -282,8 +272,6 @@ void main() {
     });
   });
 
-  // Subtitle sync (2026-12-05): its tile is there while subtitles show or the
-  // title has a delay, and an arrow presses it like any other tile.
   testWidgets('holding Right presses the Subtitle sync tile', (tester) async {
     await open(tester,
         arrows: const {},
@@ -294,7 +282,7 @@ void main() {
         SubtitleDelay.instance.resetForTesting();
       });
       expect(tile, findsNothing, reason: 'no subtitles on, no delay');
-      // Subtitles on for this player (the test controller's id).
+
       SubtitleTracks.trackOn.value = {55};
       await tester.pump();
       expect(tile, findsOneWidget);
@@ -314,7 +302,7 @@ void main() {
       expect(find.text('-0.1 s · subtitles earlier'), findsOneWidget);
       Navigator.of(tester.element(find.byType(Dialog))).pop();
       await tester.pumpAndSettle();
-      // The delay keeps the tile after the subtitles go off; none hides it.
+
       SubtitleTracks.trackOn.value = const {};
       await tester.pump();
       expect(tile, findsOneWidget);
@@ -327,8 +315,6 @@ void main() {
     });
   });
 
-  // Owner, 2026-11-24: hold Left = Back to the guide, and the arrow's
-  // repeats went on into the guide: hours back into catch-up by the release.
   for (final hold in [true, false]) {
     testWidgets(
         'a ${hold ? 'hold' : 'long press'} that closes the player keeps the '
@@ -362,7 +348,7 @@ void main() {
   testWidgets('a tile the channel does not have does nothing', (tester) async {
     await open(tester, arrows: {PlayerArrow.right: 'opt:start_over'},
         check: (_) async {
-      // TSN 1 here has no catch-up: no Start over tile.
+
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);
@@ -371,7 +357,6 @@ void main() {
   });
 }
 
-/// Stands in for the guide: records the Left keys it gets.
 class _LeftKeyLog extends StatelessWidget {
   const _LeftKeyLog(this.seen);
   final List<String> seen;

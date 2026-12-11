@@ -4,14 +4,14 @@ import 'package:nox_iptv/widgets/data_pool_card.dart';
 
 void main() {
   test('Atmos comes from the codec, never from 5.1 or bitrate', () {
-    // The player reads E-AC-3 JOC from the audio frames (.ts streams).
+
     expect(DataPoolCard.isAtmos('eac3-joc'), isTrue);
-    // HLS/DASH manifests name it ec+3.
+
     expect(DataPoolCard.isAtmos('ec+3'), isTrue);
     expect(DataPoolCard.isAtmos('audio/eac3'), isFalse);
     expect(DataPoolCard.isAtmos('ec-3'), isFalse);
     expect(DataPoolCard.isAtmos(null), isFalse);
-    // MKV TrueHD whose first frame has the 16-channel presentation.
+
     expect(DataPoolCard.isAtmos('truehd-atmos'), isTrue);
     expect(DataPoolCard.isAtmos('truehd'), isFalse);
   });
@@ -22,7 +22,7 @@ void main() {
   });
 
   test('audio track names say their language', () {
-    // Owner, 2026-11-09: English tracks named only "Original".
+
     expect(audioTrackName('Original', 'en'), 'English (Original)');
     expect(audioTrackName('Original', 'eng'), 'English (Original)');
     expect(audioTrackName('English - TrueHD Atmos', 'en'),

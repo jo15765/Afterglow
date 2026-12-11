@@ -3,10 +3,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Owner request (2026-10-20): Transfer (and Backup) carry everything on
-/// the Sports Trak tab — leagues shown/added and their order, favourite
-/// league, My Teams, game -> channel picks, spoiler mode — for every
-/// viewer, not only Main.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -16,14 +12,14 @@ void main() {
     });
     final s = StorageService();
     await s.init();
-    // Main, through the same setters the Sports screens use.
+
     await s.setSportsLeagues(['nba', 'eng.1', 'nhl']);
     await s.setSportsAddedLeagues(['gre.1']);
     await s.setSportsFavoriteLeague('eng.1');
     await s.setSportsFollowedTeams(['soccer/eng.1/359', 'nba/2']);
     await s.setSportsChannelPicks('{"401":"a::espn"}');
     await s.setSportsHideScores(true);
-    // A second viewer has a setup of their own.
+
     await s.setActiveViewerId('kid');
     await s.setSportsLeagues(['nhl']);
     await s.setSportsFavoriteLeague('nhl');
@@ -33,7 +29,7 @@ void main() {
   }
 
   Future<StorageService> receiver() async {
-    // The receiving device had its own, different Sports setup.
+
     SharedPreferences.setMockInitialValues({
       AppConstants.keySportsLeagues: ['mlb'],
       AppConstants.keySportsFollowedTeams: ['baseball/mlb/1'],

@@ -11,8 +11,6 @@ import '../utils/time_format.dart';
 import 'gold_tag.dart';
 import 'guide_updating_cue.dart';
 
-/// Compact live/catch-up information, with the schedule action inside its header.
-/// The player's existing node/key handler still owns all remote navigation.
 class LiveChannelInfoCard extends StatelessWidget {
   const LiveChannelInfoCard(
       {super.key,
@@ -32,9 +30,14 @@ class LiveChannelInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final epg = context.watch<EpgService>();
-    final program = at == null
+    final listed = at == null
         ? epg.getCurrentProgram(channel.epgId)
         : CatchupSession.programmeAt(epg.getPrograms(channel.epgId), at!);
+    final program = listed != null &&
+            guideTitleFitsChannel(channel.name, listed.title,
+                group: channel.group)
+        ? listed
+        : null;
     final playlist = context
         .watch<PlaylistManager>()
         .playlistNameFor(channel.playlistId)
@@ -58,7 +61,7 @@ class LiveChannelInfoCard extends StatelessWidget {
                     ? CachedNetworkImage(
                         imageUrl: logo,
                         fit: BoxFit.contain,
-                        // A small logo: decoded small, not at the file's size (NOTES.md §10 (6)).
+
                         memCacheWidth: 160,
                         errorWidget: (_, __, ___) =>
                             const Icon(Icons.tv, color: Colors.white54))
@@ -102,9 +105,13 @@ class LiveChannelInfoCard extends StatelessWidget {
                   if (inline) ...[const SizedBox(width: 10), action],
                 ]),
                 if (program == null)
-                  // "Loading guide…" while a full guide update runs.
-                  NoGuideDataText(
-                      loading: epg.loadingGuide,
+                  Text(
+                      bingeGuideLabel(channel.name, group: channel.group) ??
+                          (epg.guideLoading
+                              ? noGuideDataLabel(true)
+                              : channel.name),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style:
                           const TextStyle(color: Colors.white70, fontSize: 12))
                 else ...[

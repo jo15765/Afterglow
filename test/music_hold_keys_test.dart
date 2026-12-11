@@ -1,5 +1,3 @@
-// KeyMessage / keyMessageHandler are deprecated, but they are the engine's
-// own way into the focus tree (as in lib/services/held_ok_repeat.dart).
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,12 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/screens/music/music_screen.dart';
 import 'package:nox_iptv/services/held_key_swallow.dart';
 
-/// Owner, 2026-12-05 (Fire Stick, V-Musik): "Hold up or hold down didn't
-/// jump to the top menu or player pill. It simply rapids fire." A held arrow
-/// reaches the app in one of three ways, depending on the remote: repeats,
-/// new presses with a release Flutter makes up before each, or press,
-/// release, press... The hold must come after two seconds in each, and
-/// quick presses must never make one.
 void main() {
   const down = LogicalKeyboardKey.arrowDown;
   const up = LogicalKeyboardKey.arrowUp;
@@ -83,8 +75,7 @@ void main() {
     testWidgets('a remote that repeats as press, release, press...',
         (tester) async {
       holds.handleKey(press(up));
-      // Up 30 ms, released 20 ms: the two seconds end while it is released,
-      // so the next press acts.
+
       for (var t = 0; t < 2500; t += 50) {
         await tester.pump(const Duration(milliseconds: 30));
         holds.handleKey(release(up));
@@ -186,7 +177,7 @@ void main() {
                 ]),
               ),
             ),
-            // At the top right: Down never reaches it on its own.
+
             Focus(
                 focusNode: mini, child: const SizedBox(height: 20, width: 100)),
           ],
@@ -196,7 +187,6 @@ void main() {
     rows.first.requestFocus();
     await tester.pump();
 
-    // The engine's way: HardwareKeyboard first, then the focus tree.
     void send(KeyEvent e) {
       HardwareKeyboard.instance.handleKeyEvent(e);
       ServicesBinding.instance.keyEventManager.keyMessageHandler

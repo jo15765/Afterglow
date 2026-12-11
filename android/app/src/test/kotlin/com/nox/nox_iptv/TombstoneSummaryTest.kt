@@ -4,7 +4,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 
-/** Tombstones built by hand in Android's layout (system/core/debuggerd/proto/tombstone.proto). */
 class TombstoneSummaryTest {
     private class Proto {
         val out = ByteArrayOutputStream()
@@ -68,7 +67,7 @@ class TombstoneSummaryTest {
             lines[4],
         )
         assertTrue(lines.last(), lines.last().endsWith("VesperNativeSurface: surface A destroyed"))
-        assertTrue(lines.none { it.contains("epoll") }) // other threads are left out
+        assertTrue(lines.none { it.contains("epoll") })
     }
 
     @Test fun abortMessageIsShown() {

@@ -1,10 +1,5 @@
 import 'dart:convert';
 
-/// One TV guide change an AI made (EPG matching tool), in one or more
-/// playlists: links set or cleared, extra guides added or removed. Kept so
-/// it can be undone without touching what the viewer changed since, like
-/// the playlist editor's `AiEditLog`. See dev-notes/vesper-ai.md (EPG
-/// matching tool).
 class GuideChange {
   GuideChange({
     required this.id,
@@ -14,18 +9,13 @@ class GuideChange {
     required this.guides,
   });
 
-  /// Short, never reused on this device ("g3").
   final String id;
   final DateTime at;
 
-  /// English, for the AI: "link 212 channels to the guide".
   final String summary;
 
-  /// playlistId -> rawId -> (before, after) guide id; null = no link (the
-  /// channel's own id).
   final Map<String, Map<String, (String?, String?)>> links;
 
-  /// playlistId -> (before, after) extra guide addresses.
   final Map<String, (List<String>, List<String>)> guides;
 
   int get linkCount => links.values.fold(0, (n, m) => n + m.length);
@@ -84,8 +74,6 @@ class GuideChange {
   }
 }
 
-/// The AI's guide changes, newest last, capped at [max]. The caller stores
-/// [encode] (device-only).
 class GuideLinkLog {
   GuideLinkLog([List<GuideChange>? changes, this.nextId = 1])
       : changes = changes ?? [];
@@ -114,7 +102,6 @@ class GuideLinkLog {
     return change;
   }
 
-  /// [id], or the newest change when null.
   GuideChange? find(String? id) {
     if (changes.isEmpty) return null;
     if (id == null || id.isEmpty) return changes.last;
@@ -145,8 +132,6 @@ class GuideLinkLog {
   }
 }
 
-/// What undoing [links] does to [current] overrides: back to `before` where
-/// the link is still what the change set; the rest is left (kept).
 (Map<String, String?>, int) revertLinks(
     Map<String, (String?, String?)> links, Map<String, String> current) {
   final out = <String, String?>{};
@@ -161,10 +146,6 @@ class GuideLinkLog {
   return (out, kept);
 }
 
-/// [current] extra guides with a change's additions removed and its
-/// removals back (in their old place when possible). Still exactly as the
-/// change left them: the list before it, so a new order (move_guide, the
-/// guides' priority) is undone too.
 List<String> revertGuides(
     (List<String>, List<String>) change, List<String> current) {
   final (before, after) = change;

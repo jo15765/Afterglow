@@ -13,22 +13,15 @@ import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/alpha_build.dart';
 
-/// Which releases Check for Updates offers (Settings > Check for Updates >
-/// Update channel, this device only). Since 2026-11-21 (owner, AMD's
-/// suggestion) there is one tested stable release a week, and test builds
-/// in between: GitHub pre-releases tagged `<next version>-dev.<build>`
-/// (dev-notes/release.md).
 enum UpdateChannel {
-  /// `/releases/latest` only: never a pre-release. The default.
+
   stable,
 
-  /// The newest release, pre-releases included.
   test;
 
   static UpdateChannel parse(String? name) => name == test.name ? test : stable;
 }
 
-/// A GitHub release newer than what's currently installed.
 class UpdateInfo {
   const UpdateInfo({
     required this.version,
@@ -38,23 +31,15 @@ class UpdateInfo {
     this.testBuild = false,
   });
 
-  /// The release's tag name (e.g. "3.19.1") — same scheme as the app's own
-  /// version, so it's directly comparable via [_isDifferent].
   final String version;
   final String releaseNotes;
 
-  /// The matching asset's direct download URL — an `.apk` on Android, a
-  /// `.zip` on Windows (see [AppUpdateService.checkForUpdate]'s own doc
-  /// comment for why Windows only ever opens this in a browser instead of
-  /// downloading/installing it the way Android does).
   final String downloadUrl;
   final int apkSizeBytes;
 
-  /// A GitHub pre-release (Update channel: Test builds).
   final bool testBuild;
 }
 
-/// One release in Settings > Release notes ([AppUpdateService.releaseHistory]).
 class ReleaseNote {
   const ReleaseNote({
     required this.version,
@@ -63,18 +48,14 @@ class ReleaseNote {
     this.testBuild = false,
   });
 
-  /// The release's tag ("1.0.74", "1.0.75-dev.1170").
   final String version;
 
-  /// The release's Markdown body.
   final String notes;
   final DateTime? published;
 
-  /// A GitHub pre-release.
   final bool testBuild;
 }
 
-/// User-readable updater failure without an "Exception:" prefix.
 class UpdateDownloadException implements Exception {
   const UpdateDownloadException(this.message);
   final String message;
@@ -82,13 +63,6 @@ class UpdateDownloadException implements Exception {
   String toString() => message;
 }
 
-/// Checks GitHub for a newer release, downloads it, and hands it to
-/// Android's own package installer — there's no Play Store auto-update for
-/// a sideloaded app, so this is the in-app replacement (Settings > Check
-/// for Updates). See MainActivity.kt's doc comment for the native half
-/// (install permission check + the actual install intent, which needs a
-/// FileProvider — no pure-Dart/Flutter-plugin way to trigger an APK
-/// install exists).
 class AppUpdateService {
   AppUpdateService(
       {http.Client? downloadClient,
@@ -110,33 +84,13 @@ class AppUpdateService {
   bool get downloadInBrowser => isDesktop;
   static const _channel = MethodChannel('com.nox.nox_iptv/app_update');
 
-  /// Public, unauthenticated GitHub API — fine for a public repo at this
-  /// call volume (a user tapping "Check for Updates" occasionally), no
-  /// token needed and none should be embedded in a distributed APK anyway.
-  ///
-  /// Afterglow TV (fork): this must name the FORK's own repository, never
-  /// upstream's — an upstream release installed over this fork would
-  /// silently replace it with official VesperTV (and, with a different
-  /// signing key, Android would refuse it anyway). The `.invalid`
-  /// placeholder disables update checks (they fail closed, offering
-  /// nothing) until the fork publishes its own releases. See FORK.md.
   static const _repoApi = 'https://api.github.com/repos/afterglow.invalid';
   static const _apiUrl = '$_repoApi/releases/latest';
 
-  /// Newest first by creation. An older release object renamed in place
-  /// (how 1.0.72 was published) can sit further down: [checkForUpdate]
-  /// also reads `/releases/latest` for the test channel.
   static const _listUrl = '$_repoApi/releases?per_page=20';
 
-  /// Settings > Release notes: a few weeks of test builds and the weekly
-  /// releases between them.
   static const _historyUrl = '$_repoApi/releases?per_page=40';
 
-  /// Settings > Release notes (Discord suggestion, 2026-12-04: "a change
-  /// log page within settings"): GitHub's releases, highest version first,
-  /// drafts never, test builds (pre-releases) only on the [UpdateChannel.test]
-  /// channel. One request each time the page opens. Throws like
-  /// [checkForUpdate] (rate limit, HTTP errors).
   Future<List<ReleaseNote>> releaseHistory(
       {UpdateChannel channel = UpdateChannel.stable}) async {
     final list = await _getJson(_historyUrl);
@@ -162,31 +116,19 @@ class AppUpdateService {
             testBuild: r['prerelease'] == true,
           ),
     ];
-    // By version: an older release renamed in place (1.0.72) sits lower in
-    // GitHub's list, which goes by creation.
+
     notes.sort((a, b) => compareVersions(b.version, a.version));
     return notes;
   }
 
-  /// [version] and [installed] name the same version ("v1.0.74" = "1.0.74").
   static bool sameVersion(String version, String installed) =>
       compareVersions(version, installed) == 0;
 
-  /// Null if already up to date, the request fails, or the release has no
-  /// `.apk` asset attached (shouldn't happen for a real release, but a
-  /// malformed/source-only one shouldn't crash the check).
-  ///
-  /// [channel] test: the newest release with an asset for this device,
-  /// test builds (pre-releases) included ([pickNewest]); stable: GitHub's
-  /// latest release only. Either way [shouldOffer] decides.
   Future<UpdateInfo?> checkForUpdate(
       {UpdateChannel channel = UpdateChannel.stable}) async {
-    // The alpha build installs beside VesperTV: a release's APK is the other
-    // app. New alpha builds come through the alpha group.
+
     if (kAlphaBuild) return null;
-    // Linux: the release has its files, but nothing here tells a Flatpak
-    // from a tarball install yet. macOS takes the DMG every Sunday release
-    // carries since 1.0.73 (opened in the browser, like Windows' zip).
+
     if (_os == 'linux') return null;
     final latest = await _getJson(_apiUrl);
     final candidates = <Map<String, dynamic>>[
@@ -214,9 +156,6 @@ class AppUpdateService {
     );
   }
 
-  /// The release among [releases] with the highest version
-  /// ([compareVersions]) that isn't a draft and has an asset for [os]
-  /// ([pickAsset]); null when none has.
   @visibleForTesting
   static Map<String, dynamic>? pickNewest(
       List<Map<String, dynamic>> releases, String os) {
@@ -237,12 +176,6 @@ class AppUpdateService {
     return best;
   }
 
-  /// Whether [remote] (a release tag) is offered over the [installed]
-  /// version name. A test build installed (`1.0.73-dev.951`) only takes a
-  /// newer version: Android never installs a lower build number, and a
-  /// stable 1.0.72 is older. A stable install on the stable channel takes
-  /// any different tag ([_isDifferent], the 1.0.0 restart); on the test
-  /// channel only a newer one.
   @visibleForTesting
   static bool shouldOffer(
       String remote, String installed, UpdateChannel channel) {
@@ -254,44 +187,22 @@ class AppUpdateService {
 
   static bool _isTestVersion(String version) => version.contains('-');
 
-  /// GitHub's JSON for [url], or null on 304 (see below).
   Future<Object?> _getJson(String url) async {
     final response = await (_apiClient?.get ?? http.get)(
       Uri.parse(url),
       headers: {
         'Accept': 'application/vnd.github+json',
-        // Reported directly on a Fire Stick: GitHub answered a plain,
-        // header-less GET with 304 Not Modified — something between this
-        // device and GitHub (a carrier/ISP transparent proxy, most
-        // likely) was caching the response and serving a conditional
-        // 304 on our behalf even though this code never sends an
-        // `If-None-Match`/`If-Modified-Since` of its own. These headers
-        // ask any such intermediary not to do that, so a real check
-        // actually reaches GitHub instead of a stale cache entry.
+
         'Cache-Control': 'no-cache',
         'Pragma': 'no-cache',
       },
     ).timeout(const Duration(seconds: 15));
     if (response.statusCode == 304) {
-      // Belt-and-suspenders alongside the no-cache headers above: a 304
-      // here means "unchanged from whatever's cached," never an actual
-      // failure — surfacing it as "Something went wrong: HTTP 304" (what
-      // used to happen, falling through to the generic throw below) was
-      // a real, reported bug. With no fresh body to read a version out
-      // of, the safe reading is "nothing new to report," the same as a
-      // genuine "you're already on the latest version."
+
       return null;
     }
     if (response.statusCode != 200) {
-      // A bare "HTTP 403" reads as a permissions problem, but the actual
-      // cause here is almost always GitHub's unauthenticated API rate
-      // limit (60 requests/hour, shared by *every* device on the same
-      // home network's public IP) — easy to hit when there's more than
-      // one box/phone on the same network each tapping this button.
-      // `X-RateLimit-Remaining: 0` distinguishes that specifically so the
-      // message actually says what's wrong instead of leaving it a
-      // mystery, e.g. "check again in the browser and it just works" the
-      // next hour once the window resets.
+
       if (response.statusCode == 403 &&
           response.headers['x-ratelimit-remaining'] == '0') {
         final resetHeader = response.headers['x-ratelimit-reset'];
@@ -316,15 +227,6 @@ class AppUpdateService {
     return jsonDecode(response.body);
   }
 
-  /// The release asset for [os] (`Platform.operatingSystem`), or an empty
-  /// map. Android takes the `.apk`. Windows has no package installer to
-  /// hand an `.apk` to: its asset is a plain `.zip` of the built Release
-  /// folder, opened in a browser (see CheckUpdatesScreen). macOS takes the
-  /// `.dmg` (`VesperTV-macos.dmg`, on every Sunday release since 1.0.73,
-  /// opened in the browser too) or a `-macos.zip`, and Windows never takes
-  /// either, so a Mac build attached to a release can't be offered to a PC
-  /// (older Windows builds take the first `.zip`: never attach a Mac zip
-  /// until they've updated; the `.dmg` is safe).
   @visibleForTesting
   static Map<String, dynamic> pickAsset(
       List<Map<String, dynamic>> assets, String os) {
@@ -339,22 +241,9 @@ class AppUpdateService {
         orElse: () => const {});
   }
 
-  /// True when the release's tag names a different version from the
-  /// installed one — deliberately "different", not "newer". The project was
-  /// renamed to VesperTV and its versioning restarts at 1.0.0 (lower than
-  /// the old 3.x numbers), so a strict "newer" test would never offer that
-  /// release. `/releases/latest` only ever returns the one current release,
-  /// so "different" still can't offer anything stale. A differently-shaped
-  /// tag (e.g. "1.0" vs "1.0.0") counts as the same ([compareVersions]).
   static bool _isDifferent(String remote, String local) =>
       compareVersions(remote, local) != 0;
 
-  /// Orders version names / tags like semver: numeric `x.y.z` (a missing
-  /// or non-numeric part = 0), then a test build's suffix: `1.0.73-dev.951`
-  /// is below `1.0.73` and above `1.0.73-dev.950` (dot parts compared as
-  /// numbers when both are). An optional leading "v" is ignored: a release
-  /// tagged "v3.31.0" by mistake once read as older than 3.29.0 and
-  /// reported "up to date".
   @visibleForTesting
   static int compareVersions(String a, String b) {
     (List<int>, List<String>?) parse(String v) {
@@ -388,10 +277,6 @@ class AppUpdateService {
     return pa.length.compareTo(pb.length);
   }
 
-  /// Downloads to the app's own cache directory (matching the
-  /// FileProvider path config that grants the installer read access to
-  /// exactly this one file, nothing broader) — overwrites any previous
-  /// download of the same name rather than accumulating old ones.
   Future<File> downloadUpdate(String downloadUrl,
       {required int expectedSizeBytes,
       void Function(double fraction)? onProgress}) async {
@@ -400,7 +285,7 @@ class AppUpdateService {
           'Could not check the update size. Check for updates and try again.'));
     }
     final available = await getAvailableStorageBytes();
-    // Download + installer staging/unpacking headroom on the same data volume.
+
     final shortfall = expectedSizeBytes * 3 - available;
     if (shortfall > 0) {
       const mb = 1024 * 1024;
@@ -437,7 +322,7 @@ class AppUpdateService {
       }
       return file;
     } catch (_) {
-      // Close first so Windows test hosts can also remove an incomplete file.
+
       try {
         await sink?.close();
       } catch (_) {}
@@ -450,52 +335,32 @@ class AppUpdateService {
     }
   }
 
-  /// Android's app-cache filesystem, queried through the existing updater
-  /// channel. A missing/unavailable check cannot silently bypass the reserve.
   Future<int> getAvailableStorageBytes() async {
     try {
       final available =
           await _channel.invokeMethod<int>('getAvailableStorageBytes');
       if (available != null && available >= 0) return available;
     } catch (_) {
-      // Present one plain message for a platform error or missing bridge.
+
     }
     throw UpdateDownloadException(
         tr('Could not check free storage. Restart Afterglow TV and try again.'));
   }
 
-  /// Android 8+ only — earlier versions have no per-app "unknown sources"
-  /// gate at all. Always true there, so callers don't need to branch on
-  /// OS version themselves.
   Future<bool> canRequestInstalls() async {
     final result = await _channel.invokeMethod<bool>('canRequestInstalls');
     return result ?? false;
   }
 
-  /// Opens the system settings screen where the user grants this app
-  /// "install unknown apps" access — Android requires this be a real user
-  /// action from Settings, no app (this one included) can grant it to
-  /// itself. No-op on pre-Android-8, where it isn't needed.
   Future<void> requestInstallPermission() =>
       _channel.invokeMethod('requestInstallPermission');
 
-  /// Hands the downloaded file to the system package installer — this is
-  /// the point where the OS's own install-confirmation UI takes over;
-  /// nothing past this call can be automated further from inside the app.
   Future<void> installApk(String filePath) =>
       _channel.invokeMethod('installApk', {'filePath': filePath});
 
-  /// Add-ons (remote buttons, Sports helper): an install session, like an
-  /// app store, so Android 13+ doesn't lock the add-on's accessibility
-  /// service as a "restricted setting" (many TV boxes can't allow it without
-  /// adb). Android still shows its own confirm screen. Throws when Android
-  /// refuses the session.
   Future<void> installApkSession(String filePath) =>
       _channel.invokeMethod('installApkSession', {'filePath': filePath});
 
-  /// Android: the version handed to the installer before this start that
-  /// never arrived (MainActivity's `UpdateAttempts`: GitHub #22, a Fire TV
-  /// whose installer said "installed" and kept the old version), else null.
   Future<String?> lastInstallFailure() async {
     if (_os != 'android') return null;
     try {
@@ -505,12 +370,6 @@ class AppUpdateService {
     }
   }
 
-  /// Windows' whole update flow — no `MainActivity.kt`-style native
-  /// installer channel exists for it (nothing in this repo builds a
-  /// signed Windows installer at all yet, just a plain Release folder),
-  /// so there's nothing to silently download-and-install the way Android
-  /// does. Opening the asset's direct URL in the system browser and
-  /// letting the user unzip/run it themselves is the entire mechanism.
   Future<bool> openInBrowser(String url) =>
       launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 }

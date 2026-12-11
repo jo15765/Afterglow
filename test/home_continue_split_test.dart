@@ -43,9 +43,6 @@ const _source = ArchiveSource(
       ArchiveCatalog(type: ArchiveType.movie, id: 'all', name: 'All')
     ]);
 
-/// Critical (Discord, 2026-12-06): the playlists' Continue Watching on Home
-/// and the Media Hub's in a row of its own, each one hidden on its own; and
-/// a Done check on the watch list.
 void main() {
   testWidgets(
       'Continue Watching: playlists and Media Hub in two rows; watch list Done',
@@ -62,8 +59,7 @@ void main() {
     });
     final storage = ZapStorage();
     await storage.init();
-    // Saved before the split: Continue Watching shown, the rest hidden. The
-    // Media Hub's row comes in right under it, shown like it.
+
     await storage.setHomeRows([
       'continue',
       'watchlist',
@@ -78,13 +74,12 @@ void main() {
     final prefs = AppPreferences(storage);
     await prefs.init();
     prefs.isTelevision = true;
-    // Two rows is a choice since 2026-12-08 (one row by default).
+
     prefs.setHomeContinueApart(true);
     final viewers = ViewerProfileService(storage, playlist, playback);
     final epg = EpgService(storage);
     final archive = ArchiveService(storage, cache: _Cache());
 
-    // A playlist movie part-way through, and a Media Hub one.
     final heat = Channel(
         id: 'p::xt_vod_5',
         rawId: 'xt_vod_5',
@@ -97,7 +92,6 @@ void main() {
     await archive.recordWatched(_source,
         const ArchiveMeta(id: 'tt1', type: ArchiveType.movie, name: 'Dune'));
 
-    // The watch list: two titles still to watch.
     Channel movie(int id, String name) => Channel(
         id: 'p::xt_vod_$id',
         rawId: 'xt_vod_$id',
@@ -120,8 +114,6 @@ void main() {
     ], child: const MaterialApp(home: HomeScreen())));
     await tester.pumpAndSettle();
 
-    // A card's name under it (the hero above the rows repeats the focused
-    // card's name).
     final cards = find.byWidgetPredicate(
         (w) => w.runtimeType.toString() == '_HomeCard',
         description: 'Home card');
@@ -134,12 +126,11 @@ void main() {
     expect(find.text('Continue Watching · Media Hub'), findsOneWidget);
     expect(card('Heat'), findsOneWidget);
     expect(card('Dune'), findsOneWidget);
-    // Heat in the first row, Dune in the Media Hub's, under it.
+
     expect(cardTop('Heat'), lessThan(top('Continue Watching · Media Hub')));
     expect(top('Continue Watching · Media Hub'), lessThan(cardTop('Dune')));
     expect(cardTop('Dune'), lessThan(top('Watch list')));
 
-    // Hold OK on Dune > Hide this row: only the Media Hub's row goes.
     await tester.longPress(card('Dune'));
     await tester.pumpAndSettle();
     expect(find.text('Remove from history'), findsOneWidget);
@@ -153,8 +144,6 @@ void main() {
     expect(HomeRows.load(storage).hidden,
         isNot(contains(HomeRowKind.continueWatching)));
 
-    // Watch list: newest first (Thief, Ronin); hold OK > Mark as done (the
-    // first choice) puts a check on Thief and moves it after Ronin.
     expect(cardTop('Thief'), closeTo(cardTop('Ronin'), 1));
     expect(cardLeft('Thief'), lessThan(cardLeft('Ronin')));
     expect(find.byIcon(Icons.check_circle), findsNothing);
@@ -168,7 +157,6 @@ void main() {
     expect(list.load(storage).map((i) => (i.title, i.isDone)),
         [('Ronin', false), ('Thief', true)]);
 
-    // And back: Mark as not done.
     await tester.longPress(card('Thief'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mark as not done'));
@@ -235,8 +223,6 @@ void main() {
         seriesId: show,
         seriesName: showName);
 
-    // A movie part-way through, a movie watched to the end, and a Media Hub
-    // film.
     final heat = vod(5, 'Heat');
     final ronin = vod(6, 'Ronin');
     await playback.recordWatched(ronin);
@@ -248,12 +234,9 @@ void main() {
     await archive.recordWatched(_source,
         const ArchiveMeta(id: 'tt1', type: ArchiveType.movie, name: 'Dune'));
 
-    // Lost: S1 E3 watched to the end (Critical, Discord, 2026-12-08: the
-    // show left Home). The show page's queue says E4 comes next.
     final e3 = episode(10, 'Lost', 103, 'S1E3 — Tabula Rasa');
     final e4 = episode(10, 'Lost', 104, 'S1E4 — Walkabout');
-    // Fringe: finished, and nothing this run says what comes after it: it
-    // stays, like TV Shows' own row.
+
     final f9 = episode(11, 'Fringe', 209, 'S5E13 — An Enemy of Fate');
     await playback.recordWatched(f9);
     await storage.setLastPosition(f9.id, 98000);
@@ -283,7 +266,6 @@ void main() {
     double cardTop(String text) => tester.getTopLeft(card(text)).dy;
     double cardLeft(String text) => tester.getTopLeft(card(text)).dx;
 
-    // One row: the playlists' and the Media Hub's cards together.
     expect(find.text('Continue Watching'), findsOneWidget);
     expect(find.text('Continue Watching · Media Hub'), findsNothing);
     expect(card('Lost'), findsOneWidget);
@@ -291,22 +273,20 @@ void main() {
     expect(card('Dune'), findsOneWidget);
     expect(cardTop('Heat'), closeTo(cardTop('Dune'), 1));
     expect(cardTop('Lost'), closeTo(cardTop('Heat'), 1));
-    // Play order: Lost (newest), Heat, then Dune.
+
     expect(cardLeft('Lost'), lessThan(cardLeft('Heat')));
     expect(cardLeft('Heat'), lessThan(cardLeft('Dune')));
-    // The finished movie is gone; Fringe stays under its show's name.
+
     expect(card('Ronin'), findsNothing);
     expect(card('Fringe'), findsWidgets);
-    // Lost says what comes next (its card is the focused one: the hero).
+
     expect(find.text('Next: S1 E4'), findsWidgets);
 
-    // Two rows from Settings: Dune moves to the Media Hub's row.
     prefs.setHomeContinueApart(true);
     await tester.pumpAndSettle();
     expect(find.text('Continue Watching · Media Hub'), findsOneWidget);
     expect(cardTop('Dune'), greaterThan(cardTop('Heat') + 1));
 
-    // One row again. Lost's queue now ends on E3: the show was finished.
     playback.setUpNextQueue([episode(10, 'Lost', 102, 'S1E2 — Pilot 2'), e3]);
     prefs.setHomeContinueApart(false);
     await tester.pumpAndSettle();
@@ -314,7 +294,6 @@ void main() {
     expect(card('Lost'), findsNothing);
     expect(card('Heat'), findsOneWidget);
 
-    // Hold OK > Hide this row hides both kinds.
     await tester.longPress(card('Heat'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hide this row'));

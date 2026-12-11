@@ -8,23 +8,6 @@ import 'package:flutter/foundation.dart';
 
 import 'phone_pairing_service.dart' show privateLanIpv4;
 
-/// Settings > Transfer to another device: copies this device's setup
-/// (playlists, every viewer's favorites, hidden groups, progress, settings —
-/// see `StorageService.exportForTransfer`) to another device on the same
-/// Wi-Fi. No server, no account: the sender runs a one-time HTTP server on
-/// its LAN address and nothing leaves the home network.
-///
-/// **The code** the sender shows is 9 digits: the last octet of its IPv4
-/// (3 digits) — the receiver puts it after its own first three octets, so
-/// nobody types an address — then a 6-digit secret.
-///
-/// **Security:** the receiver sends an ephemeral X25519 public key with an
-/// HMAC keyed by the secret; the sender answers only if it checks out (five
-/// wrong tries end the session), with its own public key (HMAC'd the same
-/// way) and the payload AES-GCM-encrypted under a key derived from the
-/// X25519 shared secret + the code. Someone sniffing the Wi-Fi sees only
-/// ciphertext they can't open, even by trying every code offline; an active
-/// attacker has five online guesses at a 1-in-a-million secret.
 const int kTransferPortFirst = 47821;
 const int kTransferPortCount = 5;
 const String _path = '/vesper-transfer';
@@ -37,36 +20,26 @@ class TransferException implements Exception {
 }
 
 enum TransferError {
-  /// This device has no private IPv4 (not on Wi-Fi/Ethernet).
+
   noNetwork,
 
-  /// Nothing answered at the code's address.
   unreachable,
 
-  /// The sender rejected the code.
   wrongCode,
 
-  /// The sender's session ended (sent already, expired, too many tries).
   closed,
 
-  /// Garbage or tampered response.
   invalid,
 
-  /// Internet transfer: no upload for that code (wrong, expired or deleted).
   notFound,
 
-  /// Internet transfer: the setup is over the relay's size limit (or the
-  /// relay is full).
   tooBig,
 }
 
-/// Sender side. [start] binds the server and fills [code]; [sent] completes
-/// once a receiver has the data (or with an error when the session ends).
 class TransferSendSession {
   TransferSendSession(this._payload,
       {this.lifetime = const Duration(minutes: 10)});
 
-  /// The export map (already JSON-encodable).
   final Map<String, Object> _payload;
   final Duration lifetime;
 
@@ -78,14 +51,10 @@ class TransferSendSession {
   Timer? _expiry;
   final _result = Completer<void>();
 
-  /// "046382915" — null until [start] succeeds.
   String? get code => _code;
 
-  /// This device's LAN address, shown small as a fallback hint.
   String? get address => _address;
 
-  /// Completes when a receiver got the data; errors with
-  /// [TransferError.closed] when the session expires or is locked.
   Future<void> get sent => _result.future;
 
   Future<void> start() async {
@@ -97,7 +66,7 @@ class TransferSendSession {
         server = await HttpServer.bind(
             InternetAddress.anyIPv4, kTransferPortFirst + i);
       } catch (_) {
-        // Port busy — try the next one; the receiver tries them all.
+
       }
     }
     if (server == null) {
@@ -172,8 +141,7 @@ class TransferSendSession {
     } finally {
       await res.close();
     }
-    // After the receiver has its answer — closing the server drops this
-    // very connection (same lesson as PhonePairingSession).
+
     if (delivered) await _finish(error: false);
   }
 
@@ -198,11 +166,6 @@ class TransferSendSession {
   }
 }
 
-/// Receiver side: reaches the sender named by [code] and returns its export
-/// map. [host] overrides the address the code implies — for a home with two
-/// networks (router + extender/second router), where the sender's address
-/// doesn't share the receiver's first three octets. Throws
-/// [TransferException].
 Future<Map<String, Object?>> receiveTransfer(String code,
     {String? host}) async {
   if (!RegExp(r'^\d{9}$').hasMatch(code)) {
@@ -244,7 +207,7 @@ Future<Map<String, Object?>> receiveTransfer(String code,
             .join()
             .timeout(const Duration(seconds: 30));
       } on SocketException {
-        continue; // Nothing on this port — try the next one.
+        continue;
       } on TimeoutException {
         continue;
       }
@@ -277,7 +240,7 @@ Future<Map<String, Object?>> _open(
   if (pub == null || mac == null || iv == null || ct == null || tag == null) {
     throw const TransferException(TransferError.invalid);
   }
-  // Proves the sender knew the code too (not just anyone answering there).
+
   if (!_equal(mac, await _mac(secret, 'reply', pub))) {
     throw const TransferException(TransferError.invalid);
   }
@@ -297,8 +260,6 @@ Future<Map<String, Object?>> _open(
     throw const TransferException(TransferError.invalid);
   }
 }
-
-// ------------------------------------------------------------------ helpers
 
 final _rng = Random.secure();
 

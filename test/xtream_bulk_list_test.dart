@@ -5,15 +5,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/xtream_bulk_list.dart';
 
-/// Update Content's whole lists in one request (owner, 2026-11-27: his
-/// Tuliprox answered 445 movie categories in ~20 min one by one, the whole
-/// list in 5.3 s): saved to a file, indexed by category, each category read
-/// back as a per-category answer would give it.
 void main() {
   late Directory temp;
 
   setUp(() async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     temp = await Directory.systemTemp.createTemp('vesper-list-');
   });
 
@@ -54,10 +50,10 @@ void main() {
               .toList();
       expect(ids('10'), [1, 2, 4]);
       expect(ids('20'), [3]);
-      // In two categories: in both, as two per-category answers list it.
+
       expect(ids('30'), [5]);
       expect(ids('40'), [5]);
-      // 1 and 2 are next to each other: one range; 4 its own.
+
       expect(scan.runs['10']!.length, 4);
     });
 

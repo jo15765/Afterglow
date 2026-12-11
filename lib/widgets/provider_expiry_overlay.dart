@@ -10,13 +10,8 @@ import '../services/storage_service.dart';
 import '../utils/refined_finish.dart';
 import 'popup_surface.dart';
 
-/// Days before the provider's expiry date the reminder starts.
 const providerExpiryWarnDays = 7;
 
-/// The enabled playlists whose provider account ends within
-/// [providerExpiryWarnDays] days or ended in the last 30, soonest first,
-/// with the whole days left (0 = today, negative = ended). Only Xtream
-/// accounts say when they end ([PlaylistProfile.expiresAt]).
 List<(PlaylistProfile, int)> expiringPlaylists(
     Iterable<PlaylistProfile> playlists, DateTime now) {
   final today = DateTime(now.year, now.month, now.day);
@@ -33,11 +28,6 @@ List<(PlaylistProfile, int)> expiringPlaylists(
   return out;
 }
 
-/// "Provider expires in 5 days" (Kal-el23, Discord 2026-11-18, from another
-/// app): once a day, a few seconds after the app opens or comes back, a card
-/// at the bottom right like the reminders (no focus taken, nothing stops),
-/// listing the playlists whose subscription ends within a week or has
-/// ended. Device-wide: the day it last showed is kept on this device.
 class ProviderExpiryOverlay extends StatefulWidget {
   const ProviderExpiryOverlay({super.key});
 
@@ -66,7 +56,6 @@ class _ProviderExpiryOverlayState extends State<ProviderExpiryOverlay>
     }
   }
 
-  /// After the splash / a warm return has settled (playlists loaded).
   void _schedule(Duration after) {
     _check?.cancel();
     _check = Timer(after, _maybeShow);

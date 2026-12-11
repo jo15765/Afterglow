@@ -1,18 +1,5 @@
 package com.nox.nox_iptv
 
-/**
- * Send log: where a native crash happened. Android 12+ keeps the crash report of each recent
- * native crash (`ApplicationExitInfo.getTraceInputStream`, a tombstone in protobuf:
- * system/core/debuggerd/proto/tombstone.proto) and only the app itself can read it. "crash
- * (native)" alone told us nothing (GitHub #23: Google TV Streamer, 5 crashes in the guide on
- * 1.0.74-dev.1013, no clue which code).
- *
- * A few lines per crash: the signal, the crash cause / abort message, the crashing thread with
- * its first frames (library + function) and the crashed process's last log lines. No protobuf
- * library: a small reader for the handful of fields used. When the fields aren't where this
- * expects (another Android version), the readable strings that name a library are listed
- * instead, so a log still says something.
- */
 internal object TombstoneSummary {
     const val MAX_FRAMES = 14
     const val MAX_LOG_LINES = 12
@@ -79,7 +66,6 @@ internal object TombstoneSummary {
     private fun clip(s: String): String =
         s.replace('\n', ' ').trim().let { if (it.length > MAX_TEXT) it.take(MAX_TEXT) + "…" else it }
 
-    /** The lines for one tombstone (each starts with two spaces, under its "Last exits" line). */
     fun summarize(data: ByteArray): List<String> {
         val lines = ArrayList<String>()
         try {
@@ -123,12 +109,11 @@ internal object TombstoneSummary {
             }
             if (crashed != null || lines.isNotEmpty()) return lines
         } catch (_: Exception) {
-            // Not the layout this reader expects: fall back to the readable strings.
+
         }
         return strings(data)
     }
 
-    /** Fallback: readable runs that name a native library or a function, in order. */
     internal fun strings(data: ByteArray): List<String> {
         val found = LinkedHashSet<String>()
         val run = StringBuilder()

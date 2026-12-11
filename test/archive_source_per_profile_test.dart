@@ -37,7 +37,6 @@ void main() {
     await storage.init();
     final service = ArchiveService(storage, cache: _Cache());
 
-    // The wife's profile turns A off and puts B under Other.
     await storage.setActiveViewerId('wife');
     await service.setEnabled(_a, false);
     await service.setUnderOther(_b, true);
@@ -45,17 +44,14 @@ void main() {
     expect(service.sources.firstWhere((s) => s.name == 'B').underOther,
         isTrue);
 
-    // Main still has both, as they were.
     await storage.setActiveViewerId(AppConstants.mainViewerId);
     expect(service.enabledSources.map((s) => s.name), ['A', 'B']);
     expect(service.sources.every((s) => !s.underOther), isTrue);
 
-    // The shared list was never rewritten with a profile's choices.
     final stored = jsonDecode(storage.getArchiveSourcesJson()!) as List;
     expect(stored.every((j) => j['enabled'] == true && j['other'] == null),
         isTrue);
 
-    // Removing is still for everyone.
     await service.removeSource(_a);
     await storage.setActiveViewerId('wife');
     expect(service.sources.map((s) => s.name), ['B']);

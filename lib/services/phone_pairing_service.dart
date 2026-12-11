@@ -10,70 +10,32 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
-/// Where the "phone not on this Wi-Fi" QR points. Upstream's relay
-/// (`pair.vespertv.app`) serves the official VesperTV app only — its
-/// trademark terms require forks to run their own relay
-/// (`tools/pair_relay/`). This fork ships with an `.invalid` placeholder
-/// (guaranteed never to resolve), so relay-backed features — internet
-/// pairing/transfer, cloud sync, Send log, the Vesper AI relay — fail
-/// closed and send nothing to upstream until whoever distributes this
-/// fork deploys their own relay and puts its HTTPS base here. Local
-/// Wi-Fi pairing is unaffected. See FORK.md.
 const String kPairRelayBase = 'https://pair.afterglow.invalid';
 
-/// Sent on every app call to the relay. Not a secret.
 const Map<String, String> kRelayAppHeaders = {'X-AfterglowTV-App': '1'};
 
-/// What a pairing session asks the phone for: the Add Playlist form, one
-/// long link (Settings > Archive sources' manifest URL), or a Jellyfin /
-/// Emby sign-in (address, user name, password). pair.html picks its form
-/// from a `.link` / `#link` or `.server` / `#server` suffix on the fragment.
-///
-/// Only [playlist] works through the relay: the relay serves its own copy
-/// of pair.html, which predates the other two forms (NOTES.md §13 —
-/// redeploy it only when the owner asks). [isWifiOnly] kinds hide the relay
-/// code in `PhonePairPanel`.
 enum PairingKind {
   playlist,
   link,
   mediaServer,
   photo,
 
-  /// [photo] for Home's wallpaper: the phone sends a 1920x1080 picture
-  /// (16:9, not the square profile crop); same 'photo' payload.
   wallpaper,
 
-  /// [link] with the phone page worded for an API key (TMDB).
   apiKey,
 
-  /// [link] for a poster-service pattern (Custom posters, Save not Add).
   poster,
 
-  /// [link] for a stream badge pack address (Stream badges, Save not Add).
   badges,
 
-  /// Settings > Recordings > Network folder: the shared folder, the folder
-  /// inside it, user name and password ([PairingResult.server] / [name] /
-  /// [username] / [password]).
   networkFolder,
 
-  /// [mediaServer] with the phone page worded for Dispatcharr (Settings >
-  /// Playlists & sources > Dispatcharr); same 'server' payload.
   dispatcharr,
 
-  /// [mediaServer] worded for a Tuliprox Web UI login (Settings >
-  /// Playlists & sources > Tuliprox); same 'server' payload.
   tuliprox,
 
-  /// Your live styles (`MyLiveStyles`): a link to a style file or the
-  /// style text itself, in [PairingResult.link] (mode 'styles', up to
-  /// [stylesMaxChars]).
   styles,
 
-  /// Settings > Playlists & sources > WireGuard (`PlaylistWireGuard`): a
-  /// wg-quick file's text in [PairingResult.link] (mode 'wireguard', up to
-  /// [wireguardMaxChars]). Wi-Fi only like every kind but [playlist]: the
-  /// file holds a private key and never goes through the relay.
   wireguard;
 
   static const stylesMaxChars = 200 * 1024;
@@ -81,7 +43,6 @@ enum PairingKind {
 
   bool get isWifiOnly => this != playlist;
 
-  /// One pasted value back ([PairingResult.link]).
   bool get isLink =>
       this == link ||
       this == apiKey ||
@@ -90,7 +51,6 @@ enum PairingKind {
       this == styles ||
       this == wireguard;
 
-  /// The result `mode` this kind accepts (null = 'xtream' or 'm3u').
   String? get mode => switch (this) {
         playlist => null,
         link || apiKey || poster || badges => 'link',
@@ -102,7 +62,6 @@ enum PairingKind {
       };
 }
 
-/// What the phone sent: the same fields Add Playlist has, or one [link].
 class PairingResult {
   const PairingResult({
     required this.mode,
@@ -117,13 +76,8 @@ class PairingResult {
     this.photo,
   });
 
-  /// 'xtream', 'm3u', 'link' or 'server' (Jellyfin / Emby: [server],
-  /// [username], [password]; the password may be empty), or 'smb' (the
-  /// network folder: [server] = \\computer\share, [name] = the folder
-  /// inside it; user and password may be empty for a guest share).
   final String mode;
 
-  /// Set when [mode] is 'link'.
   final String link;
   final String name;
   final String server;
@@ -132,12 +86,9 @@ class PairingResult {
   final String m3uUrl;
   final String epgUrl;
 
-  /// 'server' from the Dispatcharr form: a pasted API key, in place of
-  /// [username] / [password].
   final String apiKey;
   final Uint8List? photo;
 
-  /// Null when the payload isn't something the form could have produced.
   static PairingResult? fromJson(Object? json) {
     if (json is! Map) return null;
     String s(String k, int max) {
@@ -205,20 +156,6 @@ class PairingResult {
   }
 }
 
-/// Add Playlist > "From my phone": the TV shows a QR code, the phone opens a
-/// form, and what's typed there lands back in the TV's Add Playlist fields.
-///
-/// Two ways in, because the TV can't know which network the phone is on:
-/// - **Wi-Fi (default):** the TV runs a one-session HTTP server on its LAN
-///   address and the QR opens `http://<tv-ip>:<port>/p/<token>` — nothing
-///   leaves the home network.
-/// - **Relay (fallback, phone on mobile data):** the QR opens the relay page
-///   with `#<sessionId>.<key>` in the fragment (never sent to any server);
-///   the phone AES-GCM-encrypts the form and uploads only ciphertext, which
-///   the TV polls for and decrypts here.
-///
-/// Both stay armed together once started (one result wins), the server is
-/// closed on [stop], and everything expires after [lifetime].
 class PhonePairingSession {
   PhonePairingSession(
       {this.lifetime = const Duration(minutes: 10),
@@ -226,10 +163,8 @@ class PhonePairingSession {
 
   final Duration lifetime;
 
-  /// Which form the phone shows; results of the other kind are refused.
   final PairingKind kind;
 
-  /// The URL-fragment suffix pair.html reads (see [PairingKind]).
   String get _kindSuffix => switch (kind) {
         PairingKind.playlist => '',
         PairingKind.link => 'link',
@@ -263,8 +198,6 @@ class PhonePairingSession {
   bool _done = false;
   String? _pageHtml;
 
-  /// `http://<ip>:<port>/p/<token>`, or null when the TV has no private
-  /// IPv4 address (then only the relay path can work).
   String? get lanUrl => _lanUrl;
 
   String get relayUrl => '$kPairRelayBase/p#$_sessionId.${_b64url(_key)}'
@@ -290,8 +223,6 @@ class PhonePairingSession {
     }
   }
 
-  /// Starts polling the relay (only while the relay QR is on screen, so a
-  /// Wi-Fi-only pairing never touches the VPS).
   void startRelayPolling() {
     if (kind.isWifiOnly || _done || _relayPoll != null) return;
     _relayPoll =
@@ -318,8 +249,6 @@ class PhonePairingSession {
     _results.add(r);
     unawaited(stop());
   }
-
-  // ------------------------------------------------------------- Wi-Fi path
 
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;
@@ -350,7 +279,7 @@ class PhonePairingSession {
           req,
           switch (kind) {
             PairingKind.photo || PairingKind.wallpaper => 2800000,
-            // JSON escaping can grow the pasted text.
+
             PairingKind.styles => PairingKind.stylesMaxChars * 2,
             PairingKind.wireguard => PairingKind.wireguardMaxChars * 2,
             _ => 16 * 1024,
@@ -379,9 +308,7 @@ class PhonePairingSession {
     } finally {
       await res.close();
     }
-    // Only after the phone has its answer: delivering stops the session,
-    // and closing the server force-drops this very connection — the phone
-    // then reported a failure for a send that had worked.
+
     if (received != null) _deliver(received);
   }
 
@@ -393,8 +320,7 @@ class PhonePairingSession {
         tooLarge = true;
         bytes.clear();
       }
-      // Drain a rejected request without retaining it: cancelling its body
-      // stream here closes the HTTP connection before the phone gets a 400.
+
       if (!tooLarge) bytes.addAll(chunk);
     }
     return tooLarge ? null : utf8.decode(bytes, allowMalformed: true);
@@ -408,16 +334,13 @@ class PhonePairingSession {
     }
   }
 
-  /// The address a phone on the same network can reach: the first private
-  /// IPv4 (Wi-Fi or Ethernet), skipping loopback and link-local.
   static Future<InternetAddress?> _privateIpv4() async {
     try {
       final interfaces = await NetworkInterface.list(
           type: InternetAddressType.IPv4, includeLoopback: false);
       InternetAddress? fallback;
       for (final i in interfaces) {
-        // Emulator/VPN/virtual adapters (docker, vEthernet, tun) aren't
-        // what a phone on the home Wi-Fi can reach.
+
         final name = i.name.toLowerCase();
         final virtual = name.contains('docker') ||
             name.contains('veth') ||
@@ -445,8 +368,6 @@ class PhonePairingSession {
         (b[0] == 192 && b[1] == 168);
   }
 
-  // ------------------------------------------------------------- relay path
-
   bool _polling = false;
 
   Future<void> _pollRelay() async {
@@ -461,14 +382,12 @@ class PhonePairingSession {
       final result = await decryptRelayPayload(res.body, _key);
       if (result != null) _deliver(result);
     } catch (_) {
-      // Offline or relay down — keep trying until the session expires.
+
     } finally {
       _polling = false;
     }
   }
 
-  /// Opens a relay blob (`{"iv","ct"}`, base64) sealed by pair.html's
-  /// WebCrypto AES-GCM with [key]. Null on any tampering or garbage.
   @visibleForTesting
   static Future<PairingResult?> decryptRelayPayload(
       String body, List<int> key) async {
@@ -477,7 +396,7 @@ class PhonePairingSession {
       final iv = base64.decode(json['iv'] as String);
       final ct = base64.decode(json['ct'] as String);
       if (ct.length < 16) return null;
-      // WebCrypto appends the 16-byte GCM tag to the ciphertext.
+
       final box = SecretBox(ct.sublist(0, ct.length - 16),
           nonce: iv, mac: Mac(ct.sublist(ct.length - 16)));
       final clear =
@@ -489,8 +408,6 @@ class PhonePairingSession {
     }
   }
 
-  // ---------------------------------------------------------------- helpers
-
   static final _rng = Random.secure();
 
   static List<int> _randomBytes(int n) =>
@@ -499,7 +416,6 @@ class PhonePairingSession {
   static String _b64url(List<int> bytes) =>
       base64Url.encode(bytes).replaceAll('=', '');
 
-  /// Short, unambiguous (no 0/O/1/l) so the Wi-Fi URL can be typed by hand.
   static String _randomToken(int n) {
     const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
     return List.generate(n, (_) => alphabet[_rng.nextInt(alphabet.length)])
@@ -507,25 +423,17 @@ class PhonePairingSession {
   }
 }
 
-/// The device's private LAN IPv4 (see [PhonePairingSession]); shared with
-/// the device-to-device transfer.
 Future<InternetAddress?> privateLanIpv4() => PhonePairingSession._privateIpv4();
 
-/// A VPN's network adapter (tun0, ppp0, wg0, ipsec...): its address is
-/// never one a phone on the home Wi-Fi can reach.
 bool isVpnInterfaceName(String name) {
   final n = name.toLowerCase();
   return n.contains('tun') ||
       RegExp(r'^(?:ppp|wg|ipsec|tap|nordlynx|proton|vpn)\d*').hasMatch(n);
 }
 
-/// True when this device sends its traffic through a VPN. Most IPTV users
-/// run one on the TV box (owner, 2026-11-07); it usually also catches the
-/// replies to a phone on the home Wi-Fi, so the same-Wi-Fi phone page
-/// can't load and the relay page is the one to offer.
 Future<bool> deviceOnVpn() async {
   try {
-    // IPv4 only: Windows' Teredo "Tunneling" adapter is IPv6 and no VPN.
+
     final interfaces = await NetworkInterface.list(
         type: InternetAddressType.IPv4, includeLoopback: false);
     return interfaces.any((i) => isVpnInterfaceName(i.name));

@@ -7,11 +7,6 @@ import '../utils/skip_step.dart';
 import 'glass_menu.dart';
 import 'tv_dialog_option.dart';
 
-/// The player's options row > Skip (owner, 2026-11-25: "the -/+ skips
-/// options ... add the setting in the menu option bar"): the same choice as
-/// Settings > Playback > Player > Skip buttons, without leaving the player.
-/// Saved for this device at once; the skip buttons and the remote's
-/// Rewind / Fast-forward take it on their next press.
 Future<void> showSkipStepPicker(BuildContext context) async {
   final storage = context.read<StorageService>();
   final current = SkipStep.seconds;

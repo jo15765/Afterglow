@@ -8,10 +8,6 @@ import 'package:nox_iptv/services/cloud_sync_service.dart';
 import 'package:nox_iptv/services/cloud_transfer.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 
-/// Add Playlist > File (2026-12-05): a playlist read from a file copied onto
-/// this device never syncs (owner: "will not work with Sync"), and a list
-/// another device sends never deletes it here.
-
 class _MemoryStore implements SyncStore {
   SyncState? state;
   @override
@@ -20,7 +16,6 @@ class _MemoryStore implements SyncStore {
   Future<void> save(SyncState? s) async => state = s;
 }
 
-/// Another device's synced preferences.
 class _Device implements SyncData {
   _Device(this.values);
   final Map<String, Object?> values;
@@ -58,10 +53,10 @@ void main() {
     copy = await File('${temp.path}/imported_playlists/1733-My List.m3u')
         .create(recursive: true);
     await copy.writeAsString('#EXTM3U\n#EXTINF:-1,One\nhttps://x/1\n');
-    // Import from storage (before the flag): known by its copy here.
+
     usbCopy = await File('${temp.path}/imported_playlists/1734.m3u')
         .writeAsString('#EXTM3U\n#EXTINF:-1,Two\nhttps://x/2\n');
-    // Another box's copy, synced by an older build: no such file here.
+
     elsewhere =
         File('${temp.path}/imported_playlists/1999-theirs.m3u').uri.toString();
   });
@@ -109,11 +104,9 @@ void main() {
     await storage.init();
     final synced = storage.exportForSync();
     expect(ids(synced['nox_playlists']), ['p1', 'o1']);
-    // The rest of the setup still goes (its per-playlist keys too).
+
     expect(synced['nox_favorites'], isNotNull);
 
-    // Another device renamed Home and added a playlist: its list has none
-    // of this box's files.
     await storage.applySyncChanges({
       'nox_playlists': s(jsonEncode([
         home(name: 'Home renamed'),
@@ -127,7 +120,6 @@ void main() {
     expect(file.localFile, isTrue);
     expect(file.m3uUrl, copy.uri.toString());
 
-    // A copy of this box's entry still on the server loses to it.
     await storage.applySyncChanges({
       'nox_playlists': s(jsonEncode([
         home(),
@@ -138,7 +130,6 @@ void main() {
     expect(own.name, 'My List');
     expect(own.m3uUrl, copy.uri.toString());
 
-    // The whole list removed on the other side: the files stay.
     await storage.applySyncChanges(const {}, {'nox_playlists'});
     expect(storage.getPlaylists().map((p) => p.id), ['f1', 'u1']);
     expect(ids(storage.exportForSync()['nox_playlists']), isEmpty);
@@ -160,7 +151,7 @@ void main() {
     Directory? vault;
 
     setUpAll(() async {
-      HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+      HttpOverrides.global = null;
       vault = await Directory.systemTemp.createTemp('sync_files_vault');
       const port = 18951;
       for (final exe in ['python3', 'python']) {
@@ -212,7 +203,6 @@ void main() {
       await service.setUp();
       final code = (await service.recoveryCode())!;
 
-      // The other device joins: it never gets the file playlist.
       final other = _Device({});
       await other.engine.start(parseSyncRecoveryCode(code)!);
       await other.engine.sync();
@@ -221,13 +211,11 @@ void main() {
           s(jsonEncode([home(name: 'Home renamed')]));
       await other.engine.sync();
 
-      // While the app runs, playlists wait for the next launch.
       service.startAutomatic();
       await service.syncNow();
       expect(storage.getPlaylists().first.name, 'Home');
       service.dispose();
 
-      // Fast startup launch: the held list is written, the file stays.
       final relaunched = CloudSyncService(storage, store: store);
       await relaunched.applyHeldBeforeLoad();
       final after = storage.getPlaylists();
@@ -235,7 +223,6 @@ void main() {
       expect(after.last.localFile, isTrue);
       expect(after.last.m3uUrl, copy.uri.toString());
 
-      // The next round doesn't send it either.
       relaunched.startAutomatic();
       await relaunched.syncNow();
       await other.engine.sync();

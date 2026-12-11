@@ -31,11 +31,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1200));
     expect(find.text('Tim Robbins'), findsOneWidget);
     expect(find.text('Morgan Freeman'), findsOneWidget);
-    expect(find.text('TR'), findsOneWidget); // initials
+    expect(find.text('TR'), findsOneWidget);
 
     await tester.pumpWidget(_host(false));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Tim Robbins'), findsOneWidget); // still fading
+    expect(find.text('Tim Robbins'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Tim Robbins'), findsNothing);
   });

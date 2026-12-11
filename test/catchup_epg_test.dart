@@ -7,8 +7,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Catch-up channels keep days of past programmes; every other channel
-/// keeps the usual 2 h (dev-notes/catchup-plan.md, C3).
 void main() {
   sqfliteFfiInit();
 
@@ -103,14 +101,14 @@ void main() {
     addTearDown(
         () => EpgService.catchupRecheckEvery = const Duration(seconds: 20));
     final s = await refreshed();
-    // Launch: the live lists are not loaded yet.
+
     var known = <String, int>{};
     s.catchupDaysProvider = () => known;
     s.getPrograms('cu.us');
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect([for (final p in s.getPrograms('cu.us')) p.title],
         ['CU.us 90m', 'CU.us now']);
-    // They load: the next lookup re-reads and reloads with the past.
+
     known = {'cu.us': 3};
     final before = s.guideRowsLoaded.value;
     s.getPrograms('cu.us');
@@ -157,7 +155,7 @@ void main() {
     final rows = await epgDb.programmesFor(['cu.us', 'plain.us'], 0);
     expect([for (final r in rows['cu.us']!) r.title], ['cu.us 30', 'cu.us 5']);
     expect(rows['plain.us'], isNull);
-    // Without catch-up channels it is the old single delete.
+
     await epgDb.deleteEndedBefore(ms - 2 * hour);
     expect(await epgDb.programmesFor(['cu.us'], 0), isEmpty);
   });

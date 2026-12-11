@@ -18,7 +18,7 @@ void main() {
   late Directory temp;
   CatalogDatabase? catalog;
   setUp(() async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     databaseFactory = databaseFactoryFfi;
     temp = await Directory.systemTemp.createTemp('vesper-warmup-');
     SharedPreferences.setMockInitialValues({});
@@ -64,7 +64,7 @@ void main() {
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((socket) {
       requests++;
-      socket.destroy(); // no reply at all, like a dead host
+      socket.destroy();
     });
     final s = await session(server.port);
     await s.warmAllCategories();

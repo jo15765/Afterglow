@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only apps signed with VesperTV's key may bind LinkService (VesperTV declares it too). -->
+    
     <permission
         android:name="com.nox.nox_iptv.permission.REMOTE_KEYS"
         android:protectionLevel="signature"/>
@@ -7,7 +7,7 @@
 
     <uses-feature android:name="android.software.leanback" android:required="false"/>
 
-    <!-- Open by itself: VesperTV's launcher intent, and which app is the home screen. -->
+    
     <queries>
         <package android:name="com.nox.nox_iptv"/>
         <intent>

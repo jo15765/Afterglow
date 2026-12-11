@@ -5,17 +5,6 @@ import 'package:http/http.dart' as http;
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 
-/// Episodes Cinemeta doesn't list yet (Media Hub shows from stream-only
-/// add-ons): a daily soap's newest episode can be missing for days while
-/// the add-ons already stream it (Beyond the Gates S02E202, 2026-11-03).
-/// - With the viewer's TMDB key: TMDB's aired episodes of the latest season
-///   past Cinemeta's last one, only when TMDB numbers that season the same
-///   way (it has Cinemeta's last episode).
-/// - Otherwise (or TMDB had nothing new): the next episode number, when the
-///   last listed one aired in the past 14 days. Its sources are asked when
-///   it's played; none = the usual "no stream" message.
-/// Ids follow Cinemeta's `tt…:season:episode`, so the add-ons' `/stream/`
-/// takes them as is. Failures never block the show page.
 class MissingEpisodes {
   MissingEpisodes({http.Client? client, DateTime Function()? now})
       : _client = client ?? http.Client(),
@@ -34,7 +23,7 @@ class MissingEpisodes {
     final imdb = meta.imdb;
     if (meta.type != ArchiveType.series || imdb == null) return const [];
     final videos = meta.videos.where((v) => v.season > 0 && v.episode > 0);
-    // Only Cinemeta-style ids (what the add-ons' /stream/ expects).
+
     if (!videos.any((v) => v.id == '$imdb:${v.season}:${v.episode}')) {
       return const [];
     }
@@ -117,8 +106,7 @@ class MissingEpisodes {
         '${today.day.toString().padLeft(2, '0')}';
     final rows = episodes.whereType<Map>().toList();
     int? number(Map e) => int.tryParse('${e['episode_number']}');
-    // Same numbering as Cinemeta, or nothing (a soap split differently
-    // would add the wrong episodes).
+
     if (!rows.any((e) => number(e) == lastEpisode)) return const [];
     final out = <ArchiveVideo>[];
     for (final e in rows) {

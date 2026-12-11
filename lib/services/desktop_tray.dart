@@ -14,23 +14,6 @@ import 'desktop_window.dart';
 import 'music_server/music_server.dart';
 import 'storage_service.dart';
 
-/// Windows: V-Musik settings > V-Musik server > Keep running when VesperTV is
-/// closed (owner, 2026-12-09: "it stays alive on Windows and run as a small
-/// server for iPhone or TvOS users"). While it's on and the server is on:
-///
-/// * an icon in the notification area (beside the clock): click = open,
-///   right-click = a menu with the server's state, Open VesperTV and Quit;
-/// * closing the window (its X, Alt+F4, Exit VesperTV, Back's exit) hides
-///   it there instead of quitting ([AppExit.hideInstead]); videos and
-///   V-Musik's own music stop, the server keeps running;
-/// * Start with Windows: the per-user Run key starts VesperTV hidden there
-///   (`--background`, no window at all);
-/// * while an iPhone / Apple TV plays ([MusicServer.listening]), the PC
-///   doesn't go to sleep (the screen still turns off).
-///
-/// The icon, the Run key and the sleep request are the Windows runner's
-/// (windows/runner/desktop_tray.cpp, channel `vespertv/desktop_tray`); a
-/// second VesperTV started meanwhile shows this one and ends (main.cpp).
 class DesktopTray {
   DesktopTray._();
 
@@ -48,25 +31,20 @@ class DesktopTray {
   static Future<void> Function()? _stopMusic;
   static Timer? _poll;
 
-  /// The window is in the notification area now.
   static bool hidden = false;
 
   static bool _iconShown = false;
   static String _status = '';
   static bool _awake = false;
 
-  /// The setting (this PC only).
   static bool keepRunningChosen(StorageService storage) =>
       storage.getMusicServerBackground();
 
-  /// Closing hides the window now: the setting and a server that's on.
   static bool get keepsRunning =>
       supported &&
       (_storage?.getMusicServerBackground() ?? false) &&
       (_server?.on ?? false);
 
-  /// Before the first frame (DesktopWindow.init): started by Start with
-  /// Windows with the setting on = the window stays hidden.
   static Future<bool> startHidden(bool keepRunning) async {
     if (!supported || !keepRunning) return false;
     try {
@@ -80,9 +58,6 @@ class DesktopTray {
     return hidden;
   }
 
-  /// The app root, once the server exists. [stopVideo]: what closing to the
-  /// notification area stops (players, the mini player). [stopMusic]:
-  /// V-Musik's own song stops with the window; the server stays up.
   static void attach({
     required StorageService storage,
     required MusicServer server,
@@ -146,13 +121,10 @@ class DesktopTray {
     } catch (e) {
       debugPrint('DesktopTray: $e');
     }
-    // Hidden with nothing to keep it there (the server turned off, a hidden
-    // start with the server off): the window comes back.
+
     if (hidden && !want) await show();
   }
 
-  /// [AppExit.quit] asks this first: true = the window went to the
-  /// notification area.
   static Future<bool> hideInsteadOfQuit() async {
     if (!keepsRunning) return false;
     try {
@@ -173,8 +145,6 @@ class DesktopTray {
     return true;
   }
 
-  /// The icon, its menu's Open, or a second launch: the window again, as it
-  /// was (full screen or windowed).
   static Future<void> show() async {
     final was = hidden;
     hidden = false;
@@ -191,7 +161,6 @@ class DesktopTray {
     if (was) debugPrint('DesktopTray: window shown again');
   }
 
-  /// The setting. Off also takes VesperTV out of Windows' startup.
   static Future<void> setKeepRunning(StorageService storage, bool on) async {
     await storage.setMusicServerBackground(on);
     if (!on) await setStartsWithWindows(false);
@@ -199,7 +168,6 @@ class DesktopTray {
     await _update();
   }
 
-  /// Start with Windows: the per-user Run key names this exe.
   static Future<bool> startsWithWindows() async {
     if (!supported) return false;
     try {

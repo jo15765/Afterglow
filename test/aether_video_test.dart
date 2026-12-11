@@ -8,8 +8,6 @@ import 'package:nox_iptv/services/aether/aether_player.dart';
 import 'package:nox_iptv/utils/video_fit.dart';
 import 'package:nox_iptv/widgets/aether_video.dart';
 
-/// AetherVideo tells the plugin where the picture goes (the hole, sized for
-/// the picture mode) and hides it when the hole goes.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('vesper/aether');
@@ -55,16 +53,14 @@ void main() {
       child: AetherVideo(player: aether, fit: VideoFit.fit),
     ));
     await tester.pump();
-    // Size unknown yet: the whole screen.
+
     expect(lastFrame(), const Rect.fromLTWH(0, 0, 1920, 1080));
 
-    // A 4:3 picture, fitted: pillarboxed in the middle.
     await send(aether.id, {'type': 'video', 'w': 1440, 'h': 1080});
     await tester.pump();
     await tester.pump();
     expect(lastFrame(), const Rect.fromLTWH(240, 0, 1440, 1080));
 
-    // Crop: wider than the screen, cut at its edges.
     await tester.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
       child: AetherVideo(player: aether, fit: VideoFit.crop),
@@ -72,7 +68,6 @@ void main() {
     await tester.pump();
     expect(lastFrame(), const Rect.fromLTWH(0, -180, 1920, 1440));
 
-    // Stretched: the whole screen again.
     await tester.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
       child: AetherVideo(player: aether, fit: VideoFit.stretch),

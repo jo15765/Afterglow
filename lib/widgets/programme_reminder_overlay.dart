@@ -8,7 +8,6 @@ import '../services/viewer_profile_service.dart';
 import '../utils/refined_finish.dart';
 import '../utils/time_format.dart';
 
-/// Above routes, with no focus capture or automatic tuning. Foreground only.
 class ProgrammeReminderOverlay extends StatefulWidget {
   const ProgrammeReminderOverlay({super.key});
   @override

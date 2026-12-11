@@ -1,8 +1,6 @@
 import '../models/sports.dart';
 import 'storage_service.dart';
 
-/// The viewer's My Teams list (followed via Standings, hold OK on a team).
-/// Stored per viewer profile, in follow order.
 class SportsFollows {
   SportsFollows.load(this._storage)
       : _teams = [
@@ -19,7 +17,6 @@ class SportsFollows {
   bool isFollowed(String leagueId, String teamId) =>
       _teams.contains(FollowedTeam(leagueId, teamId));
 
-  /// True when either side of [g] is followed.
   bool involves(SportsGame g) =>
       isFollowed(g.league.id, g.home.id) || isFollowed(g.league.id, g.away.id);
 

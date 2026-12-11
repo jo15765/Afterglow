@@ -62,8 +62,6 @@ void main() {
   bool handler(KeyEvent e) =>
       GuideKey.handle(e, navigator: navKey.currentState);
 
-  // The key simulator can't synthesize a Guide key on the test host; the
-  // app's HardwareKeyboard handler is exactly this call.
   Future<void> pressGuide(WidgetTester tester) async {
     expect(handler(_guideDown), isTrue);
     await tester.pump();
@@ -71,14 +69,13 @@ void main() {
 
   testWidgets('launch resume shows the playing group, even before the home',
       (tester) async {
-    // Owner's iPhone (2026-11-19): resume with the guide opened Favourites
-    // ("No channels found") for a channel that isn't a favourite.
-    GuideKey.showPlayingGroupOnHome(); // no home yet: waits for one
+
+    GuideKey.showPlayingGroupOnHome();
     await tester
         .pumpWidget(MaterialApp(navigatorKey: navKey, home: const _Home()));
     final home = tester.state<_HomeState>(find.byType(_Home));
     expect(home.groupShown, 1);
-    GuideKey.focusPlayingOnHome(); // Android's resume with the guide
+    GuideKey.focusPlayingOnHome();
     await tester.pump();
     expect(home.groupShown, 2);
     expect(find.text('home 1'), findsOneWidget);

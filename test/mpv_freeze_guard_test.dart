@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/mpv_freeze_guard.dart';
 
-/// mpv as the freeze guard reads it ('' = not reported).
 class FakeMpv {
   double? pos = 100;
   double? audio = 100;
@@ -74,7 +73,6 @@ void main() {
     );
   });
 
-  /// One poll, a second after the last; [moving] = a second of new frames.
   Future<void> poll({bool moving = false}) async {
     now = now.add(const Duration(seconds: 1));
     if (moving) {
@@ -106,16 +104,14 @@ void main() {
     expect(actions, ['nudge']);
     await poll();
     expect(actions, ['nudge', 'reload']);
-    // Still stuck after the reload: nothing more until it moves.
+
     await stuckFor(8);
     expect(actions, ['nudge', 'reload']);
   });
 
   test('the lab freeze: sound track silent, mpv neither paused nor waiting',
       () async {
-    // libmpv 0.36 (the app's Windows build), audio packets stopped while
-    // video kept arriving: time-pos and audio-pts still, paused-for-cache
-    // no, core-idle no, the cache growing.
+
     await playFor(5);
     for (var i = 0; i < 6; i++) {
       mpv.cache += 1;
@@ -162,7 +158,7 @@ void main() {
     await stuckFor(5);
     mpv.coreIdle = false;
     mpv.cache = 0.4;
-    mpv.fwBytes = 0; // nothing arriving either
+    mpv.fwBytes = 0;
     await stuckFor(5);
     mpv.cache = 15;
     mpv.height = 0;
@@ -201,7 +197,7 @@ void main() {
   test('a timestamp jump back counts as a new picture', () async {
     await playFor(3);
     await stuckFor(2);
-    mpv.pos = 1.4; // a server switch restarted the timestamps
+    mpv.pos = 1.4;
     await poll();
     await stuckFor(2);
     expect(actions, isEmpty);
@@ -239,7 +235,7 @@ void main() {
     await poll();
     expect(actions, ['reload']);
     expect(lines.last, contains('KB arrived (player stuck waiting)'));
-    // Still stuck after it: nothing more until the picture moves.
+
     for (var i = 0; i < 20; i++) {
       mpv.fwBytes += 300 * 1024;
       await poll();
@@ -288,14 +284,14 @@ void main() {
       mpv.coreIdle = true;
       buffering = true;
       for (var i = 0; i < 7; i++) {
-        mpv.fwBytes += 3 * 1024; // 24 KB in all, like the owner's log
+        mpv.fwBytes += 3 * 1024;
         await poll();
       }
       expect(stopped, isEmpty);
       await poll();
       expect(stopped, hasLength(1));
       expect(stopped.single, contains('the stream stopped coming'));
-      expect(actions, isEmpty); // not a reload: the reconnect's own tries
+      expect(actions, isEmpty);
     });
 
     test('data still coming: not a stopped stream', () async {
@@ -352,7 +348,7 @@ void main() {
         'LiveFreeze: watch "ESPN 4K" pos=+10.0s frames=+250 drops=+0/+0 '
         'sound=+10.0s cache=15.0s in=10.0Mbit/s pausedForCache=no coreIdle=no '
         'playing=yes buffering=no h=1080 fps=25.0 picture=yes');
-    // Freeze + recovery: every line on its own second unless it's an action.
+
     await stuckFor(12);
     expect(lines.every((l) => l.startsWith('LiveFreeze: ')), isTrue);
     expect(lines.any((l) => l.contains('://')), isFalse);

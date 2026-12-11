@@ -14,10 +14,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Multiview with a TV remote (Apple TV): Android's Multiview on the
-/// media_kit players (owner, 2026-11-20: both TV apps the same). Discord,
-/// 2026-11-20, "clicking on the + does nothing": the screen-sized key
-/// wrapper had focus, so no arrow found a screen and OK did nothing.
 final _channels = [
   for (final name in ['Channel A', 'Channel B', 'Channel C'])
     Channel(
@@ -85,9 +81,9 @@ void main() {
     await pump(tester, tv: true);
     await tester.pump();
     expect(focused(), 'desktop-multiview-cell-0');
-    // Android's tiles, one screen to start with (Add screen adds more).
+
     expect(find.byType(MultiviewCellTile), findsOneWidget);
-    // The header slides away after 4 s; a small Up arrow says it's there.
+
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
@@ -97,7 +93,7 @@ void main() {
     expect(focused(), 'desktop-multiview-header-first');
     expect(find.text('Add screen'), findsOneWidget);
     expect(find.text('Equal screens'), findsOneWidget);
-    // Down: back to the screen.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(focused(), 'desktop-multiview-cell-0');
@@ -120,7 +116,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(SportsModeLivePanel), findsNothing);
-    // Still in Multiview, on the screen it was opened from.
+
     expect(find.byType(DesktopMultiviewScreen), findsOneWidget);
     expect(focused(), 'desktop-multiview-cell-0');
     await tester.pump(const Duration(seconds: 5));
@@ -144,7 +140,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(SportsModeLivePanel), findsOneWidget);
     expect(find.byType(MultiviewCellTile), findsNWidgets(2));
-    // The header slid away: it stayed over the guide's titles (tour, +921).
+
     expect(tester.widget<AnimatedSlide>(find.byType(AnimatedSlide).last).offset,
         const Offset(0, -1));
     await tester.pump(const Duration(seconds: 5));
@@ -174,12 +170,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Picture-in-picture'), findsOneWidget);
-    // Nothing plays: the big screen alone over the whole area.
+
     expect(find.byType(MultiviewCellTile), findsOneWidget);
     expect(find.text('Add screen'), findsOneWidget);
     expect(storage.getMultiviewPip(), isTrue);
     expect(storage.getMultiviewMain(), isFalse);
-    // Down: the big screen; Up: the header again.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(focused(), 'desktop-multiview-cell-0');
@@ -193,7 +189,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    // Then 9 screens (Android's round), its notice first.
+
     expect(find.text("Don't show this again"), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -221,7 +217,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    // Back, the layout button, Add screen.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -230,7 +226,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(SportsModeLivePanel), findsOneWidget);
-    // Nothing plays yet: the channel goes on the big screen.
+
     expect(find.byType(MultiviewCellTile), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -252,15 +248,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
     }
-    // Android's notice when 9 screens is picked.
+
     expect(find.text("Don't show this again"), findsOneWidget);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(storage.getMultiviewNine(), isTrue);
     expect(storage.getMultiviewPip(), isFalse);
     expect(storage.getMultiviewMain(), isFalse);
-    // One screen; Down from the header reaches it, Up from its (top) row
-    // = the header again.
+
     expect(find.byType(MultiviewCellTile), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
@@ -271,7 +266,7 @@ void main() {
     expect(focused(), 'desktop-multiview-header-first');
     expect(find.text('9 screens'), findsOneWidget);
     expect(find.text('Add screen'), findsOneWidget);
-    // Round again: equal screens.
+
     await tester.tap(find.text('9 screens'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -317,7 +312,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(tester.widget<CheckboxListTile>(box).value, isTrue);
-    // Down: OK again, which closes it onto screen 1, for good.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(boxFocused(), isFalse);

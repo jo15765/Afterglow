@@ -4,11 +4,6 @@ import 'package:flutter/services.dart';
 import 'glass_menu.dart';
 import 'ink_layer.dart';
 
-/// A header button of the expanded grids (Media Hub's Expand collection:
-/// Sort, Filter, All / Movies / TV Shows; the IPTV Expand catalog: Sort,
-/// Year): the glass row look of the menus, gold outline when focused,
-/// filled when [selected]. OK / Enter call [onSelect]; any other key goes
-/// to [onKey], the screen's own D-pad walk (NOTES.md §10).
 class GlassFilterChip extends StatefulWidget {
   const GlassFilterChip({
     super.key,
@@ -28,7 +23,6 @@ class GlassFilterChip extends StatefulWidget {
   final VoidCallback onSelect;
   final KeyEventResult Function(KeyEvent event) onKey;
 
-  /// A longer [label] ends in "…" (a chip beside a title that needs room).
   final double? maxLabelWidth;
 
   @override
@@ -97,8 +91,6 @@ class _GlassFilterChipState extends State<GlassFilterChip> {
   }
 }
 
-/// A glass menu row with a check when it's the one in use, and an optional
-/// [detail] at its end (the Year menu's title counts).
 class GlassMenuChoice extends StatelessWidget {
   const GlassMenuChoice(
       {super.key, required this.label, required this.on, this.detail});

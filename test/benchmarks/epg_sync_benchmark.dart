@@ -1,6 +1,3 @@
-// Run manually: flutter test test/benchmarks/epg_sync_benchmark.dart
-// Synthetic desktop timings (a PC's SSD): compare the two ways, never a
-// substitute for the Homatics' own Send log.
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -12,8 +9,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
 
-  // About the owner's 5 guides: 8000 channels x 26 programmes in the 38 h
-  // window, a description each.
   const channels = 8000, perChannel = 26;
   final base = DateTime.utc(2026, 12, 4).millisecondsSinceEpoch;
   List<EpgRow> guide(int shiftHours) => [
@@ -50,7 +45,7 @@ void main() {
 
   test('old rewrite vs only what changed', () async {
     final first = guide(0);
-    final shifted = guide(2); // 2 x 90 min later: 2 new, 2 gone per channel
+    final shifted = guide(2);
 
     final (_, oldDb) = await open('old');
     Future<void> oldUpdate(List<EpgRow> rows, int gen) async {
@@ -70,7 +65,7 @@ void main() {
     final (_, newDb) = await open('new');
     late EpgSyncRun r1, r2, r3;
     Future<EpgSyncRun> newUpdate(List<EpgRow> rows, {int? keepFrom}) async {
-      // The reader's window: what ended before [keepFrom] it no longer sent.
+
       final run = newDb.startSync('g',
           keepFrom: keepFrom == null ? null : (_) => keepFrom);
       for (var i = 0; i < rows.length; i += 1000) {
@@ -91,8 +86,6 @@ void main() {
         'window +3 h:    old $o3 ms, new $n3 ms ($r3)');
   }, timeout: const Timeout(Duration(minutes: 20)));
 
-  // 2026-12-08 (LOG-63BD76): Search's (title, stop) index, one more index
-  // every update writes. Same updates with and without it.
   test('what the title index adds to an update', () async {
     final first = guide(0);
     final shifted = guide(2);

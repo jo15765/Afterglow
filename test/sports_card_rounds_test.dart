@@ -18,7 +18,7 @@ Map<String, Object?> _card(int round, DateTime utc) => {
       'strStatus': 'NS',
       'intRound': '$round',
       'strSeason': '2026',
-      'strDescriptionEN': 'x' * 2000, // dropped from the saved copy
+      'strDescriptionEN': 'x' * 2000,
     };
 
 void main() {
@@ -48,7 +48,7 @@ void main() {
     final day = DateTime(now.year, now.month, now.day + 7);
     DateTime at(int hour, {int days = 0}) =>
         DateTime(day.year, day.month, day.day + days, hour).toUtc();
-    // The day call returns 3 (the free cap); 8 and 11 are the same day too.
+
     final rounds = {
       6: at(12, days: -7),
       7: at(10),
@@ -86,14 +86,13 @@ void main() {
         await SportsService.forTesting(client()).gamesForDay([boxing], day);
     expect(games.map((g) => g.id),
         ['card7', 'card8', 'card9', 'card10', 'card11']);
-    // Gap 8, then up until 12 is another day, then down: 6 is too.
+
     expect(asked, ['8', '11', '12', '6']);
 
     final saved = (await SharedPreferences.getInstance())
         .getString(AppConstants.keySportsDbRounds)!;
     expect(saved, isNot(contains('xxxx')));
 
-    // A new launch: the card numbers come from disk, not the feed.
     asked.clear();
     final again =
         await SportsService.forTesting(client()).gamesForDay([boxing], day);

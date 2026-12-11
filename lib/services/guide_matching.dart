@@ -3,19 +3,6 @@ import 'dart:math' as math;
 
 import '../utils/title_search.dart';
 
-/// Fuzzy "which guide channel is this live channel" suggestions, for the
-/// `epg_matching` AI tool (owner, 2026-11-12: an AI should be able to link
-/// channels the exact Auto-Pair leaves out because of prefixes or spelling).
-///
-/// Unlike `canonicalChannelKey` (exact token sets, safe to apply blindly),
-/// this scores near matches: region tags and quality words are ignored,
-/// `TSN1` == `TSN 1`, `BBC One` == `BBC 1`, `SkySports` == `Sky Sports`, a
-/// one-letter typo still matches. Numbers must agree (TSN 1 is never TSN 2)
-/// and a different region costs points. Only [GuideSuggestion]s that
-/// [isSure] are meant to be linked without a look; the AI reviews the rest.
-/// See dev-notes/vesper-ai.md (EPG matching tool).
-
-/// A guide channel: an XMLTV `<channel id>` with its display name.
 class GuideEntry {
   GuideEntry(
     this.id,
@@ -29,16 +16,12 @@ class GuideEntry {
   final String id;
   final String name;
 
-  /// Which guide it's from, as the viewer knows it ("Extra guide 1").
   final String source;
 
-  /// The guide's address (never shown: it can carry a login).
   final String url;
 
-  /// The guide has a programme on it right now.
   final bool live;
 
-  /// Other names for the same id (another playlist's channels that use it).
   final List<String> aliases;
 }
 
@@ -46,13 +29,9 @@ class GuideSuggestion {
   const GuideSuggestion(this.entry, this.score);
   final GuideEntry entry;
 
-  /// 0..1; 1 = the same name once tags, quality and spacing are ignored.
   final double score;
 }
 
-/// Sure enough to link without review: a strong best match that nothing
-/// else comes close to (or only another id for the very same name, when
-/// just one of them has a programme on now).
 bool isSure(List<GuideSuggestion> s) {
   if (s.isEmpty || s.first.score < 0.9) return false;
   if (s.length == 1 || s.first.score - s[1].score >= 0.1) return true;
@@ -71,13 +50,11 @@ bool isSure(List<GuideSuggestion> s) {
 
 String _key(String name) => GuideName.parse(name).tokens.join(' ');
 
-/// A channel or guide name taken apart for matching.
 class GuideName {
   GuideName(this.tokens, this.region);
 
   final List<String> tokens;
 
-  /// Two-letter country from a tag (`US:`, `[UK]`, `.ca` on an id), if any.
   final String? region;
 
   static const _quality = {
@@ -107,8 +84,6 @@ class GuideName {
 
   static const _numbers = {'one': '1', 'two': '2', 'three': '3', 'four': '4'};
 
-  // A short one-word tag before ":", "|" or " - ", or in brackets ("US:",
-  // "|UK|", "[CA]", "AM |"): "ESPN 2 - Live" keeps its name.
   static final _tag = RegExp(
     r'^\s*(?:[\[(|]\s*([^\s\])|:]{1,6})\s*[\])|]|([^\s:|\-\[\]()]{1,6})\s*(?::|\||\s-\s))\s*',
   );
@@ -127,15 +102,14 @@ class GuideName {
     };
   }
 
-  /// A channel's display name.
   factory GuideName.parse(String name) {
     var rest = name;
     String? region;
-    // Up to two leading tags: "AM | US: ESPN".
+
     for (var i = 0; i < 2; i++) {
       final m = _tag.firstMatch(rest);
       if (m == null || m.end >= rest.length) break;
-      // The tag next to the name wins ("AM | US:" is US).
+
       region = _region(m[1] ?? m[2] ?? '') ?? region;
       rest = rest.substring(m.end);
     }
@@ -147,8 +121,6 @@ class GuideName {
     return GuideName(_tokens(rest), region);
   }
 
-  /// An XMLTV id (`ESPN.us`, `BBCOne.uk`, `tsn1-ca`): the part before the
-  /// first dot, camel case split; a two-letter last part is the region.
   factory GuideName.fromId(String id) {
     final parts = id.split('.');
     final region = parts.length > 1 ? _region(parts.last) : null;
@@ -184,13 +156,12 @@ class GuideName {
   static bool _isNumber(String t) => int.tryParse(t) != null;
 }
 
-/// Suggests guide channels for channel names; build once per guide set.
 class GuideMatcher {
   GuideMatcher(List<GuideEntry> entries) : _entries = entries {
     for (var i = 0; i < entries.length; i++) {
       final id = GuideName.fromId(entries[i].id);
       final display = GuideName.parse(entries[i].name);
-      // `CNN.ca` named "CNN": the id's country goes with every name.
+
       final region = id.region ?? display.region;
       final names = [
         display,
@@ -217,14 +188,11 @@ class GuideMatcher {
   final Map<String, List<int>> _byToken = {};
   final Map<String, List<int>> _byPrefix = {};
 
-  /// A token in this many entries says little about which one it is.
   int _df(String t) => _byToken[t]?.length ?? 0;
 
   double _weight(String t) =>
       GuideName._isNumber(t) ? 2.0 : 1 / math.log(2.7 + _df(t) / 20);
 
-  /// The best [max] guide channels for [channelName], best first; nothing
-  /// below 0.5.
   List<GuideSuggestion> suggest(String channelName, {int max = 3}) {
     final name = GuideName.parse(channelName);
     if (name.isEmpty) return const [];
@@ -266,7 +234,6 @@ class GuideMatcher {
     return scored.take(max).toList();
   }
 
-  /// How alike two names are, 0..1.
   double score(GuideName a, GuideName b) {
     if (a.isEmpty || b.isEmpty) return 0;
     double s;
@@ -286,8 +253,6 @@ class GuideMatcher {
     return s;
   }
 
-  /// Weighted Dice over tokens; a token one or two letters off still counts
-  /// (most of it).
   double _tokenScore(List<String> a, List<String> b) {
     var wa = 0.0, wb = 0.0, hit = 0.0;
     for (final t in b) {
@@ -329,7 +294,6 @@ class GuideMatcher {
     return 1 - _distance(a, b, len) / len;
   }
 
-  /// Levenshtein distance, giving up past [cap].
   static int _distance(String a, String b, int cap) {
     if ((a.length - b.length).abs() > cap) return cap + 1;
     var prev = List<int>.generate(b.length + 1, (j) => j);
@@ -351,8 +315,6 @@ class GuideMatcher {
   }
 }
 
-/// [GuideMatcher.suggest] for many names, off the UI thread (a TV box with
-/// a 40,000-channel guide and thousands of channels would stutter).
 Future<List<List<GuideSuggestion>>> suggestGuides(
   List<GuideEntry> entries,
   List<String> names, {

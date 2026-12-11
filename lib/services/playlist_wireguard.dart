@@ -13,8 +13,6 @@ import '../l10n/l10n.dart';
 import 'playlist_dns.dart';
 import 'storage_service.dart';
 
-/// A wg-quick file that can't be used, with the reason for the viewer
-/// (English; shown through `tr`).
 class WgQuickError implements Exception {
   const WgQuickError(this.message);
   final String message;
@@ -22,7 +20,6 @@ class WgQuickError implements Exception {
   String toString() => message;
 }
 
-/// One [Peer] of a wg-quick file.
 class WgPeer {
   const WgPeer({
     required this.publicKey,
@@ -35,12 +32,10 @@ class WgPeer {
   final String publicKey;
   final String presharedKey;
 
-  /// `host:port` or `[v6]:port`, as written.
   final String endpoint;
   final List<String> allowedIps;
   final int keepalive;
 
-  /// [endpoint]'s host and port; null when it isn't one.
   static (String, int)? splitEndpoint(String endpoint) {
     final text = endpoint.trim();
     String host;
@@ -61,12 +56,9 @@ class WgPeer {
     return (host, p);
   }
 
-  /// The server's name or address, for the viewer (never the keys).
   String get server => splitEndpoint(endpoint)?.$1 ?? endpoint;
 }
 
-/// A wg-quick file (`[Interface]` + `[Peer]`), as WireGuard apps and VPN
-/// providers hand them out.
 class WgQuickConfig {
   const WgQuickConfig({
     required this.privateKey,
@@ -79,7 +71,6 @@ class WgQuickConfig {
   final String privateKey;
   final List<String> addresses;
 
-  /// Addresses only: wg-quick also lists search domains here.
   final List<String> dns;
   final int mtu;
   final List<WgPeer> peers;
@@ -97,7 +88,6 @@ class WgQuickConfig {
           if (part.trim().isNotEmpty) part.trim()
       ];
 
-  /// Reads a wg-quick file; throws [WgQuickError] with the reason.
   static WgQuickConfig parse(String text) {
     var section = '';
     String? privateKey;
@@ -117,7 +107,7 @@ class WgQuickConfig {
       }
       final eq = line.indexOf('=');
       if (eq <= 0) continue;
-      // Base64 keys end with '=': only the first one splits.
+
       final key = line.substring(0, eq).trim().toLowerCase();
       final value = line.substring(eq + 1).trim();
       if (section == 'interface') {
@@ -190,8 +180,6 @@ class WgQuickConfig {
     );
   }
 
-  /// The engine's config (android/wireguard/main.go), the endpoints given as
-  /// the addresses [endpoints] found for them.
   Map<String, Object?> engineJson(Map<String, String> endpoints) => {
         'private_key': privateKey,
         'addresses': addresses,
@@ -210,7 +198,6 @@ class WgQuickConfig {
       };
 }
 
-/// A tunnel the viewer imported on this device.
 class WireGuardTunnel {
   const WireGuardTunnel(
       {required this.id, required this.name, required this.text});
@@ -218,12 +205,10 @@ class WireGuardTunnel {
   final String id;
   final String name;
 
-  /// The wg-quick file as imported.
   final String text;
 
   WgQuickConfig get config => WgQuickConfig.parse(text);
 
-  /// The first peer's server, for the viewer.
   String get server {
     try {
       return config.peers.first.server;
@@ -248,7 +233,6 @@ class WireGuardTunnel {
       WireGuardTunnel(id: id, name: name, text: text);
 }
 
-/// What [PlaylistWireGuard.health] found.
 class WireGuardHealth {
   const WireGuardHealth._(this.up, this.reason, this.handshakeAge);
   const WireGuardHealth.up(Duration? age) : this._(true, null, age);
@@ -256,10 +240,8 @@ class WireGuardHealth {
 
   final bool up;
 
-  /// Why not (English, shown through `tr`).
   final String? reason;
 
-  /// How long ago the server last answered.
   final Duration? handshakeAge;
 }
 
@@ -273,33 +255,17 @@ class _Engine {
 
 class _EngineGone implements Exception {}
 
-/// WireGuard per playlist (owner, 2026-12-04: "Wired guard. Per playlist.
-/// Your recommended. Import on each device. Leave it out."): a playlist's
-/// lists, guides and channels through a WireGuard tunnel the viewer imported
-/// on this device; asked before playing without it; never synced,
-/// transferred or backed up (the file holds a private key); not on Apple.
-///
-/// Android only: each tunnel runs in VesperTV's engine (android/wireguard,
-/// WireGuardEngine.kt) in user space, so no VPN permission is asked and
-/// nothing else on the device goes through it. Dart's connections to a
-/// playlist's hosts ([PlaylistDns.connect]) and the player's
-/// ([PlaylistDns.streamHeaders] -> StreamTunnel.java) ask the engine for a
-/// relay port per host. While a playlist has a tunnel nothing of it goes
-/// direct, except a channel the viewer chose to play without it.
 class PlaylistWireGuard extends ChangeNotifier {
   PlaylistWireGuard._();
   static final instance = PlaylistWireGuard._();
 
-  /// The reserved header the Android player takes out (StreamTunnel.java).
   static const header = 'X-VesperTV-Tunnel';
 
   static const _channel = MethodChannel('vespertv/wireguard');
 
-  /// The engine is an Android program.
   static bool get supported =>
       debugSupported ?? (!kIsWeb && Platform.isAndroid);
 
-  /// Tests: [supported] on any platform.
   @visibleForTesting
   static bool? debugSupported;
 
@@ -309,25 +275,18 @@ class PlaylistWireGuard extends ChangeNotifier {
   final Map<String, _Engine> _engines = {};
   final Map<String, Future<_Engine>> _starting = {};
 
-  /// Tunnels the viewer chose to play without while they didn't answer
-  /// (this run).
   final Set<String> _directOk = {};
 
-  /// Playlists given a tunnel this run that [keepPlaylists] hasn't seen in
-  /// the manager yet ([keepPlaylists] leaves their assignment alone).
   final Set<String> _pending = {};
 
   bool? _available;
 
-  /// Tests: the engine's place (instead of the platform channel).
   @visibleForTesting
   Future<(int, String)> Function(String id, String config)? debugStart;
 
-  /// Tests: an endpoint's address.
   @visibleForTesting
   Future<String?> Function(String host)? debugLookup;
 
-  /// How long a good [health] answer is kept (tests shorten it).
   @visibleForTesting
   static Duration goodFor = const Duration(minutes: 1);
 
@@ -338,7 +297,7 @@ class PlaylistWireGuard extends ChangeNotifier {
         if (WireGuardTunnel.fromJson(t) case final tunnel?) tunnel
     ];
     _assigned = storage.getWireGuardPlaylists();
-    // The engine's log lines (a real Android device only).
+
     if (!kIsWeb && Platform.isAndroid) {
       _channel.setMethodCallHandler(_fromEngine);
     }
@@ -357,13 +316,11 @@ class PlaylistWireGuard extends ChangeNotifier {
     return null;
   }
 
-  /// Send-log label: the tunnel's place in the list, never its name.
   String _label(String id) {
     final i = _tunnels.indexWhere((t) => t.id == id);
     return i < 0 ? 'tunnel' : 'tunnel ${i + 1}';
   }
 
-  /// Whether this build has the engine.
   Future<bool> available() async {
     if (!supported) return false;
     if (debugStart != null) return true;
@@ -382,13 +339,11 @@ class PlaylistWireGuard extends ChangeNotifier {
     return null;
   }
 
-  /// [playlistId]'s tunnel, or null (its connections go as usual).
   WireGuardTunnel? tunnelFor(String playlistId) {
     final id = _assigned[playlistId];
     return id == null ? null : tunnelById(id);
   }
 
-  /// The playlists using [tunnelId].
   List<String> playlistsOf(String tunnelId) => [
         for (final e in _assigned.entries)
           if (e.value == tunnelId) e.key
@@ -399,8 +354,6 @@ class PlaylistWireGuard extends ChangeNotifier {
     await _storage?.setWireGuardPlaylists(_assigned);
   }
 
-  /// Adds a tunnel from a wg-quick file ([WgQuickError] when it can't be
-  /// used); a name is made from the server when [name] is empty.
   Future<WireGuardTunnel> add(String text, {String name = ''}) async {
     final config = WgQuickConfig.parse(text);
     final id = _newId();
@@ -433,7 +386,6 @@ class PlaylistWireGuard extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Removes [id]: its playlists go back to their usual connections.
   Future<void> remove(String id) async {
     _tunnels = [
       for (final t in _tunnels)
@@ -448,7 +400,6 @@ class PlaylistWireGuard extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// [playlistId] through [tunnelId] (null = no tunnel).
   Future<void> assign(String playlistId, String? tunnelId) async {
     final next = {..._assigned};
     if (tunnelId == null) {
@@ -466,13 +417,9 @@ class PlaylistWireGuard extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Playlists removed: their assignments go too ([playlistIds] = the
-  /// playlists left). A playlist assigned this run but not listed yet
-  /// (Add Playlist picks the tunnel before the playlist is saved, and the
-  /// manager notifies meanwhile) keeps its tunnel until it shows up once.
   Future<void> keepPlaylists(Iterable<String> playlistIds) async {
     final keep = playlistIds.toSet();
-    // None at all = still loading or being replaced: nothing to judge by.
+
     if (keep.isEmpty) return;
     _pending.removeAll(keep);
     bool stays(String id) => keep.contains(id) || _pending.contains(id);
@@ -484,13 +431,10 @@ class PlaylistWireGuard extends ChangeNotifier {
     await _save();
   }
 
-  // ---- the engine ----
-
   Future<_Engine> _ensure(WireGuardTunnel tunnel) {
     final running = _engines[tunnel.id];
     if (running != null) return Future.value(running);
-    // A block body: an arrow would hand whenComplete the removed future (this
-    // one) to wait for, and it would wait for itself forever.
+
     return _starting[tunnel.id] ??= _start(tunnel).whenComplete(() {
       _starting.remove(tunnel.id);
     });
@@ -528,7 +472,6 @@ class PlaylistWireGuard extends ChangeNotifier {
     return engine;
   }
 
-  /// The peer's address: the system finds the name, else Cloudflare.
   Future<String> _endpointAddress(String endpoint) async {
     final split = WgPeer.splitEndpoint(endpoint);
     if (split == null) return endpoint;
@@ -548,7 +491,7 @@ class PlaylistWireGuard extends ChangeNotifier {
                 found.firstOrNull)
             ?.address;
       } catch (_) {
-        // Not found here: Cloudflare next.
+
       }
       if (address == null) {
         final found = await PlaylistDns.instance
@@ -596,9 +539,6 @@ class PlaylistWireGuard extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// The local port that relays to [host]:[port] through [tunnel] (the
-  /// engine starts on the first one). Throws when the tunnel can't: the
-  /// connection fails, it never goes direct.
   Future<int> relayPort(WireGuardTunnel tunnel, String host, int port) async {
     for (var attempt = 0;; attempt++) {
       final engine = await _ensure(tunnel);
@@ -609,9 +549,7 @@ class PlaylistWireGuard extends ChangeNotifier {
         var answer =
             await _control(engine, '/forward', {'host': host, 'port': '$port'});
         if (answer['error'] == 'no_dns') {
-          // The tunnel has no DNS: this device finds the address (IPv4
-          // first, as _endpointAddress and StreamTunnel do: a tunnel may
-          // carry no IPv6).
+
           final found = await InternetAddress.lookup(host);
           final address = found
                   .where((a) => a.type == InternetAddressType.IPv4)
@@ -637,10 +575,6 @@ class PlaylistWireGuard extends ChangeNotifier {
     }
   }
 
-  /// Whether [tunnel] carries traffic: the server answered in the last 3
-  /// minutes (keepalives every 25 s), else up to [wait] for its first
-  /// answer; with [host], that host must also open through it. A good
-  /// answer is kept a minute.
   Future<WireGuardHealth> health(WireGuardTunnel tunnel,
       {String? host,
       int? port,
@@ -658,9 +592,7 @@ class PlaylistWireGuard extends ChangeNotifier {
     if (good != null && DateTime.now().isBefore(good)) {
       return const WireGuardHealth.up(null);
     }
-    // Down until this check says otherwise: a stale good answer would keep
-    // sending a chosen "Play without WireGuard" into a dead tunnel
-    // ([streamHeaderFor]).
+
     engine.goodUntil = null;
     final deadline = DateTime.now().add(wait);
     Duration? age;
@@ -676,9 +608,7 @@ class PlaylistWireGuard extends ChangeNotifier {
         if (DateTime.now().isAfter(deadline)) {
           debugPrint(
               'WireGuard ${_label(tunnel.id)}: no answer from the server');
-          // The next try starts the engine again, which looks the server's
-          // name up again: a home server on dynamic DNS that got a new
-          // address stayed unreachable until VesperTV was fully restarted.
+
           if (_engines[tunnel.id] == engine) await _stop(tunnel.id);
           return const WireGuardHealth.down(
               "The WireGuard server didn't answer: check the file and this device's internet.");
@@ -703,16 +633,6 @@ class PlaylistWireGuard extends ChangeNotifier {
     return WireGuardHealth.up(age);
   }
 
-  /// Before [playlistId]'s channel plays: true when it goes through its
-  /// tunnel, or the viewer chose to play without it ([ask]: the tunnel and
-  /// the reason). No tunnel = true.
-  ///
-  /// One check and one question per tunnel at a time: quick zaps while it is
-  /// down share them (each zap used to wait its own 8 s and stack its own
-  /// dialog). [wanted] false = the play was superseded meanwhile: no
-  /// question for a channel already left. Once the viewer chose to play
-  /// without it, plays don't wait: the tunnel is checked again behind them
-  /// (at most every [recheckEvery]) and used again once it answers.
   Future<bool> prepareToPlay(String playlistId, Uri? stream,
       {required Future<bool> Function(WireGuardTunnel tunnel, String reason)
           ask,
@@ -733,7 +653,7 @@ class PlaylistWireGuard extends ChangeNotifier {
       _directOk.remove(tunnel.id);
       return true;
     }
-    // Another play's question was answered yes meanwhile.
+
     if (_directOk.contains(tunnel.id)) return true;
     if (wanted != null && !wanted()) return false;
     return _asking[tunnel.id] ??= () async {
@@ -751,18 +671,15 @@ class PlaylistWireGuard extends ChangeNotifier {
     });
   }
 
-  /// [tunnel]'s health check, shared while one runs.
   Future<WireGuardHealth> _check(
           WireGuardTunnel tunnel, String? host, int? port) =>
-      // Block bodies: an arrow would hand whenComplete the removed future.
+
       _checking[tunnel.id] ??=
           health(tunnel, host: host, port: port, wait: firstAnswerWait)
               .whenComplete(() {
         _checking.remove(tunnel.id);
       });
 
-  /// Played without the tunnel: check it behind the plays; it answers =
-  /// the next play goes through it again.
   void _recheckBehind(WireGuardTunnel tunnel, String? host, int? port) {
     final last = _recheckedAt[tunnel.id];
     final now = DateTime.now();
@@ -779,37 +696,28 @@ class PlaylistWireGuard extends ChangeNotifier {
     }, onError: (Object _) {}).ignore();
   }
 
-  /// One health check / question in progress per tunnel ([prepareToPlay]).
   final Map<String, Future<WireGuardHealth>> _checking = {};
   final Map<String, Future<bool>> _asking = {};
 
-  /// When a tunnel played without was last checked again.
   final Map<String, DateTime> _recheckedAt = {};
 
-  /// How long [prepareToPlay]'s check waits for a tunnel's first answer.
   @visibleForTesting
   static Duration firstAnswerWait = const Duration(seconds: 8);
 
-  /// How often a tunnel played without is checked again behind the plays.
   @visibleForTesting
   static Duration recheckEvery = const Duration(seconds: 30);
 
-  /// The player's header for [playlistId]'s streams: the running engine,
-  /// `0 down` when it isn't (the stream fails, never direct), nothing
-  /// without a tunnel or after Play without WireGuard.
   String? streamHeaderFor(String playlistId) {
     final tunnel = tunnelFor(playlistId);
     if (tunnel == null || !supported) return null;
     final engine = _engines[tunnel.id];
-    // The last health check said up ([health] clears it on any check that
-    // finds the tunnel down).
+
     final healthy = engine?.goodUntil != null;
     if (_directOk.contains(tunnel.id) && !healthy) return null;
     if (engine == null) return '0 down';
     return '${engine.control} ${engine.token}';
   }
 
-  /// Settings: the engine's last answer for [tunnel] (null = not started).
   Future<Duration?> lastAnswer(WireGuardTunnel tunnel) async {
     final engine = _engines[tunnel.id];
     if (engine == null) return null;
@@ -826,16 +734,11 @@ class PlaylistWireGuard extends ChangeNotifier {
 
   bool isRunning(String tunnelId) => _engines.containsKey(tunnelId);
 
-  /// [tunnel]'s engine, started now if needed: its control port and token
-  /// (for a background isolate, `PlaylistDns.routeFor`).
   Future<(int, String)> engineFor(WireGuardTunnel tunnel) async {
     final engine = await _ensure(tunnel);
     return (engine.control, engine.token);
   }
 
-  /// A background isolate: [playlistId] through the main isolate's running
-  /// engine ([tunnel] from `PlaylistDns.routeFor`). If that engine stops,
-  /// this isolate can't start one: its connections fail.
   void adopt(String playlistId, Map<String, Object?> tunnel) {
     final t = WireGuardTunnel(
       id: tunnel['id'] as String,
@@ -868,7 +771,6 @@ class PlaylistWireGuard extends ChangeNotifier {
   }
 }
 
-/// [WgQuickError] / [WireGuardHealth] reasons for the viewer.
 String wireGuardReason(String reason) {
   const marker = "The WireGuard tunnel didn't start: ";
   if (reason.startsWith(marker)) {

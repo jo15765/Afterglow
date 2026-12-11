@@ -18,8 +18,6 @@ import 'connection_badge.dart';
 import 'roll_down_menu.dart';
 import 'sports_widgets.dart';
 
-/// A game playing now and its matched channels, as a groups-column row
-/// ([SportsModeLivePanel.liveGames]).
 typedef LivePanelGame = ({
   String id,
   String title,
@@ -27,15 +25,6 @@ typedef LivePanelGame = ({
   List<Channel> channels
 });
 
-/// Sports Mode's own Live TV (owner, 2026-10-28): a groups column that pushes
-/// the sports page right and a see-through channel guide over it, so channels
-/// can be browsed without leaving Sports Mode. OK on a channel = full screen,
-/// Back from there returns here with both still open. Back walks guide ->
-/// groups -> closed ([back]).
-///
-/// Deliberately not the TV home's live list (TvHomeScreen is untouched): one
-/// focus node per column with its own index, fixed-extent lazy lists and
-/// `jumpTo`, so a big group costs only the rows on screen (NOTES.md §10).
 class SportsModeLivePanel extends StatefulWidget {
   const SportsModeLivePanel({
     super.key,
@@ -49,36 +38,20 @@ class SportsModeLivePanel extends StatefulWidget {
     this.showConnections = false,
   });
 
-  /// Multiview's picker: each channel row shows its playlist (2+ shown) and
-  /// that account's connections in use ([ConnectionSourceTag]), like the
-  /// Search and add list (owner, 2026-12-03, Apple TV 1144: "I don't see
-  /// the connection check in multiview").
   final bool showConnections;
 
-  /// The remote stayed on a channel (Settings > Preview on highlight, as in
-  /// the full Live TV): play it in the preview. Null = OK only (Multiview).
   final void Function(Channel channel, List<Channel> list)? onHighlight;
 
-  /// Multiview: one group per game playing now (its matched channels) under
-  /// Favourites, for a quick channel swap (owner, 2026-11-03). Null = none.
   final Future<List<LivePanelGame>> Function()? liveGames;
 
-  /// The channel to open the guide on and mark as playing; null = the main
-  /// player's live channel. Multiview passes the screen's own channel.
   final Channel? current;
 
-  /// Right from the groups with no guide open: into the sports page (owner,
-  /// 2026-10-29: OK opens a group's guide, Right means "go right").
   final VoidCallback? onRight;
 
-  /// OK on a channel: full screen, [list] being the guide's channels (CH+/-).
   final Future<void> Function(Channel channel, List<Channel> list) onPlay;
 
-  /// Left from the groups column (the rail).
   final VoidCallback? onLeft;
 
-  /// "Open full Live TV": the regular TV home, for everything not here.
-  /// Null = no such row (Multiview's channel picker).
   final VoidCallback? onOpenFull;
 
   static const groupsWidth = 230.0;
@@ -88,8 +61,6 @@ class SportsModeLivePanel extends StatefulWidget {
   State<SportsModeLivePanel> createState() => SportsModeLivePanelState();
 }
 
-/// One groups-column row: the full Live TV link, Favourites, an own group or
-/// a playlist's group.
 class _Group {
   const _Group(this.key, this.title, this.icon,
       {this.playlistId, this.playlistName});
@@ -106,7 +77,7 @@ const _liveKey = 'livegames';
 const _playlistsKey = 'playlists';
 
 class SportsModeLivePanelState extends State<SportsModeLivePanel> {
-  // Remembered for the app session, like the TV home's last group.
+
   static String? _lastGroupKey;
   static int _lastChannelIndex = 0;
 
@@ -121,27 +92,18 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
   int _groupIndex = 0;
   int _channelIndex = 0;
 
-  /// Bumped by an Up / Down step: only the rows' highlight listens. A
-  /// setState per step rebuilt the panel, which lists every group and the
-  /// open group's channels again (27k channels on the Homatics: Multiview's
-  /// guide stuttered, 2026-11-13).
   final _stepTick = ValueNotifier<int>(0);
   late final _groupsRepaint = Listenable.merge([_stepTick, _groupsNode]);
   late final _guideRepaint = Listenable.merge([_stepTick, _guideNode]);
 
-  /// The group the guide shows (null = guide closed).
   String? _openKey;
 
   List<_Group> _groups = const [];
   List<Channel> _channels = const [];
   List<LivePanelGame> _games = const [];
 
-  /// Live now's guide: each row's game ("A vs B · 16' · 3 sources").
   final Map<String, String> _liveLabels = {};
 
-  /// Live now lists one row per game on its best channel (owner,
-  /// 2026-11-03: every source of every game was too long); hold OK on one
-  /// = that game's sources ([_liveGameId]), Back/Left = the games again.
   String? _liveGameId;
   final List<String> _liveRowGames = [];
   bool _liveOkDown = false;
@@ -159,7 +121,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     super.initState();
     _groupsNode.addListener(_repaint);
     _guideNode.addListener(_repaint);
-    // Sports Mode can be the root: the live lists load after launch.
+
     context.read<PlaylistManager>().ensureLiveChannelsLoaded();
     _loadGames();
   }
@@ -174,7 +136,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       return;
     }
     if (!mounted || games.isEmpty) return;
-    // Keep the highlighted group where it is (the rows above it move).
+
     final key = _groups.isEmpty
         ? null
         : _groups[_groupIndex.clamp(0, _groups.length - 1)].key;
@@ -191,10 +153,6 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     if (mounted) setState(() {});
   }
 
-  /// Settings > Show channels while moving through groups: the group the
-  /// remote stops on opens in the guide, focus stays in the groups (as in
-  /// the full Live TV, same pause). Settings > Preview on highlight: the
-  /// channel the remote stops on plays.
   Timer? _followTimer;
   Timer? _highlightTimer;
   static const _followDelay = Duration(milliseconds: 700);
@@ -248,15 +206,11 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     super.dispose();
   }
 
-  /// Focus the groups column on the last group (first open) or the current.
   void focusGroups() {
     _groupsNode.requestFocus();
     _keepVisible(_groupsScroll, _groupIndex, _groupExtent);
   }
 
-  /// The remote's Guide button: the guide on the playing channel's group
-  /// (else the last group, else the first channel group), focus on the
-  /// playing channel.
   void openGuide() {
     if (_groups.isEmpty) return;
     final playing = _current;
@@ -275,7 +229,6 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     _openGroup(index);
   }
 
-  /// Back to the guide (after full screen), else the groups.
   void focusLast() => guideOpen ? _focusGuide() : focusGroups();
 
   void _focusGuide() {
@@ -283,7 +236,6 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     _keepVisible(_guideScroll, _channelIndex, _channelExtent);
   }
 
-  /// Back: closes the guide (true), or says the panel should close (false).
   bool back() {
     if (_closeLiveGame()) return true;
     if (guideOpen) {
@@ -307,11 +259,9 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       if (widget.onOpenFull != null)
         _Group(_fullKey, tr('Open full Live TV'), Icons.open_in_new),
       _Group(_favoritesKey, tr('Favorites'), Icons.star),
-      // 2+ playlists: jump to one's groups, as in the full Live TV's groups
-      // column (owner, 2026-12-03, Multiview: "skip to the next playlist to
-      // add a channel there").
+
       if (named) _Group(_playlistsKey, tr('Playlists'), Icons.playlist_play),
-      // One group for every game playing now (owner, 2026-11-03).
+
       if (_games.isNotEmpty)
         _Group(_liveKey, tr('Live now'), Icons.sensors,
             playlistName: '${_games.length}'),
@@ -417,13 +367,8 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     }
   }
 
-  /// The Playlists row, the jump menu's anchor.
   final _playlistsRowKey = GlobalKey(debugLabel: 'sports-live-playlists');
 
-  /// "Jump to playlist": the playlists in the column's order, each with its
-  /// groups count (and, in Multiview, its connections in use); the pick puts
-  /// the cursor on that playlist's first group (it opens there like any
-  /// group the remote stops on).
   Future<void> _showPlaylistJump() async {
     final playlist = context.read<PlaylistManager>();
     final ids = <String>[];
@@ -511,7 +456,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       widget.onLeft?.call();
       return KeyEventResult.handled;
     }
-    // Right: into the open guide, else into the sports page.
+
     if (key == LogicalKeyboardKey.arrowRight && event is KeyDownEvent) {
       if (guideOpen) {
         _focusGuide();
@@ -520,7 +465,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       }
       return KeyEventResult.handled;
     }
-    // A held OK repeats: open once.
+
     if (_isActivate(key) && event is KeyDownEvent) {
       _openGroup(_groupIndex);
       return KeyEventResult.handled;
@@ -530,7 +475,6 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
         : KeyEventResult.ignored;
   }
 
-  /// Live now: [index]'s game sources in the guide.
   void _openLiveGame(int index) {
     if (index < 0 || index >= _liveRowGames.length) return;
     setState(() {
@@ -540,7 +484,6 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     if (_guideScroll.hasClients) _guideScroll.jumpTo(0);
   }
 
-  /// Back from a game's sources to Live now's games (true), on that game.
   bool _closeLiveGame() {
     final id = _liveGameId;
     if (id == null || _openKey != _liveKey) return false;
@@ -556,8 +499,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
 
   KeyEventResult _onGuideKey(FocusNode _, KeyEvent event) {
     final key = event.logicalKey;
-    // Live now's games: short OK plays the best channel (on release),
-    // hold OK opens the game's sources.
+
     if (_liveSummary && _isActivate(key)) {
       if (event is KeyDownEvent) {
         _liveOkDown = true;
@@ -572,7 +514,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       return KeyEventResult.handled;
     }
     if (event is KeyUpEvent && _isActivate(key) && _liveOkDown) {
-      // The hold that opened a game's sources: its release isn't a press.
+
       _liveOkDown = _liveOkHeld = false;
       return KeyEventResult.handled;
     }
@@ -593,11 +535,10 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       if (!_closeLiveGame()) focusGroups();
       return KeyEventResult.handled;
     }
-    // Right from a channel: into the sports page, like Right on a group
-    // (owner, 2026-10-31: the guide collapses and the page takes focus).
+
     if (key == LogicalKeyboardKey.arrowRight) {
       if (event is KeyDownEvent) {
-        // Close the guide first (as Back does), then hand focus to the page.
+
         setState(() => _openKey = null);
         widget.onRight?.call();
       }
@@ -697,7 +638,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
                 setState(() => _groupIndex = i);
                 _openGroup(i);
               },
-              // A step redraws the highlight only ([_stepTick]).
+
               child: ListenableBuilder(
                 listenable: _groupsRepaint,
                 builder: (context, child) {
@@ -755,7 +696,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
         : _groups.where((g) => g.key == _openKey).firstOrNull?.title ?? '';
     final playing =
         (widget.current ?? context.watch<PlaybackService>().liveChannel)?.id;
-    // Playlist names beside the tag only with 2+ playlists shown.
+
     Map<String, String>? names;
     if (widget.showConnections) {
       final shown = context.read<PlaylistManager>().shownProfiles;
@@ -801,8 +742,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
                             _openLiveGame(i);
                           }
                         : null,
-                    // A step redraws the highlight only ([_stepTick]), not
-                    // the channel's logo, programme and progress.
+
                     child: ListenableBuilder(
                       listenable: _guideRepaint,
                       builder: (context, child) {
@@ -835,8 +775,6 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
   }
 }
 
-/// A row's gold focus look (same sheen as the rail) or a quiet mark for the
-/// column's current row while another column has the focus.
 class _Row extends StatelessWidget {
   const _Row(
       {required this.focused,
@@ -874,10 +812,8 @@ class _ChannelRow extends StatelessWidget {
   final Channel channel;
   final bool playing;
 
-  /// Multiview: the playlist + connections in use, after the name.
   final Widget? source;
 
-  /// Live now: the game on this channel, shown instead of the programme.
   final String? game;
 
   @override

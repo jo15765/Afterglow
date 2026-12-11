@@ -20,14 +20,6 @@ import 'sports_service.dart';
 import 'programme_reminders.dart' show programmeKey;
 import '../utils/title_search.dart';
 
-/// Sports Trak recording (Android). The list of recordings, the one
-/// auto-recorded team and the settings live in `recordings.json` in app
-/// support storage — device-only on purpose (files are on this device, so
-/// Transfer / Backup never carry it). The recording itself is native
-/// (`RecorderService.kt`): it writes `<file>.ts` + `<file>.ts.status`, and
-/// [RecorderScheduler] starts timed ones with an exact alarm even when the
-/// app is closed. Dart re-sends the whole upcoming schedule on every change
-/// ([_push]).
 class RecordingService extends ChangeNotifier {
   RecordingService._(
       {bool? platformSupported,
@@ -47,62 +39,40 @@ class RecordingService extends ChangeNotifier {
             now: now);
   final bool? _platformSupported;
 
-  /// Downloads run in Dart ([DesktopRecorder]) instead of Android's
-  /// native recorder. Tests (platformSupported set) keep the Android path.
   final bool _desktop;
   final Future<Directory> Function() _supportDirectory;
   final DateTime Function() _now;
-  /// Recording works here (the programme Record button): Android.
+
   bool get available => _platformSupported ?? supported;
 
-  /// The service runs: downloads too (Windows has those, not recording).
   bool get _running => _platformSupported ?? downloadsSupported;
 
-  /// Apple TV / iPhone: only the network folder, through [NetworkShare].
   bool get _browse =>
       _platformSupported == null && !_desktop && networkBrowseOnly;
 
-  /// A network folder is saved here: on Apple TV / iPhone the Recordings
-  /// tab shows for it (with or without a Tuliprox DVR).
   final networkFolderSet = ValueNotifier<bool>(false);
 
   static const _channel = MethodChannel('vespertv/recorder');
 
-  /// Recording (sports games, channels, programmes): Android only.
   static bool get supported => Platform.isAndroid;
 
-  /// Downloads and the network folder: Android, and Windows through
-  /// [DesktopRecorder] (owner, 2026-11-10: Windows up to par).
   static bool get downloadsSupported =>
       debugDownloadsSupported ?? (Platform.isAndroid || Platform.isWindows);
 
-  /// Apple TV, iPhone and iPad (`Platform.isIOS` is true on all three):
-  /// the network folder is read from here ([NetworkShare]) to browse and
-  /// play what another device saved there; nothing is saved to it.
   static bool get networkBrowseOnly =>
       debugNetworkBrowseOnly ?? Platform.isIOS;
 
-  /// Settings > Network folder exists here.
   static bool get networkFolderSupported =>
       downloadsSupported || networkBrowseOnly;
 
-  /// Tests: [networkBrowseOnly] on any host.
   @visibleForTesting
   static bool? debugNetworkBrowseOnly;
 
-  /// Neither recording nor downloads here (Apple TV, iPhone, Mac, Linux):
-  /// the Recordings page lists only what a Tuliprox server records for the
-  /// playlists ("Record on the server" in the hold menu), and is offered
-  /// only while a server says its DVR is on (`Tuliprox.serverDvr`).
   static bool get serverRecordingsOnly => !downloadsSupported;
 
-  /// Tests: the suite runs on Windows hosts, where downloads are on; the
-  /// screens' tests were tuned without them (test/flutter_test_config.dart).
   @visibleForTesting
   static bool? debugDownloadsSupported;
 
-  /// The recorder: Android's native side, or [DesktopRecorder] on
-  /// Windows (same methods and replies, downloads only).
   Future<T?> _invoke<T>(String method, [Object? args]) async {
     if (_desktop) {
       return await DesktopRecorder.instance.invoke(method, _args(args)) as T?;
@@ -140,7 +110,6 @@ class RecordingService extends ChangeNotifier {
   static Map<String, Object?> _args(Object? a) =>
       a is Map ? {for (final e in a.entries) '${e.key}': e.value} : const {};
 
-  /// Paths in the network folder start with this (NetworkFolder.kt).
   static const networkScheme = 'smb://';
 
   final List<RecordingEntry> _items = [];
@@ -162,13 +131,10 @@ class RecordingService extends ChangeNotifier {
 
   Future<void> _saveWrites = Future.value();
 
-  /// Newest first.
   List<RecordingEntry> get items =>
       List.unmodifiable(_items..sort((a, b) => b.startAt.compareTo(a.startAt)));
   AutoTeam? get autoTeam => _autoTeam;
 
-  /// Series recordings (hold OK on a guide programme > Record series),
-  /// oldest first.
   List<SeriesRule> get series => List.unmodifiable(_series);
 
   Future<void> init() async {
@@ -200,8 +166,7 @@ class RecordingService extends ChangeNotifier {
       debugPrint('RecordingService: load failed: $e');
     }
     networkFolderSet.value = settings.network != null;
-    // Apple TV / iPhone: the saved folder's login for NetworkShare; no
-    // recorder, schedule or downloads behind it.
+
     if (!_running) {
       debugPrint('RecordingService: network folder '
           '${settings.network == null ? 'not set' : 'set'} (browse only)');
@@ -209,20 +174,19 @@ class RecordingService extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    // The native side keeps its own copy for alarms with the app closed.
+
     await _sendNetworkFolder();
     await _sendPolicy(force: true);
     await refreshStatus();
-    // Downloads cut short (process killed, box restarted) carry on.
+
     if (_items.any((r) => r.isDownload && r.state == RecState.interrupted)) {
       await _push();
     }
     _armProgrammeStart();
-    // While anything is recording, keep sizes/states fresh for the tab.
+
     var ticks = 0;
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
-      // What's playing, again every minute while a download runs: the
-      // recorder forgets it after 3 min (an app that died mid-play).
+
       if (++ticks % 12 == 0 &&
           _items.any((r) =>
               r.isDownload &&
@@ -246,8 +210,6 @@ class RecordingService extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Give an open player's same-channel connection to the recorder just
-  /// before the native alarm. Android still owns the alarm when the app is closed.
   void _armProgrammeStart() {
     _programmeTimer?.cancel();
     final prepare = _prepareProgramme;
@@ -308,11 +270,6 @@ class RecordingService extends ChangeNotifier {
     return _saveWrites;
   }
 
-  // ------------------------------------------------------------ storage
-
-  /// Where recordings can go: app storage first, then USB / SD volumes,
-  /// then the network folder when one is set up (its space isn't asked
-  /// here: a round trip to the NAS).
   Future<List<RecordingVolume>> volumes() async {
     final network = settings.network;
     final vols = <RecordingVolume>[];
@@ -342,32 +299,24 @@ class RecordingService extends ChangeNotifier {
     return vols;
   }
 
-  /// App storage's Recordings folder: where a network recording goes when
-  /// the network folder can't be reached as it starts.
   String? _devicePath;
 
-  /// The chosen folder when it's on this device (USB / SD too), else app
-  /// storage: where a copy from the network folder goes.
   Future<RecordingVolume?> _deviceVolume() async {
     final vols = (await volumes()).where((v) => !v.network);
     return vols.where((v) => v.path == settings.folder).firstOrNull ??
         vols.firstOrNull;
   }
 
-  /// The chosen folder when it's still mounted, else app storage.
   Future<RecordingVolume?> currentVolume() async {
     final vols = await volumes();
     return vols.where((v) => v.path == settings.folder).firstOrNull ??
         vols.where((v) => !v.network).firstOrNull;
   }
 
-  /// Space used on this device (the cap in Settings); the network folder
-  /// has its own disk.
   int get usedBytes => _items.fold(0, (s, r) => r.onNetwork ? s : s + r.bytes);
 
   Future<void> updateSettings(RecordingSettings s) async {
-    // Apple TV / iPhone: Settings can save before the startup load ran;
-    // load first so the file is known and isn't read over the new value.
+
     if (_browse && !_ready) await init();
     final before = settings;
     settings = s;
@@ -380,8 +329,6 @@ class RecordingService extends ChangeNotifier {
     await _push();
     notifyListeners();
   }
-
-  // ------------------------------------------------------ network folder
 
   Future<void> _sendNetworkFolder() async {
     if (!_running && !_browse) return;
@@ -397,8 +344,6 @@ class RecordingService extends ChangeNotifier {
     }
   }
 
-  /// Connects with [config], writes and removes a small test file. Returns
-  /// (free bytes, null) or (null, the reason in plain words).
   Future<({int? free, int? total, String? error})> testNetworkFolder(
       NetworkFolderConfig config) async {
     try {
@@ -417,20 +362,13 @@ class RecordingService extends ChangeNotifier {
     }
   }
 
-  /// The `.status` file the recorder writes: beside a file on the device,
-  /// in app storage for one in the network folder (Dart can't read a
-  /// network share).
   String statusPathOf(RecordingEntry r) {
-    // Windows keeps them in app storage too: downloads land in the
-    // user's own Videos folder.
+
     if (!r.onNetwork && !_desktop) return '${r.path}.status';
     final dir = _file?.parent.path ?? '';
     return '$dir/recording_status/${r.id}.status';
   }
 
-  /// What the player opens for a recording / download: the recorder's tap
-  /// while it records, the local server for a network file, else null
-  /// (the channel's own URL).
   Future<String?> playbackUrl(Channel channel) async {
     if (Channel.isRecordingId(channel.rawId)) {
       if (!channel.url.startsWith(networkScheme)) return null;
@@ -443,8 +381,6 @@ class RecordingService extends ChangeNotifier {
     final rec = recordingOf(channel);
     return rec == null ? null : teeUrl(rec);
   }
-
-  // ----------------------------------------------------------- schedule
 
   static String _key(SportsGame g) => SportsChannelPicks.eventKey(g);
 
@@ -466,8 +402,6 @@ class RecordingService extends ChangeNotifier {
   static String _gameTitle(SportsGame g) =>
       '${g.first.shortName} ${g.joiner} ${g.second.shortName}';
 
-  /// Records [game] from [channel] (start - margin to end + margin).
-  /// Returns the entry; starts at once when the game is already on.
   Future<RecordingEntry> recordGame(SportsGame game, Channel channel,
       {bool auto = false}) async {
     await init();
@@ -490,7 +424,7 @@ class RecordingService extends ChangeNotifier {
       channelName: channel.name,
       playlistId: channel.playlistId,
       url: channel.url,
-      // Its own User-Agent from the M3U (the recorder sends it).
+
       headers: PlaylistUserAgent.ownAgentHeaders(channel),
       path: '${vol?.path ?? ''}/${_fileName(title, start, id)}',
       auto: auto,
@@ -517,7 +451,6 @@ class RecordingService extends ChangeNotifier {
     return end.add(Duration(minutes: settings.minutesAfter));
   }
 
-  /// A game's usual length when the feed gives no end time.
   static Duration _typicalLength(SportsLeague l) {
     final sport = _sport(l);
     return switch (sport) {
@@ -546,8 +479,6 @@ class RecordingService extends ChangeNotifier {
 
   static String _two(int n) => n.toString().padLeft(2, '0');
 
-  /// Also asked by every Timeline block to come (its red dot): the key is
-  /// built once, and nothing at all without programme recordings.
   RecordingEntry? entryForProgramme(Channel channel, EpgProgram programme) {
     if (_items.isEmpty) return null;
     final key = programmeKey(channel, programme);
@@ -560,8 +491,6 @@ class RecordingService extends ChangeNotifier {
         .firstOrNull;
   }
 
-  /// Exact XMLTV start/stop, not the Sports overtime margins. Uses the same
-  /// native persisted alarm/boot scheduler and device storage limits.
   Future<RecordingEntry> recordProgramme(Channel channel, EpgProgram programme,
       {int maxConnections = 1}) async {
     if (!available) throw UnsupportedError('Recording requires Android');
@@ -587,8 +516,7 @@ class RecordingService extends ChangeNotifier {
     final entry = _programmeEntry(channel, programme, vol!);
     _items.add(entry);
     try {
-      // Unlike older immediate-record paths, don't claim success if persistence
-      // or native scheduling fails. Restore the old native schedule on failure.
+
       await _saveChecked();
       await _push(strict: true);
     } catch (_) {
@@ -601,13 +529,11 @@ class RecordingService extends ChangeNotifier {
     return entry;
   }
 
-  /// [vol] can take a new recording: enough free space, the cap not reached.
   bool _roomOn(RecordingVolume? vol) =>
       vol != null &&
       !(vol.free >= 0 && vol.free < settings.minFreeBytes + (256 << 20)) &&
       !(!vol.network && usedBytes >= settings.capGb * 1024 * 1024 * 1024);
 
-  /// One guide programme as a scheduled channel recording (exact window).
   RecordingEntry _programmeEntry(
       Channel channel, EpgProgram programme, RecordingVolume vol,
       {String seriesId = '', String episode = ''}) {
@@ -626,7 +552,7 @@ class RecordingService extends ChangeNotifier {
         channelName: channel.name,
         playlistId: channel.playlistId,
         url: channel.url,
-        // Its own User-Agent from the M3U (the recorder sends it).
+
         headers: PlaylistUserAgent.ownAgentHeaders(channel),
         path:
             '${vol.path}/${_fileName(programme.title, programme.start.toLocal(), id)}',
@@ -637,7 +563,6 @@ class RecordingService extends ChangeNotifier {
         episode: episode);
   }
 
-  /// Maximum overlapping recordings, scoped to one provider account.
   RecordingEntry? programmeConflict(
       Channel channel, EpgProgram programme, int maxConnections) {
     final overlaps = _items
@@ -684,15 +609,11 @@ class RecordingService extends ChangeNotifier {
       await _push();
       rethrow;
     }
-    // It may have started while its menu was open. Stop that exact ID too.
+
     await _invoke<void>('stop', {'id': entry.id});
     notifyListeners();
   }
 
-  /// Records [channel] now until [until] (the guide program's end; 2 h
-  /// without a guide), or until stopped when [untilStopped] (4 h at most,
-  /// a forgotten one shouldn't fill the disk). [program] = what's on, for
-  /// the card.
   Future<RecordingEntry> recordChannel(Channel channel,
       {String program = '', DateTime? until, bool untilStopped = false}) async {
     await init();
@@ -720,7 +641,7 @@ class RecordingService extends ChangeNotifier {
       channelName: channel.name,
       playlistId: channel.playlistId,
       url: channel.url,
-      // Its own User-Agent from the M3U (the recorder sends it).
+
       headers: PlaylistUserAgent.ownAgentHeaders(channel),
       path: '${vol?.path ?? ''}/${_fileName(title, now, id)}',
       program: program,
@@ -733,10 +654,6 @@ class RecordingService extends ChangeNotifier {
     return entry;
   }
 
-  /// Starts a recording of [channel] with [start]. When [channel] is
-  /// what's playing, the player lets go of the provider connection first
-  /// (one-connection accounts would kick one of the two), then rejoins
-  /// through the recorder's local tap once bytes arrive.
   Future<RecordingEntry> handOver(Channel channel, PlaybackService playback,
       Future<RecordingEntry> Function() start) async {
     final playing = playback.currentChannel?.id == channel.id;
@@ -750,7 +667,6 @@ class RecordingService extends ChangeNotifier {
     return entry;
   }
 
-  /// Waits (max [timeout]) until the recorder has received data for [r].
   Future<bool> waitStarted(RecordingEntry r,
       {Duration timeout = const Duration(seconds: 12)}) async {
     final until = DateTime.now().add(timeout);
@@ -765,18 +681,14 @@ class RecordingService extends ChangeNotifier {
     return false;
   }
 
-  /// Room for one more: under the cap, and the volume has a bit more than
-  /// the 1 GB that recording always leaves free (small Fire Sticks have
-  /// under 2 GB free; the recording then stops at that 1 GB).
   Future<bool> hasRoom() async {
     await init();
     final vol = await currentVolume();
-    if (vol?.network == true) return true; // checked as it writes
+    if (vol?.network == true) return true;
     if (usedBytes >= settings.capGb * 1024 * 1024 * 1024) return false;
     return vol == null || vol.free >= settings.minFreeBytes + (256 << 20);
   }
 
-  /// Cancels a scheduled one, stops a running one (keeps what it has).
   Future<void> stop(RecordingEntry r) async {
     if (r.state == RecState.recording ||
         r.state == RecState.queued ||
@@ -786,7 +698,7 @@ class RecordingService extends ChangeNotifier {
       } catch (_) {}
       r.state = RecState.stopped;
     } else if (r.state == RecState.scheduled || r.state == RecState.waiting) {
-      // An auto-team game stays cancelled (not re-added on refresh).
+
       if (r.auto) {
         r.state = RecState.cancelled;
       } else {
@@ -799,7 +711,6 @@ class RecordingService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Deletes the file and the entry.
   Future<void> delete(RecordingEntry r) async {
     if (r.state == RecState.recording || r.state == RecState.queued) {
       await stop(r);
@@ -818,7 +729,7 @@ class RecordingService extends ChangeNotifier {
       } catch (_) {}
     }
     if (r.auto) {
-      // Keep a tombstone so the team refresh doesn't add it back.
+
       r.state = RecState.cancelled;
       r.bytes = 0;
     } else {
@@ -829,18 +740,12 @@ class RecordingService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The User-Agent a recording / download of [r] sends: its channel's own
-  /// (saved with it), else its playlist's choice (Settings > Playlist
-  /// Manager > User agent), else null (the recorder's default).
   static String? _userAgentOf(RecordingEntry r) {
     final own = PlaylistUserAgent.agentIn(r.headers);
     if (own != null && own.isNotEmpty) return own;
     return PlaylistUserAgent.instance.forPlaylist(r.playlistId);
   }
 
-  /// Sends every upcoming recording to the native scheduler (which starts
-  /// those already due). Returns false when Android only allowed inexact
-  /// alarms.
   Future<bool> _push({bool strict = false}) async {
     if (!_running) return true;
     final now = _now();
@@ -853,8 +758,7 @@ class RecordingService extends ChangeNotifier {
     final due = [
       for (final r in _items)
         if (r.isDownload
-            // A download stays with the native scheduler until it's done,
-            // so a reboot or a killed app picks it up again.
+
             ? const {
                   RecState.scheduled,
                   RecState.queued,
@@ -874,16 +778,13 @@ class RecordingService extends ChangeNotifier {
                 ? '${r.league} · ${r.title}'
                 : r.title,
             'startAt': r.startAt.millisecondsSinceEpoch,
-            // A download has no end: it runs until the file is complete.
+
             'endAt': r.isDownload ? 0 : r.endAt.millisecondsSinceEpoch,
             'account': r.playlistId,
-            // The channel's own User-Agent, else its playlist's choice
-            // (PlaylistUserAgent); none = the recorder's default.
+
             if (_userAgentOf(r) case final agent?) 'userAgent': agent,
             'minFreeBytes': settings.minFreeBytes,
-            // The whole cap is shared: a new recording gets what's left
-            // (its own bytes so far are already counted in usedBytes).
-            // The network folder has its own disk.
+
             if (!r.onNetwork)
               'maxBytes': room + r.bytes > 0 ? room + r.bytes : 1,
             if (r.onNetwork && !r.isDownload && device != null)
@@ -912,7 +813,6 @@ class RecordingService extends ChangeNotifier {
     }
   }
 
-  /// Reads each recording's `.status` and the native running list.
   Future<void> refreshStatus() async {
     if (!_running) return;
     Set<String> running = const {};
@@ -930,8 +830,7 @@ class RecordingService extends ChangeNotifier {
         final m = await f.exists()
             ? jsonDecode(await f.readAsString()) as Map<String, dynamic>
             : null;
-        // A download resumed (or re-scheduled) by hand: the file still
-        // holds its last run until the recorder starts again.
+
         final stale = m != null &&
             r.state == RecState.scheduled &&
             ((m['updatedAt'] as num?)?.toInt() ?? 0) <
@@ -943,17 +842,17 @@ class RecordingService extends ChangeNotifier {
           r.error = m['error'] as String? ?? '';
           if (m['path'] case final String p when p.isNotEmpty) r.path = p;
           final s = RecState.fromNative(m['state'] as String? ?? '');
-          // "recording" in the file but not running = the process died.
+
           r.state = (s == RecState.recording || s == RecState.queued) &&
                   !running.contains(r.id)
               ? RecState.interrupted
               : s;
         } else if (stale) {
-          // Waiting for the recorder to pick it up again.
+
         } else if (running.contains(r.id)) {
           r.state = RecState.recording;
         } else if (r.state == RecState.scheduled && r.endAt.isBefore(now)) {
-          // Never started (box off the whole time, no channel, no alarm).
+
           r.state = RecState.missed;
         }
       } catch (_) {}
@@ -966,10 +865,6 @@ class RecordingService extends ChangeNotifier {
     unawaited(_saveMissingDetails());
   }
 
-  // ------------------------------------- the network folder, other devices
-
-  /// What another device browsing the network folder shows for [r]: the
-  /// file's `.vespertv/<name>.json` ([networkDetailsPath]).
   static Map<String, dynamic> detailsOf(RecordingEntry r) => {
         'v': 1,
         'kind': r.isDownload
@@ -989,9 +884,6 @@ class RecordingService extends ChangeNotifier {
 
   bool _savingDetails = false;
 
-  /// Finished files in the network folder without their details file yet
-  /// (saved before details existed, or the native write failed): written
-  /// now, once each.
   Future<void> _saveMissingDetails() async {
     if (_savingDetails || !_running) return;
     _savingDetails = true;
@@ -1008,7 +900,7 @@ class RecordingService extends ChangeNotifier {
               'text': jsonEncode(detailsOf(r)),
             }) ??
             false;
-        // The share is away: try again next time.
+
         if (!ok) break;
         r.detailsSaved = true;
         changed = true;
@@ -1021,7 +913,6 @@ class RecordingService extends ChangeNotifier {
     if (changed) await _save();
   }
 
-  /// The network folder's videos ([NetworkFile]), or why it can't be read.
   Future<({List<NetworkFile> files, String? error})> networkFiles() async {
     if (!(_running || _browse) || settings.network == null) {
       return (files: const <NetworkFile>[], error: null);
@@ -1045,10 +936,6 @@ class RecordingService extends ChangeNotifier {
     }
   }
 
-  /// Deletes [file] and the details VesperTV wrote beside it from the
-  /// network folder: gone for every device using that folder (owner,
-  /// 2026-11-24: an old test recording couldn't be removed from the box).
-  /// True when the share took it.
   Future<bool> deleteNetworkFile(NetworkFile file) async {
     var ok = false;
     try {
@@ -1065,7 +952,6 @@ class RecordingService extends ChangeNotifier {
     return ok;
   }
 
-  /// The share's videos worth offering here: see [networkFilesToShow].
   List<NetworkFile> networkFilesToOffer(List<NetworkFile> all) =>
       networkFilesToShow(all, ownPaths: {
         for (final r in _items)
@@ -1078,9 +964,6 @@ class RecordingService extends ChangeNotifier {
             r.url
       });
 
-  /// Copies [file] from the network folder to this device (never back to
-  /// the share, whatever Save to says): a download like any other, run
-  /// now, one at a time, resumed if the share drops.
   Future<RecordingEntry?> copyToDevice(NetworkFile file) async {
     final added = await download([
       DownloadItem(
@@ -1097,17 +980,12 @@ class RecordingService extends ChangeNotifier {
     return added.firstOrNull;
   }
 
-  // --------------------------------------------------- connection check
-
-  /// A running recording that would lose its connection if [channel] were
-  /// opened: same playlist, another channel, and an account limited to one
-  /// stream (unknown = one, the common case behind the owner's Tuliprox).
   RecordingEntry? conflictFor(Channel channel, List<PlaylistProfile> profiles) {
     if (!supported) return null;
     final profile =
         profiles.where((p) => p.id == channel.playlistId).firstOrNull;
     final limit = profile?.maxConnections ?? 1;
-    // A download gives its connection back to the player by itself.
+
     final mine = _items.where((r) =>
         !r.isDownload &&
         r.state == RecState.recording &&
@@ -1117,8 +995,6 @@ class RecordingService extends ChangeNotifier {
     return others.length >= limit ? others.firstOrNull : null;
   }
 
-  /// The running recording of [channel], if any — play [teeUrl] instead
-  /// of the provider so both share one connection.
   RecordingEntry? recordingOf(Channel channel) => _items
       .where((r) =>
           !r.isDownload &&
@@ -1135,8 +1011,6 @@ class RecordingService extends ChangeNotifier {
     }
   }
 
-  /// A recording as something the player opens (seekable local file, or
-  /// the network folder through [playbackUrl]).
   Channel channelFor(RecordingEntry r) => Channel(
         id: '${Channel.recordingPrefix}${r.id}',
         rawId: '${Channel.recordingPrefix}${r.id}',
@@ -1149,10 +1023,6 @@ class RecordingService extends ChangeNotifier {
         logoUrl: r.isDownload ? r.poster : r.logo,
       );
 
-  // ----------------------------------------------------------- downloads
-
-  /// The download of the title with channel id [sourceId], if any (not a
-  /// removed one).
   RecordingEntry? downloadFor(String sourceId) => _items
       .where((r) =>
           r.isDownload &&
@@ -1160,15 +1030,11 @@ class RecordingService extends ChangeNotifier {
           r.state != RecState.cancelled)
       .firstOrNull;
 
-  /// The next time of day the download sheet suggests ([at] minutes after
-  /// midnight): today when it's still ahead, else tomorrow.
   static DateTime nextStart(int at, DateTime now) {
     final today = DateTime(now.year, now.month, now.day, at ~/ 60, at % 60);
     return today.isAfter(now) ? today : today.add(const Duration(days: 1));
   }
 
-  /// Queues [items] (one at a time, in this order) to start at [at], or
-  /// now. Titles already downloaded or queued are left as they are.
   Future<List<RecordingEntry>> download(List<DownloadItem> items,
       {DateTime? at, bool toDevice = false}) async {
     if (!_running) throw UnsupportedError('Downloads require Android');
@@ -1183,8 +1049,7 @@ class RecordingService extends ChangeNotifier {
         added.add(existing);
         continue;
       }
-      // Keeps the queue in the order given (the native side runs the
-      // earliest start first).
+
       final when = start.add(Duration(milliseconds: n++));
       final id =
           'dl${_now().microsecondsSinceEpoch.toRadixString(36)}_${_items.length}';
@@ -1198,7 +1063,7 @@ class RecordingService extends ChangeNotifier {
         leagueId: '',
         gameStart: when,
         startAt: when,
-        // Not started within two weeks (box off): shown as missed.
+
         endAt: when.add(const Duration(days: 14)),
         channelId: item.sourceId,
         channelName: '',
@@ -1222,8 +1087,6 @@ class RecordingService extends ChangeNotifier {
     return added;
   }
 
-  /// Starts a stopped / failed / scheduled download again now (or at
-  /// [at]), from where it stopped.
   Future<void> resumeDownload(RecordingEntry r, {DateTime? at}) async {
     if (!r.isDownload) return;
     r
@@ -1237,31 +1100,22 @@ class RecordingService extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ------------------------------------------- what the app is playing
-
   String? _mainAccount;
   bool _mainPlaying = false;
   List<String> _multiview = const [];
   String _sentPolicy = '';
 
-  /// Tells the downloads what the player plays (main.dart, on every
-  /// change): its account's connection, and that the network is busy.
-  /// [account] is the IPTV playlist id ('' for Media Hub); [playing] false
-  /// for nothing or a file on this device.
   void playerChanged({required bool playing, String? account}) {
     _mainPlaying = playing;
     _mainAccount = playing ? account : null;
     unawaited(_sendPolicy());
   }
 
-  /// Multiview's tiles, one entry per tile (their playlist ids).
   void multiviewChanged(List<String> accounts) {
     _multiview = accounts;
     unawaited(_sendPolicy());
   }
 
-  /// Streams this device plays now, by playlist id (the player + each
-  /// Multiview screen): `ConnectionCheck.myStreams`.
   Map<String, int> get streamsInUse => _streams;
 
   Map<String, int> get _streams {
@@ -1287,9 +1141,6 @@ class RecordingService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Before the player opens [channel]: a download using that account's
-  /// last free connection lets go of it first (the provider would kick
-  /// one of the two). Quick when nothing is downloading from it.
   Future<void> yieldConnection(Channel channel) async {
     if (!_running || channel.playlistId.isEmpty) return;
     final download = _items
@@ -1308,7 +1159,7 @@ class RecordingService extends ChangeNotifier {
                 r.state == RecState.recording &&
                 r.playlistId == channel.playlistId)
             .length;
-    if (used < limit) return; // room for the player too
+    if (used < limit) return;
     _mainPlaying = true;
     _mainAccount = channel.playlistId;
     await _sendPolicy();
@@ -1316,20 +1167,13 @@ class RecordingService extends ChangeNotifier {
       await _invoke('yield',
           {'account': channel.playlistId}).timeout(const Duration(seconds: 6));
     } catch (_) {}
-    // The provider needs a moment to free the connection.
+
     await Future<void>.delayed(const Duration(milliseconds: 800));
   }
 
-  // ------------------------------------------------------------- series
-
-  /// How far ahead a series schedules (the guide rarely reaches further)
-  /// and how many upcoming airings one series holds at a time: a daily
-  /// show on a channel that repeats it all day shouldn't take dozens of
-  /// alarms (Android caps an app's alarms) or the whole recording cap.
   static const seriesHorizon = Duration(days: 8);
   static const seriesMaxScheduled = 20;
 
-  /// The series recording [channel] airings of [title], or null.
   SeriesRule? seriesFor(Channel channel, String title) {
     final key = seriesTitleKey(title);
     if (key.isEmpty) return null;
@@ -1338,14 +1182,12 @@ class RecordingService extends ChangeNotifier {
         .firstOrNull;
   }
 
-  /// The series' airings still to record.
   int scheduledCount(SeriesRule rule) => _items
       .where((r) =>
           r.seriesId == rule.id &&
           (r.state == RecState.scheduled || r.state == RecState.waiting))
       .length;
 
-  /// Its next airing to record, or null.
   RecordingEntry? nextOf(SeriesRule rule) => (_items
           .where((r) =>
               r.seriesId == rule.id &&
@@ -1354,8 +1196,6 @@ class RecordingService extends ChangeNotifier {
         ..sort((a, b) => a.startAt.compareTo(b.startAt)))
       .firstOrNull;
 
-  /// The viewer cancelled one airing of a series: a later refresh mustn't
-  /// schedule it again. Returns the series, for a rollback.
   SeriesRule? _skipInSeries(RecordingEntry r) {
     if (r.seriesId.isEmpty || r.programmeKey.isEmpty) return null;
     final rule = _series.where((s) => s.id == r.seriesId).firstOrNull;
@@ -1363,12 +1203,6 @@ class RecordingService extends ChangeNotifier {
     return rule;
   }
 
-  /// Records every airing of [programme]'s title on [channel]: the ones in
-  /// [upcoming] (the channel's guide, `EpgService.upcomingPrograms`) now,
-  /// later ones whenever [refreshSeries] runs (startup, after each guide
-  /// update). [skipRepeats]: not an episode this series already has
-  /// (same guide description). An airing with no free connection on the
-  /// playlist is skipped (counted in `conflicts`), not forced.
   Future<({SeriesRule rule, int added, int conflicts})> addSeries(
       Channel channel, EpgProgram programme, List<EpgProgram> upcoming,
       {bool skipRepeats = false, int maxConnections = 1}) async {
@@ -1417,8 +1251,6 @@ class RecordingService extends ChangeNotifier {
     return (rule: rule, added: plan.added, conflicts: plan.conflicts);
   }
 
-  /// Stops [rule]: its upcoming airings go, recordings made (or running)
-  /// stay.
   Future<void> stopSeries(SeriesRule rule) async {
     await init();
     _series.remove(rule);
@@ -1432,10 +1264,6 @@ class RecordingService extends ChangeNotifier {
 
   bool _seriesRefreshing = false;
 
-  /// Schedules every series' new airings from the guide and keeps the
-  /// scheduled ones in step with it (a moved airing, a new stream link).
-  /// [channels] by `Channel.id`; a series whose channel isn't there (its
-  /// playlist off or not loaded yet) waits for a later run.
   Future<void> refreshSeries({
     required Map<String, Channel> channels,
     required Future<List<EpgProgram>> Function(Channel channel) programmes,
@@ -1477,9 +1305,6 @@ class RecordingService extends ChangeNotifier {
     }
   }
 
-  /// Adds [rule]'s airings from [programmes] (no save / push: callers do
-  /// it once). [vol] null or full = nothing new, existing ones still
-  /// follow the guide.
   ({bool changed, int added, int conflicts}) _planSeries(
       SeriesRule rule,
       Channel channel,
@@ -1488,12 +1313,12 @@ class RecordingService extends ChangeNotifier {
       RecordingVolume? vol) {
     final now = _now();
     var changed = false;
-    // One per start time: the held programme is usually in the guide too.
+
     final list = {
       for (final p in programmes) p.start.millisecondsSinceEpoch: p
     }.values.toList()
       ..sort((a, b) => a.start.compareTo(b.start));
-    // Cancelled airings are only remembered while they could come back.
+
     final before = rule.skipped.length;
     rule.skipped.removeWhere((k) {
       final at = int.tryParse(k.substring(k.lastIndexOf('|') + 1));
@@ -1503,7 +1328,7 @@ class RecordingService extends ChangeNotifier {
     changed |= rule.skipped.length != before;
     final mine = _items.where((r) => r.seriesId == rule.id).toList();
     for (final r in mine) {
-      // A failed / missed airing frees its episode for a later repeat.
+
       if ((r.state == RecState.failed || r.state == RecState.missed) &&
           r.episode.isNotEmpty &&
           rule.episodes.remove(r.episode)) {
@@ -1528,8 +1353,7 @@ class RecordingService extends ChangeNotifier {
         }
       } else if (list.any(
           (p) => p.start.isBefore(r.endAt) && p.stop.isAfter(r.startAt))) {
-        // The guide now has something else in that slot: the airing moved
-        // (its new time is added below) or was dropped.
+
         _items.remove(r);
         if (r.episode.isNotEmpty) rule.episodes.remove(r.episode);
         changed = true;
@@ -1573,8 +1397,6 @@ class RecordingService extends ChangeNotifier {
     return (changed: changed, added: added, conflicts: conflicts);
   }
 
-  // ---------------------------------------------------------- auto team
-
   Future<void> setAutoTeam(SportsLeague league, SportsTeam team) async {
     await init();
     _autoTeam = AutoTeam(
@@ -1585,7 +1407,7 @@ class RecordingService extends ChangeNotifier {
 
   Future<void> clearAutoTeam() async {
     _autoTeam = null;
-    // Upcoming auto games go; finished recordings stay.
+
     _items.removeWhere((r) =>
         r.auto &&
         (r.state == RecState.scheduled ||
@@ -1598,11 +1420,6 @@ class RecordingService extends ChangeNotifier {
 
   bool _refreshing = false;
 
-  /// Adds the auto team's next games (14 days, its league + the viewer's
-  /// other leagues of the same sport: cups) and gives each one the channel
-  /// Sports Trak would pick. Games with no channel yet wait; they get one
-  /// on a later refresh once the guide lists them. Run at startup and
-  /// from Sports Trak.
   Future<void> refreshAutoTeam({
     required List<SportsLeague> viewerLeagues,
     required SportsChannelMatcher matcher,
@@ -1634,8 +1451,7 @@ class RecordingService extends ChangeNotifier {
         }
       }
       if (games.isEmpty) return;
-      // The same hidden list as every other caller: the shared matcher
-      // re-indexes whenever the lists it's given differ.
+
       await matcher.prepare(channels, hidden: hiddenChannels);
       final matches = await matcher.matchDay(games.values.toList(), picks);
       var changed = false;
@@ -1689,7 +1505,7 @@ class RecordingService extends ChangeNotifier {
         } else if ((existing.state == RecState.scheduled ||
                 existing.state == RecState.waiting) &&
             existing.gameStart != g.start.toLocal()) {
-          // Rescheduled game.
+
           existing
             ..gameStart = g.start.toLocal()
             ..startAt = g.start
@@ -1711,8 +1527,6 @@ class RecordingService extends ChangeNotifier {
     }
   }
 
-  /// Ask once for the notification permission (Android 13+), so the
-  /// "Recording…" notification can show.
   Future<void> askNotifications() async {
     try {
       await _invoke('askNotifications');
@@ -1721,15 +1535,12 @@ class RecordingService extends ChangeNotifier {
 }
 
 enum RecState {
-  /// Auto-team game whose channel isn't known yet.
+
   waiting,
   scheduled,
 
-  /// Recording now; for a download, downloading now.
   recording,
 
-  /// A download waiting its turn, or for a free provider connection
-  /// ([RecordingEntry.note] says which).
   queued,
   done,
   stopped,
@@ -1737,7 +1548,6 @@ enum RecState {
   interrupted,
   missed,
 
-  /// Auto-team game the user removed (kept so it isn't added back).
   cancelled;
 
   static RecState fromNative(String s) => switch (s) {
@@ -1810,14 +1620,8 @@ class RecordingEntry {
   String channelName;
   String playlistId;
 
-  /// The provider's live URL — only the native recorder uses it. For a
-  /// download, the file's link (an add-on's own link, not where it
-  /// redirects: a debrid link expires, the add-on's gives a fresh one).
   String url;
 
-  /// Where the file is: a device path, or `smb://…` in the network folder
-  /// (the recorder may move a recording to the device when the network
-  /// folder can't be reached, see RecorderService.kt `openTarget`).
   String path;
   final bool auto;
   RecState state;
@@ -1826,7 +1630,6 @@ class RecordingEntry {
   final String? logo;
   final String? logo2;
 
-  /// Game card: both sides as Sports Trak shows them (no score is kept).
   final String team1;
   final String team2;
   final String abbr1;
@@ -1834,46 +1637,33 @@ class RecordingEntry {
   final String? color1;
   final String? color2;
 
-  /// Channel recording: the guide programme on air when it started.
   final String program;
   final String? channelLogo;
   final String programmeKey;
 
-  /// The [SeriesRule] that scheduled it ('' = none) and the airing's
-  /// episode ([seriesEpisodeKey], '' = the guide had no description).
   final String seriesId;
   final String episode;
 
-  /// '' = a recording, 'download' = a movie / episode download.
   final String kind;
 
-  /// Download: the poster, the length (for the Like watching speed), the
-  /// file's size once the server said it, its request headers and the
-  /// provider account's connection limit (0 = not an IPTV account).
   final String? poster;
   final int durationSec;
   int totalBytes;
   final Map<String, String> headers;
   final int maxConnections;
 
-  /// Why a queued download waits: 'queue' (another one first) or
-  /// 'connection' (the account's connection is in use).
   String note;
 
-  /// A file in the network folder: its details file for other devices is
-  /// written ([RecordingService.detailsOf]).
   bool detailsSaved;
 
   bool get isDownload => kind == 'download';
 
-  /// A plain channel recording (no game behind it).
   bool get isChannel => gameKey.isEmpty && !isDownload;
 
   bool get onNetwork => path.startsWith(RecordingService.networkScheme);
 
   bool get playable => bytes > 0 && state != RecState.cancelled;
 
-  /// Downloaded completely (a download can stop part way).
   bool get complete =>
       state == RecState.done && (totalBytes == 0 || bytes >= totalBytes);
 
@@ -1970,7 +1760,6 @@ class RecordingEntry {
   }
 }
 
-/// One movie or episode to download (`RecordingService.download`).
 class DownloadItem {
   const DownloadItem({
     required this.sourceId,
@@ -1986,27 +1775,21 @@ class DownloadItem {
     this.fileExtension,
   });
 
-  /// The title's channel id (IPTV `playlist::xt_vod_…`, Media Hub
-  /// `arc_vod_…`): its page finds the download by it.
   final String sourceId;
   final String title;
 
-  /// Show name for an episode, '' for a movie.
   final String group;
   final String url;
   final Map<String, String> headers;
 
-  /// The IPTV playlist (its account's connections); '' for Media Hub.
   final String playlistId;
   final int maxConnections;
   final String? poster;
   final int durationSec;
   final int totalBytes;
 
-  /// Known from a file name (a copy from the network folder).
   final String? fileExtension;
 
-  /// The file's extension from its link (`.mkv`, `.mp4`…), else `ts`.
   String get extension {
     if (fileExtension case final String e when e.isNotEmpty) return e;
     final path = Uri.tryParse(url)?.path ?? '';
@@ -2018,9 +1801,6 @@ class DownloadItem {
   }
 }
 
-/// Settings > Recordings > Network folder: a Windows / NAS shared folder.
-/// The password stays on this device (recordings.json and the native
-/// prefs, never Transfer / Backup / cloud sync).
 class NetworkFolderConfig {
   const NetworkFolderConfig({
     required this.host,
@@ -2038,16 +1818,12 @@ class NetworkFolderConfig {
   final String password;
   final String domain;
 
-  /// `smb://host/share/folder`: what recording paths start with.
   String get base => '${RecordingService.networkScheme}$host/$share'
       '${folder.isEmpty ? '' : '/$folder'}';
 
-  /// `\\host\share\folder`, as Windows shows it.
   String get display =>
       '\\\\$host\\$share${folder.isEmpty ? '' : '\\${folder.replaceAll('/', '\\')}'}';
 
-  /// Reads `\\host\share\folder`, `smb://host/share/folder` or `host`
-  /// typed into the address field; null without a host.
   static ({String host, String share, String folder})? parseAddress(
       String text) {
     var t = text.trim().replaceAll('\\', '/');
@@ -2081,9 +1857,6 @@ class NetworkFolderConfig {
       );
 }
 
-/// What makes two guide titles the same show for a series recording:
-/// folded (case, accents, punctuation) without the bits guides add to one
-/// airing: "(R)", "[HD]", "New:", "S2 E5".
 String seriesTitleKey(String title) {
   var t = title
       .replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), ' ')
@@ -2098,16 +1871,12 @@ String seriesTitleKey(String title) {
   return t.isEmpty ? TitleSearch.fold(title).trim() : t;
 }
 
-/// One episode for "skip repeats": its guide description, folded (the
-/// same text = the same episode). '' when too short to tell episodes apart.
 String seriesEpisodeKey(String? description) {
   final d = TitleSearch.fold(description ?? '').trim();
   if (d.length < 16) return '';
   return d.length > 120 ? d.substring(0, 120) : d;
 }
 
-/// Records every airing of one show on one channel (hold OK on a guide
-/// programme > Record series). Device-only, in `recordings.json`.
 class SeriesRule {
   SeriesRule({
     required this.id,
@@ -2125,7 +1894,6 @@ class SeriesRule {
 
   final String id;
 
-  /// As the guide showed it when the series was set.
   final String title;
   final String channelId;
   final String channelName;
@@ -2134,10 +1902,8 @@ class SeriesRule {
   final bool skipRepeats;
   final DateTime created;
 
-  /// Airings the viewer cancelled (programme keys), not scheduled again.
   final Set<String> skipped;
 
-  /// Episodes this series has recorded or scheduled ([seriesEpisodeKey]).
   final Set<String> episodes;
 
   String get match => seriesTitleKey(title);
@@ -2154,7 +1920,7 @@ class SeriesRule {
         'skipRepeats': skipRepeats,
         'created': created.millisecondsSinceEpoch,
         if (skipped.isNotEmpty) 'skipped': skipped.toList(),
-        // The latest 300 are plenty to spot a repeat.
+
         if (episodes.isNotEmpty)
           'episodes': episodes
               .skip(episodes.length > 300 ? episodes.length - 300 : 0)
@@ -2210,22 +1976,16 @@ class RecordingSettings {
   final int minutesAfter;
   final int capGb;
 
-  /// The chosen volume's Recordings folder; null = app storage. The
-  /// network folder's [NetworkFolderConfig.base] when that's the choice.
   final String? folder;
 
-  /// Download speed limit: 'watch' (about the file's own bitrate), '10',
-  /// '25', '50' (Mbit/s) or 'none'.
   final String downloadSpeed;
 
-  /// The download sheet's suggested start, minutes after midnight (2:00).
   final int downloadAt;
 
   final NetworkFolderConfig? network;
 
   static const downloadSpeeds = ['watch', '10', '25', '50', 'none'];
 
-  /// Recording stops when the volume has less than this left.
   int get minFreeBytes => 1024 * 1024 * 1024;
 
   RecordingSettings copyWith({
@@ -2285,7 +2045,6 @@ class RecordingVolume {
       this.network = false});
   final String path;
 
-  /// Bytes; -1 when not known (the network folder isn't asked every time).
   final int free;
   final int total;
   final bool removable;

@@ -1,34 +1,19 @@
-/// Sports tab data model — provider-neutral, so a second data source (a
-/// BYOK API, see dev-notes/sports-tab.md) is one more adapter producing
-/// these, not a UI change. All times are UTC; convert only for display.
 library;
 
 import 'game_highlight.dart';
 
-/// Team sports are two sides with a score. The others are "event sports":
-/// ESPN lists athletes instead of teams, so they get their own parsing and
-/// cards (see [SportsEventInfo]).
 enum SportsKind {
   team,
 
-  /// One multi-day tournament per event, a leaderboard of 70-150 players.
   golf,
 
-  /// One event per race weekend; each session (qualifying, sprint, race)
-  /// becomes its own card.
   racing,
 
-  /// One event per fight card; the main event's two fighters play the part
-  /// of the two teams.
   fight,
 
-  /// One event per tournament; each main-draw singles match is its own card,
-  /// the two players playing the part of the two teams (score = sets won).
   tennis,
 }
 
-/// Which side of international cricket a [SportsLeague.cricketInternational]
-/// league shows.
 enum CricketInternational { men, women }
 
 class SportsLeague {
@@ -51,107 +36,55 @@ class SportsLeague {
     this.cricketInternational,
   });
 
-  /// Matches between countries (Tests, ODIs, T20Is), read from ESPN's cricket
-  /// scorepanel: every series on a date, each tour its own ESPN league
-  /// ("India tour of New Zealand 2026/27"), so no single scoreboard has them.
-  /// Kept: matches whose `class.internationalClassId` is set (0 = domestic,
-  /// 1-3 = men's Test / ODI / T20I, others = women's). Null for every other
-  /// league.
   final CricketInternational? cricketInternational;
 
-  /// One team per city: event channels may name a game by the cities
-  /// alone ("QMJHL 05: Cape Breton @ Quebec", owner's provider,
-  /// 2026-11-09), so the channel matcher accepts the city (the team's name
-  /// without its nickname) as well as the team. Never for leagues with
-  /// two teams in a city (New York, Los Angeles).
   final bool cityNames;
 
-  /// ESPN `groups=` sent on scoreboard calls only (never standings) when
-  /// [espnGroup] is unset. College basketball's plain scoreboard lists only
-  /// ESPN's featured games: 9 of 72 men's (2 of 45 women's) on 2026-11-06;
-  /// "50" = all of Division I. College football's plain feed already lists
-  /// every FBS game; hockey/volleyball/baseball list everything.
   final String? espnScoreboardGroup;
 
-  /// ESPN conference id for a college conference league ("20" = Big Sky
-  /// football, "5" = Big Sky basketball): its scoreboard and standings
-  /// are the whole sport's, filtered to that conference (`groups=` /
-  /// `group=`). The sport's own feed only lists ESPN's featured games, so
-  /// a conference like Big Sky (FCS) almost never showed (user request,
-  /// 2026-10-21).
   final String? espnGroup;
 
-  /// Country tags of the league's own channels ("gr"): those rank first
-  /// for its games, not last as foreign feeds (SportsChannelMatcher).
   final List<String> homeTags;
 
   final SportsKind kind;
 
-  /// Event sports: how channels and guide titles name the series ("formula
-  /// 1", "nascar", "pga tour"), lower-case (Greek: raw spellings) — the channel matcher's fallback
-  /// when no channel names the event itself.
   final List<String> seriesPhrases;
 
-  /// Golf and racing — no two sides, a leaderboard instead.
   bool get isField => kind == SportsKind.golf || kind == SportsKind.racing;
 
-  /// Stable id stored in prefs (`nhl`, `eng.1`, ...).
   final String id;
 
-  /// `{sport}/{league}` segment of ESPN's site API. A [sportsDbId] league
-  /// is never requested from ESPN; only its `{sport}` part is read.
   final String espnPath;
 
-  /// TheSportsDB league id — set for leagues ESPN doesn't cover; every
-  /// request then goes to `services/sports_db_source.dart` instead.
   final String? sportsDbId;
   final String name;
   final String shortName;
   final String logoUrl;
 
-  /// Soccer reads "Home vs Away" and shows a minute clock; North American
-  /// leagues read "Away at Home".
   final bool soccer;
 
-  /// Bank leagues only: the League manager's group heading (English, shown
-  /// through `tr`). Null for the base leagues.
   final String? region;
 
-  /// False for cups/tournaments ESPN has no table for — kept out of
-  /// Standings instead of showing "could not be loaded".
   final bool hasStandings;
 
   bool get isBase => region == null;
 
-  /// CFL's ESPN feed stopped in 2022; use the league's own scores/stats.
   bool get isCfl => id == 'cfl';
 
-  /// The `{sport}` part of [espnPath]: "hockey", "rugby", "cricket"...
   String get sport => espnPath.split('/').first;
 
-  /// False for cricket: ESPN has no cricket team schedule (404) and a
-  /// league scoreboard takes no date range, so a team's season can't be
-  /// loaded: no My Teams follow, no Schedule calendar.
   bool get hasTeamSchedules => sport != 'cricket';
 
-  /// PDC darts: tournament days, not matches (see the bank entry).
   bool get isDarts => sport == 'darts';
 
-  /// TheSportsDB gives this league's events no session time (00:00 UTC):
-  /// shown as a date-only card on that day, never the evening before.
   bool get dateOnlyAtMidnight => isDarts || id == 'boxing.bkfc';
 
-  /// Reads "Home vs Away" like soccer (rugby and cricket list the home
-  /// side first, and so does British hockey); North American leagues read
-  /// "Away at Home".
   bool get homeFirst =>
       soccer ||
       const {'rugby', 'rugby-league', 'cricket'}.contains(sport) ||
       id == 'hockey.eihl';
 }
 
-/// The base leagues — always available in the League manager, in the
-/// default order. Extra leagues come from [kSportsLeagueBank].
 const List<SportsLeague> kSportsLeagues = [
   SportsLeague(
       id: 'nhl',
@@ -248,7 +181,6 @@ const List<SportsLeague> kSportsLeagues = [
       soccer: true),
 ];
 
-/// Shown until the user picks their own set in Edit leagues.
 const List<String> kDefaultSportsLeagueIds = [
   'nhl',
   'nfl',
@@ -259,14 +191,6 @@ const List<String> kDefaultSportsLeagueIds = [
   'uefa.champions',
 ];
 
-/// Extra leagues the user can add in the League manager (and remove again,
-/// which sends them back here). The initial ESPN entries were checked against
-/// scoreboard (+ standings for team sports) on 2026-10-14 (see
-/// dev-notes/sports-tab.md); later soccer additions and provider limits are in
-/// dev-notes/soccer-league-expansion.md. Golf, fighting and motorsport are event
-/// sports ([SportsKind]); of those only motorsport has standings (the drivers' /
-/// constructors' championship). ESPN's UFC rankings are frozen around 2021
-/// and golf's points race lists 600 unsorted athlete links — both left out.
 const List<SportsLeague> kSportsLeagueBank = [
   SportsLeague(
       id: 'golf.pga',
@@ -341,10 +265,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       hasStandings: false,
       kind: SportsKind.fight,
       seriesPhrases: ['boxing']),
-  // Bare Knuckle Fighting Championship (owner, 2026-12-01: "Add bkfc in the
-  // leagues"). ESPN has none; TheSportsDB's "BKFC" (4567, "Bare Knuckle
-  // Boxing") lists every card with no start time (midnight UTC): a
-  // date-only card like the PDC's ([SportsLeague.dateOnlyAtMidnight]).
+
   SportsLeague(
       id: 'boxing.bkfc',
       espnPath: 'boxing/bkfc',
@@ -501,7 +422,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl: 'http://a.espncdn.com/i/leaguelogos/soccer/500/107.png',
       region: 'Spain',
       soccer: true),
-  // Spanish federation groups: TheSportsDB, checked 2026-11-04.
+
   SportsLeague(
       id: 'esp.3.1',
       espnPath: 'soccer/esp.3.1',
@@ -850,8 +771,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/98.png',
       region: 'Europe',
       soccer: true),
-  // Discord request (Jacek, 2026-11-18: more European domestic leagues):
-  // checked on ESPN's scoreboard that day.
+
   SportsLeague(
       id: 'sui.1',
       espnPath: 'soccer/sui.1',
@@ -913,8 +833,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/16.png',
       region: 'Europe',
       soccer: true),
-  // Not on ESPN at all: TheSportsDB (Jacek, Discord 2026-11-18: Wisła
-  // Kraków plays in I liga). Fixtures checked that day.
+
   SportsLeague(
       id: 'pol.1',
       espnPath: 'soccer/pol.1',
@@ -937,8 +856,7 @@ const List<SportsLeague> kSportsLeagueBank = [
           'https://r2.thesportsdb.com/images/media/league/badge/kf2y521760289353.png',
       region: 'Europe',
       soccer: true),
-  // Not on ESPN (its rou.1 stopped updating in 2025): TheSportsDB instead,
-  // checked 2026-10-20 (see [SportsLeague.sportsDbId]).
+
   SportsLeague(
       id: 'rou.1',
       espnPath: 'soccer/rou.1',
@@ -1013,7 +931,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/22.png',
       region: 'Americas',
       soccer: true),
-  // Honduras on ESPN (checked 2026-12-07: scoreboard and a 12-team table).
+
   SportsLeague(
       id: 'hon.1',
       espnPath: 'soccer/hon.1',
@@ -1032,8 +950,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/1813.png',
       region: 'Americas',
       soccer: true),
-  // Chile on ESPN (checked 2026-11-02: league with standings, Copa Chile,
-  // Supercopa).
+
   SportsLeague(
       id: 'chi.1',
       espnPath: 'soccer/chi.1',
@@ -1449,39 +1366,33 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2381.png',
       region: 'Women',
       soccer: true),
-  // Not on ESPN (its euroleague feed is empty): TheSportsDB, 2026-10-20.
+
   SportsLeague(
       id: 'basketball.euroleague',
       espnPath: 'basketball/euroleague',
       sportsDbId: '4546',
       name: 'EuroLeague',
       shortName: 'EL',
-      // Greek guides name the competition but spell the clubs in Greek.
-      // Greek spellings stay raw: the guide query is a plain LIKE (accents
-      // and Greek case aren't folded); matching normalizes them.
+
       seriesPhrases: ['euroleague', 'Ευρωλίγκα', 'Ευρωλιγκα', 'ΕΥΡΩΛΙΓΚΑ'],
       logoUrl:
           'https://r2.thesportsdb.com/images/media/league/badge/7xjtuy1554397263.png',
       region: 'Basketball',
-      // TheSportsDB's free key has no basketball tables (empty reply).
+
       hasStandings: false),
-  // Discord request (Black1914), 2026-11-11: EuroCup and the Basketball
-  // Champions League, same TheSportsDB path as EuroLeague (ids checked
-  // against lookupleague.php). Series phrases are the full names only: a
-  // bare "champions league" would pull in the football competition.
+
   SportsLeague(
       id: 'basketball.eurocup',
       espnPath: 'basketball/eurocup',
       sportsDbId: '4547',
       name: 'EuroCup Basketball',
       shortName: 'EC',
-      // Greek spellings stay raw (see EuroLeague above); unverified against
-      // a real Greek guide.
+
       seriesPhrases: ['eurocup', 'Γιουρόκαπ', 'Γιουροκάπ', 'ΓΙΟΥΡΟΚΑΠ'],
       logoUrl:
           'https://r2.thesportsdb.com/images/media/league/badge/w54nor1554757326.png',
       region: 'Basketball',
-      // TheSportsDB's free key has no basketball tables.
+
       hasStandings: false),
   SportsLeague(
       id: 'basketball.bcl',
@@ -1496,7 +1407,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl:
           'https://r2.thesportsdb.com/images/media/league/badge/6dfp5j1576751638.png',
       region: 'Basketball',
-      // TheSportsDB's free key has no basketball tables.
+
       hasStandings: false),
   SportsLeague(
       id: 'basketball.gre.1',
@@ -1508,7 +1419,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl:
           'https://r2.thesportsdb.com/images/media/league/badge/z39ouv1667032625.png',
       region: 'Basketball',
-      // TheSportsDB's free key has no basketball tables (empty reply).
+
       hasStandings: false),
   SportsLeague(
       id: 'basketball.mex.lnbp',
@@ -1520,7 +1431,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl:
           'https://r2.thesportsdb.com/images/media/league/badge/4ik2mh1782888850.png',
       region: 'Basketball',
-      // TheSportsDB's free key has no basketball tables.
+
       hasStandings: false),
   SportsLeague(
       id: 'basketball.mens-college-basketball',
@@ -1548,8 +1459,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl:
           'https://a.espncdn.com/combiner/i?img=/redesign/assets/img/icons/ESPN-icon-baseball.png',
       region: 'Baseball'),
-  // Mexico, not on ESPN: TheSportsDB (checked 2026-11-02). LMB plays the
-  // summer, the Pacific league (LMP) the winter.
+
   SportsLeague(
       id: 'baseball.mex.lmb',
       espnPath: 'baseball/mex.lmb',
@@ -1588,9 +1498,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl:
           'https://a.espncdn.com/redesign/assets/img/icons/ESPN-icon-hockey.png',
       region: 'Hockey'),
-  // Not on ESPN (hockey/ahl and hockey/echl have no events endpoint):
-  // TheSportsDB, checked 2026-10-21. Weekly rounds of ~30 games, so a
-  // capped day loads its round. No tables on the free key (empty reply).
+
   SportsLeague(
       id: 'hockey.ahl',
       espnPath: 'hockey/ahl',
@@ -1611,11 +1519,7 @@ const List<SportsLeague> kSportsLeagueBank = [
           'https://r2.thesportsdb.com/images/media/league/badge/im9a7w1783325344.png',
       region: 'Hockey',
       hasStandings: false),
-  // QMJHL / LHJMQ (owner request, 2026-11-09): not on ESPN either.
-  // TheSportsDB 5161, checked 2026-11-09: weekly rounds of ~19 games (a
-  // capped day loads its round), finals as FT / AOT, no table on the free
-  // key. Teams show by nickname (sportsDbTeamShortName) so French guide
-  // titles ("Remparts de Québec") match the English feed names.
+
   SportsLeague(
       id: 'hockey.qmjhl',
       espnPath: 'hockey/qmjhl',
@@ -1628,10 +1532,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       hasStandings: false,
       homeTags: ['ca'],
       cityNames: true),
-  // Elite Ice Hockey League, UK (a user via the owner, 2026-12-02). Not on
-  // ESPN; TheSportsDB 4381 ("UK Elite Ice Hockey League"), checked
-  // 2026-12-02: fixtures with face-off times, results as FT, no table on
-  // the free key. British listings name the home side first.
+
   SportsLeague(
       id: 'hockey.eihl',
       espnPath: 'hockey/eihl',
@@ -1690,14 +1591,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       shortName: 'BSKY',
       logoUrl: 'https://a.espncdn.com/i/teamlogos/ncaa_conf/500/20.png',
       region: 'College'),
-  // Rugby (ESPN, checked 2026-11-01: scoreboards + tables; ESPN has no
-  // per-competition rugby logos, so the generic rugby icon). Cricket is
-  // ESPN too since 2026-11-19 (it was TheSportsDB: runs only, 3 games a
-  // day, no tables): `cricket/{ESPN league id}`, the same id every season,
-  // live scores + tables; ESPN has no cricket team schedules
-  // ([SportsLeague.hasTeamSchedules]). PDC darts comes from TheSportsDB:
-  // one card per tournament day, no matches or scores, and usually no
-  // start time (a date-only card).
+
   SportsLeague(
       id: 'rugby.six-nations',
       espnPath: 'rugby/180659',
@@ -1780,13 +1674,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       shortName: 'NRL',
       logoUrl: 'https://a.espncdn.com/i/teamlogos/leagues/500/nrl.png',
       region: 'Rugby'),
-  // English rugby league (a user via the owner, 2026-12-01: "English RFL
-  // ... Super League and Championship leagues, games and teams"). ESPN's
-  // rugby league is the NRL only; TheSportsDB 4415 / 4589 have fixtures and
-  // results with kick-off times, no table on the free key (empty reply, like
-  // basketball). A season's fixtures show once the RFL publishes them.
-  // "Super League" alone also names football leagues (Greek, Swiss,
-  // Chinese): the guide fallback says "rugby league".
+
   SportsLeague(
       id: 'rugby-league.superleague',
       espnPath: 'rugby-league/superleague',
@@ -1809,9 +1697,7 @@ const List<SportsLeague> kSportsLeagueBank = [
       region: 'Rugby',
       hasStandings: false,
       seriesPhrases: ['rugby league']),
-  // Matches between countries come from ESPN's cricket scorepanel (all
-  // series of a date; see [SportsLeague.cricketInternational]). The path is
-  // only read for its sport.
+
   SportsLeague(
       id: 'cricket.international',
       espnPath: 'cricket/international',
@@ -1891,7 +1777,6 @@ const List<SportsLeague> kSportsLeagueBank = [
       seriesPhrases: ['pdc', 'darts']),
 ];
 
-/// Bank group headings, in display order.
 const List<String> kSportsLeagueRegions = [
   'England',
   'Spain',
@@ -1927,11 +1812,9 @@ SportsLeague? sportsLeagueById(String id) {
   return null;
 }
 
-/// ESPN serves original logos up to 500 px (~100 KB each); its own resizer
-/// returns a ~8 KB version — what a weak TV box should download and decode.
 String? sportsLogoUrl(String? url, {int size = 96}) {
   if (url == null || url.isEmpty) return null;
-  // TheSportsDB's `/tiny` is 100 px (~13 KB); the original is 500+ px.
+
   if (url.startsWith('https://r2.thesportsdb.com/') && url.endsWith('.png')) {
     return '$url/tiny';
   }
@@ -1941,10 +1824,6 @@ String? sportsLogoUrl(String? url, {int size = 96}) {
   return '${host}combiner/i?img=$path&w=$size&h=$size';
 }
 
-/// ESPN's dark-background variant of a team/league logo (`/500-dark/`) —
-/// navy or black logos (Capitals, Nets, Raiders) vanish on the app's black
-/// theme otherwise. Not every team has one (404) — callers fall back to the
-/// original. Null when the URL isn't an ESPN `/500/` logo.
 String? sportsDarkLogoUrl(String? url) {
   if (url == null) return null;
   for (final segment in const ['/500/scoreboard/', '/500/']) {
@@ -1970,22 +1849,16 @@ class SportsTeam {
 
   final String id;
 
-  /// College poll rank on the scoreboard (ESPN `curatedRank`, AP / CFP);
-  /// null = unranked or not college.
   final int? pollRank;
 
-  /// Full name ("Detroit Red Wings").
   final String name;
 
-  /// Nickname ("Red Wings"; soccer: "Bremen").
   final String shortName;
   final String abbreviation;
   final String? logoUrl;
 
-  /// Hex without `#`, e.g. `e30526`.
   final String? color;
 
-  /// "1-3-1" (W-L-OTL / W-D-L).
   final String? record;
   final String? score;
 }
@@ -2008,54 +1881,34 @@ class SportsGame {
     this.lastDay,
   });
 
-  /// Multi-day cricket (Tests) still being played: the last scheduled day.
-  /// The match shows on every local day from [start] to here (a five-day
-  /// Test is one ESPN event). Not [end]: that makes a card read like golf
-  /// and a recording run until it.
   final DateTime? lastDay;
 
-  /// Betting lines from the scoreboard (ESPN lists one sportsbook's), only
-  /// before / during a game. Shown only with Settings > Sports Trak >
-  /// Betting odds on.
   final SportsOdds? odds;
 
-  /// The scoreboard's top performers (in-game once it starts), at most one
-  /// per stat — the live list's fantasy line. Team sports only.
   final List<SportsLeader> leaders;
 
-  /// Football: down & distance / red zone; baseball: count, outs, bases.
   final SportsSituation? situation;
 
   final String id;
   final SportsLeague league;
   final DateTime start;
 
-  /// Golf only: the tournament's last day (ESPN's US-Eastern midnight). The
-  /// event shows on every day from [start] to here.
   final DateTime? end;
 
-  /// Event sports only (golf / racing / fight): what the card shows instead
-  /// of two teams. For golf and racing [home]/[away] are placeholders named
-  /// after the event; for a fight card they're the main event's fighters.
   final SportsEventInfo? event;
   final GameState state;
 
-  /// Provider's short status ("End of 2nd", "73'", "Final", "7:00 PM").
   final String statusText;
   final SportsTeam home;
   final SportsTeam away;
 
-  /// TV networks the provider lists ("ESPN", "TNT", "MSGB").
   final List<String> broadcasts;
 
-  /// The two sides in on-screen order (see [SportsLeague.soccer]).
-  /// Fights read "A vs B" in the order ESPN bills them, like soccer.
   bool get _homeFirst => league.homeFirst || league.kind != SportsKind.team;
   SportsTeam get first => _homeFirst ? home : away;
   SportsTeam get second => _homeFirst ? away : home;
   String get joiner => _homeFirst ? 'vs' : 'at';
 
-  /// Show-level combat events have no announced two-fighter matchup.
   bool get isEventOnly =>
       league.isField ||
       (league.kind == SportsKind.fight &&
@@ -2066,9 +1919,6 @@ class SportsGame {
       : '${first.shortName} $joiner ${second.shortName}';
 }
 
-/// One game's betting lines as ESPN's scoreboard gives them (American odds
-/// as text: "-115", "+215"). Display only: the app never links to or
-/// places a bet.
 class SportsOdds {
   const SportsOdds({
     this.provider,
@@ -2085,18 +1935,14 @@ class SportsOdds {
     this.underOdds,
   });
 
-  /// The sportsbook ESPN quotes ("DraftKings").
   final String? provider;
 
-  /// The favourite and its line ("BOS -14.5", "VGK -115").
   final String? details;
 
-  /// Over/under ("234.5").
   final String? total;
   final String? homeMoneyline;
   final String? awayMoneyline;
 
-  /// Soccer: the draw.
   final String? drawMoneyline;
   final String? homeSpread;
   final String? awaySpread;
@@ -2105,7 +1951,6 @@ class SportsOdds {
   final String? overOdds;
   final String? underOdds;
 
-  /// The card's one line: "BOS -14.5 · O/U 234.5".
   String get line => [
         if (details != null) details!,
         if (total != null) 'O/U $total',
@@ -2115,7 +1960,6 @@ class SportsOdds {
       line.isEmpty && homeMoneyline == null && awayMoneyline == null;
 }
 
-/// A stat leader from the scoreboard ("PASS  G. Stockton  181 YDS, 1 TD").
 class SportsLeader {
   const SportsLeader({
     required this.stat,
@@ -2125,21 +1969,16 @@ class SportsLeader {
     this.position,
   });
 
-  /// ESPN's short label ("PASS", "G", "Pts", "HR").
   final String stat;
 
-  /// "G. Stockton".
   final String name;
 
-  /// Game line ("11/18, 181 YDS, 1 TD") or a bare number ("29").
   final String value;
   final String? teamId;
 
-  /// "QB", "C".
   final String? position;
 }
 
-/// Live game state beyond the clock.
 class SportsSituation {
   const SportsSituation({
     this.text,
@@ -2148,15 +1987,12 @@ class SportsSituation {
     this.lastPlay,
   });
 
-  /// "3rd & 8 at AUB 28" / "2 out · 1st, 3rd".
   final String? text;
   final String? possessionTeamId;
   final bool redZone;
   final String? lastPlay;
 }
 
-/// The game-detail pop-up's data (ESPN `summary`), see
-/// [SportsService.gameSummary].
 class SportsGameSummary {
   const SportsGameSummary({
     this.teamStats = const [],
@@ -2169,32 +2005,20 @@ class SportsGameSummary {
     this.videos = const [],
   });
 
-  /// ESPN's videos of the game (`espnHighlight`): Sports Trak > a finished
-  /// game > Highlights.
   final List<GameHighlight> videos;
 
-  /// Side by side: (label, away value, home value).
   final List<(String, String, String)> teamStats;
 
-  /// Box score per team id: a few columns of the top players per category.
   final Map<String, List<SportsPlayerGroup>> players;
 
-  /// Per team id, ESPN's leader categories ("Passing Yards" → line).
   final Map<String, List<SportsLeader>> leaders;
 
-  /// Per team id: "T. Badie RB · Questionable (Thumb)".
   final Map<String, List<SportsInjury>> injuries;
 
-  /// Every goal, in order (soccer and hockey) — the box score only lists a
-  /// few players per position, so it can't say who scored.
   final List<SportsGoal> goals;
 
-  /// Football touchdowns and field goals, in order, for the goals alert only:
-  /// [SportsGoal.scorer] is the card text ("TD: Josh Jacobs"), [SportsGoal.period]
-  /// "Q2"/"OT", [SportsGoal.score] the score after the play (with its kick).
   final List<SportsGoal> scoringPlays;
 
-  /// The standings groups that hold either team.
   final List<SportsSummaryTable> tables;
 
   bool get isEmpty =>
@@ -2209,11 +2033,9 @@ class SportsPlayerGroup {
   const SportsPlayerGroup(
       {required this.title, required this.labels, required this.rows});
 
-  /// "passing", "forwards", "batting" — translated at the display site.
   final String title;
   final List<String> labels;
 
-  /// (short name, values in [labels] order).
   final List<(String, List<String>)> rows;
 }
 
@@ -2240,13 +2062,10 @@ class SportsGoal {
   final String? teamId;
   final bool penalty;
 
-  /// Hockey: "1st", "2nd", "OT" ([minute] is then the period clock).
   final String? period;
 
-  /// Hockey: the assisting players' short names.
   final List<String> assists;
 
-  /// The score right after this goal, away-home ("0-3").
   final String? score;
 }
 
@@ -2254,15 +2073,12 @@ class SportsSummaryTable {
   const SportsSummaryTable(
       {required this.title, required this.labels, required this.rows});
 
-  /// "Metropolitan Division".
   final String title;
   final List<String> labels;
 
-  /// (team id, team name, values in [labels] order).
   final List<(String, String, List<String>)> rows;
 }
 
-/// One line of an event's leaderboard / running order.
 class SportsEventEntry {
   const SportsEventEntry({
     required this.position,
@@ -2271,18 +2087,14 @@ class SportsEventEntry {
     this.value,
   });
 
-  /// "1", "T3" (golf ties).
   final String position;
 
-  /// "M. Verstappen".
   final String name;
   final String? flagUrl;
 
-  /// Golf: score to par ("-12", "E"). Racing: none.
   final String? value;
 }
 
-/// What an event-sport card shows ([SportsKind.golf], `racing`, `fight`).
 class SportsEventInfo {
   const SportsEventInfo({
     required this.title,
@@ -2291,24 +2103,15 @@ class SportsEventInfo {
     this.leaders = const [],
   });
 
-  /// "Singapore Airlines Singapore Grand Prix", "UFC Fight Night: Allen vs.
-  /// Duncan", "Butterfield Bermuda Championship".
   final String title;
 
-  /// "Race", "Qualifying", "Round 2" (English, shown through `tr`), or a
-  /// fight's weight class.
   final String? session;
 
-  /// Circuit / arena / city.
   final String? venue;
 
-  /// Top of the leaderboard (golf, racing), best first. Empty for fights.
   final List<SportsEventEntry> leaders;
 }
 
-/// One team's line in a standings table. [stats] is keyed by the provider's
-/// stat name (`wins`, `points`, `streak`, ...) with display-ready values, so
-/// each sport can pick its own columns without the model knowing them.
 class SportsStandingRow {
   const SportsStandingRow({
     required this.team,
@@ -2320,33 +2123,27 @@ class SportsStandingRow {
 
   final SportsTeam team;
 
-  /// 1-based place in its group (after sorting).
   final int position;
   final Map<String, String> stats;
 
-  /// Soccer qualification zone ("Champions League", "Relegation") and its
-  /// hex colour (no `#`).
   final String? noteColor;
   final String? note;
 
   String stat(String name) => stats[name] ?? '';
 }
 
-/// A conference, division or league table.
 class SportsStandingGroup {
   const SportsStandingGroup({required this.name, required this.rows});
   final String name;
   final List<SportsStandingRow> rows;
 }
 
-/// A team in My Teams. Team ids are only unique within a league.
 class FollowedTeam {
   const FollowedTeam(this.leagueId, this.teamId);
 
   final String leagueId;
   final String teamId;
 
-  /// Stored form, `leagueId|teamId`; null when malformed.
   static FollowedTeam? parse(String raw) {
     final i = raw.indexOf('|');
     if (i <= 0 || i == raw.length - 1) return null;
@@ -2365,7 +2162,6 @@ class FollowedTeam {
   int get hashCode => Object.hash(leagueId, teamId);
 }
 
-/// One team's season: who they are, where they stand, every game.
 class SportsTeamSchedule {
   const SportsTeamSchedule({
     required this.league,
@@ -2376,16 +2172,12 @@ class SportsTeamSchedule {
 
   final SportsLeague league;
 
-  /// [SportsTeam.record] is the season record ("1-3-2").
   final SportsTeam team;
 
-  /// "8th in Atlantic Division".
   final String? standingSummary;
 
-  /// Oldest first.
   final List<SportsGame> games;
 
-  /// The game being played now, else the next one, else null.
   SportsGame? get nextGame =>
       games.where((g) => g.state == GameState.live).firstOrNull ??
       games.where((g) => g.state == GameState.pre).firstOrNull;
@@ -2393,7 +2185,6 @@ class SportsTeamSchedule {
   SportsGame? get lastGame =>
       games.where((g) => g.state == GameState.post).lastOrNull;
 
-  /// Live and upcoming games starting within [days] days.
   List<SportsGame> upcoming({int days = 14}) {
     final until = DateTime.now().toUtc().add(Duration(days: days));
     return [
@@ -2416,9 +2207,7 @@ class SportsStandings {
   final SportsLeague league;
   final List<SportsStandingGroup> groups;
 
-  /// "2026-27".
   final String? season;
 
-  /// Exhibition-game records (the NBA publishes those before opening night).
   final bool preseason;
 }

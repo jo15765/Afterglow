@@ -2,19 +2,14 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// One household's Jellyseerr. The API key belongs to that server, which
-/// already sends requests on to Sonarr, Radarr and SABnzbd.
 class JellyseerrClient {
   JellyseerrClient({required this.baseUrl, required this.apiKey});
 
   final String baseUrl;
   final String apiKey;
 
-  /// One connection pool for every search and request. A new connection
-  /// per tap is the slow part on a TV box talking to a server on the LAN.
   static final http.Client _http = http.Client();
 
-  /// `host:5055` becomes `http://host:5055`, and a trailing slash is dropped.
   static String normalize(String raw) {
     var url = raw.trim();
     if (url.isEmpty) return '';
@@ -57,7 +52,6 @@ class JellyseerrClient {
     return hits;
   }
 
-  /// Asks Jellyseerr for the movie, or for every season of the show.
   Future<void> request(JellyseerrHit hit) async {
     final body = <String, Object?>{
       'mediaType': hit.mediaType,

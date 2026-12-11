@@ -28,9 +28,6 @@ ViewerProfile _profile(String id, {bool kids = false}) => ViewerProfile(
     isRestricted: kids,
     createdAt: DateTime(2026));
 
-/// Owner, 2026-11-24: people sharing a box want their own add-ons / Stremio
-/// import. Adding a source (a link, Import from Stremio) has a Profiles
-/// choice, and each source has a Profiles row.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -70,7 +67,6 @@ void main() {
     expect(await onFor('kid'), isEmpty);
     expect(archive.profilesWith(anime), {'guest'});
 
-    // A profile made later doesn't get it either.
     await storage
         .setViewerProfiles([...storage.getViewerProfiles(), _profile('later')]);
     expect(await onFor('later'), ['Movies']);
@@ -125,7 +121,6 @@ void main() {
     expect(await onFor(AppConstants.mainViewerId), ['Movies', 'Anime'],
         reason: 'still on for the one who added it');
 
-    // Again: nothing to change.
     await storage.setActiveViewerId('guest');
     final again = await importer.importLinks([anime.manifestUrl]);
     expect(again.alreadyThere, ['anime.example']);

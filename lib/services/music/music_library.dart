@@ -9,7 +9,6 @@ import 'package:flutter/foundation.dart';
 import '../storage_service.dart';
 import 'music_models.dart';
 
-/// A playlist the viewer made in V-Musik (or imported: [source]).
 @immutable
 class MusicPlaylist {
   const MusicPlaylist({
@@ -23,10 +22,8 @@ class MusicPlaylist {
   final String id;
   final String name;
 
-  /// Video ids, in order.
   final List<String> songs;
 
-  /// Where it was imported from (a Spotify link), when it was.
   final String? source;
   final DateTime? updated;
 
@@ -61,15 +58,8 @@ class MusicPlaylist {
   }
 }
 
-/// One play: the song and when it counted (30 s in, or half of it).
 typedef MusicPlay = ({MusicTrack track, DateTime at});
 
-/// V-Musik's library, per profile: liked songs, the viewer's playlists,
-/// saved albums / playlists / artists (synced like favourites), and what
-/// was played (device-only: [StorageService]'s music history).
-///
-/// Read from storage on use (cached by the stored text), so a sync that
-/// changed it, or a profile switch, shows at once.
 class MusicLibrary extends ChangeNotifier {
   MusicLibrary(this._storage, {DateTime Function()? now})
       : _now = now ?? DateTime.now;
@@ -77,11 +67,8 @@ class MusicLibrary extends ChangeNotifier {
   final StorageService _storage;
   final DateTime Function() _now;
 
-  /// Set by the app root once storage is ready.
   static MusicLibrary? instance;
 
-  /// Plays kept (~ months of listening); songs no play, like or playlist
-  /// uses any more are dropped from the saved details.
   static const maxPlays = 1500;
 
   String? _libraryRaw, _historyRaw;
@@ -122,11 +109,8 @@ class MusicLibrary extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- Liked songs ---------------------------------------------------------
-
   bool isLiked(String videoId) => _lib.liked.contains(videoId);
 
-  /// Newest first.
   List<MusicTrack> get liked => [
         for (final id in _lib.liked)
           if (_lib.songs[id] case final t?) t
@@ -144,11 +128,7 @@ class MusicLibrary extends ChangeNotifier {
     onLiked?.call(track, liked);
   }
 
-  /// Set by the app root: a song liked or un-liked here, so a signed-in
-  /// profile's YouTube Music account likes it too (`ytm_library.dart`).
   static void Function(MusicTrack track, bool liked)? onLiked;
-
-  // --- Playlists -----------------------------------------------------------
 
   List<MusicPlaylist> get playlists => List.unmodifiable(_lib.playlists);
 
@@ -192,7 +172,6 @@ class MusicLibrary extends ChangeNotifier {
     await _saveLibrary(lib);
   }
 
-  /// Adds songs at the end (each once).
   Future<void> addToPlaylist(String id, List<MusicTrack> songs) async {
     final lib = _lib.copy();
     final i = lib.playlists.indexWhere((p) => p.id == id);
@@ -228,15 +207,8 @@ class MusicLibrary extends ChangeNotifier {
     await _saveLibrary(lib);
   }
 
-  /// What an earlier Spotify library import made ([importLibrary]).
   static const spotifyExportSource = 'spotify:export';
 
-  /// Spotify's library import (`spotify_library_import.dart`): everything in
-  /// one save (thousands of songs one by one rewrote the whole library each
-  /// time) and without [onLiked] (the import adds them to the YouTube Music
-  /// account itself, only when the viewer asks). The Liked Songs go on top in
-  /// their order; a playlist an earlier import made under the same name is
-  /// replaced, not doubled; saved albums / artists are added once.
   Future<({int liked, int playlists, int saved})> importLibrary({
     List<MusicTrack> liked = const [],
     List<({String name, List<MusicTrack> songs})> playlists = const [],
@@ -252,8 +224,7 @@ class MusicLibrary extends ChangeNotifier {
     lib.liked.insertAll(0, added);
     var made = 0;
     final base = _now().microsecondsSinceEpoch;
-    // Two Spotify playlists may share a name: "Mix (2)" keeps both, numbered
-    // in the file's order (the same file imported again names them alike).
+
     final taken = <String>{};
     final names = <String>[];
     for (final p in playlists) {
@@ -264,7 +235,7 @@ class MusicLibrary extends ChangeNotifier {
       }
       names.add(name);
     }
-    // Last first: each goes on top, so the file's first ends up first.
+
     for (var i = playlists.length - 1; i >= 0; i--) {
       final p = playlists[i];
       final ids = <String>[];
@@ -303,11 +274,8 @@ class MusicLibrary extends ChangeNotifier {
     return (liked: added.length, playlists: made, saved: savedAdded);
   }
 
-  // --- Saved albums, playlists, artists --------------------------------------
-
   bool isSaved(String id) => _lib.saved.any((c) => c.id == id);
 
-  /// Newest first.
   List<MusicCollection> get saved => List.unmodifiable(_lib.saved);
 
   Future<void> setSaved(MusicCollection item, bool saved) async {
@@ -317,10 +285,6 @@ class MusicLibrary extends ChangeNotifier {
     await _saveLibrary(lib);
   }
 
-  /// Many at once in one save (an AI app filling the library from a backup,
-  /// the music tool): [saved] = the new ones go on top in this order, ones
-  /// already saved keep their place; false = each one taken out. How many
-  /// changed.
   Future<int> setSavedMany(Iterable<MusicCollection> items, bool saved) async {
     final lib = _lib.copy();
     final int changed;
@@ -342,9 +306,6 @@ class MusicLibrary extends ChangeNotifier {
     return changed;
   }
 
-  // --- What was played -------------------------------------------------------
-
-  /// Newest first.
   List<MusicPlay> get plays {
     final h = _hist;
     return [
@@ -353,7 +314,6 @@ class MusicLibrary extends ChangeNotifier {
     ];
   }
 
-  /// A song counted as played (MusicPlayer: 30 s in, or half of it).
   Future<void> notePlay(MusicTrack track) async {
     final h = _hist.copy();
     h.plays.add((id: track.videoId, at: _now()));
@@ -365,8 +325,6 @@ class MusicLibrary extends ChangeNotifier {
     await _saveHistory(h);
   }
 
-  /// Plays from Spotify's listening history, when they happened: the Quick
-  /// picks start from it ([recentWeights] weighs them by how recent).
   Future<void> importPlays(
       List<({MusicTrack track, DateTime at})> plays) async {
     if (plays.isEmpty) return;
@@ -375,7 +333,7 @@ class MusicLibrary extends ChangeNotifier {
       h.plays.add((id: p.track.videoId, at: p.at.toLocal()));
       h.songs[p.track.videoId] = p.track;
     }
-    // Oldest first, as notePlay adds them.
+
     h.plays.sort((a, b) => a.at.compareTo(b.at));
     if (h.plays.length > maxPlays) {
       h.plays.removeRange(0, h.plays.length - maxPlays);
@@ -384,7 +342,6 @@ class MusicLibrary extends ChangeNotifier {
     await _saveHistory(h);
   }
 
-  /// History > hold > Remove from history: every play of that song.
   Future<void> forgetPlays(String videoId) async {
     final h = _hist.copy();
     h.plays.removeWhere((p) => p.id == videoId);
@@ -399,7 +356,6 @@ class MusicLibrary extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Any song the library knows (played, liked, in a playlist).
   MusicTrack? song(String videoId) =>
       _lib.songs[videoId] ?? _hist.songs[videoId];
 }
@@ -417,7 +373,6 @@ class _Library {
   _Library copy() => _Library(
       List.of(liked), List.of(playlists), List.of(saved), Map.of(songs));
 
-  /// Songs nothing uses any more.
   void prune() {
     final used = {...liked, for (final p in playlists) ...p.songs};
     songs.removeWhere((id, _) => !used.contains(id));
@@ -530,8 +485,6 @@ MusicCollection? _collectionFromJson(Object? json) {
   );
 }
 
-/// Play counts weighted by how recent they are (a play two weeks ago counts
-/// half): what the viewer listens to now, for the quick picks.
 Map<String, double> recentWeights(List<MusicPlay> plays, DateTime now,
     {Duration halfLife = const Duration(days: 14)}) {
   final out = <String, double>{};

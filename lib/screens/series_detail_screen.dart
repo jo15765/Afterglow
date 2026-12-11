@@ -55,26 +55,8 @@ import '../utils/desktop_platform.dart';
 import '../models/stream_drm.dart';
 import '../utils/refined_finish.dart';
 
-/// What the primary button plays: the episode to resume (saved position,
-/// not finished), else the one after the last finished, else the first.
 typedef _NextUp = ({Channel episode, bool resume});
 
-/// A series' detail page: a cinematic header (fanart fading into black,
-/// clean title, metadata chips, plot, Play/Resume + Favorites), a season
-/// selector (one season shown at a time) and a row of landscape episode
-/// cards with progress, plus the highlighted episode's own plot underneath.
-/// Episodes and metadata come from one on-demand `get_series_info` call.
-/// Xtream mode only; the series container itself isn't playable.
-///
-/// D-pad: explicit zone navigation (NOTES.md §10) — back button / actions
-/// row / season chips / episode row, each with its own [CallbackShortcuts],
-/// so default directional traversal never has to guess across rows of
-/// different shapes. Phone portrait gets a stacked layout with a vertical,
-/// lazy episode list instead.
-///
-/// The Archive tab reuses this page for its shows: [loadEpisodes] stands in
-/// for `get_series_info` and [playEpisode] for the plain push to the
-/// player (its episodes only get a stream URL once one is picked).
 class SeriesDetailScreen extends StatefulWidget {
   const SeriesDetailScreen({
     super.key,
@@ -93,32 +75,17 @@ class SeriesDetailScreen extends StatefulWidget {
     this.playOnTvItem,
   });
 
-  /// What Play on TV sends for an episode of a Media Hub show (its source,
-  /// meta and video); IPTV shows build theirs from [series]. Null with
-  /// [loadEpisodes] set = not offered.
   final PlayOnTvItem? Function(Channel episode)? playOnTvItem;
 
-  /// Media Hub shows: makes the download items for these episodes (their
-  /// streams are only known once picked). IPTV episodes have their links.
   final Future<List<DownloadItem>?> Function(
       BuildContext context, List<Channel> episodes)? downloadEpisodes;
 
-  /// The Watch list button's entry for a Media Hub show (its source + meta).
-  /// IPTV shows build theirs from [series]; null with [loadEpisodes] set =
-  /// no button.
   final WatchListItem? watchListItem;
 
-  /// "Notify me" for a Media Hub show (its source + meta). IPTV shows build
-  /// theirs from [series]; null with [loadEpisodes] set = no button.
   final FollowedShow Function()? followTarget;
 
-  /// The show's IMDb id when known (Media Hub shows): with
-  /// [XtreamSeries.tmdbId] (IPTV, from the provider) it matches the show
-  /// on Trakt/Simkl — watched episodes get their mark, plays are reported.
   final String? imdbId;
 
-  /// The Media Hub source the show came from, as the last chip — same as
-  /// the movie page (`ArchiveDetailScreen`); a user missed it on shows.
   final String? sourceLabel;
   final Widget Function(FocusNode entryNode, VoidCallback returnToEpisodes)?
       discoveryBuilder;
@@ -126,19 +93,13 @@ class SeriesDetailScreen extends StatefulWidget {
 
   final XtreamSeries series;
 
-  /// Replaces `PlaylistManager.loadSeriesEpisodes` when set.
   final Future<SeriesEpisodesResult> Function()? loadEpisodes;
 
-  /// Replaces the push to the player when set: gets the episode and the
-  /// whole ordered list (the up-next queue). Restart is already applied.
   final Future<void> Function(Channel episode, List<Channel> allEpisodes)?
       playEpisode;
 
-  /// Hold OK on an episode > Open in external player when its link is only
-  /// known once a stream is picked (Media Hub): picks it and hands it over.
   final Future<void> Function(Channel episode)? playEpisodeExternally;
 
-  /// Favorites belong to a playlist; Archive shows have none.
   final bool showFavorite;
 
   @override
@@ -149,24 +110,16 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   SeriesEpisodesResult? _data;
   bool _failed = false;
 
-  /// The provider has no episodes for this show (get_series_info 404).
   bool _gone = false;
 
   List<int> _seasons = const [];
 
-  /// Every episode across all seasons, in order — the auto-advance queue.
   List<Channel> _allEpisodes = const [];
   final Map<String, int> _seasonOfEpisode = {};
   int? _season;
 
-  /// Highlighted (focused, or last focused) episode index per season — the
-  /// detail strip shows it, and Down/Up returns to it.
   final Map<int, int> _highlight = {};
 
-  /// Bumped when the highlighted episode moves: only the episode cards and
-  /// the strip under them listen. A setState per step rebuilt the whole
-  /// title page (header, chips, cast and discovery rows: frame cost audit,
-  /// 2026-11-13).
   final _episodeTick = ValueNotifier<int>(0);
 
   final _discoveryNode = FocusNode(debugLabel: 'series-discovery');
@@ -207,8 +160,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   final _episodesKey = GlobalKey();
   final List<Timer> _refreshTimers = [];
 
-  /// Where focus goes when there's no Play button: Favorites, or Back
-  /// when the page shows no Favorites.
   FocusNode get _fallbackNode => widget.showFavorite ? _favNode : _backNode;
 
   FocusNode _seasonNode(int season) => _seasonNodes.putIfAbsent(
@@ -227,13 +178,12 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   @override
   void initState() {
     super.initState();
-    // Something visible holds focus while the episodes load (and stays
-    // there if loading fails); Play takes it over once they're in.
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_loaded) _backNode.requestFocus();
     });
     _load();
-    // Opening the show reads its "new episode" card.
+
     if (_followTarget()?.key case final key?) {
       unawaited(_alerts()?.dismiss(key));
     }
@@ -246,8 +196,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       final result = custom != null
           ? await custom()
           : await playlist.loadSeriesEpisodes(widget.series);
-      // Shares its plot with the Movies/TV Shows browse hero's description
-      // cache — browsing back to this title shows it instantly afterward.
+
       if (custom == null) {
         playlist.cacheDescription(widget.series.id, result.plot);
       }
@@ -256,8 +205,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
           .where((s) => result.episodes[s]!.isNotEmpty)
           .toList()
         ..sort();
-      // Tuliprox episodes: where the account stopped elsewhere (Player
-      // API watch progress), for the ones that never played here.
+
       final episodes = [for (final s in seasons) ...result.episodes[s]!];
       unawaited(Tuliprox.instance
           .pullVodProgress(episodes, context.read<StorageService>())
@@ -299,8 +247,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     }
   }
 
-  /// Season / episode number per episode channel (the provider's or the
-  /// meta's numbering) — what Trakt/Simkl match on.
   Map<String, (int, int)> _episodeNumbers(SeriesEpisodesResult result) => {
         for (final e in _allEpisodes)
           if (result.details?.episodes[e.id] case final d?
@@ -308,19 +254,15 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
             e.id: (d.season, d.episodeNumber!),
       };
 
-  /// Title -> TMDB id lookups for provider shows without ids (cached).
   static final _idLookup = ArchiveDiscoveryService();
 
-  /// Trakt / Simkl: plays of these episodes are reported, and episodes
-  /// watched (or paused) elsewhere are filled in, then the page redraws.
   Future<void> _syncTrackers(SeriesEpisodesResult result) async {
     final imdb = widget.imdbId;
     var tmdb = widget.series.tmdbId;
     final numbers = _episodeNumbers(result);
     final storage = context.read<StorageService>();
     var found = false;
-    // A provider show without ids (many send none): the single exact
-    // title/year TMDB match, like the cast photos, with the viewer's key.
+
     if (imdb == null && (tmdb == null || tmdb.isEmpty)) {
       final key = (storage.getTmdbApiKey() ?? '').trim();
       if (key.isNotEmpty && numbers.isNotEmpty) {
@@ -342,7 +284,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         if (!mounted) return;
       }
     }
-    // Send log: Skip intro and Trakt/Simkl need these ids.
+
     debugPrint('SeriesIds: imdb=${imdb ?? '-'} tmdb=${tmdb ?? '-'}'
         '${found ? ' (title match)' : ''} '
         'numbered=${numbers.length}/${_allEpisodes.length}');
@@ -387,12 +329,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   List<Channel> _episodesOf(int season) =>
       _data?.episodes[season] ?? const <Channel>[];
 
-  // --- Progress / next up -------------------------------------------------
-
-  /// Positions are the ones `PlaybackService` saves under `Channel.id` (the
-  /// same `playlistId::xt_ep_<id>` ids built in `getSeriesEpisodes`, and
-  /// the same objects handed to the player). "Watched" is derived:
-  /// [StorageService.isFullyWatched] (>= 95% of the saved duration).
   _NextUp? _nextUp() {
     if (_allEpisodes.isEmpty) return null;
     final storage = context.read<StorageService>();
@@ -403,7 +339,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
           episode: _allEpisodes[math.min(i + 1, _allEpisodes.length - 1)],
           resume: false,
         );
-    // 1. The most recently played episode of this show (Continue Watching).
+
     for (final c in context.read<PlaybackService>().recentlyPlayed) {
       final i = index[c.id];
       if (i == null) continue;
@@ -413,7 +349,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         resume: storage.getLastPosition(c.id) > 0,
       );
     }
-    // 2. No history entry (cleared, Windows, ...): the saved positions.
+
     var lastStarted = -1;
     var lastFinished = -1;
     for (var i = 0; i < _allEpisodes.length; i++) {
@@ -431,9 +367,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     return (episode: _allEpisodes.first, resume: false);
   }
 
-  /// Progress lives in prefs, written by the player; re-read after it pops.
-  /// Android's player saves the final position in a post-frame stop after
-  /// its route is gone, so a couple of short follow-up refreshes catch it.
   void _refreshProgress() {
     if (!mounted) return;
     setState(() {});
@@ -444,12 +377,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     }
   }
 
-  // --- Actions ------------------------------------------------------------
-
-  /// The episode whose streams are being looked up (Media Hub shows, see
-  /// [SeriesDetailScreen.playEpisode]): an hourglass on its card and on
-  /// Play, and further presses ignored until the stream list opens — the
-  /// movie page already did this; a user thought the tap hadn't worked.
   String? _startingId;
 
   Future<void> _play(Channel episode, {bool restart = false}) async {
@@ -457,8 +384,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     if (!mounted) return;
     if (_startingId != null) return;
     final storage = context.read<StorageService>();
-    // A watched episode starts over: one marked by hold sits at 100%, so
-    // resuming it would hit the end at once and auto-advance.
+
     if (restart || storage.isFullyWatched(episode.id)) {
       await storage.setLastPosition(episode.id, 0);
     }
@@ -474,12 +400,9 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       _refreshProgress();
       return;
     }
-    // See TvHomeScreen._selectChannel's matching comment — Windows has no
-    // PlaybackService-compatible player at all, so this bypasses it via a
-    // standalone screen; the queue is passed so Previous/Next still works.
+
     if (usesMediaKit) {
-      // Abandons any minimized live channel first, so it can't keep
-      // playing audio behind this unrelated episode.
+
       DesktopMiniPlayer.instance.clear();
       await Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => DesktopPlayerScreen(
@@ -487,11 +410,9 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
               queue: _allEpisodes,
               queueSeasons: Map.of(_seasonOfEpisode))));
     } else if (!await ExternalPlayer.instance.handOff(episode)) {
-      // (Settings > Playback > external player took it otherwise: one
-      // episode, no Up Next.)
+
       if (!mounted) return;
-      // The queue lets playback auto-advance into the next episode near the
-      // end (see `PlaybackService._nextInQueue`), across seasons too.
+
       context
           .read<PlaybackService>()
           .setUpNextQueue(_allEpisodes, seasons: Map.of(_seasonOfEpisode));
@@ -501,7 +422,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     _refreshProgress();
   }
 
-  /// Null in tests/screens built without the app's providers.
   EpisodeAlerts? _alerts({bool listen = false}) {
     try {
       return Provider.of<EpisodeAlerts>(context, listen: listen);
@@ -510,7 +430,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     }
   }
 
-  /// The show as "Notify me" stores it; null when this page can't follow.
   FollowedShow? _followTarget() {
     final custom = widget.followTarget;
     if (custom != null) return custom();
@@ -557,7 +476,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     ));
   }
 
-  /// What Play on TV sends for [episode] (phones only; null = not offered).
   PlayOnTvItem? _playOnTvItem(Channel episode) {
     if (!PlayOnTv.canSend) return null;
     final custom = widget.playOnTvItem;
@@ -569,21 +487,8 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         show: widget.series);
   }
 
-  /// Hold on an episode: mark it watched (position = duration, so every
-  /// progress bar, "Watched" label and Next Up treat it as finished) or,
-  /// when it already is, back to unwatched. With no duration known yet
-  /// (never played, no provider runtime) a 1 ms stand-in still reads as
-  /// 100%; the player overwrites it with the real one on the next play.
-  /// Hold OK on an episode: watched / unwatched at once; on Android, for a
-  /// stream another app can open (provider episodes), or on a phone (Play
-  /// on TV, 2026-12-07), a menu with those and Open in external player
-  /// (owner, 2026-12-03: "per stream").
   Future<void> _holdEpisode(Channel episode) async {
-    // Only while the external player is set up (Settings > Playback >
-    // Player) or on a phone (Play on TV): otherwise hold OK stays the
-    // one-press watched toggle. A Media Hub episode has no link before its
-    // stream is picked: its page hands that over
-    // ([SeriesDetailScreen.playEpisodeExternally]).
+
     final pickFirst = widget.playEpisodeExternally;
     final offered = (pickFirst != null
             ? ExternalPlayer.onAndroid()
@@ -626,7 +531,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     if (choice == 'watched') return _toggleWatched(episode);
     if (choice == 'tv' && tvItem != null) {
       final storage = context.read<StorageService>();
-      // A started episode goes on where it was left here.
+
       final at = storage.isFullyWatched(episode.id)
           ? null
           : storage.getLastPosition(episode.id);
@@ -652,7 +557,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   Future<void> _toggleWatched(Channel episode) async {
     final storage = context.read<StorageService>();
     final wasWatched = storage.isFullyWatched(episode.id);
-    // Same mark on Trakt / Simkl, when the show is matched there.
+
     final numbers = _data == null ? null : _episodeNumbers(_data!)[episode.id];
     final tmdb = widget.series.tmdbId;
     if (numbers != null &&
@@ -679,8 +584,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   bool get _canDownload =>
       downloadsAvailable && _loaded && _allEpisodes.isNotEmpty;
 
-  /// The episode the Download menu offers: the highlighted one of the
-  /// open season, else the next one to watch.
   Channel? _downloadTarget() {
     final season = _season;
     if (season != null) {
@@ -691,8 +594,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     return _nextUp()?.episode;
   }
 
-  /// Download: this episode, or the season (one after the other, in order).
-  /// Episodes already downloaded or queued are left as they are.
   Future<void> _downloadMenu() async {
     if (_preparingDownload) return;
     final rs = RecordingService.instance;
@@ -779,9 +680,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   }
 
   void _goBack() {
-    // A stray D-pad Select key-up landing on the tile underneath (the one
-    // that opened this screen) used to reopen it right after Back —
-    // unfocusing before the pop leaves nothing "armed" for it to hit.
+
     FocusManager.instance.primaryFocus?.unfocus();
     Navigator.of(context).maybePop();
   }
@@ -833,7 +732,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
               {'season': season}))));
   }
 
-  /// Phone season picker: every season in a scrollable list.
   Future<void> _pickSeason(int current) async {
     final picked = await showGlassMenu<int>(
       context: context,
@@ -865,14 +763,9 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         (_) => _scrollEpisodeIntoView(_highlight[season] ?? 0, reset: true));
   }
 
-  // --- Focus / scrolling ----------------------------------------------------
-
-  /// Set from the layout scale on every build.
   double _cardExtent = 182;
   double _rowPadding = 24;
 
-  /// Keeps episode [index] inside the row's viewport — computed from the
-  /// fixed item extent, so it works for cards the lazy list hasn't built.
   void _scrollEpisodeIntoView(int index, {bool reset = false}) {
     if (!_episodeScroll.hasClients) return;
     final p = _episodeScroll.position;
@@ -898,7 +791,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     if (node.context != null) {
       node.requestFocus();
     } else {
-      // Not built yet by the lazy row — it will be after the jump above.
+
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _episodeNode(i).requestFocus();
       });
@@ -913,8 +806,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     }
   }
 
-  /// Vertical page scroll only matters on short windows; on a TV the whole
-  /// page fits and this is a no-op.
   void _reveal(GlobalKey key, {required bool atEnd}) {
     final ctx = key.currentContext;
     if (ctx == null) return;
@@ -946,17 +837,15 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     };
   }
 
-  // --- Display helpers -----------------------------------------------------
-
   String get _title => cleanDisplayTitle(widget.series.name);
 
   String? get _backdropUrl {
     final fromInfo = _details?.firstBackdrop;
     if (fromInfo != null) return fromInfo;
-    // TMDB's, then the get_series list's / an earlier visit's (persisted).
+
     final known = widget.series.anyBackdropUrl;
     if (known != null) return known;
-    // An episode still is landscape too — better than cropping the poster.
+
     for (final e in _allEpisodes.take(3)) {
       final still = e.logoUrl;
       if (still != null &&
@@ -980,7 +869,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   }
 
   int? get _year =>
-      // The name's year, the provider's (get_series_info, its list), TMDB's.
+
       yearFromTitle(widget.series.name) ??
       _details?.year ??
       widget.series.knownYear;
@@ -1060,8 +949,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   String _seasonLabel(int season) {
     final name = _details?.seasonNames[season];
     if (season == 0) return name ?? tr('Specials');
-    // Panels' own names are usually just "Season 1" in English — only a
-    // distinctive one is worth showing over the translated label.
+
     if (name != null &&
         !RegExp(r'^(season|saison|temporada|stagione)\s*\d+$',
                 caseSensitive: false)
@@ -1082,15 +970,11 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   String _episodeCode(Channel episode) =>
       'S${_seasonOfEpisode[episode.id] ?? 1}E${_episodeNumber(episode)}';
 
-  /// The episode's own title, or null (caller shows "Episode N").
   String? _episodeTitle(Channel episode) {
     final raw = _details?.episodes[episode.id]?.title ?? episode.name;
     return episodeDisplayTitle(raw, widget.series.name);
   }
 
-  /// An episode card's image fallbacks, in order: its own still, the
-  /// series backdrop (the header's), the series poster — each one also
-  /// taken over when the previous fails to load (see [_Thumb]).
   List<_ThumbImage> _episodeImages(String? still) {
     final out = <_ThumbImage>[];
     void add(String? url, ImageKind kind) {
@@ -1145,11 +1029,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     );
   }
 
-  // --- Build ------------------------------------------------------------------
-
-  /// The star, selected in [build] ([_buildActions] runs in a LayoutBuilder):
-  /// watching the manager rebuilt the page on every catalog warm-up notify
-  /// (frame-cost audit, 2026-11-13).
   bool _favorited = false;
 
   @override
@@ -1183,8 +1062,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   style: const TextStyle(color: Colors.white),
                   child: Stack(fit: StackFit.expand, children: [
                     narrow ? _buildNarrow(c) : _buildWide(c, s),
-                    // Fixed over the header art: hidden while the page is
-                    // scrolled down to the episodes, so it never covers them.
+
                     AnimatedBuilder(
                       animation: _pageScroll,
                       builder: (context, _) => CastBubbles(
@@ -1208,8 +1086,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     );
   }
 
-  // --- Wide (TV / Windows / tablet) --------------------------------------------
-
   Widget _buildWide(BoxConstraints c, double s) {
     final w = c.maxWidth;
     final backdrop = _backdropUrl;
@@ -1218,15 +1094,13 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // The trailer fills this viewport; its readability fade must share
-        // those bounds, otherwise the old art panel leaves a dark rectangle.
+
         Positioned.fill(
           child: DetailBackdrop(url: backdrop, fadeLeft: true),
         ),
         SingleChildScrollView(
           controller: _pageScroll,
-          // Below a phone's status bar / beside its notch in landscape: the
-          // back arrow sat under the clock (owner, 2026-11-02).
+
           padding: EdgeInsets.only(
               top: 8 * s + MediaQuery.paddingOf(context).top,
               bottom: 10 * s,
@@ -1349,8 +1223,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
           SizedBox(height: 8 * s),
           Text(
             plot,
-            // 2 on a TV: 3 pushed the episode plot strip off the bottom
-            // of a 960x540 (logical) Formuler screen.
+
             maxLines: narrow ? 5 : 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -1503,7 +1376,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     if (narrow) return row;
     return CallbackShortcuts(
       bindings: _arrows(
-        // The buttons can wrap onto a second row (Favorites, Cast).
+
         up: () =>
             (detailNodeInRow(nodes, down: false) ?? _backNode).requestFocus(),
         down: () {
@@ -1642,8 +1515,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       }
     }
 
-    // Non-lazy on purpose: requestFocus on a chip a lazy list hasn't built
-    // does nothing (NOTES.md §10). Seasons are few.
     return CallbackShortcuts(
       bindings: _arrows(
         up: () => (_allEpisodes.isNotEmpty ? _playNode : _fallbackNode)
@@ -1668,8 +1539,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                     scale: s,
                     compact: true,
                     onHold: () => _seasonMenu(season),
-                    // Focus already selected it (Apple TV style); Select
-                    // drops into that season's episodes.
+
                     onPressed: () {
                       _selectSeason(season);
                       _focusEpisode(_highlight[season] ?? 0);
@@ -1680,10 +1550,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                           duration: Duration.zero,
                           alignmentPolicy:
                               ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
-                      // keepVisibleAtEnd alone never scrolls back: Left to
-                      // a chip hidden past the left edge left the row stuck
-                      // (38-season show, owner 2026-11-02). Start policy is
-                      // a no-op unless the chip's start is off screen.
+
                       Scrollable.ensureVisible(chipContext,
                           duration: Duration.zero,
                           alignmentPolicy:
@@ -1698,8 +1565,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       ),
     );
   }
-
-  // --- Narrow (phone portrait) ---------------------------------------------------
 
   Widget _buildNarrow(BoxConstraints c) {
     final backdrop = _backdropUrl;
@@ -1762,9 +1627,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
           ),
         if (_loaded && season != null) ...[
           SliverToBoxAdapter(
-            // Phone: one Season button that opens a list, not a long
-            // sideways row of pills (vision-impaired user, large text,
-            // 2026-11-02). Hold = the season menu (mark watched...).
+
             child: _seasons.length > 1
                 ? Padding(
                     padding:
@@ -1812,8 +1675,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   }
 }
 
-// --- Pieces ---------------------------------------------------------------------
-
 class _EpisodeInfo {
   const _EpisodeInfo({
     required this.number,
@@ -1830,7 +1691,6 @@ class _EpisodeInfo {
 
   final int number;
 
-  /// The clean title, or "Episode N" when [hasOwnTitle] is false.
   final String title;
   final bool hasOwnTitle;
   final String? plot;
@@ -1839,20 +1699,16 @@ class _EpisodeInfo {
   final bool comingSoon;
   final bool watched;
 
-  /// 0-1 for a started, unfinished episode; null otherwise.
   final double? progress;
 
-  /// Fallback chain — see `_SeriesDetailScreenState._episodeImages`.
   final List<_ThumbImage> images;
 
-  /// The card shows the episode's own still (not a series-art stand-in).
   bool get hasOwnStill =>
       images.isNotEmpty && images.first.kind == ImageKind.still;
 }
 
 typedef _ThumbImage = ({String url, ImageKind kind});
 
-/// Watched check (top right) and progress bar (bottom) over a thumbnail.
 class _ThumbOverlays extends StatelessWidget {
   const _ThumbOverlays({required this.info, required this.scale});
 
@@ -1940,15 +1796,12 @@ class _Thumb extends StatelessWidget {
   final double height;
   final double scale;
 
-  /// Image [i] of the fallback chain; a load error moves on to the next,
-  /// and past the last one comes the themed placeholder.
   Widget _image(BuildContext context, int i) {
     if (i >= info.images.length) {
       return _ThumbFallback(number: info.number, scale: scale);
     }
     final image = info.images[i];
-    // Width-only decode at 1.2x (covers the 1.06 focus zoom); a TMDB
-    // still comes as w300 on a TV box (original only on Windows).
+
     return HdNetworkImage(
       url: image.url,
       kind: image.kind,
@@ -1964,8 +1817,7 @@ class _Thumb extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         _image(context, 0),
-        // Series art standing in for a missing still: darkened, with the
-        // episode number on it so a row of them doesn't look identical.
+
         if (!info.hasOwnStill && info.images.isNotEmpty) ...[
           const ColoredBox(color: Color(0x80000000)),
           Center(child: _EpisodeNumberMark(number: info.number, scale: scale)),
@@ -1996,8 +1848,6 @@ class _EpisodeNumberMark extends StatelessWidget {
       );
 }
 
-/// No image at all (or none loaded): an accent-tinted card with the
-/// episode number, in the app's palette rather than a flat grey box.
 class _ThumbFallback extends StatelessWidget {
   const _ThumbFallback({required this.number, required this.scale});
 
@@ -2024,7 +1874,6 @@ class _ThumbFallback extends StatelessWidget {
   }
 }
 
-/// A landscape (16:9) episode card for the wide layout's row.
 class _EpisodeCard extends StatefulWidget {
   const _EpisodeCard({
     required this.info,
@@ -2039,7 +1888,6 @@ class _EpisodeCard extends StatefulWidget {
     this.busy = false,
   });
 
-  /// Its streams are being looked up: hourglass over the thumbnail.
   final bool busy;
   final _EpisodeInfo info;
   final FocusNode focusNode;
@@ -2064,7 +1912,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
     final s = widget.scale;
     final info = widget.info;
     final radius = 10 * s;
-    // Hold OK (or a long mouse/touch press) = mark watched / unwatched.
+
     return HoldToActivate(
       onTap: widget.onTap,
       onHold: widget.onHold,
@@ -2076,9 +1924,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
           focusColor: Colors.transparent,
           highlightColor: Colors.transparent,
           hoverColor: Colors.transparent,
-          // Windows (mouse): the first click focuses (shows this episode's
-          // plot below the row), a click on the focused card plays — same
-          // "look before you open" idea as PosterCard's Windows handling.
+
           onTap: () {
             if (isDesktop && !_focused) {
               widget.focusNode.requestFocus();
@@ -2187,7 +2033,6 @@ class _EpisodeCardState extends State<_EpisodeCard> {
   }
 }
 
-/// Under the episode row: the highlighted episode's title line and plot.
 class _EpisodeStrip extends StatelessWidget {
   const _EpisodeStrip({
     required this.info,
@@ -2262,7 +2107,6 @@ class _EpisodeStrip extends StatelessWidget {
   }
 }
 
-/// Phone portrait: one episode per row (thumbnail + text, plot below).
 class _EpisodeListRow extends StatelessWidget {
   const _EpisodeListRow({
     super.key,

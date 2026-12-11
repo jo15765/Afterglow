@@ -7,10 +7,6 @@ import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/player_controls.dart';
 
-// The full-screen player bar on a phone: clear of the system navigation
-// bar, and on two lines in portrait so its buttons aren't tiny (Pixel 10
-// Pro XL, Discord 2026-10-28).
-
 class _Controller extends VideoPlayerHdrController {
   _Controller() : super.networkUrl(Uri.parse('https://example.com/movie')) {
     value = const VideoPlayerHdrValue(
@@ -61,10 +57,10 @@ void main() {
       (tester) async {
     await pump(tester, const Size(412, 900), inset: true);
     expect(playTop(tester), greaterThan(titleTop(tester) + 10));
-    // The play button sits above the 48 px navigation bar.
+
     expect(tester.getBottomLeft(find.byIcon(Icons.play_arrow)).dy,
         lessThan(900 - 48));
-    // Not scaled down to the old 60% strip.
+
     expect(
         tester.getSize(find.byIcon(Icons.play_arrow)).width, greaterThan(18));
   });

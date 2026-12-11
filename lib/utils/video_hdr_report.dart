@@ -1,6 +1,5 @@
 import '../l10n/l10n.dart';
 
-/// HDR reported by the playing stream/decoder, never a guess at HDMI output.
 class VideoHdrReport {
   static String label(Map stats) {
     final kind = stats['hdr'];
@@ -15,7 +14,6 @@ class VideoHdrReport {
     };
   }
 
-  /// Preserve conflicting output information instead of silently hiding it.
   static String? decoderDifference(Map stats) {
     final decoded = stats['decoderHdr'];
     final stream = stats['streamHdr'];
@@ -27,9 +25,6 @@ class VideoHdrReport {
     return _kind(decoded);
   }
 
-  /// Dolby Vision with its profile and what a non-DV device falls back to
-  /// (Samiam23: an "HDR" release showed only "Dolby Vision" — profile 8.1 is
-  /// both). Profile 5 has no fallback; 7 and 8.1 carry HDR10, 8.4 HLG.
   static String _dolbyVision(Map stats) {
     final profile = stats['dvProfile'];
     if (profile is! int) return 'Dolby Vision';

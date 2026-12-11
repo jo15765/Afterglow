@@ -9,11 +9,6 @@ import 'package:nox_iptv/services/playlist_dns_relay.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A playlist's DNS on Apple TV / iPhone (owner, 2026-12-05: "Do one and two
-/// completely"): mpv and AetherEngine look names up themselves, so a stream
-/// of a playlist with its own DNS goes through the app's loopback relay,
-/// which reaches the provider (and a redirect's host, and every HLS segment's)
-/// by that DNS.
 void main() {
   final dns = PlaylistDns.instance;
   final relay = PlaylistDnsRelay.instance;
@@ -65,7 +60,7 @@ void main() {
               '#EXT-X-STREAM-INF:BANDWIDTH=3000000\n'
               'http://cdn.test:$port/high/index.m3u8?t=1\n');
         case '/hls/low/index.m3u8':
-          // Some servers send playlists as text/plain.
+
           res.headers.contentType = ContentType.text;
           res.write('﻿#EXTM3U\n'
               '#EXT-X-TARGETDURATION:6\n'
@@ -100,7 +95,7 @@ void main() {
       }
       await res.close();
     });
-    // "Cloudflare" / "Google": every name is this test's provider.
+
     dns.debugAsk = (service, host) async {
       asked.add('${service.name}:$host');
       return ([InternetAddress.loopbackIPv4], const Duration(minutes: 5));
@@ -128,7 +123,6 @@ void main() {
           url: url,
           httpHeaders: headers);
 
-  /// The player: a plain client to the relay's loopback address.
   Future<(int, HttpHeaders, List<int>)> play(String url,
       {Map<String, String> headers = const {}, String method = 'GET'}) async {
     final client = HttpClient();
@@ -215,7 +209,7 @@ void main() {
       ...RegExp(r'URI="(http[^"]*)"').allMatches(text).map((m) => m[1]!),
       ...text.split('\n').where((l) => l.startsWith('http')),
     ];
-    expect(links, hasLength(4)); // key, init, seg1, seg2
+    expect(links, hasLength(4));
     for (final l in links) {
       expect(l, startsWith('http://127.0.0.1:'));
     }
@@ -288,7 +282,7 @@ void main() {
   test('System after the system missed the server this run: through the relay',
       () async {
     final url = 'http://flaky.test:$port/live/u/p/1.ts';
-    // A playlist load found the name only by Cloudflare / Google.
+
     final client = PlaylistDnsOverrides().createHttpClient(null);
     expect(dns.streamChoiceFor(channel(url)), isNull);
     try {

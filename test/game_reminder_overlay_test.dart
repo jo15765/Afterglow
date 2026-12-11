@@ -36,7 +36,6 @@ class ReminderViewers extends ViewerProfileService {
   }
 }
 
-/// The logo's URL (decoded small: a ResizeImage around it).
 String urlOf(ImageProvider image) =>
     ((image is ResizeImage ? image.imageProvider : image) as NetworkImage).url;
 

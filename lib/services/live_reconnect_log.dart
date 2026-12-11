@@ -7,18 +7,11 @@ import 'package:video_player_hdr/video_player_hdr.dart';
 
 import 'subtitle_tracks.dart';
 
-/// Puts the main player's silent live reconnects in Send log.
-///
-/// The vendored `LiveReconnectDataSource` reopens a live stream the provider
-/// closed without the player noticing (no blip, buffer kept). It happens on a
-/// loader thread and never reaches the app log, so this polls the player's
-/// stats every 10 s while a live channel plays and prints each new one.
 class LiveReconnectLog {
   LiveReconnectLog(this._current);
 
   static const _stats = MethodChannel('vespertv/stats');
 
-  /// The playing controller when it is a live channel, else null.
   final VideoPlayerHdrController? Function() _current;
   Timer? _timer;
   int? _playerId;
@@ -31,7 +24,7 @@ class LiveReconnectLog {
   int _polls = 0;
 
   void start() {
-    // The real OS, not defaultTargetPlatform: widget tests run as Android.
+
     if (kIsWeb || !Platform.isAndroid) return;
     _timer ??= Timer.periodic(const Duration(seconds: 10), (_) => _poll());
   }
@@ -41,8 +34,6 @@ class LiveReconnectLog {
     _timer = null;
   }
 
-  /// Live buffer lines: each freeze (with its length), Gradual switching
-  /// between 96 % and normal speed, and the buffer once a minute.
   void _logBuffer(Map<Object?, Object?> m) {
     final buffered = ((m['bufferedMs'] as num?)?.toInt() ?? 0) / 1000;
     final stalls = (m['stalls'] as num?)?.toInt() ?? 0;
@@ -68,8 +59,6 @@ class LiveReconnectLog {
     if (++_polls % 6 == 0) debugPrint('LiveBuffer: $state');
   }
 
-  /// The native TS reader's source switches (a new program under the open
-  /// stream, e.g. Tuliprox) and timestamp jumps it smoothed over.
   void _logSplices(Map<Object?, Object?> m) {
     final splices = (m['tsSplices'] as num?)?.toInt() ?? 0;
     final jumps = (m['tsJumps'] as num?)?.toInt() ?? 0;
@@ -103,7 +92,7 @@ class LiveReconnectLog {
       }
       _logSplices(m!);
       _logBuffer(m);
-      // A failed attempt doesn't count, but changes the note.
+
       final note = m['lastReconnect'] as String?;
       if (count > _seen || (note != null && note != _lastNote)) {
         debugPrint('LiveReconnect: $count on this stream, last $note');
@@ -113,7 +102,7 @@ class LiveReconnectLog {
     } on MissingPluginException {
       dispose();
     } on PlatformException {
-      // Player gone between the check and the call.
+
     }
   }
 }

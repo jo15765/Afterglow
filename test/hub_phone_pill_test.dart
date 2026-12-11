@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -19,9 +18,6 @@ import 'package:nox_iptv/widgets/phone_pill_bar.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Phone Media Hub (owner, 2026-11-20): Back + title + Refresh on top,
-/// search + Menu under it, no empty hero, and the TV home's bottom pill
-/// with Movies / TV Shows / Sources / Servers / Discover.
 class _Cache extends ArchiveCache {
   @override
   Future<List<ArchiveMeta>> read(
@@ -138,8 +134,7 @@ void main() {
     expect(pillLabels(tester),
         ['Movies', 'TV Shows', 'Sources', 'Sort', 'Discover']);
     expect(tester.widget<PhonePillBar>(pill()).items.first.selected, isTrue);
-    // Top row (owner, 2026-11-20): Back, the title, a small search,
-    // Servers, Refresh - all on one line.
+
     final row = centreY(tester, find.text('Media Hub'));
     for (final f in [
       find.byIcon(Icons.arrow_back),
@@ -155,16 +150,16 @@ void main() {
         search.left, greaterThan(tester.getRect(find.text('Media Hub')).right));
     expect(search.right,
         lessThan(tester.getRect(find.byIcon(Icons.dns_outlined)).left));
-    // The old dropdown, Menu and search row are gone.
+
     expect(find.byIcon(Icons.arrow_drop_down), findsNothing);
     expect(find.text('Menu'), findsNothing);
     expect(find.text('Search movies'), findsNothing);
     expect(find.byIcon(Icons.extension_outlined), findsOneWidget,
         reason: 'Sources: in the pill only');
-    // No empty hero between the top row and the first row.
+
     final firstRow = tester.getTopLeft(find.text('TMDB Trending').first).dy;
     expect(firstRow - row, lessThan(70));
-    // The pill sits at the bottom, under the rows.
+
     expect(tester.getBottomLeft(pill()).dy, greaterThan(800));
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
@@ -182,7 +177,7 @@ void main() {
     final items = tester.widget<PhonePillBar>(pill()).items;
     expect(items[0].selected, isFalse);
     expect(items[1].selected, isTrue);
-    // The test add-on's only TV show catalog is kept off the rows.
+
     expect(find.text('Nothing here yet.'), findsOneWidget);
     await tester.tap(inPill('Movies'));
     await tester.pumpAndSettle();

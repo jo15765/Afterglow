@@ -15,17 +15,10 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// M3UPT (a user, 2026-11-22: "Vesper doesn't show its EPG"): the list names
-/// its guides in its own header, `#EXTM3U url-tvg="a.xml.xz,b.xml.xz"`.
-/// VesperTV read the header for catch-up only, and couldn't open `.xz`.
 const _guideA = 'https://raw.example/EPG/epg-m3upt.xml.xz';
 const _guideB = 'https://raw.example/EPG/epg-locomotion.xml.xz';
 const _header = '#EXTM3U url-tvg="$_guideA,$_guideB"';
 
-/// A real `.xz` (Python's lzma = xz-utils' format, CRC64 check): one
-/// RTP1.pt programme from 2026 to 2030 (always on) and one after it.
-/// `package:archive`'s own encoder writes a stream its decoder flags as
-/// incomplete, so it can't make this.
 const _xzGuide =
     '/Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4AFQAJ9dAB4Py4cR2M5mkQ+DHsr9ezPUf+m32+Os'
     'NEUh/qeUnScz1zKRVmj6EcfKBiUcZTctcQDhfSb5IiHulzkv9kU7oaFBtxmOBs+mq/F4o7oz'
@@ -126,7 +119,7 @@ void main() {
         request.response.bufferOutput = false;
         request.response.write('$_header\n#EXTINF:-1,One\nhttp://x/1.ts\n');
         await request.response.flush();
-        // A huge list still arriving: never finishes on its own.
+
         await Future<void>.delayed(const Duration(minutes: 5));
       });
       final watch = Stopwatch()..start();
@@ -238,7 +231,6 @@ void main() {
       expect([for (final s in found.single) s.url], [_guideA, _guideB]);
       expect(found.single.first.knownChannelIds, {'RTP1.pt'});
 
-      // The same list again: nothing new to load.
       await m.loadPlaylist('p');
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(found, hasLength(1));
@@ -266,8 +258,7 @@ void main() {
     test('a playlist added before this build: read once at start', () async {
       final storage = _DirStorage(temp);
       await storage.init();
-      // First run: the list is stored (its catalog saved), as an older build
-      // would have left it: no playlistEpgUrls.
+
       final (first, _) = await manager(storage);
       await first.addPlaylist(PlaylistProfile(
           id: 'p',
@@ -284,7 +275,6 @@ void main() {
       ]);
       expect(storage.getPlaylists().single.playlistEpgUrls, isNull);
 
-      // Next start: restored from the saved catalog, header read once.
       final (m, found) = await manager(storage);
       await m.init();
       await settle(() => found.isNotEmpty);
@@ -327,7 +317,7 @@ void main() {
     }
 
     Future<Set<String>> titles() async {
-      // Stored lower-cased (normalizeEpgId).
+
       final rows = await epgDb.programmesFor(['rtp1.pt'], 0);
       return {for (final r in rows['rtp1.pt'] ?? const <dynamic>[]) r.title};
     }
@@ -345,8 +335,7 @@ void main() {
       expect(EpgService.isXz(xz), isTrue);
       expect(EpgService.isXz(utf8.encode('<?xml version="1.0"?>')), isFalse);
       final s = await service();
-      // The unpacked files go in a folder of this test's own: the shared
-      // temp folder holds whatever else is running.
+
       final temp = await Directory.systemTemp.createTemp('vesper_xz_test_');
       addTearDown(() => temp.delete(recursive: true));
       await IOOverrides.runZoned(

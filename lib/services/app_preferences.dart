@@ -24,161 +24,94 @@ import '../utils/desktop_platform.dart';
 import '../utils/subtitle_style.dart';
 import 'music/music_catalog.dart';
 
-/// App-wide UI/behavior preferences (theme, clock, layout mode, whether
-/// this device is allowed to play anything right now).
-///
-/// Replaces manually threading 8 separate value/callback constructor
-/// params through every screen that touches a setting — with the growing
-/// number of settings screens, that had become the classic "prop drilling"
-/// problem Provider exists to solve. Screens just `watch<AppPreferences>()`
-/// and call a setter; everything persists itself.
 class AppPreferences extends ChangeNotifier {
   AppPreferences(this._storage);
 
-  /// For Settings rows that save straight to storage.
   StorageService get storage => _storage;
 
   final StorageService _storage;
 
   late bool showClock;
 
-  /// The time in a small pill in the full-screen player (PlayerClockPill).
   late bool playerClock;
   late CyberpunkPalette palette;
-  late String layoutMode; // 'auto', 'tv'
-  late String guideViewMode; // 'live', 'timeline'
+  late String layoutMode;
+  late String guideViewMode;
 
-  /// Timeline guide: video full screen behind a translucent guide.
   late bool guideFullVideo;
 
-  /// Fill the full-video Timeline area instead of limiting it to three rows.
   late bool guideExpanded;
 
-  /// Full-video Timeline: a programme's details open under its row after
-  /// the remote rests on it for 1 s.
   late bool guideRowDetails;
 
-  /// The number before each channel in the TV guide's channel list
-  /// (Discord, 2026-11-20: some viewers never use numbers).
   late bool guideChannelNumbers;
 
-  /// The provider's channel numbers in the guide and the remote's number
-  /// keys (per viewer, off: services/channel_numbers.dart).
   late bool providerChannelNumbers;
 
-  /// Long channel names wrap onto a second line in the Timeline.
   late bool guideTwoLineNames;
 
-  /// The guide shows channel logos without their names (the Timeline's
-  /// channel column narrowed to them); a channel without a logo keeps its
-  /// name.
   late bool guideLogosOnly;
 
-  /// Programme pictures from TMDB (per viewer; only with a key).
   late bool programmeArt;
 
-  /// The Timeline's channel column: 'normal', 'wide' (1.3x) or 'wider'
-  /// (1.6x), for long channel names.
   late String guideNameWidth;
   late bool guideCompact;
 
-  /// Interface size in the TV home (per viewer): 'compact' (smaller tabs,
-  /// groups and channel rows), 'normal' or 'large' (bigger text and rows,
-  /// for viewers who need it easier to read).
   late String uiSize;
 
-  /// The lines between the TV home's columns (per viewer): '' = the
-  /// theme's, else `columnLineColorOf`'s ids.
   late String columnLines;
 
-  /// Phones: the bottom tab pills as see-through frosted glass, the page
-  /// scrolling on under them (per viewer, off; `FrostedTabBar`).
-  // Off until loaded: read on phones before init() in a few paths (and tests).
   bool frostedTabBar = false;
   bool get compactUi => uiSize == 'compact';
   bool get largeUi => uiSize == 'large';
 
-  /// Where the TV home's main tabs sit (per viewer): 'column', 'pill' or
-  /// 'pill_auto' ([AppConstants.keyMainTabs]).
   late String mainTabs;
 
-  /// The tabs in a pill along the top instead of the left column.
   bool get topPill => mainTabs == 'pill' || mainTabs == 'pill_auto';
 
-  /// The top pill slides away while the remote is below it.
   bool get topPillSlides => mainTabs == 'pill_auto';
 
-  /// Live list / Timeline guide: the channel the remote stops on plays in
-  /// the preview (opt-in, per viewer like the other guide settings).
   late bool guideFocusPreview;
   late bool expandedBrowse;
 
-  /// Movies / TV Shows rows as 16:9 backdrop cards (Settings > Interface >
-  /// Tabs > Wide cards).
   late bool wideCards;
 
-  /// Movies / TV Shows tabs (and their search results) hidden, each on its
-  /// own switch (Settings > General > Tabs).
   late bool hideMovies;
   late bool hideShows;
   late bool hideLiveTv;
   late bool hideSportsTrak;
 
-  /// Sports Trak off on this device ([AppConstants.keySportsOff]).
   late bool sportsOff;
 
-  /// No Sports Trak tab: hidden by its tab switch or Sports Trak off.
   bool get sportsTabHidden => hideSportsTrak || sportsOff;
 
-  /// Movies / TV Shows without their What's New carousel and row: they open
-  /// on All (Settings > Appearance > Tabs, owner 2026-11-17).
   late bool hideWhatsNew;
 
-  /// The Extras row (the Archive tab; tabs column / phone "More" page)
-  /// hidden.
   late bool hideArchive;
 
-  /// V-Musik's tab hidden (per viewer, Settings > General > Tabs).
   late bool hideMusic;
 
-  /// No V-Musik tab: hidden, or no music here (Apple: no V-Musik server in
-  /// Media Hub yet).
   bool get musicTabHidden => hideMusic || !MusicCatalog.available;
 
-  /// Apple: Media Hub's V-Musik server came or went (the tab follows).
   void musicSourceChanged() => notifyListeners();
 
-  /// The Recordings row hidden.
   late bool hideRecordings;
 
-  /// The TV tab's Catch-up row (every channel with catch-up).
   late bool hideCatchupGroup;
 
-  /// The TV tab's History row (owner, 2026-11-29), per viewer.
   late bool hideHistoryGroup;
 
-  /// The TV tab's "Recently added" channels group (opt in).
   late bool recentChannelsGroup;
 
-  /// The Multiview row and the player's "Open in Multiview" hidden.
   late bool hideMultiview;
 
-  /// The Home row (tabs column, phone pill, Sports Mode rail) hidden.
-  /// Home stays when it is the only page left ([homeHidden]).
   late bool hideHome;
   bool get homeHidden => hideHome && fallbackTab != 'Home';
 
-  /// Settings > Appearance > Tabs > Favourites (owner, 2026-12-05: "a
-  /// toggle to put movies and tv shows favorites to the main tab"): a tab
-  /// after TV Shows with a row of favourite movies and one of favourite
-  /// shows. Off by default, per viewer like the other Tabs switches.
   late bool showFavouritesTab;
 
-  /// That tab's id in the TV home ([isTabHidden]). Not 'Favorites': that's
-  /// a group id (NOTES.md §10); its label is tr('Favourites').
   static const favouritesTab = 'Favourites tab';
 
-  /// Home's profiles strip is optional, like that viewer's other Home rows.
   bool get hideProfiles => _storage.getHideProfiles();
 
   void setHideProfiles(bool value) {
@@ -186,9 +119,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Home's mini player: the live channel the remote stops on plays at the
-  /// top right, and a channel playing when Home opens keeps playing there
-  /// (off = Home parks it, as before). Per viewer, on by default.
   bool get homeMiniPlayer => _storage.getHomeMiniPlayer();
 
   void setHomeMiniPlayer(bool value) {
@@ -196,8 +126,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Media Hub's What's New slideshow at the top of Home (films just out
-  /// on digital + new seasons). Per viewer, off by default.
   bool get homeWhatsNew => _storage.getHomeWhatsNew();
 
   void setHomeWhatsNew(bool value) {
@@ -205,8 +133,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Home's Continue Watching as one row (default) or two: the playlists'
-  /// and Media Hub's apart. Per viewer.
   bool get homeContinueApart => _storage.getHomeContinueApart();
 
   void setHomeContinueApart(bool value) {
@@ -214,8 +140,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Media Hub's What's New slideshow at the top of Movies / TV Shows, on
-  /// every device (phones since 2026-12-01). Per viewer, on by default.
   bool get hubWhatsNew => _storage.getHubWhatsNew();
 
   void setHubWhatsNew(bool value) {
@@ -223,79 +147,43 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// How the full-screen player sizes the picture (the options row's
-  /// cycling button; device-only).
   late VideoFit videoFit;
 
-  /// The picture fills the screen one way or another (anything but Fit):
-  /// the phone hides its system bars then.
   bool get videoFill => videoFit != VideoFit.fit;
 
-  /// Favourites (TV, Movies, TV Shows) mixed across playlists, A-Z,
-  /// instead of one block per playlist (Settings > General > Favourites).
   late bool mixFavoritePlaylists;
 
-  /// Settings > Interface > Tabs > Show group counts: how many channels,
-  /// movies or shows each group holds, beside its name (off by default).
   late bool showGroupCounts;
 
-  /// Settings > Interface > Live TV: the TV tab's groups column stays open
-  /// beside the channels after a pick ([keepGroupsOpen]); moving through
-  /// the groups shows each one's channels without OK ([groupsFollowFocus]).
   late bool keepGroupsOpen;
   late bool groupsFollowFocus;
 
-  /// HD / FHD / 4K + frame rate on the guide's preview (on by default).
   late bool previewBadges;
 
-  /// The full-screen player's side panel stays open after a pick
-  /// ([panelKeepOpen]); the channel switches as its highlight moves
-  /// ([panelZapOnMove], which keeps it open too).
   late bool panelKeepOpen;
   late bool panelZapOnMove;
 
-  /// OK on a live channel also opens the Data pool card (stream details,
-  /// `widgets/data_pool_card.dart`). Settings > General, off by default.
   late bool dataPool;
 
-  /// The Data pool overlay ([DataOverlayOptions]): on/off, the ticked
-  /// lines, the corner and the background's transparency (0-100 %).
-  /// Device-only, off by default.
   late bool dataOverlay;
   late Set<String> dataOverlayItems;
   late String dataOverlayCorner;
   late int dataOverlayTransparency;
 
-  /// Text size in percent ([DataOverlayOptions.sizes]).
   late int dataOverlaySize;
 
-  /// The player's Show / Hide overlay button (only there while [dataOverlay]
-  /// is on): false = the overlay is switched on but hidden for now.
   late bool dataOverlayShown;
 
-  /// The overlay is on screen in the players: the Settings switch, the
-  /// player's button, at least one line ticked.
   bool get dataOverlayVisible =>
       dataOverlay && dataOverlayShown && dataOverlayItems.isNotEmpty;
 
-  /// Multiview's Stream info (AMD, Discord suggestion, 2026-12-06): the
-  /// ticked lines on every Multiview screen, each with its own stream's
-  /// numbers. Its own switch (Multiview's top bar, each screen's menu,
-  /// Settings), separate from the full-screen player's [dataOverlay].
-  /// Device-only, off by default.
   late bool dataOverlayMultiview;
 
-  /// Sports Trak / Settings / Search hide the background live channel's
-  /// picture while open (stream and sound keep going) — see
-  /// `TvHomeScreen._pushOverLiveVideo`. Off unless the user turned it on
-  /// or this device is on the DeviceDefaults list.
   bool get hideVideoOnSports =>
       _storage.getHideVideoOnSports() ??
       DeviceDefaults.values[DeviceDefaults.hideVideoOnSports] ??
       false;
 
-  /// True when [setting] (a DeviceDefaults name) is on only because this
-  /// device is on the list — Settings says "Automatic" under it.
   bool isAutomaticOn(String setting) {
     if (DeviceDefaults.values[setting] != true) return false;
     return switch (setting) {
@@ -306,8 +194,6 @@ class AppPreferences extends ChangeNotifier {
         null;
   }
 
-  /// Downloads the current device list in the background; a change applies
-  /// at once (compatVideo from the next channel).
   Future<void> refreshDeviceDefaults() async {
     final json = await DeviceDefaults.fetch();
     if (json == null || json == _storage.getDeviceDefaults()) return;
@@ -317,12 +203,8 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Both Movies and TV Shows hidden.
   bool get hideMoviesShows => hideMovies && hideShows;
 
-  /// Whether a content tab is hidden. Home and Settings always remain available.
-  /// The Favourites tab only shows when it's turned on, and not with both
-  /// Movies and TV Shows hidden (it would have nothing to show).
   bool isTabHidden(String tab) => switch (tab) {
         'TV' => hideLiveTv,
         'Movies' => hideMovies,
@@ -331,7 +213,6 @@ class AppPreferences extends ChangeNotifier {
         _ => false,
       };
 
-  /// A visible root tab, including Home when all three content tabs are hidden.
   String get fallbackTab =>
       ['TV', 'Movies', 'TV Shows']
           .where((tab) => !isTabHidden(tab))
@@ -345,20 +226,10 @@ class AppPreferences extends ChangeNotifier {
         _ => 'tv',
       };
 
-  /// Set once at startup from Android's own UI mode (see
-  /// DeviceTypeService) — what 'auto' actually keys off now. Not
-  /// persisted: it's a property of the device, re-detected every launch,
-  /// and a stale stored value would be worse than asking again.
   bool isTelevision = false;
 
-  /// Android API level, set at startup like [isTelevision] (0 = unknown).
   int androidSdk = 0;
 
-  /// Compatibility video: the main player draws into a texture instead of
-  /// a native view (see PlaybackService.textureVideo). Default on for
-  /// Android 7 and older: a 1st-gen Fire TV Stick 4K (Fire OS 6.7) showed
-  /// the picture twice (a small copy top-left over the full one) and
-  /// striped garbage with the native view (user photos, 2026-10-20).
   bool get compatVideo =>
       _storage.getCompatVideo() ??
       DeviceDefaults.values[DeviceDefaults.compatVideo] ??
@@ -370,42 +241,18 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// HDMI audio passthrough on the main player (Android, off by default):
-  /// Dolby Digital / Atmos / DTS go to the soundbar or receiver undecoded
-  /// (vendored `AudioPassthrough`). Off since 2026-10-07 for every player
-  /// because passthrough audio ignores the app's volume, which let muted
-  /// Multiview screens keep playing; Multiview stays decoded either way.
-  /// Opt-in after a user missed Atmos (Discord, 2026-10-22). Device-only.
   bool get audioPassthrough => _storage.getAudioPassthrough();
 
-  /// Settings > Vesper AI > Vesper shortcut (device-only, on by default).
   bool get vesperShortcut => _storage.getAiShortcut();
   Future<void> setVesperShortcut(bool value) async {
     await _storage.setAiShortcut(value);
     notifyListeners();
   }
 
-  /// Audio delay / A/V sync (Android + Windows, device-only, 0 by default): positive =
-  /// sound later, negative = sooner, in ms (vendored `AudioDelay`). Applies
-  /// at once while playing. Shield + soundbar user, sound ahead on some
-  /// sports channels (2026-11-05).
   int get audioDelayMs => _storage.getAudioDelayMs();
 
-  /// Green-flicker fix (Android, off by default, device-only): the main
-  /// player's video surface as a media overlay (vendored `VideoLayering`),
-  /// for NVIDIA Shield green frames under the translucent guide without
-  /// losing HDR the way Compatibility video does (Shield user, 2026-10-23).
   bool get videoMediaOverlay => _storage.getVideoMediaOverlay();
 
-  /// Native video surface (beta, Android, device-only): the main player in a
-  /// plain SurfaceView behind a transparent Flutter view
-  /// (`widgets/native_video_hole.dart`). Read at launch: applies after a
-  /// restart. For HDR / green flicker through the platform view (Fire TV
-  /// Cube, NVIDIA Shield, 2026-10-24). Untouched = on for a TV box, off for a
-  /// phone or tablet: there the surface moved under each scrolled frame made
-  /// the page jump back to the top (Sports Trak with a game in the small
-  /// player, 2026-12-05). MainActivity decides the same way at launch; read
-  /// after [isTelevision] is set (main.dart).
   bool get nativeVideoSurface =>
       _storage.getNativeVideoSurface(onByDefault: isTelevision);
 
@@ -437,13 +284,8 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Settings > Playback > Frame rate & resolution (device-only): switch the TV to the
-  /// video's frame rate / resolution ([DisplayMatch] on Android, off by default;
-  /// [AppleTvDisplayMatch] on Apple TV, frame rate only, on by default).
   bool get matchFrameRate => _storage.getMatchFrameRate();
 
-  /// Settings > Playback > Video player (iPhone / iPad / Apple TV on 18+,
-  /// device-only): which engine plays full screen ([PlayerEngine]).
   PlayerEngineChoice get playerEngine =>
       PlayerEngineChoice.parse(_storage.getPlayerEngine());
 
@@ -475,10 +317,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Live TV groups column order (filter icon above Favourites): display-only,
-  /// device-only. Unset starts at A–Z. The sort runs on the group titles
-  /// when the column is built, not on the channel list. Moving a group
-  /// switches back to provider order.
   LiveGroupSort get liveGroupSort =>
       LiveGroupSort.values
           .where((s) => s.name == _storage.getLiveGroupSort())
@@ -490,16 +328,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Where the app opens after the splash (user request: "load on Sports
-  /// Trak"): `tv` (default), `movies`, `series`, `hub` (Media Hub),
-  /// `sports` or `music` (V-Musik, owner 2026-12-05: "I'd use my VesperTV
-  /// app on my phone for the music 90% of the time"). A hidden tab falls
-  /// back to a visible section. With "Resume last channel in full screen"
-  /// on and another section chosen, the channel resumes in the background
-  /// instead (main.dart `_autoResumeLastChannel`): the chosen section wins;
-  /// V-Musik resumes no channel at all (music and live TV never play
-  /// together). Device-only: never synced (`_syncSkipExact`), though a
-  /// Transfer or backup takes it to the new device.
   String get startSection => _storage.getStartSection() ?? 'tv';
 
   void setStartSection(String value) {
@@ -507,7 +335,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The choices and their (untranslated) names.
   static const startSections = [
     ('home', 'Home'),
     ('tv', 'TV'),
@@ -518,41 +345,24 @@ class AppPreferences extends ChangeNotifier {
     ('music', 'V-Musik'),
   ];
 
-  /// V-Musik exists in this build on this platform (set by main.dart:
-  /// never on Apple or in App Store builds).
   static bool musicSupported = false;
 
-  /// Apple (iPhone, iPad, Apple TV): V-Musik plays from a V-Musik server
-  /// added in Media Hub (set by main.dart).
   static bool musicFromServer = false;
 
-  /// V-Musik can be opened here: its own (Android, computers), or Apple's
-  /// while a V-Musik server is added (owner, 2026-12-07: no "Open on
-  /// V-Musik" on the iPhone with the box added).
   static bool get musicOpens =>
       musicSupported || (musicFromServer && MusicCatalog.available);
 
-  /// V-Musik settings > App > Music only, as this run started (set by
-  /// main.dart at launch; a change restarts the app). On: VesperTV is
-  /// V-Musik alone (its screen is the root, Back leaves the app) and the
-  /// live TV / catalog / guide work never starts. The V-Musik server,
-  /// profiles, sync, backups and updates keep working. Android and
-  /// computers (where V-Musik plays itself); never Apple.
   static bool musicOnly = false;
 
-  /// The saved choice (this device only, never synced).
   bool get musicOnlyChosen => _storage.getMusicOnly();
 
   Future<void> setMusicOnly(bool value) => _storage.setMusicOnly(value);
 
-  /// [startSections] this device can open on (V-Musik only where it
-  /// opens and isn't hidden).
   List<(String, String)> get availableStartSections => [
         for (final s in startSections)
           if (s.$1 != 'music' || (musicOpens && !hideMusic)) s
       ];
 
-  /// [startSection] unless what it names is hidden.
   String get effectiveStartSection => musicOnly
       ? 'music'
       : switch (startSection) {
@@ -566,10 +376,6 @@ class AppPreferences extends ChangeNotifier {
           final s => s,
         };
 
-  /// Subtitle text size, a factor on the player's own size (two users asked
-  /// for bigger/smaller subtitles). Picked in the player's Subtitles menu;
-  /// read by `SubtitleOverlay` (Android) and the Windows player's
-  /// `SubtitleViewConfiguration`. Device-only: a TV and a phone differ.
   double get subtitleScale => _storage.getSubtitleScale();
 
   void setSubtitleScale(double value) {
@@ -577,9 +383,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Subtitle background, colour and font ([SubtitleStyle]): Settings >
-  /// Playback > Audio & subtitles or the player's Subtitles menu > Subtitle
-  /// style. Device-only, like the size.
   SubtitleStyle get subtitleStyle => SubtitleStyle(
       background: _storage.getSubtitleBackground(),
       colour: _storage.getSubtitleColour(),
@@ -600,7 +403,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The choices, smallest first, and their (untranslated) names.
   static const subtitleSizes = [
     (0.6, 'Extra small'),
     (0.8, 'Small'),
@@ -609,7 +411,6 @@ class AppPreferences extends ChangeNotifier {
     (1.5, 'Extra large'),
   ];
 
-  /// The name of [scale] (nearest choice).
   static String subtitleSizeName(double scale) => subtitleSizes
       .reduce((a, b) => (a.$1 - scale).abs() <= (b.$1 - scale).abs() ? a : b)
       .$2;
@@ -646,8 +447,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fast startup: see [AppConstants.keyFastStartup]. Read once by the
-  /// splash, so a change applies from the next launch.
   bool get fastStartup => _storage.getFastStartup();
 
   void setFastStartup(bool value) {
@@ -655,7 +454,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ask before exiting: see [AppConstants.keyAskBeforeExit] ([AppExit.back]).
   bool get askBeforeExit => _storage.getAskBeforeExit();
 
   void setAskBeforeExit(bool value) {
@@ -663,7 +461,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// TV home screen rows: see [AppConstants.keyLauncherRows].
   bool get launcherRows => _storage.getLauncherRows();
 
   void setLauncherRows(bool value) {
@@ -671,10 +468,8 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The launcher's live games row: see [AppConstants.keyLauncherLive].
   bool get launcherLive => _storage.getLauncherLive();
 
-  /// The launcher's search: see [AppConstants.keyLauncherSearch].
   bool get launcherSearch => _storage.getLauncherSearch();
 
   void setLauncherSearch(bool value) {
@@ -687,8 +482,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Update in the background: see [AppConstants.keyBackgroundSync]. Read
-  /// once at launch, when a full catalog sync is due.
   bool get backgroundSync => _storage.getBackgroundSync();
 
   void setBackgroundSync(bool value) {
@@ -696,7 +489,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Update while VesperTV is closed (Android): see [ContentUpdates].
   bool get contentUpdates => _storage.getContentUpdates();
 
   Future<void> setContentUpdates(bool value) async {
@@ -705,7 +497,6 @@ class AppPreferences extends ChangeNotifier {
     await ContentUpdates.schedule(_storage);
   }
 
-  /// Settings > Startup > Open by itself (Android TV boxes): see [AutoStart].
   String get autoStart => _storage.getAutoStart();
 
   Future<void> setAutoStart(String value) async {
@@ -714,7 +505,6 @@ class AppPreferences extends ChangeNotifier {
     await AutoStart.changed();
   }
 
-  /// Read once after the splash; changing it applies on the next launch.
   bool get launchWithProfiles => _storage.getLaunchWithProfiles();
 
   void setLaunchWithProfiles(bool value) {
@@ -722,8 +512,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Locked profiles: minutes away before Who's watching shows again
-  /// (0 = every time VesperTV is left). Device-only.
   int get profileRelockMinutes => _storage.getProfileRelockMinutes();
 
   void setProfileRelockMinutes(int minutes) {
@@ -733,8 +521,6 @@ class AppPreferences extends ChangeNotifier {
 
   bool refinedFinish = false;
 
-  /// Focus style Quiet (`FocusLook`): no glow / gold ring, a light lift and
-  /// tint instead. Per viewer.
   bool quietFocus = false;
 
   void setQuietFocus(bool value) {
@@ -810,24 +596,19 @@ class AppPreferences extends ChangeNotifier {
     dataOverlaySize = DataOverlayOptions.size(_storage.getDataOverlaySize());
     dataOverlayShown = _storage.getDataOverlayShown();
     dataOverlayMultiview = _storage.getDataOverlayMultiview();
-    // Afterglow TV: no clock-format choice. Any 24-hour value an upstream
-    // install stored is ignored; times are always Eastern 12-hour.
+
     notifyListeners();
   }
 
-  /// Always false in this fork: times are Eastern 12-hour (see TimeFormat).
   bool get use24h => TimeFormat.use24h;
 
-  /// Kept for call-site compatibility (the Settings toggle is gone):
-  /// records the request but never enables a 24-hour clock.
   void setUse24h(bool value) {
     _storage.setTime24h(false);
     notifyListeners();
   }
 
   CyberpunkPalette _paletteById(String id) {
-    // Blue replaces Habs and its older Green / Orange alias. Resolve on
-    // read so existing viewer-scoped keys and backups stay untouched.
+
     final resolved = id == 'green_orange' || id == 'habs' ? 'blue' : id;
     return AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == resolved,
         orElse: () => AppConstants.cyberpunkPalettes.first);
@@ -845,9 +626,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A profile switch only reloads viewer-specific appearance: colours, the
-  /// guide layout and the Tabs switches. Device settings (layout, video
-  /// compatibility, clock, etc.) stay as they are.
   void reloadPaletteForViewer() {
     palette = _paletteById(_storage.getPaletteId());
     refinedFinish = _storage.getRefinedFinish();
@@ -868,7 +646,7 @@ class AppPreferences extends ChangeNotifier {
     columnLines = _storage.getColumnLines();
     frostedTabBar = _storage.getFrostedTabBar();
     guideFocusPreview = _storage.getGuideFocusPreview();
-    // The Tabs switches (and Minimalist, read from storage) are per viewer.
+
     hideMovies = _storage.getHideMovies();
     hideShows = _storage.getHideShows();
     hideLiveTv = _storage.getHideLiveTv();
@@ -898,9 +676,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 'auto' or a language code ('en', 'fr', 'es', 'it', 'el') (see L10n). Applied before `runApp` in main.dart;
-  /// changing it here re-resolves the language and notifies, and main.dart
-  /// remounts the home screen so every string is rebuilt.
   String get language => L10n.setting;
 
   Future<void> setLanguage(String value) async {
@@ -921,7 +696,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Full-video Timeline guide background: 0% solid, 100% clear.
   int get guideTransparency => _storage.getGuideTransparency();
   double get guideOverlayOpacity => 1 - guideTransparency / 100;
 
@@ -930,11 +704,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The player's menus, each on its own (owner, 2026-11-21: the info bar
-  /// may look right while the options row is too light): 0 % solid, 100 %
-  /// clear; [defaultPlayerMenuTransparency] is their look before the
-  /// settings. Bar = the live info bar + the movie / episode bar; options
-  /// row = the row of buttons under it.
   static const int defaultPlayerMenuTransparency = 15;
   int get playerBarTransparency => _storage.getPlayerBarTransparency();
   int get playerOptionsTransparency => _storage.getPlayerOptionsTransparency();
@@ -949,7 +718,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Device-only: trailer playback while browsing movie/show details, opt-in.
   bool get autoTrailers => _storage.getAutoTrailers();
 
   void setAutoTrailers(bool value) {
@@ -957,8 +725,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Device-only: Media Hub's focused card plays the title's trailer, with
-  /// sound (owner, 2026-11-26, after ARVIO's rows).
   bool get cardTrailers => _storage.getCardTrailers();
 
   void setCardTrailers(bool value) {
@@ -1002,7 +768,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The old switch (Vesper AI's compact_ui): off leaves Large alone.
   void setCompactUi(bool value) {
     if (value) {
       setUiSize('compact');
@@ -1109,7 +874,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// On = Crop (the old Fill), off = Fit: Vesper AI's switch.
   void setVideoFill(bool value) =>
       setVideoFit(value ? VideoFit.crop : VideoFit.fit);
 
@@ -1136,7 +900,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ticks or unticks one line of the overlay.
   void setDataOverlayItem(String id, bool shown) {
     final items = {...dataOverlayItems};
     shown ? items.add(id) : items.remove(id);
@@ -1163,7 +926,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The player's Show / Hide overlay button.
   void toggleDataOverlayShown() {
     dataOverlayShown = !dataOverlayShown;
     _storage.setDataOverlayShown(dataOverlayShown);
@@ -1272,9 +1034,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The On Demand tab's default choice (`AppConstants.keyOnDemandDefault`),
-  /// per viewer, as a TV home tab id ('Movies', 'TV Shows', the Favourites
-  /// tab's). [onDemandOpens] is what OK on On Demand opens.
   late String onDemandDefault;
 
   void setOnDemandDefault(String tab) {
@@ -1283,7 +1042,6 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The saved id ('movies' / 'series' / 'favourites') of an On Demand tab.
   static String onDemandIdOf(String tab) => switch (tab) {
         'TV Shows' => 'series',
         AppPreferences.favouritesTab => 'favourites',
@@ -1296,11 +1054,6 @@ class AppPreferences extends ChangeNotifier {
         _ => 'Movies',
       };
 
-  // ---- The main tabs' order and More (owner, 2026-12-08) -----------------
-
-  /// Every movable main tab, in the default order: the destinations. More
-  /// itself stays last and never moves; Settings, Update Content, Vesper AI,
-  /// Sort groups, the window rows and Exit always live in More.
   static const mainTabIds = [
     'Home',
     'search',
@@ -1313,19 +1066,15 @@ class AppPreferences extends ChangeNotifier {
     'recordings',
   ];
 
-  /// In More by default.
   static const defaultMoreTabs = ['recordings'];
 
-  /// The tabs in the pill / column, in order (hidden ones keep their place).
   List<String> tabOrder = [
     for (final id in mainTabIds)
       if (!defaultMoreTabs.contains(id)) id
   ];
 
-  /// The tabs moved into More's menu, in order (after Settings).
   List<String> moreTabs = [...defaultMoreTabs];
 
-  /// The saved layout is the default one.
   bool get tabLayoutIsDefault =>
       _listEquals(tabOrder, _defaultTabs) &&
       _listEquals(moreTabs, defaultMoreTabs);
@@ -1339,12 +1088,8 @@ class AppPreferences extends ChangeNotifier {
       a.length == b.length &&
       [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((x) => x);
 
-  /// The layout as saved / given to AI apps: `{"tabs": [...], "more": [...]}`.
   String get tabLayoutJson => jsonEncode({'tabs': tabOrder, 'more': moreTabs});
 
-  /// [raw] (`{"tabs": [...], "more": [...]}`) cleaned up: unknown ids out,
-  /// each id once, an id in neither list added at the end of its default
-  /// list.
   static (List<String>, List<String>) parseTabLayout(Object? raw) {
     Object? decoded = raw;
     if (raw is String) {
@@ -1369,8 +1114,7 @@ class AppPreferences extends ChangeNotifier {
       for (final id in ids(map['more']))
         if (!tabs.contains(id)) id
     ];
-    // An id in neither list (a newer tab, a partial list from an AI app):
-    // last in its default place's list.
+
     for (final id in mainTabIds) {
       if (tabs.contains(id) || more.contains(id)) continue;
       (defaultMoreTabs.contains(id) ? more : tabs).add(id);
@@ -1390,8 +1134,6 @@ class AppPreferences extends ChangeNotifier {
     moreTabs = more;
   }
 
-  /// A new layout ([tabs] in the pill / column, [more] in More's menu),
-  /// cleaned up like a saved one.
   void setTabLayout(List<String> tabs, List<String> more) {
     final (cleanTabs, cleanMore) = parseTabLayout({'tabs': tabs, 'more': more});
     tabOrder = cleanTabs;
@@ -1400,35 +1142,19 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Reset tab order: the default order, Recordings back in More.
   void resetTabLayout() => setTabLayout(_defaultTabs, defaultMoreTabs);
 
-  /// The On Demand tab's choices still shown (Settings > Appearance > Tabs):
-  /// Movies, Series (id 'TV Shows'), the opt-in Favourites tab. TV is its
-  /// own tab.
   List<String> get onDemandTabs => [
         'Movies',
         'TV Shows',
         AppPreferences.favouritesTab,
       ].where((t) => !isTabHidden(t)).toList();
 
-  /// What OK on On Demand opens: [onDemandDefault] when it's still shown,
-  /// else the first choice left; null = no choice left (no On Demand tab).
   String? get onDemandOpens {
     final tabs = onDemandTabs;
     return tabs.contains(onDemandDefault) ? onDemandDefault : tabs.firstOrNull;
   }
 
-  /// Settings > Appearance > Minimalist (owner, 2026-11-14): a plain IPTV
-  /// player like TiviMate in one switch. No Refined finish; the classic
-  /// Timeline guide (preview at the top), compact; groups fold away; no
-  /// Home, profiles, Sports Trak or Media Hub; the app opens on TV. Each
-  /// one stays its own setting (a tab can be turned back on by itself).
-  /// Off puts back what these settings were before it was turned on.
-  /// Per viewer (2026-11-25): with other profiles on the device it leaves
-  /// the device's own settings alone (Launch with profiles selector, Open
-  /// on, Keep groups open), so the others keep theirs; the tabs it hides
-  /// already send this viewer's start to TV ([effectiveStartSection]).
   bool get minimalist => _storage.getMinimalist();
 
   bool get _onlyViewer => _storage.getViewerProfiles().length < 2;

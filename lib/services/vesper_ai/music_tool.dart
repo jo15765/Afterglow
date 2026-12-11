@@ -1,27 +1,12 @@
 part of 'vesper_tools.dart';
 
-// V-Musik from Vesper and AI apps (owner, 2026-12-05: "Does the AI MCP
-// connector has any skill on the musik" -> "Yes and also create a XYZ
-// playlist with # songs. And someone could even add artists names as
-// references or specifications"). Search and play YouTube Music songs,
-// albums, artists and radios, the player's buttons, the queue, likes, and
-// the viewer's own V-Musik playlists: list, play, make one from songs the
-// AI picked and / or reference artists (their songs + YouTube Music's radio
-// of them), add to one. Never in an App Store build (kAppStoreBinary first,
-// so the compiler leaves the music code out: tools/appstore/check_binary.py).
-
-/// Tests: the YouTube Music client the music tool asks (the app's own when
-/// null).
 @visibleForTesting
 YtmClient? debugMusicToolYtm;
 
 YtmClient get _musicYtm => debugMusicToolYtm ?? YtmClient.instance;
 
-/// Songs a playlist gets at once.
 const _musicPlaylistMax = 100;
 
-/// Albums / artists saved or taken out at once (a library backup comes in
-/// several calls).
 const _musicSaveMax = 100;
 
 const _musicActions = [
@@ -153,7 +138,7 @@ final _musicTool = VesperTool(
     'required': ['action'],
   },
   run: (box, args, caller) async {
-    // A const first: App Store builds drop everything after it.
+
     if (kAppStoreBinary || !MusicPlayer.supported) {
       return {'error': 'V-Musik is not on this device.'};
     }
@@ -185,12 +170,9 @@ final _musicTool = VesperTool(
   },
 );
 
-// ------------------------------------------------------------------ helpers
-
 bool _musicFlag(Map<String, Object?> args, String key) =>
     args[key] == true || '${args[key]}'.toLowerCase() == 'true';
 
-/// A list argument; a model may also send one string (one per line).
 List<String> _musicStrings(Map<String, Object?> args, String key) {
   final v = args[key];
   final items = v is List
@@ -208,7 +190,6 @@ MusicLibrary _musicLibrary() =>
     MusicLibrary.instance ??
     (throw VesperToolError('V-Musik is not ready yet. Try again.'));
 
-/// Kids profiles: no music videos anywhere (V-Musik's own rule).
 List<MusicTrack> _musicKidsSafe(List<MusicTrack> songs) =>
     YtmClient.kidsProfile() ? MusicKids.items(songs) : songs;
 
@@ -238,10 +219,6 @@ Map<String, Object?> _musicCard(VesperToolbox box, MusicCollection c) => {
 String _musicFold(String s) =>
     TitleSearch.fold(s).replaceAll(RegExp(r'[^a-z0-9]'), '');
 
-/// A song's title without its version: "(feat. ...)", "(Live)",
-/// "(Z&E's Version)", "- Remastered 2011", "- Acoustic"... Only for telling
-/// the same song twice apart (the live check: "Something in the Orange" and
-/// its "(Z&E's Version)" both went in).
 String _musicBaseTitle(String title) {
   final base = cleanSongTitle(title)
       .replaceAll(RegExp(r'\s*[\(\[][^\)\]]*[\)\]]'), '')
@@ -250,8 +227,6 @@ String _musicBaseTitle(String title) {
   return base.isEmpty ? title : base;
 }
 
-/// The top result's songs come without their artist when the top result is
-/// the artist: name them, or the AI can't tell whose song it is.
 List<MusicTrack> _musicTopSongs(MusicSearchResults r) {
   final top = r.top;
   if (top is! MusicCollection || top.kind != MusicCollectionKind.artist) {
@@ -273,9 +248,6 @@ List<MusicTrack> _musicTopSongs(MusicSearchResults r) {
   ];
 }
 
-/// The song a model named, "Artist - Title" (or the other way round, or
-/// just words): YouTube Music's song search + the Spotify import's matcher
-/// (same title, one of its artists).
 Future<MusicTrack?> _musicFind(String pick) async {
   final parts = RegExp(r'^(.+?)\s+[-–—]\s+(.+)$').firstMatch(pick);
   final artist = parts?.group(1)?.trim();
@@ -288,9 +260,6 @@ Future<MusicTrack?> _musicFind(String pick) async {
       bestMatch((title: artist, artists: [title], length: null), results);
 }
 
-/// One reference artist's songs: their top songs, then (references) YouTube
-/// Music's radio of them, or (only_artists) more of their own songs. Null:
-/// no such artist on YouTube Music.
 Future<List<MusicTrack>?> _musicArtistSongs(String name,
     {required bool similar}) async {
   final ytm = _musicYtm;
@@ -312,12 +281,12 @@ Future<List<MusicTrack>?> _musicArtistSongs(String name,
       try {
         own.addAll((await ytm.page(all.id, params: all.params)).tracks);
       } on MusicUnavailable {
-        // The top songs alone.
+
       }
     }
     return _musicKidsSafe(own);
   }
-  // The artist's Mix (or, without one, a radio of their first song).
+
   final radio = page.radio;
   final seed = radio?.videoId ?? own.firstOrNull?.videoId;
   if (seed == null) return _musicKidsSafe(own);
@@ -328,15 +297,11 @@ Future<List<MusicTrack>?> _musicArtistSongs(String name,
             params: radio?.videoId == null ? null : radio?.params))
         .tracks;
   } on MusicUnavailable {
-    // Their own songs alone.
+
   }
   return _musicKidsSafe([...own.take(2), ...mix, ...own.skip(2)]);
 }
 
-/// The songs for a playlist: [given] (refs) and the model's [picks] first,
-/// in their order, then the reference [artists]' songs taken in turn, up to
-/// [count]; the same song twice (another version) only once; [skip] = songs
-/// already in the playlist.
 Future<({List<MusicTrack> songs, List<String> notFound, List<String> noArtist})>
     _musicGather({
   required int count,
@@ -367,7 +332,6 @@ Future<({List<MusicTrack> songs, List<String> notFound, List<String> noArtist})>
     add(t);
   }
 
-  // The model's own picks, four lookups at a time.
   final found = List<MusicTrack?>.filled(picks.length, null);
   var next = 0, failures = 0;
   Future<void> worker() async {
@@ -394,7 +358,6 @@ Future<({List<MusicTrack> songs, List<String> notFound, List<String> noArtist})>
     }
   }
 
-  // Reference artists fill the rest, one song of each in turn.
   final noArtist = <String>[];
   if (out.length < count && artists.isNotEmpty) {
     final pools = await Future.wait([
@@ -421,7 +384,6 @@ Future<({List<MusicTrack> songs, List<String> notFound, List<String> noArtist})>
   return (songs: out, notFound: notFound, noArtist: noArtist);
 }
 
-/// Song refs from [args]' refs (songs only).
 List<MusicTrack> _musicRefSongs(VesperToolbox box, Map<String, Object?> args) {
   final out = <MusicTrack>[];
   for (final ref in _musicStrings(args, 'refs')) {
@@ -433,8 +395,6 @@ List<MusicTrack> _musicRefSongs(VesperToolbox box, Map<String, Object?> args) {
   }
   return out;
 }
-
-// ------------------------------------------------------------------ actions
 
 Future<Map<String, Object?>> _musicSearch(
     VesperToolbox box, Map<String, Object?> args) async {
@@ -624,7 +584,7 @@ Future<Map<String, Object?>> _musicQueue(
   }
   final player = MusicPlayer.instance;
   if (!player.active) {
-    // Nothing playing: the first one starts the music.
+
     await _confirmRemote(box, caller, 'An AI app wants to play {title}.',
         {'title': songs.first.title});
   }
@@ -774,21 +734,9 @@ Future<Map<String, Object?>> _musicAddToPlaylist(
   };
 }
 
-// ------------------------------------------- saved albums and artists
-//
-// A viewer's AI filling V-Musik's Library from a backup (Discord, 2026-12-06:
-// "add save album and save artist to the AI tools. Once they do, I can fill
-// those sections in one go from your backup").
-
-/// An artist's name to compare: folded, a leading "The" left out ("The
-/// Beatles" = "Beatles").
 String _musicArtistKey(String name) => _musicFold(
     name.trim().replaceFirst(RegExp(r'^the\s+', caseSensitive: false), ''));
 
-/// The album among [albums] titled [title] (an edition like "(Deluxe)" or
-/// "- Remastered" aside) by [artist] (in the card's line, "Album • Norah
-/// Jones • 2002"). With an artist, one title starting with the other counts
-/// too; without one, only the same title.
 MusicCollection? _musicAlbumNamed(
     Iterable<MusicCollection> albums, String title, String? artist) {
   final want = _musicFold(_musicBaseTitle(title));
@@ -813,16 +761,12 @@ MusicCollection? _musicAlbumNamed(
   return null;
 }
 
-/// "Artist - Album" split (the other way round is tried by the callers), or
-/// just a title.
 ({String title, String? artist}) _musicAlbumParts(String pick) {
   final m = RegExp(r'^(.+?)\s+[-–—]\s+(.+)$').firstMatch(pick);
   if (m == null) return (title: pick.trim(), artist: null);
   return (title: m.group(2)!.trim(), artist: m.group(1)!.trim());
 }
 
-/// The album a model named: YouTube Music's search, then [_musicAlbumNamed]
-/// both ways round. A wrong album saved is worse than one not found.
 Future<MusicCollection?> _musicFindAlbum(String pick) async {
   final p = _musicAlbumParts(pick);
   final r = await _musicYtm
@@ -837,8 +781,6 @@ Future<MusicCollection?> _musicFindAlbum(String pick) async {
       _musicAlbumNamed(albums, p.artist!, p.title);
 }
 
-/// The artist a model named: YouTube Music's top card and artists, the same
-/// name only.
 Future<MusicCollection?> _musicFindArtist(String name) async {
   final r = await _musicYtm.search(name);
   final top = r.top;
@@ -849,7 +791,6 @@ Future<MusicCollection?> _musicFindArtist(String name) async {
   ].where((a) => _musicArtistKey(a.title) == want).firstOrNull;
 }
 
-/// Album / artist refs from ref + refs (a YouTube Music playlist saves too).
 List<MusicCollection> _musicRefCollections(
     VesperToolbox box, Map<String, Object?> args) {
   final out = <MusicCollection>[];
@@ -887,7 +828,6 @@ Future<Map<String, Object?>> _musicSave(
         'send the rest in another call.');
   }
 
-  // Four lookups at a time, as for playlists.
   final picks = [
     for (final a in albums) (name: a, album: true),
     for (final a in artists) (name: a, album: false),
@@ -1021,8 +961,6 @@ Future<Map<String, Object?>> _musicUnsave(
   };
 }
 
-/// The Library's saved albums, artists and YouTube Music playlists, newest
-/// first, with refs (play one, or unsave it).
 Map<String, Object?> _musicSavedList(
     VesperToolbox box, Map<String, Object?> args) {
   final saved = _musicLibrary().saved;

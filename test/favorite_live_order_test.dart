@@ -8,8 +8,6 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Supply the live favourites that enabled playlists would expose, without
-// downloading catalogs. Exercise the real ordering, persistence and moves.
 class FavoritePlaylist extends PlaylistManager {
   FavoritePlaylist(StorageService storage, this.favorites)
       : super(storage, CatalogDatabase());
@@ -69,7 +67,7 @@ void main() {
     expect(ids(), ['b::Alpha', 'a::Zulu', 'a::Group channel']);
     expect(await playlist.moveFavoriteLiveChannel(channel, 1), 1);
     expect(ids(), ['a::Zulu', 'b::Alpha', 'a::Group channel']);
-    // Favourite moves never write provider channel order.
+
     expect(storage.getChannelOrder('a'), isEmpty);
     expect(storage.getChannelOrder('b'), isEmpty);
   });
@@ -147,7 +145,7 @@ void main() {
     expect(now.map((c) => c.id),
         ['a::CP24', 'a::TSN', 'a::CNN', 'a::Seinfeld 24/7', 'a::Fox']);
     expect(ids(), now.map((c) => c.id));
-    // A hidden playlist's favourite keeps its saved slot.
+
     expect(storage.getFavoriteLiveOrder()[1], 'hidden::missing');
   });
 
@@ -162,7 +160,7 @@ void main() {
     await playlist.setFavoriteLiveSort(FavoriteLiveSort.zToA);
     expect(ids(mix: true), ['a::Zulu', 'a::Group channel', 'b::Alpha']);
     expect(
-        ids(), original); // Mixed-playlist setting off ignores the sort view.
+        ids(), original);
     await playlist.setFavoriteLiveSort(FavoriteLiveSort.original);
     expect(ids(mix: true), original);
   });

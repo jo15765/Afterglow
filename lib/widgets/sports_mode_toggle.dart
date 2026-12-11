@@ -8,7 +8,6 @@ import '../services/playback_service.dart';
 import 'tv_switch_list_tile.dart';
 import '../utils/desktop_platform.dart';
 
-/// Both entries change one viewer preference and return to the rebuilt home.
 class SportsModeToggle extends StatefulWidget {
   const SportsModeToggle({super.key});
 
@@ -25,7 +24,7 @@ class _SportsModeToggleState extends State<SportsModeToggle> {
     final prefs = context.read<AppPreferences>();
     final navigator = Navigator.of(context);
     try {
-      // A new home must not leave an invisible preview using a connection.
+
       await context.read<PlaybackService>().stop();
       if (usesMediaKit) DesktopMiniPlayer.instance.clear();
       if (!mounted) return;
@@ -50,4 +49,3 @@ class _SportsModeToggleState extends State<SportsModeToggle> {
         onChanged: _change,
       );
 }
-

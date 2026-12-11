@@ -1,9 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/utils/title_search.dart';
 
-/// Group Management's search matches the start of any word in the name:
-/// providers prefix groups ("US| Entertainment") and "ent" must still find
-/// them, but never mid-word (Hide results acts on every match).
 void main() {
   const groups = [
     'US| Entertainment',
@@ -24,7 +21,7 @@ void main() {
   });
 
   test('never in the middle of a word', () {
-    // "Documentaries" contains "ent", but not at a word start.
+
     expect(find('ent'), isNot(contains('Documentaries')));
     expect(find('tainment'), isEmpty);
   });

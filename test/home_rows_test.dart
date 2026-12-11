@@ -4,7 +4,7 @@ import 'package:nox_iptv/services/home_rows.dart';
 void main() {
   test('a new viewer gets every row in the default order', () {
     final rows = HomeRows.parse(null);
-    // Media Hub collections go under Continue Watching and its rows.
+
     expect(rows.visible, [
       HomeRowKind.games,
       HomeRowKind.continueWatching,
@@ -28,15 +28,14 @@ void main() {
       HomeRowKind.recentChannels
     ]);
     expect(rows.hidden, {HomeRowKind.games});
-    // Rows added in a later version are appended, shown; the Watch list and
-    // Collections go under Continue Watching.
+
     expect(rows.visible, contains(HomeRowKind.newShows));
     final continueAt = rows.order.indexOf(HomeRowKind.continueWatching);
-    // Media Hub's Continue Watching (its own row since 2026-12-06).
+
     expect(rows.order[continueAt + 1], HomeRowKind.hubContinue);
     expect(rows.order[continueAt + 2], HomeRowKind.watchList);
     expect(rows.order[continueAt + 3], HomeRowKind.collections);
-    // Media Hub rows chosen for Home: under the collections (2026-11-30).
+
     expect(rows.order[continueAt + 4], HomeRowKind.hubRows);
     expect(HomeRows.parse(rows.encoded).encoded, rows.encoded);
   });
@@ -54,15 +53,15 @@ void main() {
       'new_movies',
       'new_shows'
     ]);
-    rows.move(HomeRowKind.recentChannels, -1); // over hidden Continue
+    rows.move(HomeRowKind.recentChannels, -1);
     expect(rows.visible.first, HomeRowKind.recentChannels);
-    rows.move(HomeRowKind.recentChannels, -1); // already first
+    rows.move(HomeRowKind.recentChannels, -1);
     expect(rows.visible.first, HomeRowKind.recentChannels);
-    rows.move(HomeRowKind.newShows, 1); // already last
+    rows.move(HomeRowKind.newShows, 1);
     expect(rows.visible.last, HomeRowKind.newShows);
     expect(rows.hidden, {
       HomeRowKind.continueWatching,
-      // Came in hidden: Continue Watching (which showed it) was.
+
       HomeRowKind.hubContinue,
       HomeRowKind.watchList,
       HomeRowKind.collections,
@@ -102,7 +101,7 @@ void main() {
       expect(rows.order[at + 1], HomeRowKind.hubContinue);
       expect(rows.order[at + 2], HomeRowKind.watchList);
       expect(rows.hidden, isEmpty);
-      // Saved like any row: moved / hidden on its own from now on.
+
       rows.setHidden(HomeRowKind.hubContinue, true);
       final back = HomeRows.parse(rows.encoded);
       expect(back.hidden, {HomeRowKind.hubContinue});
@@ -119,7 +118,7 @@ void main() {
       ]);
       expect(rows.hidden,
           containsAll([HomeRowKind.continueWatching, HomeRowKind.hubContinue]));
-      // Showing it again doesn't bring the other back.
+
       rows.setHidden(HomeRowKind.hubContinue, false);
       final back = HomeRows.parse(rows.encoded);
       expect(back.visible, contains(HomeRowKind.hubContinue));

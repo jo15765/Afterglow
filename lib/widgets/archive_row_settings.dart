@@ -77,10 +77,6 @@ class _ArchiveRowSettings extends StatefulWidget {
   State<_ArchiveRowSettings> createState() => _ArchiveRowSettingsState();
 }
 
-/// Left / Right walk a row's buttons in order: hide, pin, up, down,
-/// rename. Flutter's own directional search jumped from hide straight to
-/// the pen and back, so pin / up / down were out of the remote's reach
-/// (owner photo, 2026-11-11). Up / Down stay Flutter's (row to row).
 class _ArchiveRowSettingsState extends State<_ArchiveRowSettings> {
   final Map<String, List<FocusNode>> _nodes = {};
 
@@ -110,8 +106,7 @@ class _ArchiveRowSettingsState extends State<_ArchiveRowSettings> {
     final nodes = _rowNodes(key);
     final at = nodes.indexWhere((n) => n.hasPrimaryFocus);
     if (at < 0) return KeyEventResult.ignored;
-    // The next button that can take focus (a Continue watching row's pin
-    // and arrows are off); at either end the selector stays.
+
     for (var k = at + step; k >= 0 && k < nodes.length; k += step) {
       if (nodes[k].canRequestFocus && nodes[k].context != null) {
         nodes[k].requestFocus();
@@ -121,7 +116,6 @@ class _ArchiveRowSettingsState extends State<_ArchiveRowSettings> {
     return KeyEventResult.handled;
   }
 
-  /// Moves the row and keeps the pressed arrow focused and on screen.
   void _move(String key, int step, FocusNode node) {
     context.read<ArchiveService>().moveRow(widget.type, key, step);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -156,10 +150,7 @@ class _ArchiveRowSettingsState extends State<_ArchiveRowSettings> {
           child: ListView.builder(
               shrinkWrap: true,
               itemCount: rows.length,
-              // A moved row keeps its element (and the arrow's focus):
-              // without it the row was rebuilt at its new index and the
-              // focus highlight vanished until the next arrow key (owner,
-              // 2026-11-12).
+
               findChildIndexCallback: (key) {
                 final i = rows.indexWhere((r) => ValueKey(r.key) == key);
                 return i < 0 ? null : i;
@@ -221,7 +212,7 @@ class _ArchiveRowSettingsState extends State<_ArchiveRowSettings> {
                                   icon: const Icon(Icons.edit_outlined),
                                   onPressed: () =>
                                       renameArchiveRow(context, row)),
-                              // On Home too (owner, 2026-11-30).
+
                               IconButton(
                                   focusNode: nodes[5],
                                   tooltip: service.rowOnHome(row.key)

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,8 +15,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 
 import 'wide_guide_back_test.dart' show GuidePlaylist;
 
-/// 38 seasons (The Young and the Restless, owner 2026-11-02): Right to the
-/// end of the season row, then Left back: the row must scroll back too.
 void main() {
   testWidgets('season row scrolls back with Left on a long show',
       (tester) async {
@@ -75,7 +72,6 @@ void main() {
       return box.left >= 0 && box.right <= 1920;
     }
 
-    // Down from Play to the season row.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     for (var i = 0; i < 37; i++) {

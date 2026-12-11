@@ -8,11 +8,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Transfer > Receive on this device: the whole keypad must be on screen on
-/// a TV without scrolling (Apple TV photo, 2026-11-22: the Back / 0 / OK row
-/// was cut off at the bottom). A TV screen is 960x540 (Android TV boxes;
-/// Apple TV through TvCanvas), and Apple TV also reports its safe area
-/// (60 pt top / bottom, 80 pt left / right at 1920x1080 = 30 / 40 here).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -62,7 +57,7 @@ void main() {
         expect(rect.bottom, lessThanOrEqualTo(screenBottom),
             reason: 'key $i ends at ${rect.bottom}, screen at $screenBottom');
       }
-      // The code (16 slots) beside it, whole and on screen.
+
       final code = tester.getRect(find.textContaining('····'));
       expect(code.left, greaterThanOrEqualTo(safeArea.left));
       expect(code.right, lessThanOrEqualTo(tester.getRect(keys.first).left));
@@ -73,7 +68,6 @@ void main() {
     });
   }
 
-  // Not only TVs: any OS's screen, by its size.
   for (final (name, size, platform) in [
     ('phone on its side', const Size(844, 390), TargetPlatform.android),
     ('iPhone on its side', const Size(844, 390), TargetPlatform.iOS),
@@ -99,7 +93,7 @@ void main() {
         child: const MaterialApp(home: TransferScreen()),
       ));
       await tester.pumpAndSettle();
-      // The Transfer menu scrolls on a short screen.
+
       await tester.ensureVisible(find.text('Receive on this device'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Receive on this device'));

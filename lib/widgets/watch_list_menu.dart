@@ -7,12 +7,6 @@ import '../services/vesper_ai/watch_list.dart';
 import 'glass_menu.dart';
 import 'tv_dialog_option.dart';
 
-/// Hold OK on a watch list card (Media Hub > Watch list, the Watch list row
-/// of Movies / TV Shows): Mark as done (or Mark as not done) first, then
-/// Remove from watch list. Hold used to take the title off at once; with
-/// Done beside it, a menu keeps a title from going by accident (Critical,
-/// Discord, 2026-12-06). Home's Watch list row has the same two in its row
-/// menu.
 Future<void> showWatchListItemMenu(
     BuildContext context, WatchListItem item) async {
   final storage = context.read<StorageService>();
@@ -39,7 +33,7 @@ Future<void> showWatchListItemMenu(
       ],
     ),
   );
-  // Another profile by now (a sync, a profile switch): not its list.
+
   if (choice == null || storage.getActiveViewerId() != viewer) return;
   if (choice == 'done') {
     await WatchList.instance.setDone(storage, item.id, !item.isDone);

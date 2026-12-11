@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -12,11 +11,6 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/player_controls.dart';
 import 'package:nox_iptv/widgets/player_pill.dart';
 import 'package:nox_iptv/widgets/phone_pill_bar.dart';
-
-// Phones / tablets: the full-screen player in the iPhone player's look
-// (owner, 2026-11-09). The bar keeps the seek bar with both times, the
-// badges and the buttons; the title moved to the top bar and play/pause
-// +-10 to the middle of the picture (PlayerTouchTransport).
 
 class _Controller extends VideoPlayerHdrController {
   _Controller() : super.networkUrl(Uri.parse('https://example.com/movie')) {
@@ -73,7 +67,7 @@ void main() {
       expect(find.text('05:00'), findsOneWidget);
       expect(find.text('2:25:00'), findsOneWidget);
       expect(find.byType(Slider), findsOneWidget);
-      // The favourite button at full touch size, above the nav bar.
+
       final star = find.byIcon(Icons.star_border);
       expect(star, findsOneWidget);
       expect(tester.getSize(star).width, greaterThanOrEqualTo(24));
@@ -104,8 +98,6 @@ void main() {
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
   });
 
-  // Owner, 2026-11-29 (phone, landscape): Data pool on, no way to open it -
-  // a remote reaches it from the options row's Stream info, a phone had none.
   testWidgets('touch bar: Stream info opens the Data pool card',
       (tester) async {
     var opened = 0;
@@ -128,13 +120,10 @@ void main() {
     await tester.tap(find.byIcon(Icons.analytics_outlined));
     expect(opened, 1);
 
-    // Data pool display off: PlayerScreen passes nothing, no button.
     await pump(tester, const Size(915, 412), bar());
     expect(find.byIcon(Icons.analytics_outlined), findsNothing);
   });
 
-  // Owner, 2026-11-29: the bottom buttons in the main tabs' pill; More (and
-  // Audio & subtitles) swap the pill for their own, Back returns.
   group('player pill', () {
     late PlaybackService playback;
 
@@ -214,7 +203,7 @@ void main() {
         ]) {
           expect(find.text(label), findsOneWidget, reason: label);
         }
-        // A favourite: the gold star.
+
         expect(
             tester.widget<Icon>(find.byIcon(Icons.star)).color, Colors.amber);
         expect(find.text('Previous episode'), findsNothing);
@@ -238,8 +227,6 @@ void main() {
       });
     }
 
-    // Owner, 2026-11-29: a Hide / Show overlay button, only while Settings >
-    // Data pool overlay is on (the caller passes it then).
     testWidgets("More has Hide overlay while the overlay's switch is on",
         (tester) async {
       overlayToggles = 0;
@@ -258,9 +245,6 @@ void main() {
           reason: 'no button while the switch is off');
     });
 
-    // cillfog, 2026-11-29 (phone in portrait): the gap after More was
-    // smaller than the one before Favourite: five 70 px slots didn't fit
-    // and the scroll cut the last one.
     testWidgets('a narrow phone: the first pill fits, even gaps at both ends',
         (tester) async {
       await pumpBar(tester, const Size(340, 760));
@@ -275,13 +259,11 @@ void main() {
       expect(((first.left - shell.left) - (shell.right - last.right)).abs(),
           lessThan(2));
       expect(last.width, greaterThanOrEqualTo(PlayerPill.minSlotWidth));
-      // A wide screen: wider slots.
+
       await pumpBar(tester, const Size(915, 412));
       expect(slot('More').width, PlayerPill.wideSlotWidth);
     });
 
-    // Owner, 2026-11-29 (phone on its side): "the pill could be more
-    // centered or take up more space".
     testWidgets('a phone on its side: the pill in the middle, wider slots',
         (tester) async {
       await pumpBar(tester, const Size(915, 412));

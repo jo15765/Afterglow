@@ -5,9 +5,6 @@ import 'package:nox_iptv/services/vesper_ai/vesper_ai.dart';
 import 'package:nox_iptv/services/vesper_ai/vesper_commands.dart';
 import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 
-/// Vesper voice search tuning (user report, 2026-11-06): "TSN 1" heard as
-/// "TSN one" found nothing and played Sportsnet One; asking for all TSN /
-/// CBS east and west, a PPV category or the English feed of a game.
 void main() {
   List<String> rank(List<String> names, String q, {int limit = 20}) =>
       rankByName(names, q, (n) => n, limit: limit);
@@ -95,7 +92,7 @@ void main() {
       }
       expect(TitleSearch('project x').matches('EN - project X - 2012'), isTrue);
       expect(p('search the simpsons show')?.args['query'], 'simpsons');
-      // Nothing but the kind word: kept.
+
       expect(p('search movie')?.args['query'], 'movie');
     });
 
@@ -119,7 +116,7 @@ void main() {
           {'team': 'montreal canadiens', 'list': true});
       expect(p('quelle chaîne passe le match du Canadien')?.args['team'],
           'canadien');
-      // A team playing, no "game" word.
+
       for (final (s, team) in [
         (
           'What channel are the Montreal Canadiens playing tonight',
@@ -134,7 +131,7 @@ void main() {
         expect(p(s)?.args, {'team': team, 'list': true}, reason: s);
       }
       expect(p('what channel is jeopardy on')?.args['list'], isNot(isTrue));
-      // An odd question is no game to play.
+
       expect(p('is there a habs game'), isNull);
       expect(p('put on the habs game')?.args, {'team': 'habs'});
     });
@@ -150,7 +147,7 @@ void main() {
         expect(p(s)?.tool, 'play_feed', reason: s);
         expect(p(s)?.args, {'name': 'rds'}, reason: s);
       }
-      // Plain channel commands unchanged.
+
       expect(p('put on RDS')?.tool, 'play');
       expect(p('switch to the guide')?.args, {'section': 'guide'});
     });
@@ -206,7 +203,7 @@ void main() {
           {'section': 'group', 'query': 'live events'});
       expect(p('ouvre la catégorie PPV')?.args,
           {'section': 'group', 'query': 'ppv'});
-      // Still sections / channels.
+
       expect(p('open the guide')?.args, {'section': 'guide'});
       expect(p('switch to TSN 1')?.tool, 'play');
       expect(p('open channel 5')?.tool, isNot('open'));

@@ -12,14 +12,13 @@ void main() {
     await storage.init();
     Real4kChannels.init(storage);
 
-    Real4kChannels.record('p::sky4k', 0, 0); // still starting: ignored
+    Real4kChannels.record('p::sky4k', 0, 0);
     expect(Real4kChannels.contains('p::sky4k'), isFalse);
 
     Real4kChannels.record('p::sky4k', 3840, 2160);
     expect(Real4kChannels.contains('p::sky4k'), isTrue);
     expect(storage.getReal4kChannels(), {'p::sky4k'});
 
-    // A "4K" channel that's really 1080p: never tagged, or untagged.
     Real4kChannels.record('p::sky4k', 1920, 1080);
     expect(Real4kChannels.contains('p::sky4k'), isFalse);
     expect(storage.getReal4kChannels(), isEmpty);

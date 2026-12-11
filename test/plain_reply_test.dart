@@ -8,9 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/plain_reply.dart';
 import 'package:nox_iptv/services/xtream_api_service.dart';
 
-/// GitHub #42 (LOG-JREGT4): a server whose gzip replies are broken. Asked
-/// with gzip it says gzip and sends garbage; asked with `identity` it sends
-/// the list plain.
 Future<HttpServer> _brokenGzipServer(List<String> asked) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   server.autoCompress = false;
@@ -33,7 +30,7 @@ Future<HttpServer> _brokenGzipServer(List<String> asked) async {
           });
     if (accept.contains('gzip')) {
       req.response.headers.set('content-encoding', 'gzip');
-      // A gzip header, then bytes that aren't deflate data.
+
       req.response.add([0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 0x03, 0xff, 0xff]);
       req.response.add(utf8.encode(body));
     } else {
@@ -62,7 +59,6 @@ void main() {
     expect(asked.first, contains('gzip'));
     expect(asked.last, 'identity');
 
-    // The server is now asked uncompressed straight away.
     asked.clear();
     await api.getLiveStreams(categoryNames: {'5': 'News'});
     expect(asked, ['identity']);
@@ -74,7 +70,7 @@ void main() {
     expect(PlainReply.unpack(text, 'gzip'), text);
     expect(PlainReply.unpack(zlib.encode(text), 'deflate'), text);
     expect(PlainReply.unpack(text, null), text);
-    // Broken gzip: what came, unchanged.
+
     final broken = [0x1f, 0x8b, 0x08, 0, 1, 2, 3];
     expect(PlainReply.unpack(broken, 'gzip'), broken);
   });

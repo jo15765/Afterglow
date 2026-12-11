@@ -12,10 +12,6 @@ import 'package:nox_iptv/services/xtream_switch.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Edit login built a new profile and copied only a few settings over, so
-/// saving it lost the playlist's backup servers, extra guides, tab
-/// priorities...
-
 class _Manager extends PlaylistManager {
   _Manager(StorageService storage) : super(storage, CatalogDatabase());
   final entries = <PlaylistProfile>[];
@@ -113,8 +109,6 @@ void main() {
     return (manager, <ChangeNotifier>[playback, prefs, epg]);
   }
 
-  /// Types each value of [typed] into the field now holding its key, saves,
-  /// and gives the profile saved.
   Future<Map<String, dynamic>> edit(WidgetTester tester,
       PlaylistProfile profile, Map<String, String> typed) async {
     final (manager, services) = await open(tester, profile);
@@ -123,7 +117,7 @@ void main() {
       await tester.pump();
     }
     await tester.tap(find.widgetWithText(FilledButton, 'Save Changes'));
-    // The guide's first fetch is not awaited; nothing here waits on it.
+
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -135,7 +129,6 @@ void main() {
     return saved;
   }
 
-  /// [before] saved again with only [changed] different.
   Map<String, dynamic> expected(
           PlaylistProfile before, Map<String, dynamic> changed) =>
       PlaylistProfile.fromJson({...before.toJson(), ...changed}).toJson();
@@ -153,12 +146,11 @@ void main() {
         }));
   });
 
-  /// What described the old login, read again at the next connect.
   const oldAccount = <String, dynamic>{
     'expiresAt': null,
     'maxConnections': null,
     'serverTimeOffsetMinutes': null,
-    // The typed server is tried first, not the old one's stand-in.
+
     'lastWorkingServer': null,
   };
 

@@ -12,9 +12,6 @@ import 'package:nox_iptv/widgets/hidden_channel_tag.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Settings > Sports Trak > Find games in hidden groups (owner, 2026-11-25):
-/// Sports Trak's channels also come from hidden live groups; channels
-/// hidden one by one stay out; never on a kids profile.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -79,8 +76,7 @@ void main() {
         sortOrder: 0,
         createdAt: DateTime(2026)));
     await manager.loadPlaylist('p');
-    // A group hidden to keep the TV tidy, and one channel hidden by hand
-    // in a shown group and one in the hidden group.
+
     await manager.setGroupHidden('p', 'EVENTS', true);
     Channel named(String name) => manager
         .visibleChannels(category: 'tv')
@@ -110,7 +106,7 @@ void main() {
     expect({for (final c in channels) c.id}, hasLength(channels.length));
     expect(names(manager.sportsHiddenChannels()),
         unorderedEquals(['RDS', 'ESPN+ 02']));
-    // The TV itself is unchanged.
+
     expect(names(manager.visibleChannels(category: 'tv')), ['TSN 1', 'CNN']);
   });
 

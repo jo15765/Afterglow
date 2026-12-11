@@ -6,11 +6,9 @@ import 'gemini_provider.dart';
 import 'openai_provider.dart';
 import 'vesper_tools.dart';
 
-/// Runs one tool for the model and returns what to hand back to it.
 typedef VesperToolRunner = Future<Map<String, Object?>> Function(
     String name, Map<String, Object?> args);
 
-/// A failure the viewer should read (wrong key, quota, offline).
 class AiProviderError implements Exception {
   AiProviderError(this.message);
   final String message;
@@ -18,22 +16,16 @@ class AiProviderError implements Exception {
   String toString() => message;
 }
 
-/// The viewer's own AI (Settings > Vesper AI > Your AI). Each provider keeps
-/// its conversation in its own wire format, append-only, and runs the tool
-/// loop itself: [send] returns the final words to show / say.
 abstract class AiProvider {
-  /// 'openai' or 'gemini'.
+
   String get id;
 
-  /// Sends the viewer's [text]; tools are run through [runTool] as the
-  /// model asks for them (at most [maxRounds] rounds).
   Future<String> send(String text,
       {required String system,
       required List<VesperTool> tools,
       required VesperToolRunner runTool,
       int maxRounds = 8});
 
-  /// Forgets the conversation (a new one starts with the next [send]).
   void reset();
 
   static AiProvider? fromSettings(
@@ -49,7 +41,7 @@ abstract class AiProvider {
         final base = (baseUrl?.trim().isNotEmpty ?? false)
             ? baseUrl!.trim()
             : OpenAiProvider.defaultBaseUrl;
-        // A local server (Ollama, LM Studio) needs no key; OpenAI does.
+
         if (m.isEmpty ||
             (key.isEmpty && base == OpenAiProvider.defaultBaseUrl)) {
           return null;
@@ -67,10 +59,8 @@ abstract class AiProvider {
   }
 }
 
-/// A tool result as the text a model reads.
 String toolResultText(Map<String, Object?> result) => jsonEncode(result);
 
-/// Plain words for an HTTP failure; never includes the key or the body.
 AiProviderError httpError(String provider, http.Response res) {
   final code = res.statusCode;
   String detail = '';

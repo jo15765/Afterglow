@@ -10,12 +10,6 @@ import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'archive_sources_screen.dart';
 
-/// Optional Real-Debrid / TorBox keys (bring-your-own, like TMDB's): with
-/// one, a Media Hub title that first played as a "being downloaded" clip
-/// gets its "Ready" tag as soon as the account has it (`ArchiveReadyWatch`).
-/// Many users took this page for the place to add their debrid add-ons
-/// (owner, 2026-11-23): it first says it adds nothing to watch and opens
-/// Media Hub sources, where content is added.
 class DebridSettingsScreen extends StatefulWidget {
   const DebridSettingsScreen({super.key});
 
@@ -53,11 +47,6 @@ class _DebridSettingsScreenState extends State<DebridSettingsScreen> {
     super.dispose();
   }
 
-  /// Down out of a focused field — `EditableText` keeps arrow keys for
-  /// itself (same fix as `TmdbSettingsScreen._handleApiKeyFieldEscapeKey`).
-  /// A plain `requestFocus` scrolls nothing: Save is brought into view here
-  /// (it stayed out of sight below the floating panel's edge, owner,
-  /// 2026-12-05); a field brings itself (`TvTextFieldGate`).
   bool _handleFieldEscapeKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -76,8 +65,6 @@ class _DebridSettingsScreenState extends State<DebridSettingsScreen> {
     return false;
   }
 
-  /// Saves both at once (a key is never lost to a failed check), then asks
-  /// each service whether its key works.
   Future<void> _save() async {
     final storage = context.read<StorageService>();
     final rd = _realDebrid.text.trim();
@@ -133,7 +120,7 @@ class _DebridSettingsScreenState extends State<DebridSettingsScreen> {
     return SettingsScaffold(
       title: tr('Debrid accounts'),
       body: ListView(
-        // Sized to its rows: a floating panel hugs them.
+
         shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
@@ -171,7 +158,6 @@ class _DebridSettingsScreenState extends State<DebridSettingsScreen> {
   }
 }
 
-/// The page's first lines: this is not where movies and shows come from.
 class _NotForContent extends StatelessWidget {
   const _NotForContent({required this.onOpen});
   final VoidCallback onOpen;

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,10 +22,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Playlists > jump lands on the jumped-to playlist's first group as the
-/// column lists it (own groups above, Sort groups A-Z), and Back from the
-/// guide afterwards always lands in the groups column (JcknDew,
-/// LOG-34J43F: nothing took focus and the remote went dead).
 final _news = Channel(
   id: 'p::cu.ca',
   rawId: 'cu.ca',
@@ -67,7 +62,7 @@ class _Playlist extends PlaylistManager {
               title: 'Filler ${i.toString().padLeft(3, '0')}',
               playlistId: 'p',
               channels: [_sports]),
-        // Provider order: Zulu first; A-Z puts it last of this playlist.
+
         M3uGroup(title: 'Zulu', playlistId: 'q', channels: [_other]),
         for (var i = 0; i < 60; i++)
           M3uGroup(
@@ -92,7 +87,6 @@ class _Playlist extends PlaylistManager {
   List<Channel> catchupLiveChannels() => [_news];
 }
 
-/// Half-hour programmes from 30 h ago to 6 h ahead.
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
@@ -236,7 +230,7 @@ void main() {
   testWidgets('jump lands on the first group, Back stays alive',
       (tester) async {
     await pumpHome(tester);
-    // Into the groups column, then the Playlists row.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Playlists'));
@@ -244,13 +238,13 @@ void main() {
     await tester.tap(find.textContaining('61 groups'));
     await tester.pumpAndSettle();
     expect(focusedLabel(), 'Alpha 000');
-    // Into that group's guide, then Back / Left to the groups column.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(FocusManager.instance.primaryFocus?.debugLabel, isNot('group-row'));
-    // Far from the jump, the remembered row is gone from the lazy list.
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);

@@ -7,8 +7,6 @@ import '../../services/storage_service.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_menu_tile.dart';
 
-/// Sports Trak settings starts with country preferences; the parent Settings
-/// category has room for further sports controls without changing this page.
 class SportsCountrySettingsScreen extends StatefulWidget {
   const SportsCountrySettingsScreen({super.key});
   @override
@@ -44,7 +42,7 @@ class _SportsCountrySettingsScreenState
   Widget build(BuildContext context) => SettingsScaffold(
       title: tr('Preferred channel countries'),
       body: ListView(
-          // Sized to its rows: a floating panel hugs them.
+
           shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [

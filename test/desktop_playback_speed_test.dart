@@ -8,9 +8,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/desktop_stream_setup.dart';
 import 'package:nox_iptv/services/playback_speed.dart';
 
-/// Playback speed on computers, iPhone and Apple TV (mpv / AetherEngine):
-/// what each open asks the engine for (`openDesktopStream`). mpv keeps its
-/// `speed` from one file to the next, so every open sets one.
 Channel _channel(String raw) => Channel(
     id: 'p::$raw',
     rawId: raw,
@@ -30,9 +27,9 @@ void main() {
   test('the full screen reopens a title at its picked speed', () {
     expect(desktopOpenSpeed(movie, follows: true, live: false), 1.0);
     speed.pick(movie, 2.0);
-    // A reconnect / a source switch of the same title.
+
     expect(desktopOpenSpeed(movie, follows: true, live: false), 2.0);
-    // Another title starts at 1x.
+
     expect(desktopOpenSpeed(other, follows: true, live: false), 1.0);
     expect(speed.speedFor(movie), 1.0);
   });
@@ -40,14 +37,14 @@ void main() {
   test('a picked speed never reaches live, and live ends it', () {
     speed.pick(movie, 2.0);
     expect(desktopOpenSpeed(live, follows: true, live: true), 1.0);
-    // The live channel took over: back on the film it starts at 1x.
+
     expect(desktopOpenSpeed(movie, follows: true, live: false), 1.0);
   });
 
   test('Multiview, the preview and trailers always play at 1x', () {
     speed.pick(movie, 1.5);
     expect(desktopOpenSpeed(movie, follows: false, live: false), 1.0);
-    // ... and leave the full screen's speed alone.
+
     expect(speed.speedFor(movie), 1.5);
   });
 
@@ -65,8 +62,7 @@ void main() {
   });
 
   group('AetherEngine never woken by a rate change', () {
-    /// A fake engine whose rate change starts it, as AVPlayer's `rate`
-    /// does: the case the guard is for.
+
     late _FakeEngine engine;
     setUp(() => engine = _FakeEngine());
     tearDown(() => engine.close());
@@ -85,8 +81,7 @@ void main() {
         );
 
     test('an open that plays: 1x at once, before the first frame', () async {
-      // A 2x film, then a live channel opens (play: true): not a moment at
-      // 2x waiting for `playing`.
+
       engine.rate = 2.0;
       expect(await send(1.0, startsPlaying: true), isTrue);
       expect(engine.rates, [1.0]);
@@ -150,7 +145,7 @@ class _FakeEngine {
   Future<void> setRate(double r) async {
     rates.add(r);
     rate = r;
-    // AVPlayer: a rate starts a paused player.
+
     if (!playing) play();
   }
 

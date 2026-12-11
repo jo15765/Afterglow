@@ -1,4 +1,3 @@
-// Regression coverage for Search/Expand catalog favourites and browse limits.
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
@@ -10,8 +9,6 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Model the database's fresh objects and category LIMIT, without networking
-// or a device database. Production PlaylistManager/PlaylistSession code runs.
 class ProbeCatalog extends CatalogDatabase {
   final vodStars = <String>{};
   final seriesStars = <String>{};

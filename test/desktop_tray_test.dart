@@ -7,10 +7,6 @@ import 'package:nox_iptv/services/music_server/music_server.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Windows: V-Musik settings > V-Musik server > Keep running when VesperTV is
-/// closed (owner, 2026-12-09): closing hides the window beside the clock
-/// while the server is on, the icon says whether someone plays, the PC
-/// stays awake meanwhile, and Quit in its menu really quits.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
@@ -101,7 +97,6 @@ void main() {
     await DesktopTray.setKeepRunning(storage, true);
     expect(trayCalls, contains('show V-Musik server: on'));
 
-    // The window's X (AppExit.quit): hidden, videos and music stopped, no destroy.
     await AppExit.quit();
     expect(DesktopTray.hidden, isTrue);
     expect(videoStops, 1);
@@ -109,20 +104,17 @@ void main() {
     expect(windowCalls, contains('hide'));
     expect(windowCalls, isNot(contains('destroy')));
 
-    // Someone plays from an iPhone: the icon says so, the PC stays awake.
     server.lastAudioAt = DateTime.now();
     await DesktopTray.debugUpdate();
     expect(trayCalls, contains('show V-Musik server: playing'));
     expect(trayCalls, contains('keepAwake true'));
 
-    // A click on the icon: the window again.
     windowCalls.clear();
     await messenger.handlePlatformMessage(tray.name,
         tray.codec.encodeMethodCall(const MethodCall('open')), (_) {});
     expect(windowCalls, containsAll(['show', 'focus']));
     expect(DesktopTray.hidden, isFalse);
 
-    // Quit in its menu: really quits.
     windowCalls.clear();
     await messenger.handlePlatformMessage(tray.name,
         tray.codec.encodeMethodCall(const MethodCall('quit')), (_) {});

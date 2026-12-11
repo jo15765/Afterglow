@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -127,7 +126,7 @@ void main() {
         expect(tester.getSize(drawer).width, lessThanOrEqualTo(960 * .33));
         expect(find.text('File size: 26.3 GB'), findsOneWidget);
         expect(tester.takeException(), isNull);
-        // The same physical Back can arrive as a key and then a platform pop.
+
         if (lateSelection) {
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -146,7 +145,7 @@ void main() {
         expect(find.byType(PlayerScreen), findsOneWidget);
         expect(playback.currentChannel, same(channel));
         expect(controller.disposed, isFalse);
-        // After dismissal settles, a new intentional Back may leave playback.
+
         await tester.pump(const Duration(milliseconds: 750));
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();

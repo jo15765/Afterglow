@@ -128,9 +128,9 @@ void main() {
   }
 
   for (final items in [
-    [_item(imdb: 'tt9999999')], // Same title/year, different known film.
-    [_item(imdb: null, year: '2018')], // Remake.
-    [_item(id: '301', imdb: null), _item(id: '302', imdb: null)], // Ambiguous.
+    [_item(imdb: 'tt9999999')],
+    [_item(imdb: null, year: '2018')],
+    [_item(id: '301', imdb: null), _item(id: '302', imdb: null)],
   ]) {
     test(
         'conflicting, remade or ambiguous titles produce no Plex stream: $items',

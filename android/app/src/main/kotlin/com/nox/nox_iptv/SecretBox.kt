@@ -15,12 +15,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Secrets that never leave this device (V-Musik's YouTube Music sign-in, owner 2026-12-05): sealed
- * with an AES key made inside the Android Keystore (it can't be exported, so a copy of the file is
- * useless anywhere else) and kept in the folder Android's own backup skips (`noBackupFilesDir`).
- * Dart: `lib/services/music/ytm_account.dart` (`SecretFile`).
- */
 object SecretBox {
     private const val ALIAS = "vespertv_secret_box"
     private const val IV_BYTES = 12
@@ -57,7 +51,6 @@ object SecretBox {
         return generator.generateKey()
     }
 
-    /** [text] sealed: base64 of IV + ciphertext + tag. */
     fun seal(text: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key(true))
@@ -65,7 +58,6 @@ object SecretBox {
         return Base64.encodeToString(cipher.iv + sealed, Base64.NO_WRAP)
     }
 
-    /** The text, or null when this device can't open it (another device's file, the key gone). */
     fun open(box: String): String? {
         val key = key(false) ?: return null
         return try {

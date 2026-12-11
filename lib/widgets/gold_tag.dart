@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Shared gold outline used by channel quality and playlist labels.
 class GoldTag extends StatelessWidget {
   const GoldTag(
       {super.key,
@@ -13,7 +12,6 @@ class GoldTag extends StatelessWidget {
   final bool compact;
   final EdgeInsetsGeometry? margin;
 
-  /// Bigger text (the live player's info bar); null = compact / normal.
   final double? fontSize;
 
   @override

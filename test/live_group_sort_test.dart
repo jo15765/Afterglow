@@ -85,8 +85,7 @@ void main() {
       ChangeNotifierProvider.value(value: viewers),
     ], child: const MaterialApp(home: TvHomeScreen())));
     await tester.pumpAndSettle();
-    // Drain the one-off launch-update delay/timeout in virtual test time.
-    // Widget tests block HTTP; no real update request is made.
+
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 16));
@@ -163,7 +162,7 @@ void main() {
     await pumpHome(tester, const Size(1280, 720), television: true);
     final icon = find.byTooltip('Sort groups');
     expect(icon, findsOneWidget);
-    // Reach the icon using the same default Up traversal as a TV remote.
+
     await tester.tap(find.text('Favourites').first);
     await tester.pumpAndSettle();
     final favorite = find.text('Favourites').first;

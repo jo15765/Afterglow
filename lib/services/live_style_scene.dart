@@ -2,17 +2,6 @@ import 'dart:math' as math;
 
 import 'live_group_styles.dart' show liveStyleColor;
 
-/// A live style's scene (engine 2, owner 2026-11-27: "scope the sprite-scene
-/// engine", then "loop on focus, rest when out of focus, editor page now and
-/// AI connector updated"): small pixel-art sprites, drawn in the style file
-/// itself, moving across the group row on a timeline that loops while the
-/// row moves and shows its [rest] moment while it is still.
-///
-/// Data only, like the particle layers: every placement comes from the
-/// scene time alone ([at]), so a still row is one frame and a moving one
-/// keeps no state. Drawn by `LiveStylePainter` (live_style_view.dart).
-/// Format, limits and the editor: dev-notes/live-group-styles.md "Scenes",
-/// vespertv.app/styles/make.html, vespertv.app/styles/editor.html.
 class LiveStyleScene {
   const LiveStyleScene({
     required this.length,
@@ -22,22 +11,16 @@ class LiveStyleScene {
     required this.actors,
   });
 
-  /// Seconds per loop.
   final double length;
 
-  /// The moment shown while the row is still (seconds into the loop).
   final double rest;
 
-  /// How many sprite pixels fit the row's height (22 = a 44 px row draws
-  /// each sprite pixel 2 px square).
   final int grid;
 
   final Map<String, LiveSceneSprite> sprites;
 
-  /// Drawn in list order (later ones in front).
   final List<LiveSceneActor> actors;
 
-  // Limits: a scene stays small (a row is about 260 x 44 px).
   static const maxSprites = 12;
   static const maxSets = 6;
   static const maxFrames = 8;
@@ -47,8 +30,6 @@ class LiveStyleScene {
   static const maxKeys = 48;
   static const maxLength = 60.0;
 
-  /// Every sprite and actor drawn at [t] seconds into the loop, back to
-  /// front. Hidden actors (outside their `show` windows) are left out.
   List<LiveScenePlacement> at(double t) {
     final time = length <= 0 ? 0.0 : t - (t / length).floorToDouble() * length;
     return [
@@ -57,8 +38,6 @@ class LiveStyleScene {
     ];
   }
 
-  /// Parses [json]; null when nothing drawable is left. [notes] gets a line
-  /// for every part left out or cut to a limit (the AI tool reports them).
   static LiveStyleScene? fromJson(Object? json, {List<String>? notes}) {
     void note(String s) => notes?.add(s);
     if (json is! Map) {
@@ -108,8 +87,6 @@ class LiveStyleScene {
     );
   }
 
-  /// What [fromJson] would leave out or cut of [json] (empty = all of it is
-  /// drawn), for the AI tool's answer.
   static List<String> check(Object? json) {
     final notes = <String>[];
     fromJson(json, notes: notes);
@@ -117,8 +94,6 @@ class LiveStyleScene {
   }
 }
 
-/// One sprite: frame sets (walk, jump, idle...) of equally sized pixel
-/// frames. A pixel is an ARGB colour; 0 = clear.
 class LiveSceneSprite {
   LiveSceneSprite({
     required this.width,
@@ -129,10 +104,8 @@ class LiveSceneSprite {
 
   final int width, height;
 
-  /// Set name -> frames -> [width] x [height] pixels, row by row.
   final Map<String, List<List<int>>> sets;
 
-  /// Frames a second within a set (0 = always the first frame).
   final double fps;
 
   String get firstSet => sets.keys.first;
@@ -163,7 +136,7 @@ class LiveSceneSprite {
         palette[key] = color?.toARGB32() ?? 0;
       }
     }
-    // frames: a list of frames (one set, "default") or {set: [frames]}.
+
     final rawFrames = json['frames'];
     final rawSets = <String, List>{
       if (rawFrames is List) 'default': rawFrames,
@@ -246,8 +219,6 @@ class LiveSceneSprite {
   }
 }
 
-/// A point of an actor's path. Everything but [t], [x] and [y] holds from
-/// this point to the next one.
 class LiveSceneKey {
   const LiveSceneKey({
     required this.t,
@@ -261,22 +232,16 @@ class LiveSceneKey {
 
   final double t;
 
-  /// Across the row: 0 left, 1 right (the sprite's middle).
   final double x;
 
-  /// Down the row: 0 top, 1 bottom (the sprite's feet).
   final double y;
 
-  /// The frame set from here on.
   final String? play;
 
-  /// A hop to the next point, its height in rows (0.3 = a third of the row).
   final double arc;
 
-  /// linear, in, out or inout, to the next point.
   final String ease;
 
-  /// Faces left from here on (true) or right (false).
   final bool? flip;
 }
 
@@ -290,13 +255,10 @@ class LiveSceneActor {
 
   final String sprite;
 
-  /// Sorted by time; one point = it stays there.
   final List<LiveSceneKey> keys;
 
-  /// When it shows (seconds into the loop); empty = always.
   final List<(double, double)> show;
 
-  /// The frame set before any point names one.
   final String? play;
 
   static LiveSceneActor? fromJson(
@@ -407,7 +369,7 @@ class LiveSceneActor {
         _ => raw,
       };
       x = a.x + (b.x - a.x) * p;
-      // The hop follows the plain time, so it peaks halfway in time.
+
       y = a.y + (b.y - a.y) * p - a.arc * 4 * raw * (1 - raw);
     }
     final set = play != null && s.sets.containsKey(play) ? play : s.firstSet;
@@ -420,8 +382,6 @@ class LiveSceneActor {
   }
 }
 
-/// Where one sprite frame goes: [x] its middle, [y] its feet, as fractions
-/// of the row.
 class LiveScenePlacement {
   const LiveScenePlacement({
     required this.sprite,

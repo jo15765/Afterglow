@@ -49,24 +49,15 @@ import 'desktop_player_screen.dart';
 import 'player_screen.dart';
 import 'series_detail_screen.dart';
 import '../l10n/l10n.dart';
-import '../services/vesper_ai/vesper_ai.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/hub_title_order.dart';
 
-/// Full-screen search — a search bar plus every matching result grouped
-/// into its own horizontally-scrolling poster row (Live TV, Movies, TV
-/// Shows — in that order, each shown only when it actually has matches —
-/// then the Media Hub's Movies and TV Shows under their own heading),
-/// instead of the old single flat list gated behind a scope switch. Every
-/// content type is visible at once now, the same way a modern TV app's
-/// search results page reads.
 class SearchScreen extends StatefulWidget {
-  /// Tests: the TMDB lookup behind the Year chip.
+
   @visibleForTesting
   static TmdbEnrichmentService Function(StorageService, CatalogDatabase)?
       debugYearService;
 
-  /// Tests: the Year picks kept for the app run.
   @visibleForTesting
   static void debugForgetYears() => _SearchScreenState._yearFilters.clear();
 
@@ -76,26 +67,14 @@ class SearchScreen extends StatefulWidget {
     this.initialQuery,
   });
 
-  /// Searched at once (Vesper AI's "search for ...").
   final String? initialQuery;
 
-  /// Kept for call-site compatibility (callers still pass the tab the user
-  /// was on) but no longer used to gate results — every type now shows
-  /// together regardless of where search was opened from.
   final String initialScope;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
-/// One row's worth of built poster cards plus its first card's focus node
-/// — the latter is what [_SearchScreenState._moveRowFocus] jumps to
-/// explicitly, the same "never rely on default directional search across
-/// an arbitrary number of posters" principle `tv_home_screen.dart`'s own
-/// browse rows already established (see that file's `_browseRowKeys` doc
-/// comment) — this screen builds the same shape of problem (an unknown,
-/// potentially large number of focusable tiles across several rows) and
-/// gets the same fix.
 class _ResultRow {
   _ResultRow(
     this.label,
@@ -114,58 +93,35 @@ class _ResultRow {
   });
   final String label;
 
-  /// Its category for the Row / List switch (`live`, `movies`, `shows`,
-  /// `hub_movies`, `hub_shows`).
   final String view;
 
-  /// The heading's Row / List switch ([SearchViewSwitch]).
   final FocusNode switchNode;
 
-  /// Shown as a list: [children] are its lines, [itemNodes] their focus
-  /// nodes in order (Up / Down walk them, [_SearchScreenState._moveRowFocus]).
   final bool list;
   final List<FocusNode> itemNodes;
 
-  /// Movies / TV Shows / Media Hub in their second view: a poster grid of
-  /// this many cards a line (owner, Apple TV 1144: "for VOD and tv shows
-  /// (media hub included) users would prefer a grid type instead of list");
-  /// [children] are the cards, [itemNodes] theirs. 0 = not a grid.
   final int columns;
   bool get grid => columns > 0;
 
-  /// Results before a list's cap ([_SearchScreenState._listMax]).
   final int total;
 
-  /// Its cards' artwork height (logos are shorter than posters).
   final double posterHeight;
 
-  /// A heading drawn above this row ("Media Hub"), starting a group.
   final String? section;
 
-  /// Its cards carry a source line (taller row).
   final bool hasSource;
 
-  /// Wraps this row's header + horizontal list — see
-  /// [_SearchScreenState._ensureRowVisible]'s doc comment for why this
-  /// needs to be the whole row, not just whichever card is focused. Built
-  /// before the row's children (not inside this constructor) since the
-  /// children's own `onFocusGained` closures need to reference it too.
   final GlobalKey rowKey;
   final FocusNode firstFocusNode;
   final List<Widget> children;
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  /// Result cards (and their titles) at the TV home's browse size: bigger
-  /// on a computer, and 1.2x more with Interface size Large. They were the
-  /// TV-tuned size everywhere, and channel names a small 8 pt (Windows
-  /// user, 2026-11-14). Set each build.
+
   double _scale = 1;
   double get _cardWidth => PosterCard.width * _scale;
   double get _posterHeight => PosterCard.posterHeight * _scale;
 
-  /// The grids' cards: 16:9 with Settings > Wide cards (not on a portrait
-  /// phone), as on the TV home rows and Expand catalog. Set each build.
   bool _wideGrid = false;
   double _pageWidth = 0;
   double get _gridCardWidth =>
@@ -173,8 +129,6 @@ class _SearchScreenState extends State<SearchScreen> {
   double get _gridPosterHeight =>
       _wideGrid ? PosterCard.wideStylePosterHeight * _scale : _posterHeight;
 
-  /// Cards a grid line holds (a card is its width + 12 of padding; the
-  /// lines have 10 on each side).
   int get _gridColumns => ((_pageWidth - 20) / (_gridCardWidth + 12))
       .floor()
       .clamp(1, 1000)
@@ -183,44 +137,26 @@ class _SearchScreenState extends State<SearchScreen> {
   final _controller = TextEditingController();
   final _searchFieldFocus = FocusNode();
 
-  /// The first "Recent searches" chip — Down from the empty search field.
   final _recentFirstFocus = FocusNode(debugLabel: 'recent-search-0');
 
-  /// Holds focus (not a text field) while a picked recent search loads.
-  /// The picked chip leaves the tree with the results, and focus then went
-  /// back to the search field, reopening the keyboard (owner, 2026-10-18).
   final _resultsHolder = FocusNode(
     debugLabel: 'search-results-holder',
     skipTraversal: true,
   );
 
-  /// Set by a picked recent search: focus the first result row once built.
   bool _focusResultsWhenReady = false;
   String _query = '';
 
-  /// What the results show: [_query] once typing pauses ([_settleDelay]).
-  /// Each keystroke rebuilt the whole page (every live channel ranked, every
-  /// row built): 425-517 ms builds on a Fire Stick, the keyboard waiting on
-  /// them (LOG-EV8DPH, 2026-12-08). Now a keystroke only updates the field.
   String _shown = '';
 
   static const _settleDelay = Duration(milliseconds: 350);
 
-  // ---- Sort and Year chips (Movies, TV Shows, Media Hub) ------------------
-  // cillfog (Discord, 2026-12-08) and the owner: "newer" or by years.
-
-  /// The categories with Sort / Year chips.
   static const _chipViews = {'movies', 'shows', 'hub_movies', 'hub_shows'};
 
-  /// Sort per category, per viewer (saved).
   Map<String, String> _sortIds = const {};
 
-  /// Year per category, kept for the app run (like Expand catalog's).
   static final Map<String, CatalogYearFilter> _yearFilters = {};
 
-  /// The years of each category's matched titles (the Year menu's choices)
-  /// and the year filter in effect (null: none, or one keeping nothing for
-  /// these results, which is then not applied).
   final Map<String, List<int?>> _matchedYears = {};
   final Map<String, CatalogYearFilter?> _yearInEffect = {};
 
@@ -229,8 +165,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
   SearchSort _sortOf(String view) => SearchSort.of(_sortIds[view]);
 
-  /// [items] after the category's Year and Sort, the same list object while
-  /// neither they nor the items change (the rows' grouping is kept by it).
   final Map<String, (Object, SearchSort, CatalogYearFilter?, Object)> _refined =
       {};
 
@@ -259,27 +193,15 @@ class _SearchScreenState extends State<SearchScreen> {
     return out;
   }
 
-  /// The name's year, the provider's, then TMDB's ([known] = `knownYear`).
   static int? _yearOfName(String name, int? known) =>
       searchTitleYear(name) ?? known;
 
-  /// Results whose year TMDB is asked at most, per category and search.
   static const _yearLookupMax = 200;
 
-  /// Categories whose TMDB years are being looked up ("Finding years…").
   final Set<String> _findingYears = {};
 
-  /// Ticks when looked-up years came in, so an open Year menu counts again.
   final ValueNotifier<int> _yearsTick = ValueNotifier(0);
 
-  /// The playlists' Movies / TV Shows results still without a year, looked
-  /// up on TMDB with the viewer's key (cillfog, 1241: Search never asked,
-  /// so his trimmed catalog had no years). Asked when the Year chip opens
-  /// or Sort Newest / Oldest is picked, never blocking: what's known shows
-  /// at once, and the rows and the menu follow each answer.
-  /// [TmdbEnrichmentService] skips what it asked in the last 30 days and
-  /// writes the answers to the catalog. The name's and the provider's years
-  /// still come first.
   void _findYears(String view) {
     if (view != 'movies' && view != 'shows') return;
     if (_findingYears.contains(view)) return;
@@ -289,7 +211,7 @@ class _SearchScreenState extends State<SearchScreen> {
       storage = context.read<StorageService>();
       db = context.read<CatalogDatabase>();
     } catch (_) {
-      return; // No catalog here (a test without one).
+      return;
     }
     final key = storage.getTmdbApiKey();
     if (key == null || key.isEmpty) return;
@@ -297,7 +219,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (items is! List) return;
     final service = (SearchScreen.debugYearService ??
         TmdbEnrichmentService.new)(storage, db);
-    // Search closed, or other results on screen: no more asking.
+
     bool stop() => !mounted || !identical(_refined[view]?.$1, items);
     Future<void> Function()? run;
     if (items is List<Channel>) {
@@ -305,7 +227,7 @@ class _SearchScreenState extends State<SearchScreen> {
         for (final c in items)
           if (_yearOfName(c.name, c.knownYear) == null) c,
       ].take(_yearLookupMax).toList();
-      // M3U shows are Channels too: TMDB's TV lookup is for real shows.
+
       if (pending.isNotEmpty && view == 'movies') {
         run = () => service.enrichVod(pending,
             stop: stop,
@@ -335,8 +257,7 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!mounted) return;
       setState(() {
         _findingYears.remove(view);
-        // The answers landed on the results in place: filter, sort and
-        // group them again (an unchanged list keeps its old cards).
+
         _refined.remove(view);
         _titleGroups.remove(view == 'movies' ? 'vod' : 'series');
       });
@@ -344,9 +265,6 @@ class _SearchScreenState extends State<SearchScreen> {
     }));
   }
 
-  /// A lookup's progress: an open Year menu counts again at most every
-  /// 400 ms. The page waits for the end: rebuilding it each time is slow on
-  /// a weak box, and the cards would move under the remote.
   void Function(int, int) _yearsProgress(
       String view, List<int?> Function() years) {
     var last = DateTime.fromMillisecondsSinceEpoch(0);
@@ -360,8 +278,6 @@ class _SearchScreenState extends State<SearchScreen> {
     };
   }
 
-  /// After the page counted the years again (its next build), the Year
-  /// menu reads them.
   void _countYearsAgain() => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _yearsTick.value++;
       });
@@ -419,7 +335,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   on: filter == current,
                   detail: count == null ? null : '$count'),
             );
-        // Counts again as TMDB's years come in ([_findYears]).
+
         return ValueListenableBuilder<int>(
           valueListenable: _yearsTick,
           builder: (context, _, __) {
@@ -471,8 +387,6 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
-  /// The heading's Sort and Year chips after its Row / Grid switch; Left /
-  /// Right walk switch, Sort, Year.
   List<Widget> _chips(_ResultRow row, int rowIndex) {
     final view = row.view;
     final sortNode = _chipNode('sort|$view'),
@@ -537,62 +451,35 @@ class _SearchScreenState extends State<SearchScreen> {
               _chipNode('year|${row.view}').hasPrimaryFocus));
   List<String> _recentSearches = [];
 
-  /// Xtream Movies/TV Shows results, queried from [CatalogDatabase]
-  /// directly rather than `PlaylistManager.allCachedVod`/`allCachedSeries`
-  /// — those only ever reflect whatever's paged into memory this session,
-  /// capped at 300 items per category even then, so a title anywhere past
-  /// that cap in a large category was invisible to search even though it
-  /// was fully synced to disk. Null means "no query run yet for the
-  /// current text" (shows a brief loading spinner), distinct from an
-  /// empty list (a real "nothing found").
   List<Channel>? _dbVodResults;
   List<XtreamSeries>? _dbSeriesResults;
   Timer? _searchDebounce;
 
-  /// The TV guide's programmes whose title matches (Discord suggestion
-  /// "Program search": "like on Tivimate"), each with the channel it airs
-  /// on (the viewer's own channels only: a hidden one never shows); null =
-  /// not searched yet for this text.
   List<(EpgProgram, Channel)>? _programmes;
   EpgService? _guide;
 
-  /// Media Hub matches (its sources' search + loaded rows, Other left out),
-  /// by type; asked over the network, so on their own, slower debounce.
   List<(ArchiveSource, ArchiveMeta)> _hubMovies = const [];
   List<(ArchiveSource, ArchiveMeta)> _hubShows = const [];
   bool _hubSearching = false;
   Timer? _hubDebounce;
 
-  /// Media Hub sources answer one by one; their rows are applied at most
-  /// every [_hubPublishGap] so a dozen replies don't each rebuild the page.
   static const _hubPublishGap = Duration(milliseconds: 350);
   Timer? _hubPublish;
   void Function()? _pendingHubUpdate;
 
-  /// A row's results are capped: a big cached catalog matched hundreds of
-  /// titles per keystroke.
   static const _hubRowMax = 100;
 
-  /// One key + first-card node per row for the screen's lifetime. New ones
-  /// on every build remounted every row (all posters) per rebuild.
   final Map<String, GlobalKey> _rowKeys = {};
   final Map<String, FocusNode> _rowNodes = {};
   GlobalKey _rowKey(String id) => _rowKeys.putIfAbsent(id, GlobalKey.new);
   FocusNode _rowNode(String id) => _rowNodes.putIfAbsent(id, FocusNode.new);
 
-  /// Each category's Row / List switch, and its list lines' nodes (by
-  /// category + result id), kept while the page is open.
   final Map<String, FocusNode> _switchNodes = {};
   final Map<String, FocusNode> _itemNodes = {};
   FocusNode _switchNode(String view) =>
       _switchNodes.putIfAbsent(view, FocusNode.new);
   FocusNode _itemNode(String key) => _itemNodes.putIfAbsent(key, FocusNode.new);
 
-  /// Row / List per category (owner, 2026-12-02: "A single row isn't
-  /// great ... view each categories as List"). Every category opens as a
-  /// row (owner on 1140: "for channels row should be default actually
-  /// otherwise you can't see any other content"); List is the viewer's
-  /// pick, remembered per category.
   late Map<String, String> _views =
       context.read<StorageService>().getSearchViews();
   bool _isList(String view) => (_views[view] ?? 'row') == 'list';
@@ -601,18 +488,10 @@ class _SearchScreenState extends State<SearchScreen> {
     unawaited(context.read<StorageService>().setSearchViews(_views));
   }
 
-  /// A list shows at most this many results (a short query matched
-  /// thousands of channels); typing more narrows it.
   static const _listMax = 150;
 
-  /// The last Up (-1) / Down (+1): which edge a list line scrolls to.
   int _lastDelta = 1;
 
-  /// Channel names folded once while this page is open
-  /// ([TitleSearch.prepare]), kept with each channel object: a rebuilt
-  /// visible list keeps the same channels. The name is kept beside it (an
-  /// editor rename shows a new one). Gone with the page: 350k channels'
-  /// names would be ~35 MB kept for nothing.
   final _foldedNames = Expando<(String, FoldedTitle)>('search names');
 
   FoldedTitle _foldedName(Channel c) {
@@ -624,8 +503,6 @@ class _SearchScreenState extends State<SearchScreen> {
     return folded;
   }
 
-  /// Local matches of the last query per category, reused while neither the
-  /// query nor the channel list changed (Media Hub replies rebuild the page).
   final Map<String, (Object, List<Channel>)> _localMatches = {};
   List<Channel> _matching(
     PlaylistManager playlist,
@@ -641,9 +518,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
     final cached = _localMatches[category];
     if (cached != null && cached.$1 == signature) return cached.$2;
-    // Best matches first, playlist order within each: "TSN" lists the TSN
-    // channels before "Sportsnet", which only holds the letters (Vesper
-    // voice search report, 2026-11-06).
+
     final ranked = <(int, int, Channel)>[
       for (final (i, c) in all.indexed)
         if (search.rankFolded(_foldedName(c)) case final r?) (r, i, c),
@@ -653,9 +528,6 @@ class _SearchScreenState extends State<SearchScreen> {
     return found;
   }
 
-  /// One row's results as one group per title ([groupSearchTitles]), kept
-  /// while that row's result list is the same object (Media Hub replies
-  /// rebuild the page; the grouping runs once per query).
   final Map<String, (Object, Object)> _titleGroups = {};
   List<SearchTitleGroup<T>> _grouped<T>(
     String row,
@@ -678,32 +550,25 @@ class _SearchScreenState extends State<SearchScreen> {
   ) =>
       _grouped(row, items, (c) => c.name, (c) => c.knownYear);
 
-  /// -1 means the search field/suggestion pills, otherwise an index into
-  /// whichever `_ResultRow` list [build] most recently produced — see
-  /// [_moveRowFocus].
   int _focusedZone = -1;
 
-  /// playlistId → playlist name, set by [_buildRows] only while two or
-  /// more playlists are enabled (null = no source line on the cards).
   Map<String, String>? _sourceNames;
 
   @override
   void initState() {
     super.initState();
     _recentSearches = context.read<StorageService>().getRecentSearches();
-    // Needed for a live-channel search to find anything at all — see
-    // PlaylistManager.ensureLiveChannelsLoaded's doc comment.
+
     final playlist = context.read<PlaylistManager>();
     unawaited(
       playlist.ensureLiveChannelsLoaded().then((_) => _foldLiveNames(playlist)),
     );
-    // Programme search asks the guide as the viewer types, never here
-    // (reading every title at each open cost seconds on big guides).
+
     _sortIds = context.read<StorageService>().getSearchSorts();
     try {
       _guide = context.read<EpgService>();
     } catch (_) {
-      _guide = null; // No guide here (a test without one).
+      _guide = null;
     }
     final initial = widget.initialQuery?.trim() ?? '';
     if (initial.isNotEmpty) {
@@ -713,9 +578,6 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  /// Folds the live channel names while the keyboard opens, a slice per
-  /// event-loop turn so frames keep drawing; a letter typed sooner folds
-  /// the rest itself ([_foldedName]). 68k names: ~150 ms on a PC.
   Future<void> _foldLiveNames(PlaylistManager playlist) async {
     if (!mounted) return;
     final all = playlist.visibleChannels(category: 'tv');
@@ -749,16 +611,11 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  /// Debounced so a real database query (SQL `LIKE` scan over a
-  /// potentially 100k+ row table) doesn't fire on every single keystroke
-  /// — only once typing actually pauses. Selecting a recent search
-  /// ([_runSearch]) is a deliberate one-shot action instead, so that path
-  /// searches immediately with no debounce.
   void _onQueryChanged(String value) {
     final wasEmpty = _query.isEmpty;
     _query = value;
     UserActivity.note();
-    // The clear button shows / goes.
+
     if (wasEmpty != value.isEmpty) setState(() {});
     _searchDebounce?.cancel();
     _hubDebounce?.cancel();
@@ -770,7 +627,6 @@ class _SearchScreenState extends State<SearchScreen> {
     _searchDebounce = Timer(_settleDelay, () => _applyQuery(trimmed));
   }
 
-  /// The keyboard's search key: the results now, not after the pause.
   void _submit(String value) {
     _recordSearch(value);
     final trimmed = value.trim();
@@ -779,9 +635,6 @@ class _SearchScreenState extends State<SearchScreen> {
     _applyQuery(trimmed);
   }
 
-  /// Typing paused on [trimmed]: the page shows it, and the catalog, the
-  /// guide and the Media Hub are asked (each one at a time, the latest
-  /// words only: [_askOneAtATime]).
   void _applyQuery(String trimmed) {
     if (!mounted) return;
     _clearHub();
@@ -800,17 +653,13 @@ class _SearchScreenState extends State<SearchScreen> {
     if (trimmed.isEmpty) return;
     if (programmes) _askOneAtATime('programmes', trimmed, _runProgrammeSearch);
     if (catalog) _askOneAtATime('catalog', trimmed, _runDbSearch);
-    // Asked over the network: a moment later, so a quick next word wins.
+
     _hubDebounce = Timer(
       const Duration(milliseconds: 150),
       () => _runHubSearch(trimmed),
     );
   }
 
-  /// One [ask] of each [kind] at a time: words typed while one runs wait,
-  /// and only the newest of them is asked once it ends (if it is still in
-  /// the field). On a Fire Stick each keystroke's catalog search queued
-  /// behind the last (8 in 13 s, 1-2.6 s each, LOG-EV8DPH).
   final Map<String, String?> _waitingAsk = {};
   final Set<String> _asking = {};
 
@@ -838,21 +687,15 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _runDbSearch(String query) async {
-    // Settings > General hides Movies/TV Shows: no catalog scan either.
+
     if (context.read<AppPreferences>().hideMoviesShows) return;
     final playlist = context.read<PlaylistManager>();
-    // Restricted to enabled playlists — a disabled playlist's stale
-    // cached rows shouldn't surface in search results.
-    // Xtream and stored M3U playlists alike (M3uImport).
+
     final playlistIds = playlist.shownProfiles.map((p) => p.id).toList();
-    // Goes through PlaylistManager, not CatalogDatabase directly — see
-    // PlaylistManager.searchVisibleVod's doc comment for why a direct DB
-    // search has no hidden-group awareness at all.
+
     final vod = await playlist.searchVisibleVod(query, playlistIds);
     final series = await playlist.searchVisibleSeries(query, playlistIds);
-    // The query field may have moved on to something else (or been
-    // cleared) by the time this actually returns — a stale result
-    // overwriting a newer/empty one would flash wrong results on screen.
+
     if (!mounted || _query.trim() != query) return;
     setState(() {
       _dbVodResults = vod;
@@ -961,7 +804,7 @@ class _SearchScreenState extends State<SearchScreen> {
       }
       return;
     }
-    // Typing moved on meanwhile: a stale answer must not show.
+
     if (!current()) return;
     _hubPublish?.cancel();
     _hubPublish = null;
@@ -988,9 +831,6 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// Records a completed search (explicit submit, or picking a result) for
-  /// the quick-access pills shown while the field is empty — not on every
-  /// keystroke, which would just fill history with partial fragments.
   void _recordSearch(String query) {
     if (query.trim().isEmpty) return;
     context.read<StorageService>().addRecentSearch(query).then((_) {
@@ -1012,8 +852,6 @@ class _SearchScreenState extends State<SearchScreen> {
     _applyQuery(query.trim());
   }
 
-  /// The guide's programmes for [query] ([EpgService.searchProgrammes]),
-  /// each on the first of the viewer's channels showing that guide channel.
   Future<void> _runProgrammeSearch(String query) async {
     final epg = _guide;
     if (!mounted || epg == null) return;
@@ -1034,8 +872,6 @@ class _SearchScreenState extends State<SearchScreen> {
     setState(() => _programmes = out);
   }
 
-  /// OK on a programme: on now = its channel plays; later = the guide's
-  /// programme menu (Remind me, Record...).
   void _openProgramme(EpgProgram programme, Channel channel) {
     if (programmeOnNow(programme, DateTime.now())) {
       unawaited(_openChannel(channel));
@@ -1055,12 +891,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _openChannel(Channel channel) async {
     _recordSearch(_query);
-    // See TvHomeScreen._selectChannel's matching comment — Windows has no
-    // PlaybackService-compatible player at all (video_player_hdr has no
-    // Windows implementation), so PlayerScreen below fails outright there.
-    // Every other entry point (TvHomeScreen, movie/series detail) already
-    // branches here; this one was missed, reported directly as "picking a
-    // channel from search gives a playback error" on Windows specifically.
+
     if (usesMediaKit) {
       DesktopMiniPlayer.instance.clear();
       Navigator.of(context).push(
@@ -1070,13 +901,10 @@ class _SearchScreenState extends State<SearchScreen> {
       );
       return;
     }
-    // Settings > Playback > Player: automatic external player.
+
     if (await ExternalPlayer.instance.handOff(channel)) return;
     if (!mounted) return;
-    // Awaited so PlayerScreen's own initState (which also calls play(),
-    // guarded to no-op once this channel is already current) doesn't
-    // race this call — see TvHomeScreen._selectChannel for the full
-    // explanation of the bug this avoids.
+
     await context.read<PlaybackService>().play(channel);
     if (!mounted) return;
     Navigator.of(context)
@@ -1097,16 +925,12 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// Hold OK on a channel or movie result (user report: hold played the
-  /// title instead of adding it to Favourites).
   Future<void> _toggleChannelFavorite(Channel channel) async {
     final playlist = context.read<PlaylistManager>();
     await playlist.toggleFavorite(channel);
     _favoriteFeedback(playlist.isChannelFavorited(channel.id));
   }
 
-  /// Hold OK on a movie / show / Media Hub result: favourite or watched
-  /// (title_hold_menu).
   Future<void> _holdMovie(Channel movie) async {
     final playlist = context.read<PlaylistManager>();
     final action = await showTitleHoldMenu(
@@ -1173,8 +997,6 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// A movie (or an M3U show item) opens its page — Play, Trailer and the
-  /// description — like everywhere else; only live channels play at once.
   void _openTitle(Channel channel) {
     _recordSearch(_query);
     Navigator.of(context).push(
@@ -1182,8 +1004,6 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// A movie (or M3U show) result: one copy opens as before, two or more
-  /// ask which ("Choose a source"), the copy played last first.
   Future<void> _openTitleGroup(SearchTitleGroup<Channel> group) async {
     if (!group.hasCopies) return _openTitle(group.first);
     final recent = _recentlyPlayed();
@@ -1198,7 +1018,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _openSeriesGroup(SearchTitleGroup<XtreamSeries> group) async {
     if (!group.hasCopies) return _openSeries(group.first);
-    // History keeps episodes; each knows its show.
+
     final recent = _recentlyPlayed();
     int? rankOf(XtreamSeries s) {
       for (final (i, c) in recent.indexed) {
@@ -1215,13 +1035,9 @@ class _SearchScreenState extends State<SearchScreen> {
     if (pick != null && mounted) _openSeries(pick);
   }
 
-  /// The viewer's history, newest first (both players record it); none in
-  /// a page without playback (tests).
   List<Channel> _recentlyPlayed() =>
       context.read<PlaybackService?>()?.recentlyPlayed ?? const [];
 
-  /// "Choose a source" for [group]'s copies in their order: a playlist name
-  /// per row when the copies come from two or more playlists, else "IPTV".
   Future<T?> _chooseSource<T>(
     SearchTitleGroup<T> group,
     String Function(T) nameOf,
@@ -1247,16 +1063,9 @@ class _SearchScreenState extends State<SearchScreen> {
     return group.copies[index];
   }
 
-  /// Explicit Up/Down between the search field and each result row — see
-  /// [_ResultRow]'s doc comment for why this can't be left to default
-  /// traversal. `-1` (the search field) is one end of the range, the last
-  /// built row is the other; a plain `setState`-free field assignment
-  /// (`_focusedZone`) tracks whichever currently has focus, updated by
-  /// every row's first poster *and* the search field's own focus change.
   void _moveRowFocus(int delta, List<_ResultRow> rows) {
     final target = _focusedZone + delta;
-    // Nothing typed: the recent-search chips are the one row below the
-    // field (owner: after Back closed the keyboard, Down went nowhere).
+
     if (rows.isEmpty && _shown.isEmpty && _recentSearches.isNotEmpty) {
       if (target < -1 || target > 0) return;
       _focusedZone = target;
@@ -1267,8 +1076,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final zone = _focusedZone;
     if (zone >= 0 && zone < rows.length) {
       final row = rows[zone];
-      // On the heading's Row / List switch: Down = this category's first
-      // result, Up = the category above.
+
       if (_headingFocused(row)) {
         if (delta > 0) {
           row.firstFocusNode.requestFocus();
@@ -1277,16 +1085,12 @@ class _SearchScreenState extends State<SearchScreen> {
         }
         return;
       }
-      // A card row: Up = its heading's Row / List switch, then the category
-      // above (owner on 1140: Movies' and TV Shows' switches couldn't be
-      // reached; Up went straight to the row above).
+
       if (!row.list && delta < 0 && row.switchNode.context != null) {
         row.switchNode.requestFocus();
         return;
       }
-      // A list: Up / Down walk its lines first; Up past the first = its
-      // switch, Down past the last = the next category. A grid steps a
-      // whole line; Down onto a shorter last line lands on its last card.
+
       if (row.list) {
         final i = row.itemNodes.indexWhere((n) => n.hasPrimaryFocus);
         if (i >= 0) {
@@ -1311,26 +1115,20 @@ class _SearchScreenState extends State<SearchScreen> {
     _enterZone(target, rows, fromBelow: delta < 0);
   }
 
-  /// Focus on category [target] (-1 = the search field): its first result,
-  /// or a list's last line when arriving from below.
   void _enterZone(
     int target,
     List<_ResultRow> rows, {
     required bool fromBelow,
   }) {
     if (target < -1 || target >= rows.length) return;
-    // Set directly rather than relying on a focus-change callback to do
-    // it as a side effect — `TextField` only exposes `onTap`, which never
-    // fires for a `requestFocus()` triggered programmatically from here,
-    // so without this the search field's zone would never actually
-    // update and the very next Down press would skip row 0 entirely.
+
     _focusedZone = target;
     if (target == -1) {
       _searchFieldFocus.requestFocus();
       return;
     }
     final row = rows[target];
-    // From below: a list's last line, a grid's last line's first card.
+
     final last = row.grid
         ? row.itemNodes[(row.itemNodes.length - 1) ~/ row.columns * row.columns]
         : row.itemNodes.lastOrNull;
@@ -1341,8 +1139,6 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  /// A list line got focus: its category's first line shows the heading
-  /// too; the others stay in view at the edge they came from.
   void _showListItem(GlobalKey rowKey, FocusNode node, int index) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (index == 0) {
@@ -1361,23 +1157,11 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
-  /// Keeps a whole row's header visible when D-pad focus lands on (or
-  /// moves within) one of its cards — Flutter's own default "scroll the
-  /// focused widget into view" only guarantees the *card* is visible,
-  /// which for a row near the bottom of the viewport means it can scroll
-  /// just far enough to reveal that one card while pushing an earlier
-  /// row's header out of frame above. Reported directly: reaching TV
-  /// Shows didn't "roll up" to show it properly, and moving right within
-  /// a row made Live TV disappear. Same fix `tv_home_screen.dart`'s own
-  /// browse rows already use for this exact problem — `addPostFrameCallback`
-  /// so this runs *after* Flutter's own minimal scroll, overriding it
-  /// rather than racing it.
   void _ensureRowVisible(GlobalKey rowKey) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = rowKey.currentContext;
       if (ctx != null) {
-        // A jump (NOTES.md §10): a 200 ms glide per step restarted on
-        // every held Up / Down.
+
         Scrollable.ensureVisible(ctx, alignment: 0);
       }
     });
@@ -1385,10 +1169,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Results follow the catalog as it loads; with no query the page reads
-    // nothing from it (the warm-up line has its own listener), so a catalog
-    // warm-up notify every 400 ms no longer rebuilds it (frame-cost audit,
-    // 2026-11-13).
+
     context.select<PlaylistManager, int>(
       (p) => _shown.isEmpty ? 0 : p.notifyCount,
     );
@@ -1412,24 +1193,12 @@ class _SearchScreenState extends State<SearchScreen> {
       });
     }
 
-    // Missed in the original Settings-family gradient redesign — Search
-    // isn't a Settings screen, it's reached straight from the main tabs,
-    // so it wasn't in that pass at all. Same Stack-behind-a-transparent-
-    // Scaffold approach as SettingsScaffold itself (not that widget
-    // directly: this AppBar's title is a live TextField, not a plain
-    // string, which SettingsScaffold's API doesn't have a slot for).
     return withTvThemeIfNeeded(
       context,
       (context) => Stack(
         children: [
           const Positioned.fill(child: SettingsGradientBackground()),
-          // A subtle purple wash distinct from whichever palette is
-          // active elsewhere — this screen gets its own quiet
-          // identity (per direct feedback wanting it to look more
-          // like a modern TV search page) without touching the
-          // app-wide theme system every other screen relies on.
-          // Low alpha + a soft radial falloff keeps it a hint, not
-          // a takeover.
+
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
@@ -1446,10 +1215,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
           ),
-          // Around the whole Scaffold, not just the body: the search
-          // field lives in the AppBar, and Up/Down from it must be
-          // caught here too (closer than the app-level text-editing
-          // shortcuts, so it wins over the field's own arrow keys).
+
           CallbackShortcuts(
             bindings: {
               const TvNavigationActivator(LogicalKeyboardKey.arrowUp): () =>
@@ -1462,8 +1228,7 @@ class _SearchScreenState extends State<SearchScreen> {
               appBar: AppBar(
                 backgroundColor: Colors.transparent,
                 elevation: 0,
-                // TV: focused on open, keyboard on OK (a TCL Android TV
-                // keyboard opened with the screen came up unusable).
+
                 title: TvTextFieldGate(
                   focusNode: _searchFieldFocus,
                   builder: (context, readOnly) => TextField(
@@ -1473,14 +1238,12 @@ class _SearchScreenState extends State<SearchScreen> {
                     autofocus: true,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      // readOnly = a TV box until OK is pressed.
+
                       hintText: readOnly
                           ? tr('Search everything... (press OK to type)')
                           : tr('Search everything...'),
                       border: InputBorder.none,
-                      // TV: a ring while the remote is on the field
-                      // (owner on 1140: Up from the results "lands
-                      // nowhere": the field had focus, nothing showed).
+
                       focusedBorder: readOnly
                           ? OutlineInputBorder(
                               borderRadius: BorderRadius.circular(24),
@@ -1514,12 +1277,6 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ),
                 actions: [
-                  // Vesper AI: say it instead ("play TSN 1"...).
-                  IconButton(
-                    tooltip: 'Vesper AI',
-                    icon: const Icon(Icons.mic_none),
-                    onPressed: () => VesperAi.instance.openPanel(),
-                  ),
                   if (_query.isNotEmpty)
                     IconButton(
                       tooltip: tr('Clear'),
@@ -1608,7 +1365,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   label: Text(term),
                   onPressed: () {
                     _resultsHolder.requestFocus();
-                    // Up from here goes back to the field (zone -1).
+
                     _focusedZone = 0;
                     _focusResultsWhenReady = true;
                     _runSearch(term);
@@ -1622,22 +1379,14 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// Builds every non-empty result row, Live TV first then Movies then TV
-  /// Shows — per direct feedback: channels read better smaller than a
-  /// movie/show poster, and should lead since that's most often what's
-  /// being looked for.
   List<_ResultRow> _buildRows(PlaylistManager playlist, String q) {
     final rows = <_ResultRow>[];
     final search = TitleSearch(q);
-    // With two or more playlists on, every card names its playlist.
+
     final enabled = playlist.shownProfiles;
     _sourceNames =
         enabled.length > 1 ? {for (final p in enabled) p.id: p.name} : null;
 
-    // visibleChannels, not the raw `channels` getter — that one bypasses
-    // hidden-group/hidden-channel filtering entirely, which would otherwise
-    // let a restricted viewer search their way straight to a hidden
-    // channel without ever un-hiding its group.
     final channelMatches = _matching(playlist, 'tv', search);
     if (channelMatches.isNotEmpty) {
       rows.add(_buildChannelRow(rows.length, tr('Live TV'), channelMatches));
@@ -1670,7 +1419,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     if (prefs.hideShows) {
-      // Settings > General hides TV Shows: no series row.
+
     } else if (playlist.hasCatalogDb) {
       final seriesFound = _dbSeriesResults;
       final seriesMatches = seriesFound == null
@@ -1714,8 +1463,6 @@ class _SearchScreenState extends State<SearchScreen> {
     return rows..addAll(_buildHubRows(rows.length));
   }
 
-  /// The Media Hub's Movies and TV Shows, after the playlists' rows, under
-  /// a "Media Hub" heading so the two never read as one catalog.
   List<_ResultRow> _buildHubRows(int firstIndex) {
     final rows = <_ResultRow>[];
     final watch = ArchiveReadyWatch.instance;
@@ -1728,7 +1475,7 @@ class _SearchScreenState extends State<SearchScreen> {
       final all = _refine(id, found,
           name: (e) => e.$2.name,
           year: (e) =>
-              // "2019" or "2019-2023" (a show's run): its first year.
+
               int.tryParse(
                   (e.$2.year ?? '').trim().split(RegExp(r'\D')).first) ??
               searchTitleYear(e.$2.name));
@@ -1829,15 +1576,6 @@ class _SearchScreenState extends State<SearchScreen> {
     return rows;
   }
 
-  /// [rowIndex] is this row's final position in the list [_buildRows] is
-  /// assembling — known at build time (`rows.length` right before this
-  /// row is appended), so every poster's `onFocusGained` can close over
-  /// the correct, stable index directly instead of inferring it from
-  /// whatever `ListView.builder` happened to lay out most recently (which
-  /// doesn't reliably match the focused widget's actual row once lazy
-  /// building and scrolling are involved).
-  /// Live channels: every match its own card (copies of a channel stay
-  /// apart here; movies and shows group, [_buildTitleRow]).
   _ResultRow _buildChannelRow(int rowIndex, String label, List<Channel> items) {
     final rowKey = _rowKey('local_$label');
     if (_isList('live')) {
@@ -1884,8 +1622,7 @@ class _SearchScreenState extends State<SearchScreen> {
           title: items[i].name,
           sourceLabel: _sourceNames?[items[i].playlistId],
           imageUrl: items[i].logoUrl,
-          // Logos: as wide as a poster (so the name gets the same size),
-          // a short box.
+
           cardWidth: _cardWidth,
           cardPosterHeight: 64 * _scale,
           fit: BoxFit.contain,
@@ -1912,10 +1649,6 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// The guide's programmes: a card each (the channel's logo, the title,
-  /// when + the channel) or, in the List view, a line each with the
-  /// programme's progress while it is on. OK = [_openProgramme], hold OK =
-  /// the guide's programme menu.
   _ResultRow _buildProgrammeRow(
     int rowIndex,
     String label,
@@ -1991,11 +1724,6 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// A movie / show result as a list line ([_titleCard]'s list twin).
-  /// A movie / show result's card. One copy: the card as before (its own
-  /// name and playlist). Two or more: the clean title + year, "N sources"
-  /// and the best copy's quality tag; poster and rating from the first copy
-  /// (best picture first) that has one.
   PosterCard _titleCard<T>(
     SearchTitleGroup<T> group, {
     required Key key,
@@ -2025,8 +1753,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
     final wide = grid && _wideGrid;
     final load = loadBackdrop;
-    // Hold OK acts on a starred copy when there is one, so the hold menu's
-    // Add / Remove matches the card's star.
+
     final starred = group.copies.where(isStarred).firstOrNull;
     return PosterCard(
       key: key,
@@ -2057,8 +1784,6 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// Movies (and M3U shows): one card per title, its copies behind
-  /// "Choose a source" (services/search_title_groups.dart).
   _ResultRow _buildTitleRow(
     int rowIndex,
     String label,
@@ -2093,7 +1818,7 @@ class _SearchScreenState extends State<SearchScreen> {
               rowKey: rowKey,
               grid: true,
               backdropOf: (c) => c.anyBackdropUrl,
-              // A provider movie's get_vod_info brings its backdrop.
+
               loadBackdrop: (c) async {
                 if (!c.rawId.startsWith('xt_vod_')) return c.anyBackdropUrl;
                 await playlist.getHeroVodDescription(c);
@@ -2228,17 +1953,11 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// Row titles grow with the cards (not past them).
   TextScaler _labelScaler(BuildContext context) {
     final base = MediaQuery.textScalerOf(context);
     return _scale == 1 ? base : TextScaler.linear(base.scale(1) * _scale);
   }
 
-  /// Left / Right stay in their row: at a row's end Flutter's own arrow
-  /// handling picked a card of another row built just off screen, and the
-  /// remote then felt stuck there (owner, Apple TV 1116: "Going to the end of
-  /// one row brings the focus to the next row but it get stuck"). Up / Down
-  /// change rows ([_moveRowFocus]).
   KeyEventResult _keepInRow(
     FocusNode row,
     KeyEvent event, {
@@ -2264,13 +1983,11 @@ class _SearchScreenState extends State<SearchScreen> {
               : n.rect.right <= here.left + 1),
     );
     if (more) return KeyEventResult.ignored;
-    // Left at the row's start: its heading's Row / List switch.
+
     if (!right && event is KeyDownEvent) atStart?.call();
     return KeyEventResult.handled;
   }
 
-  /// A category's heading: its name, how many results, the Row / List
-  /// switch (and the "Media Hub" section line above the first hub row).
   Widget _heading(_ResultRow row, int rowIndex) => Padding(
         key: row.rowKey,
         padding: const EdgeInsets.only(top: 4),
@@ -2304,7 +2021,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              // Wraps on a phone: the chips go under the name.
+
               child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 runSpacing: 6,
@@ -2327,7 +2044,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   SearchViewSwitch(
                     focusNode: row.switchNode,
                     list: row.list,
-                    // Channels and programmes list as lines, titles as grids.
+
                     grid: row.view != 'live' && row.view != 'programmes',
                     scale: _scale,
                     onChanged: (list) => _setView(row.view, list),
@@ -2351,11 +2068,6 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       );
 
-  /// A grid's cards, one entry per line of [_ResultRow.columns] (the page's
-  /// lazy list builds only the lines on screen). Left / Right are explicit:
-  /// Right at a line's end = the next line's first card, Left at a line's
-  /// start = the previous line's last (the first line's: the heading's
-  /// switch), Right on the last card stays.
   List<Widget> _gridLines(_ResultRow row) {
     final cols = row.columns;
     final count = row.children.length;
@@ -2431,10 +2143,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       );
     }
-    // One flat lazy list: each category's heading, then its card row or
-    // its list lines (a list of 150 channels costs only the lines on
-    // screen). The next line is always built (cache extent), so Down from
-    // a line finds it.
+
     final entries = <Widget>[];
     for (final (rowIndex, row) in rows.indexed) {
       entries.add(_heading(row, rowIndex));
@@ -2482,7 +2191,7 @@ class _SearchScreenState extends State<SearchScreen> {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                // The next card is always built, so [_keepInRow] sees it.
+
                 scrollCacheExtent: ScrollCacheExtent.pixels(_cardWidth * 2),
                 children: row.children,
               ),
@@ -2500,43 +2209,9 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 }
 
-/// "Still loading the full catalog…" under the search field: the one part
-/// of Search that follows every warm-up step.
 class _WarmupLine extends StatelessWidget {
   const _WarmupLine();
 
   @override
-  Widget build(BuildContext context) {
-    final (warming, done, total) =
-        context.select<PlaylistManager, (bool, int, int)>(
-      (p) => (
-        p.isXtream && p.isWarmingCatalog,
-        p.warmCatalogDone,
-        p.warmCatalogTotal,
-      ),
-    );
-    if (!warming) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              tr(
-                'Still loading the full catalog in the background ({warmCatalogDone}/{warmCatalogTotal} categories) — some results may not show up yet.',
-                {'warmCatalogDone': done, 'warmCatalogTotal': total},
-              ),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

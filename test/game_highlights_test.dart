@@ -8,9 +8,6 @@ import 'package:nox_iptv/models/game_highlight.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/services/game_highlights.dart';
 
-/// Sports Trak > a finished game > Highlights (owner, 2026-12-04, from Nuvio
-/// One's list). The fixtures are real answers (2026-12-03 FLA @ TOR, 2026
-/// World Series game 2), trimmed.
 void main() {
   String fixture(String name) =>
       File('test/fixtures/highlights/$name').readAsStringSync();
@@ -69,10 +66,10 @@ void main() {
   });
 
   test("the leagues' day of a game", () {
-    // 7 PM Eastern = midnight UTC the next day.
+
     expect(highlightDates(DateTime.utc(2026, 12, 4)),
         ['2026-12-03', '2026-12-04']);
-    // An afternoon game: one day.
+
     expect(highlightDates(DateTime.utc(2026, 12, 3, 18)), ['2026-12-03']);
   });
 
@@ -95,7 +92,6 @@ void main() {
     final fr = nhlHighlights(fixture('nhl_score.json'), flaTor, french: true)!;
     expect(fr[2].brightcoveId, '6409238901112');
 
-    // ESPN's short abbreviation for the Devils.
     final njOtt = game(
         'nhl',
         team('11', 'New Jersey Devils', 'Devils', 'NJ'),
@@ -104,7 +100,6 @@ void main() {
     final devils = nhlHighlights(fixture('nhl_score.json'), njOtt)!;
     expect(devils.first.title, contains('NJD @ OTT'));
 
-    // Not on that day: null (the next day is tried).
     final other = game(
         'nhl',
         team('1', 'Boston Bruins', 'Bruins', 'BOS'),
@@ -138,7 +133,7 @@ void main() {
         brightcovePolicyKey('var a={accountId:"1",policyKey:"BCpkAbc-_1",x:2}'),
         'BCpkAbc-_1');
     expect(brightcovePolicyKey('nothing here'), isNull);
-    // MP4 only: the tallest up to 1080.
+
     final mp4 = jsonEncode({
       'sources': [
         {'container': 'MP4', 'height': 2160, 'src': 'https://x/2160.mp4'},
@@ -183,7 +178,6 @@ void main() {
     expect(GameHighlights.offered(cfl), isFalse);
   });
 
-  // Alpha 1195 review part 2, H3: an empty short name matched every team.
   test('MLB: a team without a short name matches only by its name', () {
     final noShort = game('mlb', team('30', 'Tampa Bay Rays', '', 'TB'),
         team('8', 'Milwaukee Brewers', '', 'MIL'), DateTime.utc(2026, 10, 25));
@@ -244,7 +238,7 @@ void main() {
           return http.Response('x={policyKey:"KEY$keyReads"}', 200);
         }
         if (url.contains('edge.api.brightcove.com')) {
-          // The first key stopped working: refused once.
+
           if (request.headers['Accept'] == 'application/json;pk=KEY1') {
             return http.Response('{"error_code":"INVALID_POLICY_KEY"}', 401);
           }
@@ -263,7 +257,7 @@ void main() {
       expect(list.map((h) => h.source).toList(),
           ['NHL', 'NHL', 'NHL', 'NHL', 'NHL', 'ESPN', 'ESPN']);
       expect(list.first.kind, HighlightKind.condensed);
-      // Kept: asked once.
+
       final before = asked.length;
       expect(await highlights.forGame(flaTor), same(list));
       expect(asked.length, before);
@@ -271,12 +265,10 @@ void main() {
       final url = await highlights.resolve(list.first);
       expect(url, contains('/hls/'));
       expect(keyReads, 2, reason: 'a refused key is read again once');
-      // An ESPN clip plays its own link.
+
       expect(await highlights.resolve(list.last), list.last.url);
     });
 
-    // Alpha 1195 review part 2, H1: a source that failed isn't kept (the
-    // next open asks again instead of an empty list for 10 minutes).
     test('a failed lookup is not kept', () async {
       var down = true;
       var scoreAsks = 0;
@@ -300,8 +292,6 @@ void main() {
       expect(scoreAsks, greaterThan(1));
     });
 
-    // H2: the list resolves every NHL video at once: NHL's player script
-    // (the Brightcove key) is read once, not once per video.
     test("NHL's key is read once for videos resolved together", () async {
       var keyReads = 0;
       highlights.client = MockClient((request) async {

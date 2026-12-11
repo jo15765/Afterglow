@@ -15,9 +15,6 @@ import 'package:nox_iptv/services/play_on_tv/play_on_tv.dart';
 import 'package:nox_iptv/services/play_on_tv/play_on_tv_music.dart';
 import 'package:nox_iptv/utils/app_store.dart';
 
-/// Play on TV for V-Musik on Apple (Julius, 2026-12-07): an iPhone sends
-/// music and an Apple TV takes it while a V-Musik server is added in Media
-/// Hub; the Apple TV plays it through that server.
 MusicTrack _song(String id) => MusicTrack(
     videoId: id,
     title: 'Title $id',
@@ -43,13 +40,12 @@ class _Engine implements MusicEngine {
 }
 
 void main() {
-  setUp(() => debugAppStoreBuild = true); // an iPhone / Apple TV
+  setUp(() => debugAppStoreBuild = true);
   tearDown(() {
     debugAppStoreBuild = null;
     ServerMusicCatalog.use(null);
   });
 
-  /// The box: an album page and a radio.
   final asked = <String>[];
   ServerMusicCatalog box() => ServerMusicCatalog(
         base: 'http://10.0.0.64:8097',

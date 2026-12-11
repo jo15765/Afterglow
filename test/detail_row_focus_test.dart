@@ -5,7 +5,7 @@ import 'package:nox_iptv/widgets/detail_header.dart';
 void main() {
   testWidgets('Up/Down reach buttons wrapped onto the next row',
       (tester) async {
-    // Resume, Trailer, Restart on row 1; Favorites, Cast on row 2 (TV photo).
+
     final nodes = List.generate(5, (i) => FocusNode(debugLabel: 'b$i'));
     await tester.pumpWidget(MaterialApp(
       home: Align(
@@ -22,10 +22,10 @@ void main() {
     ));
     nodes[0].requestFocus();
     await tester.pump();
-    expect(detailNodeInRow(nodes, down: false), isNull); // -> back button
+    expect(detailNodeInRow(nodes, down: false), isNull);
     expect(detailNodeInRow(nodes, down: true), nodes[3]);
 
-    nodes[2].requestFocus(); // Restart: nearest below is Cast
+    nodes[2].requestFocus();
     await tester.pump();
     expect(detailNodeInRow(nodes, down: true), nodes[4]);
 

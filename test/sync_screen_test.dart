@@ -262,7 +262,7 @@ void main() {
       (tester) async {
     await pump(tester, state: SyncStatus.on);
     await tap(tester, 'Link a device');
-    // The code is in the fragment: browsers never send it to a server.
+
     final url = syncLinkUrl('1234567890123456');
     expect(url, '$cloudTransferBase/sync#1234567890123456');
     expect(find.byKey(ValueKey('sync-qr:$url')), findsOneWidget);
@@ -279,11 +279,11 @@ void main() {
         find.text(
             'Join the sync of the device that showed this code? From then on both keep the same playlists, favourites and settings.'),
         findsOneWidget);
-    expect(sync.joined, isNull); // nothing without the user's OK
+    expect(sync.joined, isNull);
     expect(tile(tester, 'Join sync').focusNode!.hasFocus, isTrue);
     await tap(tester, 'Join sync');
     expect(sync.joined, '1234567890123456');
-    expect(find.text('Join sync'), findsNothing); // back on Sync
+    expect(find.text('Join sync'), findsNothing);
   });
 
   testWidgets('a scanned code on a device that already syncs never joins',

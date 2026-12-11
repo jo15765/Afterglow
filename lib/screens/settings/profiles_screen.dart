@@ -46,8 +46,7 @@ class ProfilesScreen extends StatelessWidget {
                         MaterialPageRoute(
                             builder: (_) => const AddProfileScreen()));
                   }),
-              // Was in Settings > General > Startup (owner, 2026-11-09:
-              // it belongs with the profiles). Device-only.
+
               TvSwitchListTile(
                 title: Text(tr('Launch with profiles selector')),
                 subtitle: Text(tr(

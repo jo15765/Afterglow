@@ -6,9 +6,6 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/archive_api_service.dart';
 
-/// Continue watching from the launcher, seconds after playing: the add-on's
-/// server had closed the pooled connection and the stream list failed at
-/// once (Homatics, 2026-11-13). One connection error is asked again.
 void main() {
   final streams = jsonEncode({
     'streams': [

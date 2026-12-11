@@ -120,7 +120,7 @@ void main() {
     expect(sportsDbShortName('Real Madrid Baloncesto'), 'Real Madrid');
     expect(sportsDbShortName('Besiktas Basketbol'), 'Besiktas');
     expect(sportsDbShortName('Hajduk Split'), 'Hajduk Split');
-    // Too short once stripped: the full name.
+
     expect(sportsDbShortName('AEL'), 'AEL');
     expect(sportsDbShortName('FC Ae'), 'FC Ae');
   });
@@ -133,7 +133,7 @@ void main() {
     expect(sportsDbTeamShortName('Rimouski Océanic', qmjhl), 'Océanic');
     expect(sportsDbTeamShortName('Saint John Sea Dogs', qmjhl), 'Sea Dogs');
     expect(sportsDbTeamShortName("Val-d'Or Foreurs", qmjhl), 'Foreurs');
-    // Unknown team: the full name. Other leagues: unchanged.
+
     expect(
         sportsDbTeamShortName('Montreal Juniors', qmjhl), 'Montreal Juniors');
     expect(
@@ -171,7 +171,7 @@ void main() {
       expect(kSportsLeagueBank.contains(l), isTrue,
           reason: 'offered in the league manager');
     }
-    // A bare "champions league" would match the football competition.
+
     expect(bcl.seriesPhrases, isNot(contains('champions league')));
     final bank = [for (final l in kSportsLeagueBank) l.id];
     expect(bank.indexOf('basketball.eurocup'),

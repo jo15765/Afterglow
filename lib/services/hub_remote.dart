@@ -12,13 +12,8 @@ import 'storage_service.dart';
 import 'stream_badges.dart';
 import '../utils/app_store.dart';
 
-/// What a Media Hub source mainly is, for the sources page's filters.
 enum HubKind { streams, catalogs, server, lists, live, subtitles }
 
-/// One row of Settings > Media Hub sources (owner, 2026-11-11: one list of
-/// every add-on, like Stremio / Nuvio): a Media Hub source, the built-in
-/// Cinemeta catalog or a subtitle add-on, with the switches it has. Shared
-/// by the TV page and the phone page ([HubRemote]), so both list the same.
 class HubEntry {
   HubEntry._({
     required this.key,
@@ -41,7 +36,6 @@ class HubEntry {
     this.addon,
   });
 
-  /// `src:<ArchiveSource.key>`, `sub:<sha1 of its link>` or `cinemeta`.
   final String key;
   final String name;
   final String description;
@@ -49,25 +43,18 @@ class HubEntry {
   final String? version;
   final HubKind kind;
 
-  /// What it gives: `streams`, `catalogs`, `movies`, `shows`, `live`,
-  /// `subtitles`, `server`, `lists`, `builtin`, `other` (translated where
-  /// shown).
   final List<String> tags;
   final bool enabled;
 
-  /// Show under Other: null = not offered (servers, lists, subtitles).
   final bool? other;
 
-  /// TV add-on: null = not offered.
   final bool? liveTv;
   final bool builtIn;
   final bool removable;
 
-  /// Has a link to view and copy (not a Trakt / Simkl account).
   final bool hasUrl;
   final int movieCatalogs, showCatalogs, otherCatalogs;
 
-  /// Catalogs come from Cinemeta (a stream-only add-on).
   bool get cinemetaCatalogs =>
       !kAppStoreBinary && (source?.streamOnly ?? false);
 
@@ -76,8 +63,6 @@ class HubEntry {
 
   static const cinemetaKey = 'cinemeta';
 
-  /// Every entry: Media Hub sources in their saved order, Cinemeta, then
-  /// the subtitle add-ons.
   static List<HubEntry> all(ArchiveService archive, AddonService addons) => [
         for (final s in archive.sources) fromSource(s),
         if (!kAppStoreBinary && !appStoreBuild)
@@ -149,7 +134,6 @@ class HubEntry {
         addon: a,
       );
 
-  /// The link to view or copy: an add-on's manifest, a server's address.
   String? get url {
     final s = source;
     if (s != null) {
@@ -160,12 +144,6 @@ class HubEntry {
   }
 }
 
-/// The phone side of Settings > Media Hub sources > Manage from phone
-/// (owner, 2026-11-11): the relay's page (`/hub`, tools/pair_relay/hub.html)
-/// sends `hub/...` JSON-RPC through the Vesper link ([McpBridge]) and this
-/// runs them on the TV with the same switches as the TV page. A source's
-/// link (it can hold a debrid key) only travels on `hub/url`, when the
-/// phone copies it.
 class HubRemote {
   HubRemote._();
   static final instance = HubRemote._();
@@ -227,11 +205,11 @@ class HubRemote {
         };
       case 'hub/add':
         final text = '${params['links'] ?? ''}';
-        // App Store builds take no add-ons ([kAppStoreBinary]): files only.
+
         final links =
             kAppStoreBinary ? const <String>[] : AddonImporter.linksIn(text);
         if (links.isEmpty) {
-          // A Nuvio collections file: its tiles go to the Media Hub tab.
+
           final file =
               RegExp(r'https?://\S+\.json(\?\S*)?').firstMatch(text)?[0];
           if (file != null && HubCollection.isFileLink(file)) {
@@ -244,7 +222,7 @@ class HubRemote {
                 }
               };
             } on ArchiveApiException {
-              // Or a Nuvio badge pack (also a .json): Stream badges.
+
               final badges = await StreamBadges.instance.useIfPack(file);
               if (badges == null) {
                 return _error('No collections in that file.');
@@ -278,8 +256,6 @@ class HubRemote {
     };
   }
 
-  /// Turns [e] on or off: a source for the profile in use, Cinemeta's
-  /// rows, or a subtitle add-on (for the device). The TV page uses it too.
   static Future<void> setEntryEnabled(ArchiveService archive,
       AddonService addons, HubEntry e, bool on) async {
     if (!kAppStoreBinary && e.key == HubEntry.cinemetaKey) {
@@ -294,8 +270,6 @@ class HubRemote {
     }
   }
 
-  /// Removes [e] for every profile (a source) or from the device (a
-  /// subtitle add-on). Built-in entries stay.
   static Future<void> removeEntry(
       ArchiveService archive, AddonService addons, HubEntry e) async {
     if (!e.removable) return;

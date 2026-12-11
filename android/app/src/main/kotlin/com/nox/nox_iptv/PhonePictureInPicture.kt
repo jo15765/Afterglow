@@ -12,7 +12,6 @@ import android.util.Rational
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/** Phone fullscreen playback only. No permission request and no TV auto-entry. */
 class PhonePictureInPicture(private val activity: Activity) {
     private var channel: MethodChannel? = null
     private var enabled = false
@@ -36,7 +35,7 @@ class PhonePictureInPicture(private val activity: Activity) {
                 } else {
                     enabled = supported && call.argument<Boolean>("enabled") == true
                     val ratio = call.argument<Number>("aspect")?.toDouble() ?: (16.0 / 9)
-                    // Android rejects ratios outside [1/2.39, 2.39].
+
                     val safe = if (ratio.isFinite()) ratio.coerceIn(1.0 / 2.39, 2.39) else 16.0 / 9
                     aspect = Rational((safe * 10000).toInt(), 10000)
                     if (supported) {
@@ -68,9 +67,9 @@ class PhonePictureInPicture(private val activity: Activity) {
         try {
             activity.enterPictureInPictureMode(params())
         } catch (_: IllegalStateException) {
-            // User/device may disallow PiP. Continue normal background behavior.
+
         } catch (_: IllegalArgumentException) {
-            // Some vendor firmware rejects otherwise valid PiP parameters.
+
         }
     }
 
@@ -79,8 +78,7 @@ class PhonePictureInPicture(private val activity: Activity) {
     }
 
     fun onStop() {
-        // A visible PiP activity pauses, but does not stop. Closing its window
-        // stops it: pause playback instead of leaving invisible audio running.
+
         channel?.invokeMethod("stopped", null)
     }
 }

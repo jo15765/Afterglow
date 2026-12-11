@@ -6,7 +6,6 @@ import '../models/episode_airing.dart';
 import '../models/series_details.dart';
 import '../services/episode_air_date_service.dart';
 
-/// Non-focusable schedule text. It never adds an episode to the playback queue.
 class NextEpisodeAirDate extends StatefulWidget {
   const NextEpisodeAirDate(
       {super.key,

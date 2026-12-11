@@ -2,10 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'ink_layer.dart';
 
-/// A button of Multiview's full-screen bar (Android `MultiviewScreen`,
-/// computers / iPhone / Apple TV `DesktopMultiviewScreen`): a round icon over
-/// its name, gold when the remote is on it or the mouse is over it (like the
-/// player's options row).
 class MultiviewBarButton extends StatefulWidget {
   const MultiviewBarButton({
     super.key,

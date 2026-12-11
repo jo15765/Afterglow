@@ -32,7 +32,7 @@ class _Rows extends ArchiveService {
                   id: 'm$r-$i',
                   type: ArchiveType.movie,
                   name: 'Title $r-$i',
-                  // Every fifth title has no backdrop: it stays a poster.
+
                   backgroundUrl: i % 5 == 4 ? null : 'https://img.test/$r-$i',
                   rating: '7.6',
                   year: '2026',
@@ -121,7 +121,7 @@ void main() {
       expect(tester.getRect(_focusedPoster).left, closeTo(anchor, 0.1));
       expect(_wideCards(tester), isEmpty);
     }
-    // Reverse direction: the selector stays anchored instead of crossing the row.
+
     await _press(tester, LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     expect(_focusedCard(tester).title, 'Title 0-4');
@@ -244,7 +244,6 @@ void main() {
       (tester) async {
     final service = await _open(tester);
 
-    // The rail has focus: no wide card yet.
     expect(_wideCards(tester), isEmpty);
 
     await _press(tester, LogicalKeyboardKey.arrowRight);
@@ -256,7 +255,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     expect(_focusedCard(tester).wideWidth, PosterCard.wideCardWidth);
     expect(_wideCards(tester).length, 1);
-    // Hero: info line with the type, genre and year, and the IMDb badge.
+
     expect(find.text('Movie  •  Horror  •  2026'), findsOneWidget);
     expect(find.text('IMDb'), findsOneWidget);
 
@@ -266,14 +265,12 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(_wideCards(tester).map((c) => c.title), ['Title 0-3']);
 
-    // A title without a backdrop stays a poster.
     await _press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focusedCard(tester).title, 'Title 0-4');
     expect(_wideCards(tester), isEmpty);
     await tester.pump(const Duration(seconds: 2));
     expect(_wideCards(tester), isEmpty);
 
-    // To the end of the row: the wide last card is fully on screen.
     await _press(tester, LogicalKeyboardKey.arrowRight, 9);
     await tester.pump();
     expect(_focusedCard(tester).title, 'Title 0-13');
@@ -285,7 +282,6 @@ void main() {
     expect(rect.right, lessThanOrEqualTo(1280));
     expect(rect.left, greaterThanOrEqualTo(80));
 
-    // Changing rows cancels the old wide card and starts a fresh delay.
     await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focusedCard(tester).title, startsWith('Title 1-'));
     expect(_wideCards(tester), isEmpty);
@@ -293,7 +289,6 @@ void main() {
     expect(_wideCards(tester).length, 1);
     expect(_wideCards(tester).single.title, startsWith('Title 1-'));
 
-    // Back to the rail: nothing is wide.
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(_wideCards(tester), isEmpty);

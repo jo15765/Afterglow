@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/cloud_transfer.dart';
 import 'package:nox_iptv/services/device_transfer.dart';
 
-/// Runs `tools/pair_relay/relay.py` locally (skipped without python3/python)
-/// and goes through upload → download (twice) → delete.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -13,7 +11,7 @@ void main() {
   Directory? vault;
 
   setUpAll(() async {
-    HttpOverrides.global = null; // the test binding fakes HTTP otherwise
+    HttpOverrides.global = null;
     vault = await Directory.systemTemp.createTemp('vault');
     const port = 18931;
     for (final exe in ['python3', 'python']) {
@@ -31,7 +29,7 @@ void main() {
       }
     }
     cloudTransferBase = 'http://127.0.0.1:$port';
-    // Wait for it to listen.
+
     for (var i = 0; i < 50; i++) {
       try {
         final s = await Socket.connect('127.0.0.1', port);
@@ -81,7 +79,7 @@ void main() {
       expect(got['k'], {'t': 's', 'v': 'hello'});
       expect((got['big'] as Map)['v'], hasLength(900000));
     }
-    // Nothing on disk is readable as the setup.
+
     for (final f in vault!.listSync().whereType<File>()) {
       expect(
           String.fromCharCodes(f.readAsBytesSync()), isNot(contains('hello')));

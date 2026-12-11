@@ -4,11 +4,6 @@
 import '../../utils/app_store.dart';
 import 'music_models.dart';
 
-/// V-Musik's models as JSON between a V-Musik server (the box,
-/// lib/services/music_server/) and the app asking it ([ServerMusicCatalog]):
-/// the same pages, shelves and songs on both sides. Short keys, as
-/// [MusicTrack.toJson] has; unknown or broken entries are left out, never
-/// thrown.
 class MusicWire {
   MusicWire._();
 
@@ -81,7 +76,6 @@ class MusicWire {
           if (collectionFrom(c) case final card?) card,
       ];
 
-  /// A shelf's, a suggestion's or a library's entry: a song or a card.
   static Map<String, Object?>? item(Object item) => switch (item) {
         MusicTrack t => {'_': 't', ...track(t)},
         MusicCollection c => {'_': 'c', ...collection(c)},
@@ -237,11 +231,6 @@ class MusicWire {
   static String? _text(Object? value) =>
       value is String && value.isNotEmpty ? value : null;
 
-  /// A line of "·" / "•" parts without the music service's own name
-  /// ("Playlist • YouTube Music • 50 songs" -> "Playlist • 50 songs"):
-  /// Apple's V-Musik never names where the music comes from (owner,
-  /// 2026-12-06: "We never mention YouTube"). Null when nothing is left.
-  /// The box does it before sending (App Store builds never send).
   static String? neutral(String? line) {
     if (kAppStoreBinary) return line;
     if (line == null || line.isEmpty) return null;
@@ -265,7 +254,6 @@ class MusicWire {
         p == 'youtube music premium';
   }
 
-  /// Artist entries without one named after the service.
   static List<MusicArtistRef> _people(List<MusicArtistRef> list) {
     if (kAppStoreBinary) return list;
     return list.any((a) => _isService(a.name.trim()))

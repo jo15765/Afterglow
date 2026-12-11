@@ -3,10 +3,6 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/utils/catalog_sort.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The Movies / TV Shows rows follow the Expand catalog sort (user: "Date
-/// added/updated" in Expand, rows still in the provider's order). The rows
-/// keep a category's first 300, so the database must hand them over in
-/// that order — CatalogSort.orderBy, on the real column names.
 void main() {
   sqfliteFfiInit();
 

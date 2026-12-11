@@ -1,12 +1,6 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-// cillfog (1242, LOG-2VLXYL): he trimmed his Dispatcharr from 135k movies to
-// 21k, and Search still found the old titles. An Xtream category replace
-// only rewrites the categories the provider lists; rows of a category it
-// stopped listing stayed for ever. A content update now prunes them, and
-// Search keeps to the listed categories meanwhile.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -97,7 +91,7 @@ void main() {
             _movie('p', '3', 'Warlord', 'Old'),
           ],
           sig: 'o');
-      // Another playlist with a category of the same name.
+
       await catalog
           .upsertVodCategory('q', 'Old', [_movie('q', '9', 'Warrior', 'Old')]);
       await catalog.upsertSeriesCategory(
@@ -119,7 +113,7 @@ void main() {
       ], [
         'War (1983)'
       ]);
-      // The series table is pruned separately.
+
       expect(
           await catalog.pruneUnlistedCategories('series_items', 'p', {'Drama'}),
           (1, 1));
@@ -137,7 +131,7 @@ void main() {
     test("a pruned category's saved sig goes: back later, it is written",
         () async {
       await catalog.pruneUnlistedCategories('vod_channels', 'p', {'Action'});
-      // Same items and sig as before the prune: rewritten (not "unchanged").
+
       expect(
           await catalog.upsertVodCategory(
               'p',
@@ -149,7 +143,7 @@ void main() {
               sig: 'o'),
           isTrue);
       expect(await names('p', 'Old'), hasLength(2));
-      // A listed category's sig is kept.
+
       expect(
           await catalog.upsertVodCategory(
               'p', 'Action', [_movie('p', '1', 'War (1983)', 'Action')],
@@ -178,7 +172,7 @@ void main() {
 
     test('waits for a later load to say so too', () async {
       expect(await prune({'Keep'}, Duration.zero), (0, 0));
-      // The same update again at once is no second opinion.
+
       expect(await prune({'Keep'}, const Duration(minutes: 5)), (0, 0));
       expect(await prune({'Keep'}, const Duration(hours: 3)), (1200, 2));
       expect(await catalog.getVodCategory('p', 'Keep'), isNotEmpty);
@@ -188,14 +182,14 @@ void main() {
       expect(await prune({'Keep'}, Duration.zero), (0, 0));
       const whole = {'Keep', 'Old A', 'Old B'};
       expect(await prune(whole, const Duration(hours: 1)), (0, 0));
-      // A second glitch, days later, starts over.
+
       expect(await prune({'Keep'}, const Duration(days: 3)), (0, 0));
       expect(await catalog.getVodCategory('p', 'Old A'), isNotEmpty);
     });
 
     test('only what both loads left out goes', () async {
       expect(await prune({'Keep'}, Duration.zero), (0, 0));
-      // 'Old B' is back: 600 of 1400 is not more than half.
+
       expect(
           await prune({'Keep', 'Old B'}, const Duration(hours: 3)), (600, 1));
       expect(await catalog.getVodCategory('p', 'Old B'), isNotEmpty);
@@ -247,7 +241,7 @@ void main() {
       storage = _DirStorage(temp);
       await storage.init();
       manager = PlaylistManager(storage, catalog);
-      // What an earlier, bigger catalog left behind.
+
       await catalog.upsertVodCategory(
           'p', 'Action', [_movie('p', '1', 'War (1983)', 'Action')]);
       await catalog
@@ -293,7 +287,7 @@ void main() {
 
     test("Search keeps to the listed categories before a prune ran", () async {
       await add();
-      // A leftover written after the update (or before one ran).
+
       await catalog
           .upsertVodCategory('p', 'Old', [_movie('p', '2', 'Warrior', 'Old')]);
       await catalog.upsertSeriesCategory(

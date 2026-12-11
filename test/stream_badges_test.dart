@@ -12,7 +12,6 @@ import 'package:nox_iptv/services/stream_badges.dart';
 import 'package:nox_iptv/widgets/gold_tag.dart';
 import 'package:nox_iptv/widgets/stream_badge_row.dart';
 
-// Patterns copied from a real Nuvio pack (eclipsia, gitea.com/eclipsia/nuvio-badge).
 const _patterns = {
   '4K': r'(?i)^(?=.*(?:2160[pi]?|4k|uhd))(?!.*(?:1080[pi]?|720[pi]?))',
   'FHD': r'(?i)\b1080[pi]?\b|\bfhd\b|\bfull[ ._-]?hd\b',
@@ -73,7 +72,7 @@ void main() {
 
     test('Java-only syntax is left out instead of throwing', () {
       expect(streamBadgeRegExp(r'(?x) a b # comment'), isNull);
-      expect(streamBadgeRegExp(r'a*+b'), isNull); // possessive
+      expect(streamBadgeRegExp(r'a*+b'), isNull);
       expect(streamBadgeRegExp('('), isNull);
       expect(streamBadgeRegExp('(?i)'), isNull);
     });
@@ -233,7 +232,7 @@ void main() {
   });
 
   test('the OK popup keeps only the quality groups', () {
-    // The eclipsia pack's groups, plus names other packs use.
+
     final kept = [
       for (final g in [
         'Resolution',
@@ -294,8 +293,6 @@ void main() {
     expect(StreamBadges.instance.pack.value, isNull);
   });
 
-  // Owner: a pack added from Media Hub sources couldn't be turned off or on
-  // there. Off keeps the pack; Remove forgets it.
   group('the switch', () {
     late StorageService storage;
     final badges = StreamBadges.instance;
@@ -336,7 +333,6 @@ void main() {
       expect(find.text('Add a badge pack'), findsOneWidget);
       expect(find.text('Show stream badges'), findsNothing);
 
-      // As a pack pasted in Add a source does (use() turns it on).
       await storage.setStreamBadgesUrl('https://x/GOLD-NONAMES.json');
       await badges.setOn(true);
       await pump();
@@ -353,18 +349,17 @@ void main() {
       expect(storage.getStreamBadgesOn(), isTrue);
 
       await tester.tap(find.text('Remove badge pack'));
-      // remove() also deletes the saved file (real I/O).
+
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pump();
       expect(storage.getStreamBadgesUrl(), isEmpty);
       expect(find.text('Add a badge pack'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5)); // the snack bar
+      await tester.pump(const Duration(seconds: 5));
     });
   });
 }
 
-// Badge order in _patterns (what matchStreamBadges returns).
 int _order(String a, String b) =>
     _patterns.keys.toList().indexOf(a) - _patterns.keys.toList().indexOf(b);

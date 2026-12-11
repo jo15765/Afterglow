@@ -10,20 +10,6 @@ import 'package:path_provider/path_provider.dart';
 import '../l10n/l10n.dart';
 import 'live_style_scene.dart';
 
-/// Live styles for TV groups (owner, 2026-11-26: "a bank of live group[s]
-/// that users could download ... a Christmas theme one with snowflakes
-/// that starts to move on focus ... shooting stars Vesper style ... a few
-/// sports ones"). Hold OK on a group > Colour… > Live styles…: a style is
-/// saved where a group colour is (`vesper_group_colors_*`) as
-/// `style:<id>`, so it follows renames, sync and backups like a colour; an
-/// older app reads an unknown id as no colour.
-///
-/// A style is data, not code: a fade behind the row plus particle layers
-/// (shape + motion) that `LiveStylePainter` draws. The bank is one JSON file
-/// on the site ([bankUrl], `docs/styles/group-styles.json` in the repo), so
-/// a new style needs no app update as long as it uses shapes and motions
-/// this version knows (`engine`); a layer with an unknown shape or motion
-/// is skipped, a style needing a newer engine is left out.
 class LiveGroupStyle {
   const LiveGroupStyle({
     required this.id,
@@ -37,30 +23,21 @@ class LiveGroupStyle {
 
   final String id;
 
-  /// Language code -> name ('en' always there).
   final Map<String, String> names;
 
-  /// seasonal / vesper / sports / fun (anything else shows under More);
-  /// [LiveGroupStyles.mineCategory] for the viewer's own (`MyLiveStyles`).
   final String category;
 
   bool get isMine => category == LiveGroupStyles.mineCategory;
 
-  /// The fade behind the row, left to right, evenly spaced (alpha
-  /// included: the bank ends them transparent so the count stays readable).
   final List<Color> fade;
 
-  /// Cycles a second the fade breathes (0 = steady).
   final double pulse;
   final List<LiveStyleLayer> layers;
 
-  /// Sprites on a timeline (engine 2, [LiveStyleScene]); null = particles
-  /// only.
   final LiveStyleScene? scene;
 
   String get name => names[L10n.code] ?? names['en'] ?? id;
 
-  /// One colour for the style (Select more groups' dot, the menu).
   Color get swatch =>
       fade.isEmpty ? const Color(0xFFFFFFFF) : fade.first.withValues(alpha: 1);
 
@@ -107,7 +84,6 @@ class LiveGroupStyle {
   }
 }
 
-/// One set of particles: a [shape] moving the [motion] way.
 class LiveStyleLayer {
   const LiveStyleLayer({
     required this.shape,
@@ -130,14 +106,12 @@ class LiveStyleLayer {
     this.chars = '',
   });
 
-  /// Drawn shapes this version knows; `glyph:<name>` = a [liveStyleGlyphs]
-  /// icon.
   static const shapes = {
-    'dot', 'snowflake', 'star4', 'star5', 'heart', 'spark', 'bubble', //
+    'dot', 'snowflake', 'star4', 'star5', 'heart', 'spark', 'bubble',
     'confetti', 'balloon', 'puck', 'dash', 'vline', 'hline', 'char', 'band',
   };
   static const motions = {
-    'fall', 'rise', 'drift', 'drift-left', 'twinkle', 'chase', 'streak', //
+    'fall', 'rise', 'drift', 'drift-left', 'twinkle', 'chase', 'streak',
     'bounce', 'roll', 'slide', 'arc', 'burst', 'still', 'wave',
   };
 
@@ -146,32 +120,23 @@ class LiveStyleLayer {
   final int count;
   final double minSize, maxSize;
 
-  /// Pixels a second (fall, rise, drift, streak, slide, roll, bounce, arc),
-  /// or cycles a second (twinkle, chase, burst, wave).
   final double speed;
   final List<Color> colors;
   final double minOpacity, maxOpacity;
 
-  /// Turns a second (0 = no spin).
   final double spin;
 
-  /// Side-to-side swing in pixels (fall / rise / drift), or a wave's height.
   final double sway;
 
-  /// Pixels sideways per pixel down (slanted rain).
   final double tilt;
 
-  /// Seconds between passes (streak, slide, arc, burst).
   final double gap;
   final bool glow;
 
-  /// Fades away along its way (embers).
   final bool fadeOut;
 
-  /// The part of the row (fractions) the layer keeps to.
   final (double, double) xBand, yBand;
 
-  /// For the char shape: the characters it picks from.
   final String chars;
 
   static LiveStyleLayer? fromJson(Object? json) {
@@ -219,7 +184,6 @@ class LiveStyleLayer {
 double _num(Object? v, double fallback, double min, double max) =>
     v is num && v.isFinite ? v.toDouble().clamp(min, max) : fallback;
 
-/// `[a, b]` or one number (both ends).
 (double, double) _pair(Object? v, double a, double b, double min, double max) {
   if (v is num) {
     final n = _num(v, a, min, max);
@@ -233,7 +197,6 @@ double _num(Object? v, double fallback, double min, double max) =>
   return (a, b);
 }
 
-/// `#RRGGBB` or `#AARRGGBB` (Android order, like the badge packs).
 Color? liveStyleColor(Object? v) {
   if (v is! String) return null;
   final hex = v.startsWith('#') ? v.substring(1) : v;
@@ -246,8 +209,6 @@ Color? liveStyleColor(Object? v) {
   };
 }
 
-/// The icons a style can draw (`glyph:<name>`). Kept here as constants so
-/// the build keeps them in the icon font.
 const liveStyleGlyphs = <String, IconData>{
   'sports_soccer': Icons.sports_soccer,
   'sports_hockey': Icons.sports_hockey,
@@ -279,26 +240,18 @@ const liveStyleGlyphs = <String, IconData>{
   'sports_esports': Icons.sports_esports,
 };
 
-/// The bank: downloaded from [bankUrl], kept in a file, refreshed after a
-/// day. Read the first time a row or the picker needs it, never at
-/// startup.
 class LiveGroupStyles {
   LiveGroupStyles._();
   static final instance = LiveGroupStyles._();
 
   static const prefix = 'style:';
 
-  /// The category of the viewer's own styles (`MyLiveStyles`), shown first
-  /// as "Your styles".
   static const mineCategory = 'mine';
 
-  /// Shapes / motions version this app draws (a style may ask for more).
-  /// 2 = sprite scenes ([LiveStyleScene], 2026-11-27).
   static const engine = 2;
 
-  /// A test build can point at a PC (`--dart-define=VESPER_STYLES_URL=...`).
   static const bankUrl = String.fromEnvironment('VESPER_STYLES_URL',
-      defaultValue: 'https://afterglow.invalid/styles/group-styles.json'); // FORK: upstream URL removed (see FORK.md)
+      defaultValue: 'https://afterglow.invalid/styles/group-styles.json');
 
   static const _fileName = 'live_group_styles.json';
   static const _refreshAfter = Duration(hours: 24);
@@ -307,15 +260,12 @@ class LiveGroupStyles {
   @visibleForTesting
   static http.Client? debugClient;
 
-  /// Tests: where the bank file goes (null = app support).
   @visibleForTesting
   static String? debugFolder;
 
   static bool isStyleId(String? colorId) =>
       colorId != null && colorId.startsWith(prefix);
 
-  /// The viewer's own styles, then the bank's in bank order; empty until
-  /// read.
   final styles = ValueNotifier<List<LiveGroupStyle>>(const []);
   Map<String, LiveGroupStyle> _byId = const {};
   List<LiveGroupStyle> _bank = const [];
@@ -327,14 +277,9 @@ class LiveGroupStyles {
   bool _downloaded = false;
   DateTime? _savedAt;
 
-  /// The style a saved colour id names; null for a colour, an unknown style
-  /// or a bank not read yet ([ensureLoaded] reads it).
   LiveGroupStyle? styleOf(String? colorId) =>
       isStyleId(colorId) ? _byId[colorId!.substring(prefix.length)] : null;
 
-  /// Reads the saved bank once; downloads it when it's a day old, or once a
-  /// run when [wanted] (a saved id, synced from another device, say) isn't
-  /// in it.
   void ensureLoaded({String? wanted}) {
     if (!_read) {
       _reading ??= _readSaved().whenComplete(() {
@@ -355,8 +300,6 @@ class LiveGroupStyles {
     if (missing || old) unawaited(download().catchError((_) => styles.value));
   }
 
-  /// The picker: the viewer's own styles + the bank fresh from the site
-  /// (once a run), else the saved one; throws when there is none of them.
   Future<List<LiveGroupStyle>> load() async {
     if (!_read) {
       _reading ??= _readSaved().whenComplete(() {
@@ -375,13 +318,11 @@ class LiveGroupStyles {
     }
   }
 
-  /// The viewer's own styles (`MyLiveStyles`), shown before the bank's.
   void useMine(List<LiveGroupStyle> mine) {
     _mine = List.unmodifiable(mine);
     _publish();
   }
 
-  /// Downloads and saves the bank (one at a time).
   Future<List<LiveGroupStyle>> download() =>
       _downloading ??= _download().whenComplete(() => _downloading = null);
 
@@ -438,7 +379,6 @@ class LiveGroupStyles {
     styles.value = List.unmodifiable(all);
   }
 
-  /// The bank file's styles (bad entries left out).
   static List<LiveGroupStyle> parse(String body) {
     final Object? json;
     try {
@@ -455,8 +395,6 @@ class LiveGroupStyles {
     ];
   }
 
-  /// The style entries of a decoded file: a pack (`{"styles": [...]}`), a
-  /// list of styles, or one style.
   static List<Object?> entriesOf(Object? json) => switch (json) {
         {'styles': final List l} => l,
         final List l => l,
@@ -483,7 +421,6 @@ class LiveGroupStyles {
     _downloading = null;
   }
 
-  /// Tests: use [list] as the bank without a file or a download.
   @visibleForTesting
   void debugUse(List<LiveGroupStyle> list) {
     _read = true;

@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -21,7 +20,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// vespertv://play: the link that plays one live channel.
 class _DirStorage extends StorageService {
   _DirStorage(this.dir);
   final Directory dir;
@@ -78,7 +76,7 @@ void main() {
       expect(
           _find('vespertv://play?stream_id=12', channels)?.name, 'Télé-Québec');
       expect(_find('vespertv://play?stream_id=99', channels), isNull);
-      // Never a part of another id.
+
       expect(_find('vespertv://play?stream_id=1', channels), isNull);
     });
 
@@ -102,7 +100,7 @@ void main() {
       expect(_find('vespertv://play?channel=tele%20quebec', channels)?.name,
           'Télé-Québec');
       expect(_find('vespertv://play?channel=tsn%201', channels)?.id, 'a::tsn1');
-      // The whole name, not a part of it.
+
       expect(_find('vespertv://play?channel=TSN', channels), isNull);
     });
 
@@ -197,7 +195,7 @@ void main() {
       expect(await resolve('channel=Hidden%20One'), isNull);
       expect(await resolve('channel=Gone%20Channel'), isNull);
       expect(await resolve('channel=Vault%20One'), isNull);
-      // Also once the PIN opened the group: the link comes from outside.
+
       manager.openGroupLock('p', 'VAULT');
       expect(await resolve('channel=Vault%20One'), isNull);
     });
@@ -225,7 +223,7 @@ void main() {
       final opened = <LauncherCard>[];
       var ready = false;
       final launcher = LauncherChannels.instance
-        // An Android phone: links work there too, not only on TVs.
+
         ..debugAndroid = true
         ..attach(
             storage: storage,
@@ -259,8 +257,6 @@ void main() {
       expect(opened.length, 1);
       expect(TopNotice.current.value?.text, 'Channel not found for this link');
 
-      // The launcher's own links stay TV only: on a phone they are taken
-      // and dropped, never opened.
       prefs.isTelevision = false;
       pending = 'vespertv://launcher/find?q=cnn';
       await launcher.openPending();
