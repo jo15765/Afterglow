@@ -204,8 +204,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   bool _instantColumns = false;
 
-  Duration get _columnSlide =>
-      _instantColumns ? Duration.zero : const Duration(milliseconds: 200);
+  Duration get _columnSlide => Duration.zero;
 
   @override
   bool openSection(String section, {String? query}) {
@@ -3885,7 +3884,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
   }
 
-  static const _focusPreviewDelay = Duration(milliseconds: 800);
+  static const _focusPreviewDelay = Duration(milliseconds: 180);
 
   static const _focusPreviewHistoryAfter = Duration(seconds: 10);
 
@@ -11752,9 +11751,11 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
                                                       channel:
                                                           widget.channels[i],
                                                       programs: widget.epg
-                                                          .getPrograms(widget
-                                                              .channels[i]
-                                                              .epgId),
+                                                          .displayPrograms(
+                                                              widget.channels[i]
+                                                                  .epgId,
+                                                              widget.channels[i]
+                                                                  .name),
                                                       windowStart: _windowStart,
                                                       windowEnd: _windowEnd,
                                                       pixelsPerMinute:

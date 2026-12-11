@@ -175,6 +175,13 @@ class PlaylistManager extends ChangeNotifier {
   PlaylistSession? _foregroundSession;
 
   bool _initializing = false;
+  final Completer<void> _profilesReady = Completer<void>();
+
+  Future<void> get profilesReady => _profilesReady.future;
+
+  void _noteProfilesReady() {
+    if (!_profilesReady.isCompleted) _profilesReady.complete();
+  }
 
   bool get isLoading =>
       _initializing || (_foregroundSession?.isLoading ?? false);
@@ -353,11 +360,13 @@ class PlaylistManager extends ChangeNotifier {
         ..clear()
         ..addAll(_storage.getPlaylists().map(_newSession));
 
+      _noteProfilesReady();
       notifyListeners();
 
       await Future.wait(_loadedSessionsSorted.map((s) => s.restoreOrLoad()));
       unawaited(ensureFavoriteCatalogLoaded());
     } finally {
+      _noteProfilesReady();
       _initializing = false;
       notifyListeners();
     }
@@ -1975,8 +1984,12 @@ class PlaylistManager extends ChangeNotifier {
         }
         (favoriteStreams.contains(id) ? first : rest).add(id);
       }
-      if (first.isNotEmpty) await onChunk(await api.shortGuide(first));
-      if (rest.isNotEmpty) await onChunk(await api.shortGuide(rest));
+      if (first.isNotEmpty) {
+        await onChunk(await api.shortGuide(first, workers: 20));
+      }
+      if (rest.isNotEmpty) {
+        unawaited(api.shortGuide(rest, workers: 4).then(onChunk));
+      }
     }
   }
 

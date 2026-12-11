@@ -160,7 +160,8 @@ class XtreamApiService {
       .where((c) => c.id.isNotEmpty)
       .toList();
 
-  Future<List<XtreamGuideListing>> shortGuide(Iterable<String> streamIds) async {
+  Future<List<XtreamGuideListing>> shortGuide(Iterable<String> streamIds,
+      {int workers = 20}) async {
     final ids = streamIds.where((id) => id.isNotEmpty).toSet().toList();
     if (ids.isEmpty) return const [];
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -206,8 +207,8 @@ class XtreamApiService {
       }
     }
 
-    final workers = ids.length < 6 ? ids.length : 6;
-    await Future.wait([for (var n = 0; n < workers; n++) worker()]);
+    final pool = ids.length < workers ? ids.length : workers;
+    await Future.wait([for (var n = 0; n < pool; n++) worker()]);
     debugPrint('Xtream short guide: ${out.length} programmes for '
         '${ids.length} stream(s), $failed failed');
     return out;

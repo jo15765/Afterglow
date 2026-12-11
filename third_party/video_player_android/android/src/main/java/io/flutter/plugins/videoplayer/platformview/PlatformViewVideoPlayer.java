@@ -78,7 +78,7 @@ public class PlatformViewVideoPlayer extends VideoPlayer {
           loadControlBuilder.setBufferDurationsMs(
               /* minBufferMs= */ 90_000,
               /* maxBufferMs= */ 120_000,
-              /* bufferForPlaybackMs= */ 500,
+              /* bufferForPlaybackMs= */ 50,
               /* bufferForPlaybackAfterRebufferMs= */ 500);
           // Small-RAM devices: a byte cap too (4K remux ANR, see BufferBudget).
           io.flutter.plugins.videoplayer.BufferBudget.apply(

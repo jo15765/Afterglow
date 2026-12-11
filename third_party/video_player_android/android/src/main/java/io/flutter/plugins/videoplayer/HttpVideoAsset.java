@@ -110,6 +110,14 @@ final class HttpVideoAsset extends VideoAsset {
       builder.setMimeType(mimeType);
     }
     if (drm != null) builder.setDrmConfiguration(drm.configuration());
+    // Default live offset is three target durations (often about 3 s of extra
+    // wait on a 1 s HLS chunk). Sit closer to live so a channel change starts
+    // on the first segment instead of holding for a cushion.
+    builder.setLiveConfiguration(
+        new MediaItem.LiveConfiguration.Builder()
+            .setTargetOffsetMs(1_000)
+            .setMinOffsetMs(500)
+            .build());
     return builder.build();
   }
 

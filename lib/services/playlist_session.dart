@@ -625,6 +625,7 @@ class PlaylistSession {
 
   XtreamApiService? xtreamApi;
   List<Channel> liveChannels = [];
+  bool liveListComplete = false;
 
   String? _liveStamp;
 
@@ -955,6 +956,7 @@ class PlaylistSession {
             password: password,
             playlistId: profile.id);
         if (await _restoreXtreamCache()) {
+          await _restoreLivePreview();
           unawaited(ensureLiveChannelsLoaded());
           return;
         }
@@ -1359,8 +1361,49 @@ class PlaylistSession {
     }
   }
 
+  Future<void> _restoreLivePreview() async {
+    if (liveListComplete || liveChannels.isNotEmpty) return;
+    try {
+      final raw =
+          await storage.readCacheFile(_cacheName(AppConstants.cacheFileLivePreview));
+      if (raw == null || liveListComplete) return;
+      final decoded = await compute(_decodeLiveChannelsBatch, raw);
+      if (liveListComplete || decoded.isEmpty) return;
+      for (final channel in decoded) {
+        channel.isFavorite = favoriteIds().contains(channel.id);
+        channel.epgIdOverride = epgIdOverrides[channel.rawId];
+      }
+      liveChannels = decoded;
+      onNotify();
+    } catch (e) {
+      debugPrint('PlaylistSession[${profile.id}]: live preview not restored: $e');
+    }
+  }
+
+  Future<void> _writeLivePreview() async {
+    if (!liveListComplete) return;
+    final preview = <Map<String, dynamic>>[];
+    for (final channel in liveChannels) {
+      if (!channel.isFavorite &&
+          !isDispatcharrFavoritesGroup(channel.group)) {
+        continue;
+      }
+      preview.add(channel.toJson());
+      if (preview.length >= 80) break;
+    }
+    if (preview.isEmpty) return;
+    try {
+      await storage.writeCacheFile(
+        _cacheName(AppConstants.cacheFileLivePreview),
+        jsonEncode(preview),
+      );
+    } catch (e) {
+      debugPrint('PlaylistSession[${profile.id}]: live preview not saved: $e');
+    }
+  }
+
   Future<void> ensureLiveChannelsLoaded() {
-    if (!isXtream || liveChannels.isNotEmpty) return Future<void>.value();
+    if (!isXtream || liveListComplete) return Future<void>.value();
 
     final wait = liveRetryAfter;
     if (liveChannelsFuture == null && wait != null && clock().isBefore(wait)) {
@@ -1462,6 +1505,7 @@ class PlaylistSession {
           channel.epgIdOverride = epgIdOverrides[channel.rawId];
         }
         liveChannels = unique;
+        liveListComplete = true;
         _liveStamp = _stampLiveList(liveCategories, unique);
         final there = appliedThere;
 
@@ -1473,6 +1517,7 @@ class PlaylistSession {
       });
       lastLoadSummary = {...?lastLoadSummary, 'tv': liveChannels.length};
       _forgetLiveFailures();
+      unawaited(_writeLivePreview());
     } catch (e) {
       var wait =
           _liveRetrySteps[math.min(_liveFailures, _liveRetrySteps.length - 1)];

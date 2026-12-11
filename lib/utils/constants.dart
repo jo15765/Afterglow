@@ -626,11 +626,13 @@ class AppConstants {
 
   static const String cacheFileM3uCatalog = 'm3u_catalog';
   static const String cacheFileLiveChannels = 'xtream_live_channels';
+  static const String cacheFileLivePreview = 'xtream_live_preview';
   static const String cacheFileLiveCategories = 'xtream_live_categories';
   static const String cacheFileVodCategories = 'xtream_vod_categories';
   static const String cacheFileSeriesCategories = 'xtream_series_categories';
 
   static const String cacheFileEpgPrograms = 'epg_programs';
+  static const String cacheFileEpgOnNow = 'epg_on_now';
 
   static const Duration epgPastRetention = Duration(hours: 2);
   static const Duration epgFutureWindow = Duration(hours: 36);

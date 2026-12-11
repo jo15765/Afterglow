@@ -54,7 +54,7 @@ class ConnectionCheck {
 
   bool Function(Channel channel) serverInMiddle = (_) => false;
 
-  Duration timeout = const Duration(milliseconds: 800);
+  Duration timeout = const Duration(milliseconds: 300);
   static const cacheFor = Duration(seconds: 15);
 
   @visibleForTesting

@@ -981,7 +981,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             'guide work');
       }
 
-      _preferences.isTelevision = await DeviceTypeService.isTelevision();
+      final television = DeviceTypeService.isTelevision();
+      final sdk = Platform.isAndroid
+          ? DeviceTypeService.sdkInt()
+          : Future<int>.value(0);
+      final agent =
+          Platform.isAndroid ? PlayerUserAgent.init() : Future<void>.value();
+      final defaults = DeviceDefaults.load(_storage.getDeviceDefaults());
+      _preferences.isTelevision = await television;
       if (_preferences.isTelevision) SiloApi.formFactor = 'tv';
 
       if (_preferences.isTelevision) {
@@ -989,10 +996,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             FocusHighlightStrategy.alwaysTraditional;
       }
       if (Platform.isAndroid) {
-        _preferences.androidSdk = await DeviceTypeService.sdkInt();
-        await PlayerUserAgent.init();
+        _preferences.androidSdk = await sdk;
+        await agent;
+      } else {
+        unawaited(agent);
       }
-      await DeviceDefaults.load(_storage.getDeviceDefaults());
+      await defaults;
 
       unawaited(StartupQuiet.after(const Duration(seconds: 6))
           .then((_) => _preferences.refreshDeviceDefaults()));
@@ -1000,7 +1009,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       NativeVideoSurface.active =
           Platform.isAndroid && _preferences.nativeVideoSurface;
       if (NativeVideoSurface.active) {
-        await NativeVideoSurface.configure();
+        unawaited(NativeVideoSurface.configure());
         debugPrint('NativeSurface: beta ON at launch (SDK '
             '${_preferences.androidSdk}, compatibility video '
             '${_preferences.compatVideo ? 'on: native surface unused' : 'off'})');
@@ -1477,7 +1486,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         await _storage.forgetPlaylistsForLaunch();
       }
 
-      await _playlistManager.init();
+      final catalogs = _playlistManager.init();
+      await _playlistManager.profilesReady;
+      unawaited(_primeLastChannel());
+      await catalogs;
       if (kDebugMode &&
           !AppPreferences.musicOnly &&
           _playlistManager.profiles.isNotEmpty) {
@@ -1551,7 +1563,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         _startupLog('$player: no full-screen resume planned '
             '(${_whyNoFullscreenPlan()})');
       }
-      if (_resumeCover.value && !await _openedFromOutside()) {
+      if (_resumeCover.value &&
+          _earlyResume == null &&
+          !await _openedFromOutside()) {
         await _playbackService.init();
         _historyReadEarly = true;
         final lastId = _storage.getLastChannelId();
@@ -1783,6 +1797,28 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     }
 
     _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+  }
+
+  Future<void> _primeLastChannel() async {
+    if (!_fullscreenResumePlanned(launch: true)) return;
+    try {
+      final history = _playbackService.init();
+      final outside = _openedFromOutside();
+      final music = _musicPlaying();
+      await history;
+      if (await outside || await music || !mounted) return;
+      _historyReadEarly = true;
+      final lastId = _storage.getLastChannelId();
+      if (lastId == null || usesMediaKit) return;
+      final early = _playbackService.recentlyPlayed
+          .where((c) => c.id == lastId && c.isLive)
+          .firstOrNull;
+      if (early == null) return;
+      _startupLog('Android: last channel ${early.id} starts with the catalog');
+      _earlyResume = (channel: early, started: _playbackService.play(early));
+    } catch (e) {
+      debugPrint('Resume: early start failed: $e');
+    }
   }
 
   Future<void> _autoResumeLastChannel() async {

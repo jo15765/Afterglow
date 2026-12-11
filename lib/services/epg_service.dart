@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
 import 'dart:isolate';
@@ -376,7 +377,11 @@ class EpgService extends ChangeNotifier {
         .catchError((_) {}));
     try {
       await _db.open();
-      await _reloadCaches(launch: true);
+      if (await _restoreOnNow()) notifyListeners();
+      unawaited(_reloadCaches(launch: true).then((_) {
+        notifyListeners();
+        unawaited(_writeOnNow());
+      }));
       unawaited(
           Future<void>.delayed(const Duration(seconds: 25), _db.logStats));
 
@@ -392,9 +397,73 @@ class EpgService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> _restoreOnNow() async {
+    final raw =
+        await _storage.readCacheFile(AppConstants.cacheFileEpgOnNow);
+    if (raw == null || raw.isEmpty) return false;
+    try {
+      final decoded = await compute(_decodeOnNow, raw);
+      if (decoded.isEmpty) return false;
+      _soonRows = decoded;
+      _soonDone.clear();
+      _sliceReady = true;
+      _withData = {..._withData, ...decoded.keys};
+      debugPrint('EpgService: restored ${decoded.length} channels on now');
+      return true;
+    } catch (e) {
+      debugPrint('EpgService: on-now guide not restored: $e');
+      return false;
+    }
+  }
+
+  Future<void> _writeOnNow() async {
+    if (_soonRows.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final until = now + const Duration(hours: 4).inMilliseconds;
+    final slim = <String, List<EpgRow>>{};
+    for (final entry in _soonRows.entries) {
+      final keep = [
+        for (final row in entry.value)
+          if (row.stopMs > now && row.startMs < until) row
+      ];
+      if (keep.isEmpty) continue;
+      slim[entry.key] = keep.length <= 4 ? keep : keep.sublist(0, 4);
+    }
+    if (slim.isEmpty) return;
+    final flat = <Map<String, Object?>>[
+      for (final rows in slim.values)
+        for (final row in rows)
+          {
+            'c': row.channelId,
+            's': row.startMs,
+            'e': row.stopMs,
+            't': row.title,
+            if (row.description != null && row.description!.isNotEmpty)
+              'd': row.description,
+          },
+    ];
+    try {
+      final encoded = await compute(_encodeOnNowList, flat);
+      await _storage.writeCacheFile(AppConstants.cacheFileEpgOnNow, encoded);
+    } catch (e) {
+      debugPrint('EpgService: on-now guide not saved: $e');
+    }
+  }
+
   Future<void> _reloadCaches({bool launch = false}) async {
     _readCatchupDays();
     final now = DateTime.now();
+    if (launch && _soonRows.isEmpty) {
+      final airing = await PerfDiagnostics.timed(
+          'epg airing', () => _db.airingNow(now.millisecondsSinceEpoch));
+      if (airing.isNotEmpty) {
+        _soonRows = airing;
+        _soonDone.clear();
+        _sliceReady = true;
+        _withData = {..._withData, ...airing.keys};
+        notifyListeners();
+      }
+    }
     final soon = await PerfDiagnostics.timed(
         'epg soon',
         () => _db.programmesBetween(now.millisecondsSinceEpoch,
@@ -1155,37 +1224,48 @@ class EpgService extends ChangeNotifier {
   List<EpgProgram> displayPrograms(String epgId, String channelName) {
     final own = getPrograms(epgId);
     if (_hasEpisode(own)) return own;
-    final binge = bingeShowName(channelName) != null;
-    if (!binge && !_stationChannel(channelName)) return own;
-    if (!binge && _hasAiringTitle(channelName, own)) return own;
     final alt = _alternateGuide(epgId, channelName,
-        episodes: binge, stations: !binge && _stationChannel(channelName));
+        episodes: true, stations: _stationChannel(channelName));
     if (alt == null) return own;
     final list = getPrograms(alt);
     if (list.isEmpty) return own;
-    if (binge && _hasEpisode(list)) return list;
-    if (!binge && _hasAiringTitle(channelName, list)) return list;
+    if (_hasEpisode(list)) return list;
+    if (_stationChannel(channelName) && _hasAiringTitle(channelName, list)) {
+      return list;
+    }
     return own;
   }
 
   EpgProgram? displayCurrent(String epgId, String channelName) {
     final now = DateTime.now();
     EpgProgram? echo;
+    EpgProgram? plain;
     for (final program in displayPrograms(epgId, channelName)) {
       if (program.start.isAfter(now) || !program.stop.isAfter(now)) continue;
       if (guideTitleIsFiller(program.title)) continue;
       if (!guideTitleFitsChannel(channelName, program.title)) continue;
+      if (guideTitleIsEpisode(program.title)) return program;
       if (guideTitleEchoesChannel(channelName, program.title)) {
         echo ??= program;
         continue;
       }
-      return program;
+      plain ??= program;
     }
-    return echo;
+    return plain ?? echo;
   }
 
   bool _hasEpisode(List<EpgProgram> programs) =>
       programs.any((program) => guideTitleIsEpisode(program.title));
+
+  bool _channelHasEpisode(String id) {
+    final key = normalizeEpgId(id);
+    final soon = _soonRows[key];
+    if (soon != null && soon.any((row) => guideTitleIsEpisode(row.title))) {
+      return true;
+    }
+    final full = _full[key];
+    return full != null && full.any((program) => guideTitleIsEpisode(program.title));
+  }
 
   bool _stationChannel(String name) {
     if (bingeShowName(name) != null) return false;
@@ -1350,18 +1430,27 @@ class EpgService extends ChangeNotifier {
     try {
       await load((listings) async {
         if (listings.isEmpty) return;
+        final episodeIds = <String>{
+          for (final listing in listings)
+            if (guideTitleIsEpisode(listing.title))
+              normalizeEpgId(listing.channelId),
+        };
         final rows = <EpgRow>[
           for (final listing in listings)
-            (
-              channelId: normalizeEpgId(listing.channelId),
-              startMs: listing.startMs,
-              stopMs: listing.stopMs,
-              title: listing.title,
-              description: listing.description,
-            ),
+            if (guideTitleIsEpisode(listing.title) ||
+                (!episodeIds.contains(normalizeEpgId(listing.channelId)) &&
+                    !_channelHasEpisode(listing.channelId)))
+              (
+                channelId: normalizeEpgId(listing.channelId),
+                startMs: listing.startMs,
+                stopMs: listing.stopMs,
+                title: listing.title,
+                description: listing.description,
+              ),
         ];
+        if (rows.isEmpty) return;
         final ids = {for (final row in rows) row.channelId};
-        await _db.deleteChannels(ids);
+        await _db.deleteSourceChannels(_streamGuideSource, ids);
         final sync = _db.startSync(_streamGuideSource);
         const batch = 400;
         for (var i = 0; i < rows.length; i += batch) {
@@ -1537,6 +1626,7 @@ class EpgService extends ChangeNotifier {
         }
       }
       if (winners.isEmpty) return links;
+      await _db.deleteSourceChannels(_showGuideSource, winners);
       final sync = _db.startSync(_showGuideSource);
       final stored = await parseXmltvInIsolate(
         file.openRead(),
@@ -1551,7 +1641,6 @@ class EpgService extends ChangeNotifier {
           _previewGuideRows(rows);
         },
       );
-      await _db.finishSync(sync);
       debugPrint('EpgService: show guide kept ${stored.stored} episode '
           'listings on ${winners.length} channels');
       return links;
@@ -1652,6 +1741,30 @@ String _showGuideKey(String name) {
   show = show.replaceFirst(_showSuffix, '');
   return canonicalChannelKey(show);
 }
+
+Map<String, List<EpgRow>> _decodeOnNow(String raw) {
+  final decoded = jsonDecode(raw);
+  if (decoded is! List) return {};
+  final out = <String, List<EpgRow>>{};
+  for (final item in decoded) {
+    if (item is! Map) continue;
+    final id = '${item['c'] ?? ''}';
+    final start = item['s'];
+    final stop = item['e'];
+    final title = '${item['t'] ?? ''}';
+    if (id.isEmpty || title.isEmpty || start is! int || stop is! int) continue;
+    (out[id] ??= []).add((
+      channelId: id,
+      startMs: start,
+      stopMs: stop,
+      title: title,
+      description: item['d'] as String?,
+    ));
+  }
+  return out;
+}
+
+String _encodeOnNowList(List<Map<String, Object?>> rows) => jsonEncode(rows);
 
 bool _unxzFile(String from, String to) {
   final input = InputFileStream(from);

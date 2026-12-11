@@ -359,6 +359,26 @@ class EpgDatabase {
     return result;
   }
 
+  Future<Map<String, List<EpgRow>>> airingNow(int nowMs) async {
+    final until = nowMs + const Duration(hours: 6).inMilliseconds;
+    final rows = await _read(
+        'SELECT channel_id, start, stop, title, descr FROM programme '
+        'WHERE stop > ? AND stop < ? AND start <= ?',
+        [nowMs, until, nowMs]);
+    final result = <String, List<EpgRow>>{};
+    for (final r in rows) {
+      final id = r['channel_id'] as String;
+      (result[id] ??= []).add((
+        channelId: id,
+        startMs: r['start'] as int,
+        stopMs: r['stop'] as int,
+        title: r['title'] as String,
+        description: r['descr'] as String?,
+      ));
+    }
+    return result;
+  }
+
   Future<Map<String, List<EpgRow>>> programmesBetween(
       int fromMs, int toMs) async {
 

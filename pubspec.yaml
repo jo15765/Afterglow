@@ -1,7 +1,7 @@
 name: nox_iptv
 description: "Afterglow TV - a fork of VesperTV (GPL-3.0): an M3U/EPG IPTV player for Android phones, boxes, and Firesticks. Eastern Time, 12-hour, US English."
 publish_to: 'none'
-version: 1.0.76+1254
+version: 1.0.76+1256
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

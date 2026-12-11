@@ -717,10 +717,15 @@ class PlaybackService extends ChangeNotifier {
 
     final leaving = currentChannel;
     if (leaving != null && leaving.url != channel.url) {
-      await Tuliprox.instance
+      final release = Tuliprox.instance
           .release(leaving)
           .timeout(const Duration(milliseconds: 1500), onTimeout: () {});
-      if (gen != _playGen) return;
+      if (leaving.isLive && channel.isLive) {
+        unawaited(release);
+      } else {
+        await release;
+        if (gen != _playGen) return;
+      }
 
       if (!kAppStoreBinary &&
           UsenetStreams.instance.isSessionUrl(leaving.url)) {
@@ -777,6 +782,9 @@ class PlaybackService extends ChangeNotifier {
     switching = false;
     playingSince = DateTime.now();
     notifyListeners();
+    if (isLive && session == null && savedPositionMs == 0) {
+      unawaited(newController.play());
+    }
 
     initFuture = newController
         .initialize()
